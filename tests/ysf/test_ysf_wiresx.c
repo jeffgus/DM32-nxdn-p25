@@ -118,7 +118,7 @@ static unsigned node_send(ysf_wx_rx *rx, const uint8_t *data, unsigned length, b
             off += 40;
         }
         f.fn = (uint8_t)fn;
-        f.bn = (uint8_t)bn;
+        f.bn = (uint8_t)(bn & 3);     /* two bits on the air */
         if (!(bn == skip_bn && fn == skip_fn))
             done += ysf_wx_rx_frame(rx, &f, d1, d2);
         if (++fn >= 8) {
@@ -129,7 +129,7 @@ static unsigned node_send(ysf_wx_rx *rx, const uint8_t *data, unsigned length, b
     if (terminator) {
         f.fi = YSF_FI_TERMINATOR;
         f.fn = (uint8_t)fn;
-        f.bn = (uint8_t)bn;
+        f.bn = (uint8_t)(bn & 3);
         done += ysf_wx_rx_frame(rx, &f, csd, csd);
     }
     return done;

@@ -212,8 +212,10 @@ bool ysf_wx_rx_frame(ysf_wx_rx *r, const ysf_fich *f, const uint8_t dch[20], con
         r->open = true;
         return false;
     case YSF_FI_TERMINATOR:
-        if (!r->open)
+        if (r->closed || !r->open) {
+            r->closed = false;
             return false;
+        }
         r->open = false;
         return r->next != 0;
     case YSF_FI_COMMUNICATION:
@@ -221,6 +223,11 @@ bool ysf_wx_rx_frame(ysf_wx_rx *r, const ysf_fich *f, const uint8_t dch[20], con
     default:
         return false;
     }
+    /* A message of several blocks is complete: what follows up to the terminator is padding. YSFGateway */
+    /* sends a fifth block after a full list, and BN is two bits: it arrives as block 0 again and would pass */
+    /* for a new message */
+    if (r->closed)
+        return false;
     /* The header was missed: the first block's FN0 or FN1 still starts a message */
     if (!r->open) {
         if (f->bn != 0 || f->fn > 1)
@@ -244,6 +251,7 @@ bool ysf_wx_rx_frame(ysf_wx_rx *r, const ysf_fich *f, const uint8_t dch[20], con
     }
     if (f->fn == f->ft && f->bn == f->bt) {
         r->open = false;            /* the terminator adds nothing: don't report twice */
+        r->closed = f->bt != 0;    /* only a message of several blocks has the padding */
         return true;
     }
     return false;

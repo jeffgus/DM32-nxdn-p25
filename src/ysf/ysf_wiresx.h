@@ -123,6 +123,7 @@ typedef struct {
     bool hole;                            /* a byte did not arrive */
     bool marked;                          /* the last byte was a 0x03: the next one is its checksum */
     bool sum_ok;
+    bool closed;                          /* complete: ignore the rest of this transmission */
     bool open;                            /* a message is being received */
     ysf_wx_room rooms[YSF_WX_ROOMS];
     uint8_t got[YSF_WX_ROOMS];            /* bytes of each room's 25-byte record in hand */

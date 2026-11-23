@@ -1,28 +1,45 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
-# YSF WIRES-X node control (list and join rooms): feasibility
+# YSF WIRES-X node control (list and join rooms)
 
-Status: research, branch `research/ysf-wiresx`, 2026-11-22. Host prototype of
-the message layer written and self-tested. Nothing in the firmware patches
-changed. Nothing checked on a radio or against a hotspot on the air.
+Status, 2026-11-22, branch `research/ysf-wiresx`: written in the firmware
+(`integration/current/ysf-wiresx.patch`) and host tested against a simulated
+node. Not built for the radio here (no C-SKY toolchain on this machine), not
+flashed, nothing sent on the air.
 
-## Verdict
-
-It can be added. The radio already sends and receives every frame type the
-exchange uses; what is missing is the message layer on top (now prototyped
-on the host), a transmit path that is not driven by PTT and the microphone,
-and the screens.
+## What is built
 
 | Piece | State |
 |---|---|
-| Data FR frames (FICH, two DCH per frame, CRC, FEC), both ways | In the firmware today (`core/ysf/ysf_frame.c`, `ysf_tx.c`, `ysf_rx.c`) |
-| Wires-X messages: build requests, reassemble and parse replies | Prototyped here: `src/ysf/ysf_wiresx.c`, 658 host checks pass |
-| Agreement with the node side (YSFGateway's `CWiresX`) | Test written (`tests/ysf/test_ysf_wiresx_gw.cc`), **not yet run** (see Validation) |
-| Engine: send a short data transmission without PTT; hand Data FR frames to a sink | Not written. Small, contained (below) |
-| Radio core: key a data burst from a menu action | Not written. The FM tone burst is a precedent for keying without PTT held |
-| UI: node status, room list, search, connect, disconnect | Not written |
-| On air against a hotspot | Not done. The underlying YSF TX/RX is itself not air-validated yet (`docs/ysf-c4fm.md`) |
+| Messages: requests, their Data FR frames, reassembly and parsing of replies | `core/ysf/ysf_wiresx.c` (the host prototype is `src/ysf/ysf_wiresx.c`) |
+| Engine: a transmission of prepared frames that ends by itself; every Data FR frame to a hook, before the DG-ID squelch | `ysf_engine_tx_prepare_frames`, `rx_frame` |
+| Radio core: a request keyed without PTT, refused where PTT would be or the channel is in use | `RREQ_YSF_WX`, `ysf_wx_key` in `radio_sm.c`; `radio_ysf_wx_*` |
+| Screens: node status, rooms by page, search, connect by room or by ID, disconnect | `core/ui/ui_wiresx.c`; Quick tile 3 and a Tools row on a YSF channel |
+| Switch | `CONFIG_YSF_WIRESX`, on with `CONFIG_YSF` |
+| Spec and user text | `docs/spec/ysf.md` 9 and `docs/user/07-channels-zones-vfo.md` in the patched tree; `docs/user-guide.md` here |
+| Agreement with YSFGateway's own `CWiresX` | Test written (`tests/ysf/test_ysf_wiresx_gw.cc`), **not yet run** |
+| Firmware image for the radio | **Not built here.** `python3 tools/build_current.py` needs the C-SKY toolchain; its `stack-check` step has not seen the new code |
+| On air against a hotspot | Not done. YSF TX/RX itself is not air-validated yet (`docs/ysf-c4fm.md`) |
 | Against a real Yaesu HRI-200 node | Unknown. Every public description is reverse engineered |
+
+## Using it
+
+On a YSF channel: **Quick menu, 3 (Wires-X)**, or **Tools, Wires-X**.
+Opening the screen sends nothing. Each row sends one request: the radio
+keys itself for about 0.6 s (200 ms lead-in, then 4 or 5 frames) and waits
+up to 8 s for the answer.
+
+| Row | Does |
+|---|---|
+| 1 Status | asks the node for its call sign and the room it is in |
+| 2 Rooms | lists the rooms, 20 a page; OK on a room connects; Previous page / Next page at the end |
+| 3 Search rooms | the same for rooms whose name has the text typed |
+| 4 Connect by ID | a room's 5-digit ID |
+| 5 Disconnect | takes the node out of its room |
+
+A request is not sent while a call comes in, PTT is held, a scan or dual
+watch runs, or where PTT would be refused. PTT pressed during a request
+starts talking when the request ends.
 
 ## Where the protocol comes from
 
@@ -89,9 +106,11 @@ Details that matter, found in the reference code:
 - YSFGateway looks for the 0x03 marker from the back of the request. A
   checksum that is itself 0x03 would be taken for the marker and the request
   dropped. The prototype moves the sequence number on by one in that case.
-- In a full list, YSFGateway numbers the trailing padding as block 4 while
-  announcing BT = 3. The message is complete at block 3, FN7; the receiver
-  must not wait for more or treat block 4 as an error.
+- After a full list, YSFGateway sends a fifth block of padding while
+  announcing BT = 3. BN is two bits, so it arrives as block 0 again and
+  looks like the start of a new message. The receiver ignores what follows
+  a complete multi-block message up to the terminator. (The engine test
+  found this: the first version reported the padding as a second message.)
 - Replies come with DG-ID 0. The engine's DG-ID squelch already passes 0.
 - YSFGateway ignores byte 4 and the callsign fields of a request beyond the
   source. Yaesu radios put a model code in byte 4 (`2B` FT-70D, `29`
@@ -117,55 +136,36 @@ has its own CRC-16), the page is cut at the first damaged room, and the reply
 is marked unchecked because the whole-message sum can't be confirmed. A
 missed header or a missed terminator does not lose the message.
 
-## What the firmware needs
+## How the firmware does it
 
-Read from the assembled tree (`python3 tools/build_current.py` prepares
-`build/current`), files under `core/`.
+The details are in `docs/spec/ysf.md` section 9 of the patched tree
+(`python3 tools/build_current.py` prepares `build/current`).
 
-**Receive.** `ysf_engine.c` already tracks a Data FR call and has an
-`rx_data` hook, but `radio_ysf.c` leaves it unset ("Data units have no sink
-yet"), and the hook passes a unit index that drops BN, FT and BT. Add a hook
-that hands over the frame's FICH and both DCHs, and point it at
-`ysf_wx_rx_frame`. `ysf_rx.c` already discards a Data FR frame whose DCH
-fails, which is what the hole handling expects. A Data FR call asks for no
-voice path (`path_for_dt` returns none), so nothing plays.
+**Receive.** The engine hands every Data FR frame whose FICH checks to
+`rx_frame`, before the DG-ID squelch (a node answers with DG-ID 0, and a
+message is no call to play). `radio_ysf.c` feeds them to the reassembly
+only while a request waits for its answer. A complete message that is not a
+reply (our own request repeated by a duplex node) is dropped.
 
-**Transmit.** This is the real work. Today a transmission exists only while
-PTT is held and is built around the voice ring:
+**Transmit.** `ysf_engine_tx_prepare_frames` queues a fixed number of
+frames from a builder and ends the transmission after the last. The voice
+path is put aside and taken back exactly as for a voice transmission, but
+the microphone and encoder never start. `radio_sm.c` keys it the way a
+trunked P25 channel's inbound block is keyed: the view stays idle and
+`air_tick` switches off at the end. The request is Data FR whatever the
+channel's voice mode is, at the channel's deviation, power and DG-ID.
 
-- `ysf_tx_frame_build` always sends FT = 7 and repeats the 8-frame cycle;
-  a request needs FT = 1 or 2, one pass, then the terminator.
-- `radio_ysf.c` `ysf_tx_prepare` / `ysf_tx_go` start the microphone and the
-  vocoder, and refuse when the voice path is not the channel's.
-- `radio_sm.c` keys an air mode from PTT only (`air_key`).
-
-Needed: an engine entry that queues a prepared message (header, the
-`ysf_wx_tx_frame` frames, terminator, then `air_session_tx_finish` on its
-own); a branch in `radio_ysf.c` that skips the voice start for it; and a
-radio-core request that keys, waits for `AIR_TX_DONE` and returns to receive
-without PTT. The request must respect the same refusals as PTT (RX-only,
-out of band, busy lockout). The channel's own voice mode (DN, VW) does not
-matter: the burst is Data FR whatever the channel is set to, at the
-channel's deviation.
-
-**UI.** One entry on a YSF channel (the quick menu already has YSF rows from
-`quick-digital-selectors.patch`): node status from DX; "Rooms" paging through
-ALL; "Search" with text entry; "Connect by number" with five digits;
-"Disconnect". Each action sends one request and waits about 5 s for the
-reply (1 s node delay plus up to 3.7 s of list), with one retry.
-
-**RAM and flash.** The default DM-32UV image has about 11 KB of main RAM
-free (`docs/feature-matrix.md`, "Whole images"); 742 bytes fits, and it
-could share storage with the voice staging buffers since a list is never
-received while transmitting voice. Code size is small (no tables). It should
-sit behind its own `CONFIG_` switch under `CONFIG_YSF`.
+**RAM.** About 750 bytes static for the answer being received, a dozen in
+the engine. The DM-32UV default image has about 11 KB free.
 
 ## Risks
 
 | Risk | Why | What settles it |
 |---|---|---|
 | YSF TX itself unproven on air | `docs/ysf-c4fm.md`: deviation, pulse shape and PA timing on the native 4FSK route are unmeasured | The planned YSF air validation; Wires-X adds nothing new at the modem |
-| First frame lost | No preamble; MMDVMHost ignores a Data FR transmission whose header it did not decode | The 200-symbol lead-in `ysf_tx_prepare` already queues; measure on a hotspot; possibly send the header twice |
+| First frame lost | MMDVMHost ignores a Data FR transmission whose header it did not decode | The 200 ms lead-in `ysf_tx_prepare` already queues; measure on a hotspot; possibly send the header twice |
+| Image does not build or fit | Not compiled for the C-SKY target here. The stack check has not seen the new indirect call (an edge is declared in `tools/stack_check_edges.txt`) | `python3 tools/build_current.py` with the toolchain |
+| A UI crawl on a real radio transmits | The rows transmit when selected. Opening the screens does not | Keep HIL crawls off the Wires-X rows without `--allow-rf` |
 | Real Yaesu nodes | Layouts are from YSFGateway, not Yaesu. An HRI-200 may want a real model code, the radio id in CSD3, or other fields | A capture of a Yaesu radio's DX and CONNECT on the air (an SDR and the existing demodulator would do) |
 | Reflector with Wires-X passthrough | YSFGateway can forward commands to the reflector instead of answering | Works the same from the radio's side; untested |
 | List lost to one bad frame | 37 frames, no retransmission in the protocol | Handled: partial pages are shown; ask again |
@@ -182,30 +182,41 @@ sit behind its own `CONFIG_` switch under `CONFIG_YSF`.
 
 ## Validation
 
-| Test | Result |
-|---|---|
-| `tests/ysf/test_ysf_wiresx.c`: request layouts, request frames through our decoder, reassembly of one- and four-block replies, every single-frame loss of a full list, missed header/terminator, corrupt byte | 658 checks, 0 failures (clang, ASan/UBSan) |
-| `tests/ysf/test_ysf_wiresx_gw.cc`: our request frames into YSFGateway's own `CWiresX::process()`; its reply packets through our decoder and parser; DX, ALL pages, SEARCH, CONNECT, DISCONNECT, refused CONNECT, a lost frame, all 256 sequence numbers | Written, **not run**: the build step was blocked in the session that wrote it. May need fixes on first run |
+Host tests in the patched tree (`make -C tests/host <name>`, gcc):
 
-Run them:
+| Test | Covers | Result |
+|---|---|---|
+| `ysfWiresxTest` | request layouts, request frames through the frame decoder, one- and four-block replies, every single-frame loss, missed header or terminator, corrupt byte, the padding block | 639 checks, 0 failed |
+| `ysfEngineTest` | two engines over simulated providers: a request with no key held (and a key release that must change nothing), a DX answer, a search, a 37-frame page of rooms, voice afterwards | 657 checks, 0 failed |
+| `radioCoreTestYsf` | the radio core: refusals (not YSF, inhibit, PTT held, bad room id), keyed once without PTT with the view idle, off by itself, no microphone stream, timeout, PTT during a request, leaving the channel mid-request | 6264 checks, passed |
+| `radioCoreTestAirInterop` | the same against a node (a second engine): the request it hears, DX, a page of rooms, connect, refusal while a call comes in, the call still plays, PTT still talks | 7055 checks, passed |
+| `uiFlowTest` | the screens on every simulated display: open from Quick 3 and Tools, nothing sent on opening, status, pages, connect, disconnect, a silent node, a refusal, no Tools row off YSF | passed |
+| Whole `tests/host` suite | everything else | 6 tests fail, all identically on the tree before this patch (`aprsRadioTest`, `aprsRadioMdcTest`, `radioFeaturesTest`, `radioFeaturesTestNoDual`, `roamTest`, and `check-run` over `radioCoreTestAirInterop` having no run group) |
 
-```sh
-sh tools/build_validators.sh          # fetches YSFClients at its pin (and the other oracles)
-python3 tools/test_ysf.py wiresx      # both Wires-X tests; the oracle is skipped without the checkout
-```
+Also: the patch series applied to a pristine checkout reproduces the tested
+tree exactly, and `radio_task.c` (RTOS glue, in no host test) passes a
+syntax-only compile with the feature on.
 
-`python3 tools/test_ysf.py` with no argument currently stops earlier, at
-`tests/ysf/test_ysf_modem.c`, on newer clang (23.1 here)
-(`-Wunterminated-string-initialization` on the 10-character callsign
-arrays). That is older than this branch and untouched by it.
+Not run:
 
-## Suggested order
+- `tests/ysf/test_ysf_wiresx_gw.cc`, the test against YSFGateway's own
+  `CWiresX`. Its build was blocked in the session that wrote it.
+  `sh tools/build_validators.sh` then `python3 tools/test_ysf.py wiresx`.
+- The firmware build and its stack check.
+- `tools/ci.sh`. The translation check already failed before this patch
+  (catalogs out of date); the new strings are translated for es, fr and it
+  and left in English for zh, whose glyph table lacks the characters.
+- The UI gallery was not regenerated.
 
-1. Run the YSFGateway oracle and fix what it finds.
-2. Engine data burst and frame-level receive hook, with host tests in the
-   firmware tree (`tests/host/ysfEngineTest.c`).
-3. Radio-core request and a debug-link command to send DX, so a hotspot can
-   be exercised before any UI exists.
-4. On air against a Pi-Star / WPSD hotspot: DX first (shortest round trip).
-5. Screens.
-6. A capture of a Yaesu radio against a real node, if HRI-200 nodes matter.
+`python3 tools/test_ysf.py` with no argument stops at
+`tests/ysf/test_ysf_modem.c` on newer clang (23.1 here), on
+`-Wunterminated-string-initialization`. That is older than this branch.
+
+## Next
+
+1. Build the image (`python3 tools/build_current.py`) and fix whatever the
+   compiler or the stack check reports.
+2. Run the YSFGateway oracle.
+3. On air against a Pi-Star / WPSD hotspot: Status first (the shortest
+   round trip), then Rooms.
+4. A capture of a Yaesu radio against a real node, if HRI-200 nodes matter.
