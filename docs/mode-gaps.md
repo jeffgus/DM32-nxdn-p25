@@ -1,6 +1,7 @@
 # Feature gaps by mode
 
-Features of each digital mode that this firmware does not have, numbered for reference.
+Features of each digital mode that this firmware did not have when the list was made, numbered for reference, and
+which of them have been added since.
 
 **As of:** 2026-11-23, firmware built from RadioFoundry `e89121e9` plus `integration/current/*.patch`
 (branch `research/ysf-wiresx`), including `m17-ysf-interactive.patch`.
@@ -17,6 +18,48 @@ protocol. This is not a code audit. The "Basis" column says where each item come
 
 "Interactive" marks features where the radio talks to a node, reflector or other radios on the user's command,
 rather than using fixed codeplug values.
+
+## Completed
+
+Seven of the 42 items are done, one is blocked, 34 are open. All seven are in
+`integration/current/m17-ysf-interactive.patch` (commit `1201053`), built into the DM-32UV image
+(`build/current/build/dm32/rfoundry_dm32.bin`, 782,836 bytes). They are host tested only: none has been tried on
+the air or on a radio.
+
+| # | Item | Done | How to use it | Left out |
+|---|---|---|---|---|
+| 12 | M17: CAN from the Quick menu | 2026-11-23 | On an M17 channel: Quick menu, tile 2 | |
+| 11 | M17: reflector control | 2026-11-23 | Quick menu, tile 8: Destination, Call everyone, Echo test, Link reflector, Gateway info, Unlink. Link, Info and Unlink transmit by themselves, about a third of a second | Not tried against M17Gateway |
+| 15 | M17: position in the META field | 2026-11-23 | Settings > Location > Send in calls. A caller's position shows on Home as distance and bearing | Our position is the one at PTT; it is not renewed during a transmission |
+| 14 | M17: text in the META field | 2026-11-23 | A caller's text shows on Home ("N0CALL: text") | Receive only, and the first 26 characters. Sending text is not written |
+| 6 | YSF: position sent | 2026-11-23 | Settings > Location > Send in calls, on a DN or V/D mode 1 channel | VW cannot carry it. The message names the radio as a Yaesu handheld (model code 0x28) |
+| 7 | YSF: caller's position shown | 2026-11-23 | Home: "N0CALL > ALL 12.3 km NE", or coordinates when the radio has no position of its own | |
+| 1 | YSF: Wires-X favourites | 2026-11-23 | Hold OK on a room in a room list to keep it or let it go; Wires-X, row 6 Favorites asks the node about the rooms kept | One list of 8 rooms, not a Yaesu's five categories. Bytes 5-9 of the request are a guess |
+
+Done with them, though not items of this list:
+
+- Home shows who is calling on a YSF or M17 channel (caller and destination; on M17 the reflector, as "via"). Before,
+  it showed nothing about the caller.
+- "Send in DMR calls" is now "Send in calls" and covers DMR, YSF and M17. It is off by default.
+- Earlier, in `ysf-wiresx.patch` (commit `22e0ae3`): Wires-X node status, room list, search, connect by room or ID,
+  and disconnect.
+
+| # | Item | State | Why |
+|---|---|---|---|
+| 5 | YSF: GM (Group Monitor) | blocked | No description of its messages was found; YSFGateway and MMDVMHost do not implement it |
+
+Checks run on the completed items:
+
+| Check | Result |
+|---|---|
+| Protocol tests (`m17Test`, `ysfGpsTest`, `ysfWiresxTest`, `ysfEngineTest`) | pass |
+| Radio core tests (`radioCoreTestM17`, `radioCoreTestYsf`, `radioCoreTestAirInterop`, and the DMR, P25 and NXDN builds) | pass |
+| UI flows (`uiFlowTest`, `uiFlowTestM17`, `uiFlowTestNoColor`, `uiFlowTestMdc`) and the layout check | pass |
+| Firmware image, with every switch on and with M17 and Wires-X off | builds without warnings; stack check passes |
+| Host tests that failed before these changes (`aprsRadioTest`, `aprsRadioMdcTest`, `radioFeaturesTest`, `radioFeaturesTestNoDual`, `roamTest`) | still fail, with the same counts |
+| On the air, against a Yaesu radio, a hotspot or a reflector | not done |
+
+Screen renders: `build/m17-ysf-screens/` (not in the repository).
 
 ## YSF (System Fusion)
 
