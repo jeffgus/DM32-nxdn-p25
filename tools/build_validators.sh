@@ -18,6 +18,8 @@ fetch() { # path url commit
 }
 fetch research/protocol/dsd-fme https://github.com/lwvmobile/dsd-fme.git 34753963b8855c6c07b79250cb4de4f2c38a4613
 fetch research/protocol/MMDVMHost https://github.com/g4klx/MMDVMHost.git 6ffa6d354a2c185316201c27c831c766a25a5653
+# Sources only (the Wires-X oracle, tools/test_ysf.py): YSFGateway's CWiresX is the node side our radio side talks to
+fetch research/protocol/YSFClients https://github.com/g4klx/YSFClients.git 36106e305060e0dbe961b292c70e49e15fd37415
 fetch research/codec/mbelib https://github.com/szechyjs/mbelib.git 9a04ed5c78176a9965f3d43f7aa1b1f5330e771f
 mkdir -p build/validators logs
 prefix="$root/build/validators/prefix"

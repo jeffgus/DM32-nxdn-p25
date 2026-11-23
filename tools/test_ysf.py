@@ -3,7 +3,8 @@
 """YSF host tests: the modem and channel simulation (ASan/UBSan). No radio.
 Mirror of tools/test_nxdn.py for the YSF prototype (docs/ysf-c4fm.md).
 
-    python3 tools/test_ysf.py
+    python3 tools/test_ysf.py            everything
+    python3 tools/test_ysf.py wiresx     only the Wires-X message layer (docs/ysf-wiresx.md)
 
 An optional cross-check against MMDVMHost's own classes runs when
 research/protocol/MMDVMHost is present (tools/build_validators.sh): it decodes
@@ -17,6 +18,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build/ysf-host"
 MMDVM = ROOT / "research/protocol/MMDVMHost"
+GATEWAY = ROOT / "research/protocol/YSFClients/YSFGateway"
 SAN = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
 CFLAGS = ["-std=c11", "-O1", "-g", "-Wall", "-Wextra", "-Werror", *SAN, "-Isrc/ysf"]
 LIB = [ROOT / "src/ysf/ysf_modem.c", ROOT / "src/ysf/ysf_frame.c", ROOT / "src/ysf/ysf_tx.c"]
@@ -26,8 +28,45 @@ def run(args, **kw):
     subprocess.run([str(a) for a in args], check=True, cwd=ROOT, **kw)
 
 
+def wiresx_oracle():
+    """Our Wires-X radio side against YSFGateway's own CWiresX (the node side), when the checkout is present."""
+    if not (GATEWAY / "WiresX.cpp").exists():
+        print("SKIP YSFGateway Wires-X oracle: research/protocol/YSFClients missing (tools/build_validators.sh)")
+        return
+    out = OUT / "ysfgateway"
+    out.mkdir(exist_ok=True)
+    # Log.h wants nlohmann/json for MQTT: the shim replaces it (-DLOG_H keeps the real one out)
+    cxx = ["clang++", "-std=c++17", "-O1", "-g", "-w", "-DLOG_H", "-include", "tests/ysf/stubs/ysfgateway_log.h",
+           "-I" + str(GATEWAY), "-Itests/ysf/stubs"]
+    objs = []
+    for name in ("WiresX", "YSFFICH", "YSFPayload", "YSFConvolution", "Golay24128", "CRC", "Sync", "Timer", "Utils",
+                 "UDPSocket"):
+        obj = out / (name + ".o")
+        run([*cxx, "-c", GATEWAY / (name + ".cpp"), "-o", obj])
+        objs.append(obj)
+    obj = out / "stubs.o"
+    run([*cxx, "-c", "tests/ysf/stubs/ysfgateway_stubs.cc", "-o", obj])
+    objs.append(obj)
+    for src in ("src/ysf/ysf_wiresx.c", "src/ysf/ysf_frame.c"):
+        obj = out / (Path(src).stem + ".o")
+        run(["clang", "-std=c11", "-O1", "-g", "-Wall", "-Wextra", "-Werror", *SAN, "-Isrc/ysf", "-c", src, "-o", obj])
+        objs.append(obj)
+    run([*cxx, "-Wall", *SAN, "-Isrc/ysf", "tests/ysf/test_ysf_wiresx_gw.cc", *objs, "-o", OUT / "test_ysf_wiresx_gw"])
+    run([OUT / "test_ysf_wiresx_gw"])
+
+
+def wiresx():
+    run(["clang", *CFLAGS, "tests/ysf/test_ysf_wiresx.c", "src/ysf/ysf_wiresx.c", "src/ysf/ysf_frame.c",
+         "-o", OUT / "test_ysf_wiresx"])
+    run([OUT / "test_ysf_wiresx"])
+    wiresx_oracle()
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
+    if sys.argv[1:] == ["wiresx"]:
+        wiresx()
+        return 0
     run(["python3", "tools/gen_ysf_tables.py"])
     run(["clang", *CFLAGS, "tests/ysf/test_ysf_modem.c", "tests/ysf/ysf_channel.c", *LIB, "-lm",
          "-o", OUT / "test_ysf_modem"])
@@ -35,6 +74,7 @@ def main():
     run(["clang", *CFLAGS, "tests/ysf/test_ysf_tx.c", "tests/ysf/ysf_channel.c", *LIB, "-lm",
          "-o", OUT / "test_ysf_tx"])
     run([OUT / "test_ysf_tx"])
+    wiresx()
     if not (MMDVM / "YSFFICH.cpp").exists():
         print("SKIP MMDVMHost oracle: research/protocol/MMDVMHost missing (tools/build_validators.sh)")
         return 0
