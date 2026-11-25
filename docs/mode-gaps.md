@@ -3,8 +3,12 @@
 Features of each digital mode that this firmware did not have when the list was made, numbered for reference, and
 which of them have been added since.
 
-**As of:** 2026-11-23, firmware built from RadioFoundry `e89121e9` plus `integration/current/*.patch`
-(branch `research/ysf-wiresx`), including `m17-ysf-interactive.patch`.
+**As of:** 2026-11-25, firmware built from RadioFoundry `e89121e9` plus `integration/current/*.patch`
+(branch `research/ysf-wiresx`, on the fork's `main` at `fc02ae9`), including `m17-ysf-interactive.patch`.
+
+**Fork update of 2026-11-25:** the fork added D-STAR, DMR AES-128, P25 DES, an NXDN scrambler and NXDN trunked
+receive, among others. Items those cover are marked "fork". Our two patches were re-fitted on top; the changes that
+made are in the Completed section. Sizes and what fits together: [ram-report.md](ram-report.md).
 
 **Status column:** "done" means written and host tested in `m17-ysf-interactive.patch`; nothing marked done has been
 tried on the air. Blank means still a gap.
@@ -22,8 +26,8 @@ rather than using fixed codeplug values.
 ## Completed
 
 Seven of the 42 items are done, one is blocked, 34 are open. All seven are in
-`integration/current/m17-ysf-interactive.patch` (commit `1201053`), built into the DM-32UV image
-(`build/current/build/dm32/rfoundry_dm32.bin`, 782,836 bytes). They are host tested only: none has been tried on
+`integration/current/m17-ysf-interactive.patch`, built into the DM-32UV image
+(`build/current/build/dm32/rfoundry_dm32.bin`, 823,956 bytes with the fork's additions). They are host tested only: none has been tried on
 the air or on a radio.
 
 | # | Item | Done | How to use it | Left out |
@@ -34,15 +38,23 @@ the air or on a radio.
 | 14 | M17: text in the META field | 2026-11-23 | A caller's text shows on Home ("N0CALL: text") | Receive only, and the first 26 characters. Sending text is not written |
 | 6 | YSF: position sent | 2026-11-23 | Settings > Location > Send in calls, on a DN or V/D mode 1 channel | VW cannot carry it. The message names the radio as a Yaesu handheld (model code 0x28) |
 | 7 | YSF: caller's position shown | 2026-11-23 | Home: "N0CALL > ALL 12.3 km NE", or coordinates when the radio has no position of its own | |
-| 1 | YSF: Wires-X favourites | 2026-11-23 | Hold OK on a room in a room list to keep it or let it go; Wires-X, row 6 Favorites asks the node about the rooms kept | One list of 8 rooms, not a Yaesu's five categories. Bytes 5-9 of the request are a guess |
+| 1 | YSF: Wires-X favourites | 2026-11-23 | Hold OK on a room in a room list to keep it or let it go; Wires-X, row 6 Favorites asks the node about the rooms kept | One list of 7 rooms, not a Yaesu's five categories. Bytes 5-9 of the request are a guess |
 
 Done with them, though not items of this list:
 
 - Home shows who is calling on a YSF or M17 channel (caller and destination; on M17 the reflector, as "via"). Before,
   it showed nothing about the caller.
 - "Send in DMR calls" is now "Send in calls" and covers DMR, YSF and M17. It is off by default.
-- Earlier, in `ysf-wiresx.patch` (commit `22e0ae3`): Wires-X node status, room list, search, connect by room or ID,
+- Earlier, in `ysf-wiresx.patch`: Wires-X node status, room list, search, connect by room or ID,
   and disconnect.
+
+Changed by the re-fit on the fork's update (2026-11-25):
+
+- Favorites are 7 rooms, not 8: the fork's settings record had 16 bytes left in its page, and 7 rooms fit them.
+- In the YSF VFO, Wires-X is on Quick tile 9. The fork put the voice format on the VFO's tile 3. A stored channel
+  keeps Wires-X on tile 3.
+- The fork added its own caller line on Home for YSF (call sign only). Ours replaces it: caller, destination and
+  range.
 
 | # | Item | State | Why |
 |---|---|---|---|
@@ -65,7 +77,7 @@ Screen renders: `build/m17-ysf-screens/` (not in the repository).
 
 | # | Gap | Interactive | Basis | Status | Notes |
 |---|---|---|---|---|---|
-| 1 | Wires-X room categories and favourites | yes | inferred | done (one list) | A category is a list of rooms the radio keeps and names to the node. One list of 8 rooms, kept in the settings; a Yaesu has five lists. Hold OK on a room to keep it |
+| 1 | Wires-X room categories and favourites | yes | inferred | done (one list) | A category is a list of rooms the radio keeps and names to the node. One list of 7 rooms, kept in the settings; a Yaesu has five lists. Hold OK on a room to keep it |
 | 2 | Wires-X news station: text upload and download | yes | inferred |  | Needs multi-block Data FR transmit; today only single-block requests are sent |
 | 3 | Wires-X news station: voice messages | yes | inferred |  | |
 | 4 | Wires-X news station: pictures | yes | inferred |  | Large transfers; storage and display on the radio are open questions |
@@ -98,11 +110,12 @@ an arbitrary talkgroup or ID by hand are all present.
 | # | Gap | Interactive | Basis | Status | Notes |
 |---|---|---|---|---|---|
 | 20 | Fragmentation of long data packets | no | spec |  | One packet per datagram; a datagram longer than the air MTU is not sent |
-| 21 | AES-128 voice privacy | no | spec |  | Fork issue #47. AES-256 and ARC4 are present |
+| 21 | AES-128 voice privacy | no | spec | fork | Added by the fork (`issue47-dmr-aes128.patch`) |
 | 22 | Tier III: short LC reception on modems that do not report it | no | spec |  | Needs the chip's short LC location |
 | 23 | Tier III: late veto of a random access whose slot turned busy | no | spec |  | Needs slot-timed transmit in the modem driver |
 | 24 | Tier III: leaving a payload slot that carries only idle bursts | no | spec |  | A P_CLEAR sent while the radio is still talking is missed |
 | 25 | Tier III: duplex calls | no | spec |  | Not planned: the radio is simplex |
+| 43 | Group monitor: who of a hand-picked group is in range | yes | inferred | planned | Not a DMR standard feature; built from radio check, simplex only. Added to the list on 2026-11-23, so it is not among the 42. Plan: [dmr-group-monitor-plan.md](dmr-group-monitor-plan.md) |
 
 ## P25
 
@@ -126,13 +139,13 @@ an arbitrary talkgroup or ID by hand are all present.
 | 36 | 9600 bit/s full-rate voice (EFR) | no | spec |  | Half-rate voice works at both 4800 and 9600 bit/s |
 | 37 | Data (UDCH, short data messages) | yes | spec |  | Not written |
 | 38 | Status and other supplementary messages | yes | spec |  | Not written |
-| 39 | Trunking: control channel (RCCH) following and transmit | no | spec |  | The fork only admits voice on a trunked traffic channel for monitoring |
+| 39 | Trunking: control channel (RCCH) following and transmit | no | spec | fork (receive) | The fork's `nxdn-trunking.patch` follows NXDN48/96 Type-C control channels, listen only. Transmit is open |
 
 ## Modes not supported at all
 
 | # | Gap | Basis | Notes |
 |---|---|---|---|
-| 40 | D-STAR | inferred | Needs a GMSK modem path and a software codec for the original AMBE; neither exists in the firmware |
+| 40 | D-STAR | inferred | Added by the fork on 2026-11-24 (`dstar-*.patch`, `src/dstar`): DV voice on the VFO and stored channels. Its build script calls it experimental, RF unverified. This list was wrong to call it out of reach |
 | 41 | dPMR | inferred | Likely feasible: same 4FSK waveform as NXDN 4800 and commonly the AMBE+2 codec the radio has; needs a new protocol layer |
 | 42 | TETRA | spec | Not possible on this hardware: π/4-DQPSK at 18,000 symbols/s needs a linear transmitter and a faster modem |
 
@@ -141,8 +154,9 @@ an arbitrary talkgroup or ID by hand are all present.
 - Some spec tables in the tree are out of date (the YSF spec still says the radio core and UI are not written, and
   the NXDN spec lists encryption as not written although the fork adds AES-256). Items here were dropped where the
   fork's patches are known to cover them.
-- Cost of the items done so far (1, 6, 7, 11, 12, 14, 15): 8.2 KB of flash and 0.9 KB of RAM together. The image is
-  782,836 bytes (86.9 % of flash); RAM is 98.9 % used, 2.3 KB free, which is the tighter limit now.
+- Cost of the items done so far (1, 6, 7, 11, 12, 14, 15): 8.2 KB of flash and 0.9 KB of RAM together, measured
+  before the fork's update. The default image is now 823,956 bytes (91.4 % of flash); RAM is 98.7 % used, 2.7 KB
+  free, which is the tighter limit. [ram-report.md](ram-report.md) has each switch's cost.
 - Next by size, smallest first: 19 (BERT receive), 17 (the scrambler, then AES: the firmware already has AES-256),
   13 (packet mode: the frame layer is small, the message screens are most of it), 8 and 2 (the same kind of work for
   YSF). 16 needs Codec 2's 1600 bit/s mode, which the vendored codec leaves out; 18 needs ECDSA P-256 and SHA-256.
