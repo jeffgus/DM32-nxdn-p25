@@ -200,7 +200,7 @@ setting. Match the ID the hotspot checks for the protocol you are using.
 Both the VFO and stored channels use YSF Source when it is set. The general field supplies it otherwise.
 YSF sends the callsign in the header for both DN and VW. Set the TX DG-ID expected by the repeater.
 
-**YSF Wires-X rooms.** On a YSF channel, **Quick menu › 3 Wires-X** (or **Tools › Wires-X**) opens the node screen.
+**YSF Wires-X rooms.** On a YSF channel, **Quick menu › 3 Wires-X** (**9** in the VFO; or **Tools › Wires-X**) opens the node screen.
 **Status** asks the node (a repeater, or a hotspot running YSFGateway) which room it is in. **Rooms** lists its rooms
 20 at a time; **OK** on a room connects the node to it. **Search rooms**, **Connect by ID** (5 digits) and
 **Disconnect** do what they say. Opening the screen sends nothing. Each row transmits a request for about half a
