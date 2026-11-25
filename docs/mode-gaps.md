@@ -27,7 +27,7 @@ rather than using fixed codeplug values.
 
 Seven of the 42 items are done, one is blocked, 34 are open. All seven are in
 `integration/current/m17-ysf-interactive.patch`, built into the DM-32UV image
-(`build/current/build/dm32/rfoundry_dm32.bin`, 823,956 bytes with the fork's additions). They are host tested only: none has been tried on
+(`build/current/build/dm32/rfoundry_dm32.bin`, 804,432 bytes with the fork's additions and the hotspot off). They are host tested only: none has been tried on
 the air or on a radio.
 
 | # | Item | Done | How to use it | Left out |
@@ -155,8 +155,8 @@ an arbitrary talkgroup or ID by hand are all present.
   the NXDN spec lists encryption as not written although the fork adds AES-256). Items here were dropped where the
   fork's patches are known to cover them.
 - Cost of the items done so far (1, 6, 7, 11, 12, 14, 15): 8.2 KB of flash and 0.9 KB of RAM together, measured
-  before the fork's update. The default image is now 823,956 bytes (91.4 % of flash); RAM is 98.7 % used, 2.7 KB
-  free, which is the tighter limit. [ram-report.md](ram-report.md) has each switch's cost.
+  before the fork's update. This branch's image leaves the hotspot mode out and is 804,432 bytes (89.3 % of flash);
+  RAM is 95.2 % used, 10 KB free. [ram-report.md](ram-report.md) has each switch's cost.
 - Next by size, smallest first: 19 (BERT receive), 17 (the scrambler, then AES: the firmware already has AES-256),
   13 (packet mode: the frame layer is small, the message screens are most of it), 8 and 2 (the same kind of work for
   YSF). 16 needs Codec 2's 1600 bit/s mode, which the vendored codec leaves out; 18 needs ECDSA P-256 and SHA-256.

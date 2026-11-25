@@ -224,6 +224,9 @@ def main():
 	                help='omit a module (repeatable): ' + ', '.join(OPTIONAL_MODULES))
 	ap.add_argument('--dstar', action=argparse.BooleanOptionalAction, default=True,
 	                help='build experimental D-STAR DV for the VFO and stored channels (RF unverified)')
+	ap.add_argument('--hotspot', action=argparse.BooleanOptionalAction, default=False,
+	                help='build the MMDVM hotspot mode (11 KB of main RAM): the HTTP status page and the '
+	                     'single-frequency repeater are then left out to make room (docs/ram-report.md)')
 	ap.add_argument('--no-m17', action='store_true', help='build with CONFIG_M17=n (M17 voice; Codec 2 real time on the MCU unverified)')
 	ap.add_argument('--no-mdc1200', action='store_true', help='build with CONFIG_MDC1200=n (MDC-1200 ID on FM channels)')
 	args = ap.parse_args()
@@ -242,12 +245,18 @@ def main():
 	git_time = out('git', 'log', '-1', '--format=%ct', 'HEAD', cwd=ROOT)
 	# Reserve more main RAM for the private D-STAR build while keeping the host link and APRS enabled.
 	dstar_options = ('CONFIG_NET_HTTP=n', 'CONFIG_SFR=n') if dstar else ()
+	# Without the hotspot there is room for both, with every mode on (docs/ram-report.md)
+	if not args.hotspot:
+		dstar_options = ('CONFIG_HOTSPOT=n', 'CONFIG_NET_HTTP=y', 'CONFIG_SFR=y')
 	variant = ('VARIANT=' + args.variant,) if args.variant != 'full' else ()
-	preset = 'custom' if args.without or not args.dstar or args.no_m17 or args.no_mdc1200 else args.variant
+	preset = 'custom' if args.without or not args.dstar or args.no_m17 or args.no_mdc1200 or not args.hotspot else args.variant
 	options = {name: 'n' for key, name in OPTIONAL_MODULES.items() if key in disabled}
 	options['M17'] = 'n' if 'm17' in disabled else 'y'
 	options['MDC1200'] = 'n' if 'mdc1200' in disabled else 'y'
 	options['DSTAR'] = 'y' if dstar else 'n'
+	# The board registry first, by itself: its rule reads every board's switches, and the CONFIG_ values below
+	# reach it through the environment (CONFIG_NET_HTTP=y stops on a board without TCP)
+	run('make', 'BOARD=dm32', 'CROSS=' + args.cross, 'registry', cwd=tree)
 	run('make', '-j%d' % args.jobs, 'BOARD=dm32', 'CROSS=' + args.cross, 'GITVERSION=' + version,
 	    'GITDIRTY=', 'RFOUNDRY_GIT_TIME=' + git_time, 'RFOUNDRY_PRESET=' + preset, *variant,
 	    *(f'CONFIG_{name}={value}' for name, value in options.items()), *dstar_options, 'all', 'stack-check', cwd=tree)
