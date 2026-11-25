@@ -85,7 +85,7 @@ Estimates, before any code:
 | Resource | Estimate | Room now |
 |---|---|---|
 | Flash | 3 to 4 KB (screen, poller, strings) | 77 KB free |
-| RAM | about 0.3 KB (16 members: ID, state, last answer, round-trip time) | 2.7 KB free in the default image ([ram-report.md](ram-report.md)) |
+| RAM | about 0.3 KB (16 members: ID, state, last answer, round-trip time) | 10 KB free ([ram-report.md](ram-report.md)) |
 | Settings record | 48 bytes | 472 now, which fills its second page: this would start a third |
 
 RAM is the tight one. The member states must not go into `radio_view_t`, which is held in five copies; the screen

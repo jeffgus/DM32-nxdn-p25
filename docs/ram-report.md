@@ -18,9 +18,9 @@ time. Made to decide which features can be on together.
 
 Main RAM is the limit on this radio, not flash.
 
-## The default image
+## The fork's default image
 
-`python3 tools/build_current.py` with no options: every digital mode (DMR, P25, NXDN, YSF with Wires-X, M17,
+`python3 tools/build_current.py --hotspot` (the fork's own default; this branch's is below): every digital mode (DMR, P25, NXDN, YSF with Wires-X, M17,
 D-STAR), APRS, MDC-1200, the hotspot, Tier III. The HTTP status page and the single-frequency repeater (SFR) are
 off, as the fork set them on 2026-11-23 to make room.
 
@@ -33,7 +33,7 @@ Stack check: every task fits; the least free is the idle task, 124 bytes beyond 
 
 ## What each feature costs
 
-Saved by turning one switch off, from the default image.
+Saved by turning one switch off, from the fork's default image.
 
 | Feature | Switch | RAM saved | Flash saved | Note |
 |---|---|---|---|---|
@@ -77,26 +77,31 @@ Cost of the two features the default image leaves off:
 | M17 off, + HTTP | 209,488 | 1,968 | 786,056 | fits |
 | M17 off, + SFR | 208,864 | 2,592 | 793,156 | fits |
 | Wires-X off, + HTTP | 209,888 | 1,568 | 823,268 | fits |
+| **Hotspot off, everything else on** | 201,400 | 10,056 | 804,432 | fits: this branch's image |
+| Hotspot off, everything else on except SFR | 199,776 | 11,680 | 794,112 | fits |
 | Fork preset "multimode" (no M17, no D-STAR) | 207,192 | 4,264 | 765,468 | fits |
 | Fork preset "dmr-fm" | 199,272 | 12,184 | 647,696 | fits |
 
-Everything at once is 1,096 bytes short. Leaving out M17 alone is enough to fit the rest.
+Everything at once is 1,096 bytes short. Leaving out M17 alone is enough to fit the rest; leaving out the hotspot
+fits everything else with 10 KB to spare.
 
-## Images built
+## The image this branch builds
 
-| Image | What is on | File |
+Decided 2026-11-25: the MMDVM hotspot mode is left out (the owner has a modem board), which makes room for
+everything else. `python3 tools/build_current.py` on this branch builds it; `--hotspot` gives the fork's default
+image instead (hotspot on, HTTP and SFR off).
+
+| | Used | Free |
 |---|---|---|
-| Default | All modes with M17; HTTP and SFR off | `build/current/build/dm32/rfoundry_dm32.bin` (823,956 bytes) |
-| Most features | Everything except M17 | `build/current/build/dm32-max/rfoundry_dm32.bin` (797,824 bytes) |
+| Main RAM | 201,400 (95.2 %) | 10,056 |
+| Flash | 804,432 (89.3 %) | 96,688 |
 
-The second is built in `build/current` with:
+On: DMR, P25, NXDN, YSF with Wires-X, M17, D-STAR, APRS, MDC-1200, Tier III, the HTTP status page, the standalone
+single-frequency repeater. Off: the hotspot, and with it MMDVM SFR. File:
+`build/current/build/dm32/rfoundry_dm32.bin`. Stack check: every task fits (least free: the idle task, 124 bytes
+beyond the margin; the UI task 156).
 
-```
-make BOARD=dm32 CROSS=<repo>/toolchain/bin/csky-elf- BUILD=build/dm32-max RFOUNDRY_PRESET=custom \
-  CONFIG_M17=n CONFIG_MDC1200=y CONFIG_DSTAR=y CONFIG_NET_HTTP=y CONFIG_SFR=y all stack-check
-```
-
-Its stack check passes too (least free: the idle task, 124 bytes beyond the margin; the UI task 156).
+The 10 KB free is the room new UI features have. Fields added to the radio view cost five times their size.
 
 ## Where the RAM goes
 
