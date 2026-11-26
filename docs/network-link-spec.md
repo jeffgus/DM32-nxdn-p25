@@ -621,6 +621,7 @@ patches were made on the D-STAR tree and have not been fitted to the one without
 | Whether a hotspot prefixes private calls | Private calls to people are sent unprefixed until known |
 | Several networks on one entry | The binding reserves room; phase 1 uses one entry per network |
 | Reflector descriptions for D-STAR: module names for REF (308), DCS (3,213), XRF (3,023) and XLX or URF (3,163) are in `docs/data/dstar/`, from the operators' dashboards; about half of the addresses gave none; `xlx-reflectors.tsv` has a comment per reflector. Reuse terms unstated. P25 and NXDN reflector names from a hotspot's lists are in `docs/data/p25-nxdn/` (added at the owner's decision, 2026-11-26); they come from dvref.com, whose use policy is unread | Before lists are shipped |
+| **To do: FM channels on a network** (the owner, 2026-11-26). Analog repeaters and nodes are linked too, and are controlled by DTMF commands sent from the radio. The channel editor's Network row leaves FM out today. Research first, for EchoLink, AllStar and IRLP: how a node on a repeater is controlled (connect by node number, disconnect, status, the prefix a repeater puts on the commands), and what the three have in common. Nothing is designed: a definition has no DTMF command form yet, and a command would be DTMF the radio keys itself | A later phase; FM channels work as before |
 | Making "Call back" lasting on a network repeater | Noted by the owner as a possible later change |
 | **Scanning** | Out of scope, and it will need a rethink (the owner, 2026-11-25). Scan and dual watch work on channels. A network repeater is one channel with a changing talkgroup, so a scan list of channels no longer expresses "scan these talkgroups", and a zone of repeaters scans repeaters, each heard on its whole slot. Phase 1 leaves scan as it is: a network repeater is scanned as the DMR channel it is |
 
@@ -628,6 +629,7 @@ patches were made on the D-STAR tree and have not been fitted to the one without
 
 | Date | Change |
 |---|---|
+| 2026-11-26 | The channel editor's Network row (`channel-network.patch`, in-tree spec section 10): a channel is put on a network on the radio, 868 bytes of flash and 24 of RAM. The UI simulator in a window with the real lists (`tools/ui_live.py`, `sim-live.patch`). To do noted: FM channels on analog networks (section 13) |
 | 2026-11-26 | P25 and NXDN (11.4), D-STAR with the gateway's text answer (11.5); the lost request value of phase 1 fixed |
 | 2026-11-26 | Fusion on the common Link screen (11.3) |
 | 2026-11-26 | Phase 1 built and tested on the computer (section 0) |

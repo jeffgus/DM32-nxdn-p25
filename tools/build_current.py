@@ -215,6 +215,8 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'link-p25-nxdn.patch', cwd=tree)
 	# (its D-STAR sources are in src/dstar, copied above; the rest of it is behind CONFIG_DSTAR)
 	run('git', 'apply', '--binary', PATCH_DIR / 'link-dstar.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'sim-live.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'channel-network.patch', cwd=tree)
 	for name in RELEASE_VARIANTS[1:]:
 		shutil.copyfile(VARIANT_DIR / (name + '.mk'), tree / 'config/variants' / (name + '.mk'))
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
