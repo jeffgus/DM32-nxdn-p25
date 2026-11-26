@@ -4,7 +4,7 @@ Features of each digital mode that this firmware did not have when the list was 
 which of them have been added since.
 
 **As of:** 2026-11-25, firmware built from RadioFoundry `e89121e9` plus `integration/current/*.patch`
-(branch `research/ysf-wiresx`, on the fork's `main` at `fc02ae9`), including `m17-ysf-interactive.patch`.
+(branch `research/network-link`, on the fork's `main` at `fc02ae9`), including `m17-ysf-interactive.patch`.
 
 **Fork update of 2026-11-25:** the fork added D-STAR, DMR AES-128, P25 DES, an NXDN scrambler and NXDN trunked
 receive, among others. Items those cover are marked "fork". Our two patches were re-fitted on top; the changes that
@@ -73,6 +73,18 @@ Checks run on the completed items:
 
 Screen renders: `build/m17-ysf-screens/` (not in the repository).
 
+### Since then: the Link work (2026-11-26)
+
+Not items of the list above, but they close gaps in it. All host tested only. Design and results:
+[network-link-spec.md](network-link-spec.md) sections 0 and 11.3 to 11.5.
+
+| Mode | Added | Patch |
+|---|---|---|
+| DMR | Repeaters on a network: talkgroups and reflectors by name from a directory, the node's commands sent by the radio, the Link screen | `dmr-networks.patch` |
+| YSF | Wires-X on the common Link screen (tile 9), rooms kept by name without a transmission | `link-fusion.patch` |
+| P25, NXDN | A hotspot's reflectors by name, Disconnect sent by the radio as silence | `link-p25-nxdn.patch` |
+| D-STAR | Link, unlink and status commands; the gateway's 20-character answer decoded and shown; a reflector and module directory | `link-dstar.patch`, `src/dstar/dv_slow.c` |
+
 ## YSF (System Fusion)
 
 | # | Gap | Interactive | Basis | Status | Notes |
@@ -116,6 +128,13 @@ an arbitrary talkgroup or ID by hand are all present.
 | 24 | Tier III: leaving a payload slot that carries only idle bursts | no | spec |  | A P_CLEAR sent while the radio is still talking is missed |
 | 25 | Tier III: duplex calls | no | spec |  | Not planned: the radio is simplex |
 | 43 | Group monitor: who of a hand-picked group is in range | yes | inferred | planned | Not a DMR standard feature; built from radio check, simplex only. Added to the list on 2026-11-23, so it is not among the 42. Plan: [dmr-group-monitor-plan.md](dmr-group-monitor-plan.md) |
+
+## Across modes
+
+| # | Gap | Interactive | Basis | Status | Notes |
+|---|---|---|---|---|---|
+| 44 | Reflector control with one experience in YSF, M17, D-STAR and DMR hotspots: named reflectors, commands sent without PTT | yes | inferred | DMR built, untested on air | D-STAR and DMR have no link commands in the UI at all. Added to the list on 2026-11-25. Plan: [reflector-control-plan.md](reflector-control-plan.md). Specification: [network-link-spec.md](network-link-spec.md), DMR first |
+| 45 | Repeaters stored once with their network; talkgroups and reflectors chosen from the network's directory | yes | inferred | DMR built, untested on air | Replaces one channel per repeater and talkgroup. Would absorb most of 44. Added 2026-11-25. Analysis and open questions: [repeater-network-plan.md](repeater-network-plan.md). Specification: [network-link-spec.md](network-link-spec.md), DMR first |
 
 ## P25
 

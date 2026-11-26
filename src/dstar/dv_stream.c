@@ -10,6 +10,7 @@
 #define TAIL_LOW UINT32_C(0xAAAA135E)
 
 enum { SEARCH, HEADER, STREAM, LATE_SYNC };
+#define NO_SYNC_YET 0xFFu
 
 const uint8_t dstar_end[DSTAR_END_BITS / 8] = { 0x55, 0x55, 0x55, 0x55, 0xC8, 0x7A };
 
@@ -55,6 +56,7 @@ static void begin(dstar_stream_t *r, const dstar_header_t *h)
 	r->since_sync = 0;
 	r->pos = 0;
 	r->late = h == NULL;
+	r->frame_no = h == NULL ? 0 : NO_SYNC_YET;	// (late entry begins right after a sync frame)
 	memset(r->frame, 0, DSTAR_FRAME_BYTES);
 	if (r->ops.start)
 		r->ops.start(h, r->ctx);
@@ -125,6 +127,7 @@ void dstar_stream_bit(dstar_stream_t *r, unsigned bit)
 		if (r->pos == DSTAR_FRAME_BITS - 1 && r->ops.voice)
 			r->ops.voice(r->frame, r->ctx);
 		r->since_sync = r->pos = 0;
+		r->frame_no = 0;
 		memset(r->frame, 0, DSTAR_FRAME_BYTES);
 		return;
 	}
@@ -132,6 +135,13 @@ void dstar_stream_bit(dstar_stream_t *r, unsigned bit)
 	if (r->pos == DSTAR_FRAME_BITS) {
 		if (r->ops.voice)
 			r->ops.voice(r->frame, r->ctx);
+		if (r->frame_no < DSTAR_SUPERFRAME_FRAMES - 1u) {
+			r->frame_no++;
+			if (r->ops.slow)
+				r->ops.slow(r->frame + DSTAR_VOICE_BYTES, r->frame_no, r->ctx);
+		} else {
+			r->frame_no = NO_SYNC_YET;	// a sync frame was missed: the pairs are unknown until the next
+		}
 		r->pos = 0;
 		memset(r->frame, 0, DSTAR_FRAME_BYTES);
 	}

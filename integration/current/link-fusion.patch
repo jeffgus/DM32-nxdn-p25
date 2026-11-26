@@ -1,0 +1,1547 @@
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index 40b049b8..78dc9e94 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -5738,31 +5738,11 @@ msgctxt "WX_STATE_NOT_CONNECTED"
+ msgid "not connected"
+ msgstr "sin conexión"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_ROW_STATUS"
+-msgid "Status"
+-msgstr "Estado"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ROOMS"
+ msgid "Rooms"
+ msgstr "Salas"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_ROW_SEARCH"
+-msgid "Search rooms"
+-msgstr "Buscar salas"
+-
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_ROW_CONNECT_ID"
+-msgid "Connect by ID"
+-msgstr "Conectar por ID"
+-
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_ROW_DISCONNECT"
+-msgid "Disconnect"
+-msgstr "Desconectar"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_WHY_ID_FIVE"
+ msgid "A room ID has 5 digits"
+@@ -5790,8 +5770,8 @@ msgstr "Página anterior"
+ 
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_HINT_ROOMS"
+-msgid "OK connect  Back"
+-msgstr "OK conectar  Atrás"
++msgid "OK connect  Hold: fav"
++msgstr "OK conectar  Mant.: fav"
+ 
+ #: core/ui/ui_m17.c
+ msgctxt "M17_TOAST_STILL_SENDING"
+@@ -5863,16 +5843,6 @@ msgctxt "CALL_WHY_OTHER_CAN"
+ msgid "Other CAN: not played"
+ msgstr "Otro CAN: no se oye"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_ROW_FAVORITES"
+-msgid "Favorites"
+-msgstr "Favoritas"
+-
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_WHY_NO_FAVORITES"
+-msgid "None yet: hold OK on a room"
+-msgstr "Ninguna: mantén OK en una sala"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_WHY_FAVORITES_FULL"
+ msgid "Favorites are full"
+@@ -6052,3 +6022,28 @@ msgstr "El predeterminado de cada repetidor"
+ msgctxt "KEYFN_VALUE_TIMESLOT"
+ msgid "Timeslot"
+ msgstr "Ranura"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_ALL_ROOMS"
++msgid "All rooms"
++msgstr "Todas las salas"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_ROOM"
++msgid "Room "
++msgstr "Sala "
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_WHO"
++msgid "Who is there"
++msgstr "Quién está"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_NO_FAVORITES"
++msgid "No rooms kept yet. Hold OK on a room in a list."
++msgstr "Aún no hay salas guardadas. Mantén OK sobre una sala de una lista."
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_HINT_DIRECTORY"
++msgid "OK connect  Hold: remove"
++msgstr "OK conectar  Mant.: quitar"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index 829d7ba9..eaea1cce 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -5710,31 +5710,11 @@ msgctxt "WX_STATE_NOT_CONNECTED"
+ msgid "not connected"
+ msgstr "non connecté"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_ROW_STATUS"
+-msgid "Status"
+-msgstr "État"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ROOMS"
+ msgid "Rooms"
+ msgstr "Salons"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_ROW_SEARCH"
+-msgid "Search rooms"
+-msgstr "Chercher un salon"
+-
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_ROW_CONNECT_ID"
+-msgid "Connect by ID"
+-msgstr "Connexion par ID"
+-
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_ROW_DISCONNECT"
+-msgid "Disconnect"
+-msgstr "Déconnecter"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_WHY_ID_FIVE"
+ msgid "A room ID has 5 digits"
+@@ -5762,8 +5742,8 @@ msgstr "Page précédente"
+ 
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_HINT_ROOMS"
+-msgid "OK connect  Back"
+-msgstr "OK connecter  Retour"
++msgid "OK connect  Hold: fav"
++msgstr "OK connecter  Long : fav"
+ 
+ #: core/ui/ui_m17.c
+ msgctxt "M17_TOAST_STILL_SENDING"
+@@ -5835,16 +5815,6 @@ msgctxt "CALL_WHY_OTHER_CAN"
+ msgid "Other CAN: not played"
+ msgstr "Autre CAN : non joué"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_ROW_FAVORITES"
+-msgid "Favorites"
+-msgstr "Favoris"
+-
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_WHY_NO_FAVORITES"
+-msgid "None yet: hold OK on a room"
+-msgstr "Aucun : OK long sur un salon"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_WHY_FAVORITES_FULL"
+ msgid "Favorites are full"
+@@ -5963,12 +5933,12 @@ msgstr "OK choisir  Long : favori  Retour"
+ #: core/ui/ui_net.c
+ msgctxt "NET_SAY_SENT"
+ msgid "Sent. The node answers by voice."
+-msgstr "Envoyé. Le nœud répond par la voix."
++msgstr "Envoyé. Le noeud répond par la voix."
+ 
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_DIALED"
+ msgid "The radio calls the node itself. PTT only talks."
+-msgstr "La radio appelle le nœud elle-même. PTT ne fait que parler."
++msgstr "La radio appelle le noeud elle-même. PTT ne fait que parler."
+ 
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_DIRECT"
+@@ -6024,3 +5994,28 @@ msgstr "Celui par défaut de chaque relais"
+ msgctxt "KEYFN_VALUE_TIMESLOT"
+ msgid "Timeslot"
+ msgstr "Intervalle"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_ALL_ROOMS"
++msgid "All rooms"
++msgstr "Tous les salons"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_ROOM"
++msgid "Room "
++msgstr "Salon "
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_WHO"
++msgid "Who is there"
++msgstr "Qui est là"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_NO_FAVORITES"
++msgid "No rooms kept yet. Hold OK on a room in a list."
++msgstr "Aucun salon gardé. Appui long sur OK sur un salon d'une liste."
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_HINT_DIRECTORY"
++msgid "OK connect  Hold: remove"
++msgstr "OK connecter  Long : retirer"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index d2154cfe..18188925 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -5710,31 +5710,11 @@ msgctxt "WX_STATE_NOT_CONNECTED"
+ msgid "not connected"
+ msgstr "non connesso"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_ROW_STATUS"
+-msgid "Status"
+-msgstr "Stato"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ROOMS"
+ msgid "Rooms"
+ msgstr "Room"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_ROW_SEARCH"
+-msgid "Search rooms"
+-msgstr "Cerca room"
+-
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_ROW_CONNECT_ID"
+-msgid "Connect by ID"
+-msgstr "Connetti con ID"
+-
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_ROW_DISCONNECT"
+-msgid "Disconnect"
+-msgstr "Disconnetti"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_WHY_ID_FIVE"
+ msgid "A room ID has 5 digits"
+@@ -5762,8 +5742,8 @@ msgstr "Pagina precedente"
+ 
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_HINT_ROOMS"
+-msgid "OK connect  Back"
+-msgstr "OK connetti  Indietro"
++msgid "OK connect  Hold: fav"
++msgstr "OK connetti  Tieni: pref"
+ 
+ #: core/ui/ui_m17.c
+ msgctxt "M17_TOAST_STILL_SENDING"
+@@ -5835,16 +5815,6 @@ msgctxt "CALL_WHY_OTHER_CAN"
+ msgid "Other CAN: not played"
+ msgstr "Altro CAN: non riprodotto"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_ROW_FAVORITES"
+-msgid "Favorites"
+-msgstr "Preferite"
+-
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_WHY_NO_FAVORITES"
+-msgid "None yet: hold OK on a room"
+-msgstr "Nessuna: tieni OK su una stanza"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_WHY_FAVORITES_FULL"
+ msgid "Favorites are full"
+@@ -6024,3 +5994,28 @@ msgstr "Quello predefinito di ogni ripetitore"
+ msgctxt "KEYFN_VALUE_TIMESLOT"
+ msgid "Timeslot"
+ msgstr "Slot"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_ALL_ROOMS"
++msgid "All rooms"
++msgstr "Tutte le room"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_ROOM"
++msgid "Room "
++msgstr "Room "
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_WHO"
++msgid "Who is there"
++msgstr "Chi è presente"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_NO_FAVORITES"
++msgid "No rooms kept yet. Hold OK on a room in a list."
++msgstr "Nessuna room salvata. Tieni premuto OK su una room di un elenco."
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_HINT_DIRECTORY"
++msgid "OK connect  Hold: remove"
++msgstr "OK connetti  Tieni: togli"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index b07fa1c6..1453d2be 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -5712,31 +5712,11 @@ msgctxt "WX_STATE_NOT_CONNECTED"
+ msgid "not connected"
+ msgstr ""
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_ROW_STATUS"
+-msgid "Status"
+-msgstr ""
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ROOMS"
+ msgid "Rooms"
+ msgstr ""
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_ROW_SEARCH"
+-msgid "Search rooms"
+-msgstr ""
+-
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_ROW_CONNECT_ID"
+-msgid "Connect by ID"
+-msgstr ""
+-
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_ROW_DISCONNECT"
+-msgid "Disconnect"
+-msgstr ""
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_WHY_ID_FIVE"
+ msgid "A room ID has 5 digits"
+@@ -5764,7 +5744,7 @@ msgstr ""
+ 
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_HINT_ROOMS"
+-msgid "OK connect  Back"
++msgid "OK connect  Hold: fav"
+ msgstr ""
+ 
+ #: core/ui/ui_m17.c
+@@ -5837,16 +5817,6 @@ msgctxt "CALL_WHY_OTHER_CAN"
+ msgid "Other CAN: not played"
+ msgstr ""
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_ROW_FAVORITES"
+-msgid "Favorites"
+-msgstr ""
+-
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_WHY_NO_FAVORITES"
+-msgid "None yet: hold OK on a room"
+-msgstr ""
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_WHY_FAVORITES_FULL"
+ msgid "Favorites are full"
+@@ -6026,3 +5996,28 @@ msgstr ""
+ msgctxt "KEYFN_VALUE_TIMESLOT"
+ msgid "Timeslot"
+ msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_ALL_ROOMS"
++msgid "All rooms"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_ROOM"
++msgid "Room "
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_WHO"
++msgid "Who is there"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_NO_FAVORITES"
++msgid "No rooms kept yet. Hold OK on a room in a list."
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_HINT_DIRECTORY"
++msgid "OK connect  Hold: remove"
++msgstr ""
+diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
+index af4cbfbf..adab1b4c 100644
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -1589,6 +1589,30 @@ static void quick_unavailable(uint8_t kind)
+ 	}
+ }
+ 
++// The node behind the channel, whatever the mode: one tile (9) and one key
++static void link_open(void)
++{
++	uint8_t mode = ui_view()->ch.mode;
++#if CONFIG_YSF_WIRESX
++	if (mode == RADIO_MODE_YSF) {
++		ui_wiresx_open();
++		return;
++	}
++#endif
++#if CONFIG_M17
++	if (mode == RADIO_MODE_M17) {
++		ui_m17_open();
++		return;
++	}
++#endif
++	(void)mode;
++#if CONFIG_DMR_NETWORKS
++	ui_net_link_open();
++#else
++	ui_toast(TR(NET_WHY_NOT_A_NETWORK, "This channel is not on a network"));
++#endif
++}
++
+ static void quick_activate(int tile)
+ {
+ 	char label[20], value[12];
+@@ -1755,17 +1779,10 @@ static void quick_activate(int tile)
+ 	case QT_TALK_TO:
+ 		talk_picker_open();
+ 		break;
+-#if CONFIG_DMR_NETWORKS
+-	case QT_LINK:
+-		ui_net_link_open();
+-		break;
+-#endif
+ #endif
+-#if CONFIG_YSF_WIRESX
+-	case QT_WIRESX:
+-		ui_wiresx_open();
++	case QT_LINK:
++		link_open();
+ 		break;
+-#endif
+ #if CONFIG_M17
+ 	case QT_M17_DEST:
+ 		ui_m17_open();
+@@ -2611,23 +2628,10 @@ void ui_app_key(const input_event_t *ev)
+ 		case ACT_CALL_BACK:
+ 			call_back_key();
+ 			return;
+-#if CONFIG_DMR_NETWORKS
+ 		case ACT_LINK:
+-			// One key for the node behind the channel, whatever the mode
+-#if CONFIG_YSF_WIRESX
+-			if (view->ch.mode == RADIO_MODE_YSF) {
+-				ui_wiresx_open();
+-				return;
+-			}
+-#endif
+-#if CONFIG_M17
+-			if (view->ch.mode == RADIO_MODE_M17) {
+-				ui_m17_open();
+-				return;
+-			}
+-#endif
+-			ui_net_link_open();
++			link_open();
+ 			return;
++#if CONFIG_DMR_NETWORKS
+ 		case ACT_TIMESLOT: {
+ 			uint8_t ts = view->dmr.ts ? view->dmr.ts : view->ch.timeslot;
+ 			if (view->ch.mode != RADIO_MODE_DMR)
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 1ae2fe38..973d55a9 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -77,7 +77,7 @@ extern const ui_scr_def_t ui_dual_screen, ui_dual_pick_screen, ui_dual_zone_scre
+ extern const ui_scr_def_t ui_m17_screen;	// ui_m17.c
+ #endif
+ #if CONFIG_YSF_WIRESX
+-extern const ui_scr_def_t ui_wiresx_screen, ui_wiresx_rooms_screen;	// ui_wiresx.c
++extern const ui_scr_def_t ui_wiresx_screen, ui_wiresx_rooms_screen, ui_wiresx_dir_screen;	// ui_wiresx.c
+ #endif
+ 
+ static void item_num(ui_item_t *it, uint16_t n)
+@@ -8962,5 +8962,6 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ #endif
+ #if CONFIG_YSF_WIRESX
+ 	[SCR_WIRESX] = &ui_wiresx_screen, [SCR_WIRESX_ROOMS] = &ui_wiresx_rooms_screen,
++	[SCR_WIRESX_DIR] = &ui_wiresx_dir_screen,
+ #endif
+ };
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index f8266541..92e98709 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -64,7 +64,8 @@ typedef enum {
+ 	SCR_NET_LINK, SCR_NET_DIR, SCR_NET_FIND,
+ #endif
+ #if CONFIG_YSF_WIRESX
+-	SCR_WIRESX, SCR_WIRESX_ROOMS,	// Wires-X on a YSF channel (ui_wiresx.c): the node and what to ask it; a page of its rooms
++	SCR_WIRESX, SCR_WIRESX_ROOMS,	// Link on a YSF channel, Wires-X (ui_wiresx.c): the node and what to ask it; a page of its rooms
++	SCR_WIRESX_DIR,			// ... the rooms kept, by name, with the search and the node's list
+ #endif
+ 	SCR_COUNT
+ } ui_scr_t;
+@@ -217,7 +218,8 @@ bool ui_net_tick(uint32_t now);			// what became of a call, a search's next page
+ #if CONFIG_YSF_WIRESX
+ // Wires-X (ui_wiresx.c, docs/spec/ysf.md 9)
+ void ui_wiresx_reset(void);			// at ui_app_init
+-void ui_wiresx_open(void);			// the Wires-X screen, or a toast when this is no YSF channel
++void ui_wiresx_open(void);			// the Link screen of a YSF channel, or a toast when this is no YSF channel
++void ui_wiresx_tile_text(sbuf_t *b);		// the room the node said it is in, or "Node"
+ bool ui_wiresx_tick(uint32_t now);		// the answer to a request, or none in time; true: redraw
+ #endif
+ 
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index 687c490c..b44a2c24 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -2025,6 +2025,11 @@ bool ui_name_is_id(const char *name, uint32_t id, bool private_call)
+ #if CONFIG_DMR_NETWORKS
+ // Home's line on a dialed network: what the node was last asked for (ui_net.c). False: not such a channel
+ bool ui_net_home_text(const radio_view_t *v, sbuf_t *b);
++#endif
++#if CONFIG_YSF_WIRESX
++void ui_wiresx_tile_text(sbuf_t *b);	// ui_wiresx.c
++#endif
++#if CONFIG_DMR_NETWORKS
+ 
+ // On a repeater on a network, a talkgroup as the network numbers it: the hotspot's prefix taken off
+ // (docs/spec/dmr-networks.md 1.4). Any other ID as it is
+@@ -4592,13 +4597,14 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
+ 			return QT_YSF_DEST;
+ 		if (v->vfo && pos == 2)
+ 			return QT_YSF_DT;
+-		// YSF has no sub-audio tone: a channel's tile 3 asks the node. The VFO's tile 3 is the voice format, so
+-		// there Wires-X takes Bright's tile (Settings keeps it), as NXDN's trunking does
+-		if (CONFIG_YSF_WIRESX && pos == (v->vfo ? 8 : 2))
+-			return QT_WIRESX;
++		// The node behind the channel is tile 9 in every mode, in place of Bright (Settings keeps it)
++		if (CONFIG_YSF_WIRESX && pos == 8)
++			return QT_LINK;
+ 	}
+ 	if (v->ch.mode == RADIO_MODE_M17 && pos == 7)
+ 		return QT_M17_DEST;
++	if (v->ch.mode == RADIO_MODE_M17 && pos == 8)
++		return QT_LINK;
+ #if CONFIG_NXDN
+ 	if (v->vfo && v->ch.mode == RADIO_MODE_NXDN && pos == 8)
+ 		return QT_NXDN_TRUNK;	// in place of Bright (Settings keeps it)
+@@ -4650,7 +4656,6 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+ 		[QT_NXDN_TRUNK] = TRN(QUICK_LABEL_TRUNK, "Trunk"),
+ 		[QT_YSF_DT] = TRX(QUICK_LABEL_YSF_DT, "DT"),
+ 		[QT_M17_DEST] = TRN(QUICK_LABEL_DEST, TEXT_ALT_OPEN "Destination" TEXT_ALT_NEXT "Dest" TEXT_ALT_CLOSE),
+-		[QT_WIRESX] = TRX(QUICK_LABEL_WIRESX, TEXT_ALT_OPEN "Wires-X" TEXT_ALT_NEXT "WiresX" TEXT_ALT_CLOSE),
+ 		[QT_LINK] = TRN(QUICK_LABEL_LINK, "Link"),
+ 	};
+ 	uint8_t kind = ui_quick_kind(tile, v);
+@@ -4680,8 +4685,8 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+ 		sb_u32(&b, v->squelch, 1);
+ 		return true;
+ 	case QT_TONE: {
+-		if (!CONFIG_SUBTONE)
+-			return false;
++		if (!CONFIG_SUBTONE || v->ch.mode == RADIO_MODE_YSF)
++			return false;	// (YSF has no sub-audio tone: the tile is off there)
+ 		if (editing && s->tone_target != RADIO_TONE_BOTH) {
+ 			sbuf_t lb;
+ 			sb_init(&lb, label, label_len);
+@@ -4802,17 +4807,21 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+ #else
+ 		return false;
+ #endif
+-	case QT_WIRESX:
+-		sb_str(&b, TR(QUICK_VALUE_NODE, "Node"));
+-		return CONFIG_YSF_WIRESX && v->ch.mode == RADIO_MODE_YSF;
+-#if CONFIG_DMR_NETWORKS
+ 	case QT_LINK:
+-		if ((v->dmr.net & RDMR_NET_DIALED) && v->dmr.net_link == NET_LINK_ASKED && v->dmr.net_tg != 0)
++#if CONFIG_YSF_WIRESX
++		if (v->ch.mode == RADIO_MODE_YSF) {
++			ui_wiresx_tile_text(&b);	// the room the node said it is in
++			return true;
++		}
++#endif
++#if CONFIG_DMR_NETWORKS
++		if ((v->dmr.net & RDMR_NET_DIALED) && v->dmr.net_link == NET_LINK_ASKED && v->dmr.net_tg != 0) {
+ 			sb_u32(&b, v->dmr.net_tg, 1);
+-		else
+-			sb_str(&b, TR(QUICK_VALUE_NODE, "Node"));
+-		return true;
++			return true;
++		}
+ #endif
++		sb_str(&b, TR(QUICK_VALUE_NODE, "Node"));
++		return true;
+ 	case QT_AIR_TG:
+ 		if (!editing && (v->temp & RADIO_TEMP_AIR))
+ 			sb_str(&b, GLYPH_DOT);
+diff --git a/core/ui/ui_screens.h b/core/ui/ui_screens.h
+index be02be3d..2f91dfe6 100644
+--- a/core/ui/ui_screens.h
++++ b/core/ui/ui_screens.h
+@@ -166,8 +166,8 @@ enum {
+ 	QT_YSF_DT,		// the YSF VFO voice data type (tile 3)
+ 	QT_NXDN_TRUNK,		// the NXDN VFO's Type-C trunking: off, our group, every group (tile 9, nxdn-trunking.md)
+ 	QT_M17_DEST,		// the M17 destination PTT calls and the gateway's commands (tile 8; CONFIG_M17)
+-	QT_WIRESX,		// Wires-X node control (tile 3 on YSF, where FM has Tone; CONFIG_YSF_WIRESX)
+-	QT_LINK,		// a DMR repeater on a network: the Link screen (tile 9, in place of Bright; CONFIG_DMR_NETWORKS)
++	QT_LINK,		// the node behind the channel: a DMR network's Link screen, Wires-X, the M17 gateway (tile 9, in
++				// place of Bright)
+ };
+ // The tile kind at position 0..8 (keys 1..9) for this channel or the VFO
+ uint8_t ui_quick_kind(int pos, const radio_view_t *v);
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index 4899a475..4b959fac 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -166,6 +166,11 @@ void ui_svc_wx_cancel(void);
+ // list is full. A request of kind RADIO_YSF_WX_FAVS asks the node about them
+ uint8_t ui_svc_wx_favs(uint32_t ids[YSF_WX_FAVS]);
+ bool ui_svc_wx_fav_toggle(uint32_t id, bool *in);
++// A favorite's name, as a node gave it (kept in the codeplug's keyed area, key 0xD0F1, beside the ids in the
++// settings). name: "" when none is kept. set_name keeps a name for a favorite that has none, or whose name changed;
++// for a room that is not a favorite it does nothing
++void ui_svc_wx_fav_name(uint32_t id, char *name, size_t len);
++void ui_svc_wx_fav_set_name(uint32_t id, const char *name);
+ #endif
+ // The VFO's SFR role (CONFIG_SFR, sfr.md 4): a as a channel's SFR byte A; false: not in this build
+ bool ui_svc_vfo_sfr(uint8_t a);
+diff --git a/core/ui/ui_svc_radio.c b/core/ui/ui_svc_radio.c
+index 5b083c3c..0471e7da 100644
+--- a/core/ui/ui_svc_radio.c
++++ b/core/ui/ui_svc_radio.c
+@@ -16,6 +16,8 @@
+ #include "codeplug/codeplug_modes.h"	// channel kinds: a trunked one is never watched
+ #include "input/input.h"
+ #include "settings/settings.h"
++#include "codeplug/codeplug_kv.h"
++#include "storage/storage.h"
+ #include "hal_time.h"
+ #include <string.h>
+ #include "config.h"
+@@ -425,6 +427,50 @@ bool ui_svc_wx_fav_toggle(uint32_t id, bool *in)
+ 	return at >= 0 || empty >= 0;
+ }
+ 
++// The favorites' names (ysf_wiresx.h): one keyed record in the area's development range (codeplug_kv.h; never
++// assigned by a release, kept byte for byte), read once into RAM and written by the housekeeping task
++#define WX_NAMES_KEY	0xD0F1u
++static struct {
++	bool read;
++	volatile bool dirty;
++	uint8_t v[YSF_WX_NAMES_LEN];
++} wx_names;
++
++static void wx_names_job(void *ctx)
++{
++	(void)ctx;
++	if (wx_names.dirty) {
++		wx_names.dirty = false;
++		(void)codeplug_kv_set(WX_NAMES_KEY, wx_names.v, YSF_WX_NAMES_LEN);
++	}
++}
++
++static void wx_names_load(void)
++{
++	if (!wx_names.read) {
++		wx_names.read = true;
++		ysf_wx_names_init(wx_names.v, codeplug_kv_get(WX_NAMES_KEY, wx_names.v, YSF_WX_NAMES_LEN));
++	}
++}
++
++void ui_svc_wx_fav_name(uint32_t id, char *name, size_t len)
++{
++	wx_names_load();
++	ysf_wx_names_get(wx_names.v, id, name, len);
++}
++
++void ui_svc_wx_fav_set_name(uint32_t id, const char *name)
++{
++	uint32_t ids[YSF_WX_FAVS];
++	uint8_t n = ui_svc_wx_favs(ids);
++
++	wx_names_load();
++	if (ysf_wx_names_put(wx_names.v, id, name, ids, n)) {
++		wx_names.dirty = true;
++		(void)storage_job_post(wx_names_job, NULL);
++	}
++}
++
+ uint8_t ui_svc_wx_state(void) { return radio_ysf_wx_state(); }
+ bool ui_svc_wx_reply(ysf_wx_reply *out) { return radio_ysf_wx_reply(out); }
+ void ui_svc_wx_cancel(void) { radio_ysf_wx_cancel(); }
+diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
+index 2962d759..476e2904 100644
+--- a/core/ui/ui_svc_stub.c
++++ b/core/ui/ui_svc_stub.c
+@@ -60,6 +60,8 @@ WEAK bool ui_svc_wx_reply(ysf_wx_reply *out) { (void)out; return false; }
+ WEAK void ui_svc_wx_cancel(void) { }
+ WEAK uint8_t ui_svc_wx_favs(uint32_t ids[YSF_WX_FAVS]) { (void)ids; return 0; }
+ WEAK bool ui_svc_wx_fav_toggle(uint32_t id, bool *in) { (void)id; (void)in; return false; }
++WEAK void ui_svc_wx_fav_name(uint32_t id, char *name, size_t len) { (void)id; if (len) name[0] = 0; }
++WEAK void ui_svc_wx_fav_set_name(uint32_t id, const char *name) { (void)id; (void)name; }
+ #endif
+ WEAK bool ui_svc_vfo_sfr(uint8_t a) { (void)a; return false; }
+ WEAK bool ui_svc_mode(uint8_t mode) { (void)mode; return false; }
+diff --git a/core/ui/ui_wiresx.c b/core/ui/ui_wiresx.c
+index 40e84c8b..d58f32e5 100644
+--- a/core/ui/ui_wiresx.c
++++ b/core/ui/ui_wiresx.c
+@@ -1,9 +1,12 @@
+ // SPDX-License-Identifier: GPL-3.0-or-later
+ // Copyright (c) 2026 Jeff Gustafson
+-// Wires-X on a YSF channel (docs/spec/ysf.md 9, docs/user/07-channels-zones-vfo.md): the node the channel reaches (a
+-// repeater, or a hotspot running YSFGateway), the room it is in, its rooms a page at a time, a search, and connecting
+-// and disconnecting it. Every action sends one request (the radio keys itself for about half a second, ui_svc.h) and
+-// waits for the node's answer; nothing is sent by opening a screen.
++// Link on a YSF channel: Wires-X (docs/spec/ysf.md 9, docs/user/07-channels-zones-vfo.md). The node the channel
++// reaches (a repeater, or a hotspot running YSFGateway), the room it is in, and connecting and disconnecting it. The
++// screen has the rows of a DMR network's Link screen (ui_net.c) in the same places: Status, Directory, Dial a number,
++// Disconnect. The directory is the radio's own favorites, by the names the node gave them, which costs no
++// transmission to read; under it are a search and the node's whole list, a page at a time. Every request is one
++// transmission the radio keys itself (about half a second, ui_svc.h) and waits for the node's answer; nothing is
++// sent by opening a screen.
+ #include "config.h"
+ #if CONFIG_YSF_WIRESX	// the whole file
+ #include <string.h>
+@@ -36,6 +39,9 @@ static struct {
+ 	bool partial;		// some of it was lost on the air
+ 	char text[YSF_WX_NAME_LEN + 1];	// the search text
+ 	char id[YSF_WX_NAME_LEN + 1];	// a room id being typed
++	// What the node's answers belong to: another channel's node is another node
++	uint16_t at_ch;
++	uint32_t at_hz;
+ } wx;
+ 
+ void ui_wiresx_reset(void)
+@@ -70,6 +76,19 @@ static bool ask(uint8_t kind, uint16_t start, const char *text)
+ 	return true;
+ }
+ 
++// A room's id as a number; false when it is not five digits
++static bool room_id(const ysf_wx_room *r, uint32_t *id)
++{
++	*id = 0;
++	for (unsigned k = 0; k < YSF_WX_ID_LEN; k++) {
++		char ch = r->id[k];
++		if (ch < '0' || ch > '9')
++			return false;
++		*id = *id * 10u + (uint32_t)(ch - '0');
++	}
++	return true;
++}
++
+ static void answered(const ysf_wx_reply *r)
+ {
+ 	switch (r->kind) {
+@@ -88,6 +107,11 @@ static void answered(const ysf_wx_reply *r)
+ 		wx.count = r->count;
+ 		wx.total = r->total;
+ 		wx.partial = !r->checked;
++		for (uint8_t k = 0; k < wx.count; k++) {
++			uint32_t id;
++			if (room_id(&wx.rooms[k], &id))
++				ui_svc_wx_fav_set_name(id, wx.rooms[k].name);	// (kept only for a favorite without one)
++		}
+ 		if (wx.count == 0 && r->kind == YSF_WX_FOUND)
+ 			wx.say = WX_SAY_NOT_FOUND;
+ 		break;
+@@ -102,8 +126,19 @@ static void answered(const ysf_wx_reply *r)
+ bool ui_wiresx_tick(uint32_t now)
+ {
+ 	ysf_wx_reply r;
++	const radio_view_t *v = ui_view();
++	uint16_t ch = v->vfo ? 0 : v->channel_number;
+ 
+ 	wx.now = now;
++	if (ch != wx.at_ch || v->ch.rx_hz != wx.at_hz) {
++		// Another channel: what the last node said about itself says nothing about this one
++		bool known = wx.node;
++		wx.at_ch = ch;
++		wx.at_hz = v->ch.rx_hz;
++		wx.node = false;
++		if (!wx.busy)
++			return known;
++	}
+ 	if (!wx.busy)
+ 		return false;
+ 	switch (ui_svc_wx_state()) {
+@@ -142,12 +177,17 @@ static const char *said(void)
+ 	}
+ }
+ 
+-// ======================= The node (SCR_WIRESX) =======================
++// ======================= Link: the node (SCR_WIRESX) =======================
+ 
+-enum { WR_STATUS, WR_ROOMS, WR_SEARCH, WR_CONNECT, WR_DISCONNECT, WR_FAVS, WR_COUNT };
++enum { WR_STATUS, WR_DIRECTORY, WR_DIAL, WR_DISCONNECT, WR_COUNT };
+ 
+ static uint16_t node_count(void) { return WR_COUNT; }
+ 
++static bool linked(void)
++{
++	return wx.node && wx.state == YSF_WX_STATE_LINKED;
++}
++
+ static const char *node_body(void)
+ {
+ 	static char text[96];
+@@ -161,7 +201,7 @@ static const char *node_body(void)
+ 	sb_init(&b, text, sizeof text);
+ 	sb_str(&b, wx.call);
+ 	sb_str(&b, ": ");
+-	if (wx.state == YSF_WX_STATE_LINKED) {
++	if (linked()) {
+ 		sb_str(&b, wx.room.name);
+ 		sb_chr(&b, ' ');
+ 		sb_str(&b, wx.room.id);
+@@ -175,12 +215,23 @@ static const char *node_body(void)
+ 	return text;
+ }
+ 
++// The Quick tile and Home's link line: the room the node said it is in. Unlike a DMR network's, this is the node's
++// own word, so it is shown without a mark; it is forgotten when the channel changes
++void ui_wiresx_tile_text(sbuf_t *b)
++{
++	if (linked() && wx.room.name[0] != '\0')
++		sb_str(b, wx.room.name);
++	else if (linked())
++		sb_str(b, wx.room.id);
++	else
++		sb_str(b, TR(QUICK_VALUE_NODE, "Node"));
++}
++
+ static void node_item(uint16_t i, ui_item_t *it)
+ {
+ 	static const tr_id_t names[WR_COUNT] = {
+-		[WR_STATUS] = TRN(WX_ROW_STATUS, "Status"), [WR_ROOMS] = TRN(WX_ROW_ROOMS, "Rooms"),
+-		[WR_SEARCH] = TRN(WX_ROW_SEARCH, "Search rooms"), [WR_CONNECT] = TRN(WX_ROW_CONNECT_ID, "Connect by ID"),
+-		[WR_DISCONNECT] = TRN(WX_ROW_DISCONNECT, "Disconnect"), [WR_FAVS] = TRN(WX_ROW_FAVORITES, "Favorites"),
++		[WR_STATUS] = TRN(NET_ROW_STATUS, "Status"), [WR_DIRECTORY] = TRN(NET_TITLE_DIRECTORY, "Directory"),
++		[WR_DIAL] = TRN(NET_ROW_DIAL, "Dial a number"), [WR_DISCONNECT] = TRN(NET_ROW_DISCONNECT, "Disconnect"),
+ 	};
+ 	sbuf_t b;
+ 
+@@ -189,14 +240,12 @@ static void node_item(uint16_t i, ui_item_t *it)
+ 	str_copy(it->label, sizeof it->label, tr(names[i]));
+ 	item_num_set(it, (uint16_t)(i + 1u));
+ 	sb_init(&b, it->value, sizeof it->value);
+-	if (i == WR_STATUS && wx.node)
+-		sb_str(&b, wx.call);
+-	if (i == WR_FAVS) {
++	if (i == WR_DIRECTORY) {
+ 		uint32_t ids[YSF_WX_FAVS];
+ 
+-		sb_u32(&b, ui_svc_wx_favs(ids), 1);
++		sb_u32(&b, ui_svc_wx_favs(ids), 1);	// the rooms kept
+ 	}
+-	if ((i == WR_SEARCH || i == WR_CONNECT) && !WX_TEXT)
++	if (i == WR_DIAL && !WX_TEXT)
+ 		it->flags |= UI_ITEM_DIM;
+ }
+ 
+@@ -225,17 +274,13 @@ static void node_select(uint16_t i, bool hold)
+ 	case WR_STATUS:
+ 		(void)ask(RADIO_YSF_WX_DX, 0, NULL);
+ 		break;
+-	case WR_ROOMS:
+-		if (ask(RADIO_YSF_WX_ALL, 1, NULL))
+-			ui_push(SCR_WIRESX_ROOMS, 0);
++	case WR_DIRECTORY:
++		ui_push(SCR_WIRESX_DIR, 0);
+ 		break;
+-	case WR_SEARCH:
+-	case WR_CONNECT:
++	case WR_DIAL:
+ #if WX_TEXT
+ 		if (wx.busy) {
+ 			ui_toast(TR(WX_TOAST_STILL_ASKING, "Still asking the node"));
+-		} else if (i == WR_SEARCH) {
+-			ui_menu_text_open(wx.text, YSF_WX_NAME_LEN, search_kept);
+ 		} else {
+ 			wx.id[0] = '\0';
+ 			ui_menu_text_open(wx.id, YSF_WX_ID_LEN, id_kept);
+@@ -247,25 +292,20 @@ static void node_select(uint16_t i, bool hold)
+ 	case WR_DISCONNECT:
+ 		(void)ask(RADIO_YSF_WX_DISCONNECT, 0, NULL);
+ 		break;
+-	case WR_FAVS: {
+-		uint32_t ids[YSF_WX_FAVS];
+-
+-		// The node is asked which of them it knows and who is in each: the same page of rooms comes back
+-		if (ui_svc_wx_favs(ids) == 0)
+-			ui_toast(TR(WX_WHY_NO_FAVORITES, "None yet: hold OK on a room"));
+-		else if (ask(RADIO_YSF_WX_FAVS, 1, NULL))
+-			ui_push(SCR_WIRESX_ROOMS, 0);
+-		break;
+-	}
+ 	default:
+ 		break;
+ 	}
+ }
+ 
++static const char *node_title(void)
++{
++	return wx.node ? wx.call : "Wires-X";
++}
++
+ const ui_scr_def_t ui_wiresx_screen = {
+-	.name = "wiresx", .flags = SF_LIST | SF_NUMBERED, .prefix = TRX(WX_TITLE, "Wires-X"),
++	.name = "wiresx", .flags = SF_LIST | SF_NUMBERED, .prefix = TRN(NET_TITLE_LINK, "Link"),
+ 	.hint = TRN(HINT_1_6_PICK_BACK, "1-6 pick  Back"),
+-	.count = node_count, .item = node_item, .select = node_select, .body = node_body,
++	.count = node_count, .item = node_item, .select = node_select, .title = node_title, .body = node_body,
+ };
+ 
+ void ui_wiresx_open(void)
+@@ -276,6 +316,119 @@ void ui_wiresx_open(void)
+ 		ui_push(SCR_WIRESX, 0);
+ }
+ 
++// ======================= The directory (SCR_WIRESX_DIR) =======================
++// Search, the node's whole list, then the rooms kept, by name. Reading it sends nothing. OK on a room connects the
++// node to it; OK held lets the room go. The last row asks the node who is in each of the rooms kept
++
++enum { WD_SEARCH, WD_ALL, WD_FIXED };
++
++static uint8_t dir_favs(uint32_t ids[YSF_WX_FAVS])
++{
++	return ui_svc_wx_favs(ids);
++}
++
++static uint16_t dir_count(void)
++{
++	uint32_t ids[YSF_WX_FAVS];
++	uint8_t n = dir_favs(ids);
++
++	return (uint16_t)(WD_FIXED + n + (n != 0));
++}
++
++static void dir_item(uint16_t i, ui_item_t *it)
++{
++	uint32_t ids[YSF_WX_FAVS];
++	uint8_t n = dir_favs(ids);
++	sbuf_t b;
++
++	if (i == WD_SEARCH) {
++		str_copy(it->label, sizeof it->label, TR(NET_ROW_SEARCH, "Search by name"));
++		if (!WX_TEXT)
++			it->flags |= UI_ITEM_DIM;
++	} else if (i == WD_ALL) {
++		str_copy(it->label, sizeof it->label, TR(WX_ROW_ALL_ROOMS, "All rooms"));
++	} else if (i < WD_FIXED + n) {
++		uint32_t id = ids[i - WD_FIXED];
++		char name[YSF_WX_NAME_LEN + 1];
++
++		ui_svc_wx_fav_name(id, name, sizeof name);
++		if (name[0] != '\0') {
++			str_copy(it->label, sizeof it->label, name);
++		} else {
++			sb_init(&b, it->label, sizeof it->label);
++			sb_str(&b, TR(WX_ROW_ROOM, "Room "));
++			sb_u32(&b, id, YSF_WX_ID_LEN);
++		}
++		sb_init(&b, it->value, sizeof it->value);
++		sb_str(&b, "*");
++		sb_u32(&b, id, YSF_WX_ID_LEN);
++		if (linked() && room_id(&wx.room, &ids[0]) && ids[0] == id)
++			it->flags |= UI_ITEM_TEMP;	// the room the node said it is in: the dot
++	} else {
++		str_copy(it->label, sizeof it->label, TR(WX_ROW_WHO, "Who is there"));
++	}
++}
++
++static void dir_select(uint16_t i, bool hold)
++{
++	uint32_t ids[YSF_WX_FAVS];
++	uint8_t n = dir_favs(ids);
++
++	if (i == WD_SEARCH) {
++#if WX_TEXT
++		if (wx.busy)
++			ui_toast(TR(WX_TOAST_STILL_ASKING, "Still asking the node"));
++		else
++			ui_menu_text_open(wx.text, YSF_WX_NAME_LEN, search_kept);
++#else
++		ui_toast(TR(WHY_NOT_IN_BUILD, "Not in this build"));
++#endif
++	} else if (i == WD_ALL) {
++		if (ask(RADIO_YSF_WX_ALL, 1, NULL))
++			ui_push(SCR_WIRESX_ROOMS, 0);
++	} else if (i < WD_FIXED + n) {
++		uint32_t id = ids[i - WD_FIXED];
++		bool in;
++
++		if (hold) {
++			(void)ui_svc_wx_fav_toggle(id, &in);
++			ui_toast(TR(WX_TOAST_FAVORITE_REMOVED, "Removed from favorites"));
++			if (ui_frame()->focus >= dir_count())
++				ui_frame()->focus = (uint16_t)(dir_count() - 1u);
++			ui_dirty();
++		} else {
++			char text[YSF_WX_ID_LEN + 1];
++
++			for (int d = YSF_WX_ID_LEN - 1; d >= 0; d--, id /= 10u)
++				text[d] = (char)('0' + id % 10u);
++			text[YSF_WX_ID_LEN] = '\0';
++			if (ask(RADIO_YSF_WX_CONNECT, 0, text))
++				ui_pop();	// back on Link, where the node's answer shows
++		}
++	} else if (ask(RADIO_YSF_WX_FAVS, 1, NULL)) {
++		ui_push(SCR_WIRESX_ROOMS, 0);
++	}
++}
++
++static const char *dir_body(void)
++{
++	uint32_t ids[YSF_WX_FAVS];
++
++	return dir_favs(ids) == 0 ? TR(WX_BODY_NO_FAVORITES, "No rooms kept yet. Hold OK on a room in a list.") : NULL;
++}
++
++static void dir_enter(void)
++{
++	// Start on the first room kept, or on the node's list
++	ui_frame()->focus = dir_count() > WD_FIXED ? WD_FIXED : WD_ALL;
++}
++
++const ui_scr_def_t ui_wiresx_dir_screen = {
++	.name = "wiresx-directory", .flags = SF_LIST, .prefix = TRN(NET_TITLE_DIRECTORY, "Directory"),
++	.hint = TRN(WX_HINT_DIRECTORY, "OK connect  Hold: remove"),
++	.count = dir_count, .item = dir_item, .select = dir_select, .body = dir_body, .enter = dir_enter,
++};
++
+ // ======================= A page of rooms (SCR_WIRESX_ROOMS) =======================
+ // The rooms, then "Previous page" past the first page and "Next page" while the node has more (last, so Up from the
+ // top of a page reaches it). OK on a room connects the node to it and goes back to the node's screen, where the
+@@ -350,29 +503,28 @@ static void rooms_select(uint16_t i, bool hold)
+ 	if (wx.rooms == NULL)
+ 		return;
+ 	if (i < wx.count && hold) {
+-		// OK held: the room into the favorites, or out of them (the page stays as the node sent it)
++		// OK held: the room into the favorites, with its name, or out of them (the page stays as the node sent it)
+ 		uint32_t id = 0;
+-		bool in = false, digits = true;
++		bool in = false;
+ 
+-		for (unsigned k = 0; k < YSF_WX_ID_LEN; k++) {
+-			char ch = wx.rooms[i].id[k];
+-
+-			digits = digits && ch >= '0' && ch <= '9';
+-			id = id * 10u + (uint32_t)(ch - '0');
+-		}
+-		if (!digits || !ui_svc_wx_fav_toggle(id, &in))
++		if (!room_id(&wx.rooms[i], &id) || !ui_svc_wx_fav_toggle(id, &in)) {
+ 			ui_toast(TR(WX_WHY_FAVORITES_FULL, "Favorites are full"));
+-		else
++		} else {
++			if (in)
++				ui_svc_wx_fav_set_name(id, wx.rooms[i].name);
+ 			ui_toast(in ? TR(WX_TOAST_FAVORITE_ADDED, "Added to favorites") :
+ 				TR(WX_TOAST_FAVORITE_REMOVED, "Removed from favorites"));
++		}
+ 		return;
+ 	}
+ 	if (i < wx.count) {
+ 		char id[YSF_WX_ID_LEN + 1];
+ 
+ 		str_copy(id, sizeof id, wx.rooms[i].id);	// (ask gives the page back)
+-		if (ask(RADIO_YSF_WX_CONNECT, 0, id))
+-			ui_pop();
++		if (ask(RADIO_YSF_WX_CONNECT, 0, id)) {
++			while (ui_frame()->scr != SCR_WIRESX && ui_depth() > 1)
++				ui_pop();	// back on Link, where the node's answer shows
++		}
+ 		return;
+ 	}
+ 	uint16_t start = i == wx.count && rooms_prev() ? (uint16_t)(wx.start > YSF_WX_ROOMS ? wx.start - YSF_WX_ROOMS : 1) :
+@@ -385,7 +537,7 @@ static void rooms_select(uint16_t i, bool hold)
+ 
+ const ui_scr_def_t ui_wiresx_rooms_screen = {
+ 	.name = "wiresx-rooms", .flags = SF_LIST, .prefix = TRN(WX_ROW_ROOMS, "Rooms"),
+-	.hint = TRN(WX_HINT_ROOMS, "OK connect  Back"),
++	.hint = TRN(WX_HINT_ROOMS, "OK connect  Hold: fav"),
+ 	.count = rooms_count, .item = rooms_item, .select = rooms_select, .title = rooms_title, .body = rooms_body,
+ };
+ #endif
+diff --git a/core/ysf/ysf_wiresx.c b/core/ysf/ysf_wiresx.c
+index ab891b33..023c577b 100644
+--- a/core/ysf/ysf_wiresx.c
++++ b/core/ysf/ysf_wiresx.c
+@@ -362,4 +362,77 @@ bool ysf_wx_rx_reply(ysf_wx_rx *r, ysf_wx_reply *out)
+ 	}
+ 	return true;
+ }
++
++// ── The names of the rooms kept ──
++#define NAME_REC	(3u + YSF_WX_NAME_LEN)
++
++static uint32_t name_id(const uint8_t *rec, unsigned i)
++{
++	const uint8_t *e = &rec[1u + i * NAME_REC];
++
++	return (uint32_t)e[0] | ((uint32_t)e[1] << 8) | ((uint32_t)e[2] << 16);
++}
++
++void ysf_wx_names_init(uint8_t rec[YSF_WX_NAMES_LEN], int len)
++{
++	if (len != (int)YSF_WX_NAMES_LEN || rec[0] != 1u)
++		memset(rec, 0, YSF_WX_NAMES_LEN);
++	rec[0] = 1u;
++}
++
++void ysf_wx_names_get(const uint8_t rec[YSF_WX_NAMES_LEN], uint32_t id, char *name, size_t len)
++{
++	if (len == 0)
++		return;
++	name[0] = 0;
++	for (unsigned i = 0; i < YSF_WX_KEPT; i++) {
++		if (name_id(rec, i) == id + 1u) {
++			size_t n = len - 1u < YSF_WX_NAME_LEN ? len - 1u : YSF_WX_NAME_LEN;
++
++			memcpy(name, &rec[1u + i * NAME_REC + 3u], n);
++			name[n] = 0;
++			return;
++		}
++	}
++}
++
++bool ysf_wx_names_put(uint8_t rec[YSF_WX_NAMES_LEN], uint32_t id, const char *name, const uint32_t *ids, unsigned n)
++{
++	uint8_t text[YSF_WX_NAME_LEN];
++	int at = -1, spare = -1;
++	bool kept = false;
++	size_t len = 0;
++
++	for (unsigned k = 0; k < n; k++)
++		kept = kept || ids[k] == id;
++	if (!kept || name == NULL || name[0] == 0)
++		return false;
++	while (len < YSF_WX_NAME_LEN && name[len] != 0)
++		len++;
++	memset(text, 0, sizeof text);
++	memcpy(text, name, len);
++	for (unsigned i = 0; i < YSF_WX_KEPT; i++) {
++		uint32_t have = name_id(rec, i);
++		bool used = false;
++
++		if (have == id + 1u)
++			at = (int)i;
++		for (unsigned k = 0; k < n; k++)
++			used = used || have == ids[k] + 1u;
++		if (!used && spare < 0)
++			spare = (int)i;
++	}
++	if (at < 0)
++		at = spare;
++	if (at < 0)
++		return false;	// more rooms kept than places
++	uint8_t *e = &rec[1u + (unsigned)at * NAME_REC];
++	if (name_id(rec, (unsigned)at) == id + 1u && memcmp(e + 3, text, sizeof text) == 0)
++		return false;	// nothing new
++	e[0] = (uint8_t)(id + 1u);
++	e[1] = (uint8_t)((id + 1u) >> 8);
++	e[2] = (uint8_t)((id + 1u) >> 16);
++	memcpy(e + 3, text, sizeof text);
++	return true;
++}
+ #endif
+diff --git a/core/ysf/ysf_wiresx.h b/core/ysf/ysf_wiresx.h
+index 77ab1424..bfd98331 100644
+--- a/core/ysf/ysf_wiresx.h
++++ b/core/ysf/ysf_wiresx.h
+@@ -136,6 +136,18 @@ bool ysf_wx_rx_frame(ysf_wx_rx *r, const ysf_fich *f, const uint8_t dch[20], con
+ // names in place; calling it again gives the same answer.
+ bool ysf_wx_rx_reply(ysf_wx_rx *r, ysf_wx_reply *out);
+ 
++// ── The names of the rooms a radio keeps (its favorites) ──
++// One record: byte 0 the layout (1), then YSF_WX_KEPT places of 3 + YSF_WX_NAME_LEN bytes: the room id + 1 in three
++// bytes, little endian (0: an empty place), and the name padded with zeros. Which rooms are kept is the caller's
++// list (ids, n of them); a place whose room is not in it is free to take.
++enum { YSF_WX_KEPT = 7, YSF_WX_NAMES_LEN = 1 + YSF_WX_KEPT * (3 + YSF_WX_NAME_LEN) };
++// A record read from storage, len bytes of it: one that is short or of another layout is emptied
++void ysf_wx_names_init(uint8_t rec[YSF_WX_NAMES_LEN], int len);
++// The name kept for room id, "" when none
++void ysf_wx_names_get(const uint8_t rec[YSF_WX_NAMES_LEN], uint32_t id, char *name, size_t len);
++// Keep name for room id, one of the n rooms in ids. True when the record changed and is to be written
++bool ysf_wx_names_put(uint8_t rec[YSF_WX_NAMES_LEN], uint32_t id, const char *name, const uint32_t *ids, unsigned n);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/docs/feature-matrix.md b/docs/feature-matrix.md
+index 878a7689..8b827513 100644
+--- a/docs/feature-matrix.md
++++ b/docs/feature-matrix.md
+@@ -331,7 +331,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
+ | P25 Phase 1 conventional: the air interface (framer, soft modem, shared FEC), the engine, the P25 channel mode and the full-rate voice decoder on the MBE core | `P25` | 43,300* | 24,640* | Needs a board with an air interface provider (`board.air`); without one (MD-380) nothing runs ([air-interface.md](spec/air-interface.md)). Receive and transmit checked on air against the SDR bench on the DM-32UV and the DM-1701, receive, zone scan and dual watch on the MD-9600; the VFO's mode tile, the debug link or a stored P25 channel sets it ([p25.md](spec/p25.md)). RAM: 6,640 B on the DM-1701, 424 B on the MD-380 |
+ | NXDN conventional voice, 4800 and 9600 bit/s: the frame codec, receive, the call layer, the engine and the NXDN mode in the radio core | `NXDN` | 27,300* | — | Needs `DMR` (its voice goes through the DMR vocoder path) and a board with an air interface provider (`board.air`); where the provider only receives a rate, PTT is refused at that rate. The VFO's mode tile, the debug link or a stored NXDN channel sets it ([nxdn.md](spec/nxdn.md) 6, [nxdn-codeplug.md](spec/nxdn-codeplug.md)). On the DM-1701 and the DM-32UV transmit is checked off air at both rates and receive with a bench transmitter, speech frames through the vocoder included (DM-1701); the sound at the speaker is untested ([modem-hrc6000.md](spec/modem-hrc6000.md) 10.6). RAM: 2,184 B on the DM-1701; with `P25` also on it shares P25's engine memory (9,464 B flash, 256 B RAM on top of P25) |
+ | YSF conventional voice and data, Wide and Narrow deviation: the frame layer, the engine and the YSF channel mode in the radio core | `YSF` | — | — | Needs `DMR` (its voice goes through the DMR vocoder path) and a board with an air interface provider (`board.air`). The VFO's mode tile, the debug link or a stored YSF channel sets it ([ysf.md](spec/ysf.md), [ysf-codeplug.md](spec/ysf-codeplug.md)). Host tested only: no air validation yet (no real YSF transmission received or sent on the radio), and VW full-rate voice is not written |
+-| Wires-X node control on a YSF channel: the node's status, its rooms a page at a time, search, connect and disconnect, as short Data FR transmissions the radio keys itself; the Wires-X screens (Quick 3 and Tools on a YSF channel) | `YSF_WIRESX` | — | — | Needs `YSF` and a board whose provider transmits it. Search and Connect by ID need the text entry (`CHANNEL_EDIT`). The messages follow YSFGateway's ([ysf.md](spec/ysf.md) 9). Host tested only, against a simulated node: nothing sent to a hotspot or a repeater yet |
++| Wires-X node control on a YSF channel: the node's status, its rooms a page at a time, search, connect and disconnect, as short Data FR transmissions the radio keys itself; the Link screen of a YSF channel (Quick 9, the Link key, and Tools) with the rooms kept by name | `YSF_WIRESX` | — | — | Needs `YSF` and a board whose provider transmits it. Search and Connect by ID need the text entry (`CHANNEL_EDIT`). The messages follow YSFGateway's ([ysf.md](spec/ysf.md) 9). Host tested only, against a simulated node: nothing sent to a hotspot or a repeater yet |
+ | M17 stream mode voice: the frames, the engine, the M17 channel mode in the radio core, Codec 2 at 3200 bit/s | `M17` | — | — | Needs an air-framed mode (`P25`, `NXDN` or `YSF`) and a board with an air interface provider. Off by default: Codec 2 needs about 31 KB of RAM and 20 KB of stack (the codec window lends them on the HR_C7000 radios), and real time of its floating point on a core without an FPU is not measured ([m17.md](spec/m17.md)). Host tested only |
+ | Basic privacy (Motorola / Anytone BP) | `DMR_PRIVACY` | 1,936 | 1,992 |  |
+ | Talker alias receive and send | `DMR_TALKER_ALIAS` | 984 | 1,300 |  |
+diff --git a/docs/spec/settings-store.md b/docs/spec/settings-store.md
+index 591b695f..11e9e0ba 100644
+--- a/docs/spec/settings-store.md
++++ b/docs/spec/settings-store.md
+@@ -156,7 +156,7 @@ callsign. The own DMR ID is always the codeplug's.
+ | dual watch | `ui_flags` bit 7 (0x80) is talk back (Settings > Talk > Dual watch talk back; off = the bit clear, as in a record from before). Page 1: `dual_b`, the last B: 0 none, 1..1024 a codeplug channel number, 1025 the first VFO, 1026 the second. The UI looks the channel number up again at power-on, in A's zone first, then in the first zone that holds it; if it is gone, the picker opens ([dual-watch.md](../ux/dual-watch.md) 5). `dual_state` bit 0 (`SETTINGS_DUAL_ON`) says the watch was on: the UI starts it again at power-on, with `dual_b` as the channel that wasn't selected and bit 1 (`SETTINGS_DUAL_B_SEL`) set when B was the selected one |
+ | second VFO | Page 1: `vfo_index` (the VFO in use at power off, 0 or 1) and `vfo2_rx_hz` (0 = never set), `vfo2_tx_hz`, `vfo2_talk` (the DMR talk target: ID in bits 0-23, bit 31 private call), tone values and types, `vfo2_mode`, `vfo2_bw`, `vfo2_power` (`SETTINGS_UNSET8` = default), `vfo2_cc`, `vfo2_ts`: the first VFO's fields, unpacked. Dual watch gives each channel its own VFO ([radio-features.md](radio-features.md) 2.1). A record without page 1 reads as the first VFO in use and no second VFO frequency |
+ | dual watch wait | Page 1: `rs_dual_delay`, `radio_settings_t.dual_delay_ms` as n - 1 steps of 100 ms (1 = no wait, 11 = 1 s); 0 (never set, or no page 1) = the default, 1 s. Settings > Talk > Dual watch delay |
+-| Wires-X favorites | Page 1: `wx_fav[7][2]` and `wx_fav_hi`, the rooms Wires-X > Favorites asks the node about ([ysf.md](ysf.md) 9.5): each a room id + 1 in 17 bits, 0 = no room; the low 16 bits little endian in `wx_fav[i]`, bit 16 in bit i of `wx_fav_hi`. `reserved_wx` follows. Appended: an older record reads none |
++| Wires-X favorites | Page 1: `wx_fav[7][2]` and `wx_fav_hi`, the rooms kept in the Wires-X directory ([ysf.md](ysf.md) 9.5; their names are in the codeplug's keyed area): each a room id + 1 in 17 bits, 0 = no room; the low 16 bits little endian in `wx_fav[i]`, bit 16 in bit i of `wx_fav_hi`. `reserved_wx` follows. Appended: an older record reads none |
+ | zone scan speed | Page 1: `zone_scan_dwell_25ms`, the last byte reserved after `classic_style` (was `reserved_vfo`), stores `radio_settings_t.zone_scan_dwell_ms` in 25 ms units (1 = 25 ms through 20 = 500 ms). Zero in an older record selects the 25 ms default. Tools > Zone scan speed changes and saves it independently of `rs_scan_dwell_ms`; see [radio-features.md](radio-features.md) 2 |
+ | broadcast step | Page 1: `rs_bcast_step`, `radio_settings_t.bcast_step` + 1 (1 = 200 kHz on the odd tenths, 2 = 100 kHz); 0 (never set, or no page 1) = the default, 200 kHz. Settings > Talk & listen > FM broadcast step ([airband-and-broadcast.md](airband-and-broadcast.md) 4.4) |
+ | zone journal | Page 1, appended for the zone editor: `zone_jrn_kind` (0 none, 1 add, 2 delete), `zone_jrn_index` (the index added at or deleted from), `zone_jrn_count` (the stored zone count before it, 0 with only the built-in zone). Written before a zone write that moves zone indexes and cleared in the record that moves `zone_index` and `roam_zones` to match; set at power on, the change is finished from the zone list (`zone_edit_settle`, [ui.md](ui.md) 2.2). 0 (no page 1, an older record) = none |
+diff --git a/docs/spec/ysf.md b/docs/spec/ysf.md
+index 6ee8dead..b888a91a 100644
+--- a/docs/spec/ysf.md
++++ b/docs/spec/ysf.md
+@@ -324,24 +324,39 @@ choice (`radio_ysf_wx_cancel`); the UI waits 8 s.
+ 
+ ### 9.4 Screens
+ 
+-Quick tile 3 on a YSF channel, and a Tools row that is there on a YSF
+-channel only, open `wiresx`. Opening it sends nothing; each row sends one
+-request.
++Quick tile 9 (Link) on a YSF channel or in the VFO, the Link key function,
++and a Tools row that is there on a YSF channel only, open `wiresx`. It is
++the Link screen of the channel: the rows of a DMR network's
++([dmr-networks.md](dmr-networks.md)), in the same places. Opening it sends
++nothing.
+ 
+-| Row | Request | Then |
++| Row | Does | Then |
+ |---|---|---|
+ | 1 Status | DX | the body shows the node and its room |
+-| 2 Rooms | ALL from 1 | `wiresx-rooms` |
+-| 3 Search rooms | SEARCH, the text typed | `wiresx-rooms` |
+-| 4 Connect by ID | CONNECT, the 5 characters typed | the body shows the result |
+-| 5 Disconnect | DISCONNECT | the same |
+-| 6 Favorites | CATEGORY, the rooms kept | `wiresx-rooms`, without paging |
++| 2 Directory | nothing sent | `wiresx-directory`; the value is the number of rooms kept |
++| 3 Dial a number | CONNECT, the 5 digits typed | the body shows the result |
++| 4 Disconnect | DISCONNECT | the same |
++
++`wiresx-directory` is read without a transmission:
++
++| Row | Does |
++|---|---|
++| Search by name | SEARCH, the text typed, then `wiresx-rooms` |
++| All rooms | ALL from 1, then `wiresx-rooms` |
++| A room kept (9.5), by its name | OK: CONNECT, and back to Link. OK held: the room is let go |
++| Who is there (with a room kept) | CATEGORY, the rooms kept, then `wiresx-rooms` without paging |
+ 
+ `wiresx-rooms` lists the page: a room's name, id and members. OK on a room
+-sends CONNECT and goes back. "Previous page" and "Next page" follow the
+-rooms, Next last. Rows 3 and 4 need the text entry screen
++sends CONNECT and goes back to Link. "Previous page" and "Next page" follow
++the rooms, Next last. Search and Dial need the text entry screen
+ (`CONFIG_CHANNEL_EDIT`).
+ 
++The Link tile shows the room the node last said it is in (a DX or CONNECT
++answer), else "Node". This is the node's own word, so it carries no mark.
++It is forgotten when the channel or its frequency changes; it is not
++refreshed by itself, so a link changed by someone else shows only after
++Status.
++
+ ### 9.5 Favorites
+ 
+ A Wires-X category is a list of rooms the radio keeps. The radio names them
+@@ -354,9 +369,11 @@ they are sent as an ALL request's (`01001`), which is a guess.
+ | Item | Value |
+ |---|---|
+ | Rooms kept | 7 (`SETTINGS_WX_FAVS`): what the settings record has room for. One 60-byte request names up to 8 (`YSF_WX_FAVS`) |
+-| Stored | `settings_t.wx_fav` ([settings-store.md](settings-store.md) 3), in the order added |
+-| Add or remove | OK held on a room in any `wiresx-rooms` page (`ui_svc_wx_fav_toggle`) |
+-| Empty list | row 6 sends nothing and says how to add a room |
++| Ids stored | `settings_t.wx_fav` ([settings-store.md](settings-store.md) 3), in the order added |
++| Names stored | Keyed record `0xD0F1` in the codeplug's keyed area (development range): byte 0 the layout (1), then 7 places of 19 bytes: the room id + 1 in 3 bytes, little endian (0: empty), and 16 bytes of name padded with zeros. Written by the housekeeping task. The ids in the settings say which rooms are kept; a place whose room is no longer kept is free |
++| A name is taken | When a room is kept from a list, and for a room kept without a name, from any list page that has it (`ui_svc_wx_fav_set_name`). A room without a name shows as "Room" and its id |
++| Add | OK held on a room in any `wiresx-rooms` page (`ui_svc_wx_fav_toggle`) |
++| Remove | The same, or OK held on the room in `wiresx-directory` |
+ 
+ One category, not a Yaesu radio's five.
+ 
+diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
+index ff57b3ba..8772fdee 100644
+--- a/docs/user/07-channels-zones-vfo.md
++++ b/docs/user/07-channels-zones-vfo.md
+@@ -435,22 +435,28 @@ A YSF channel comes from the radio (the VFO: in YSF, open **Channels**, **New ch
+ - **DG-ID** (0-127), **Data type** (V/D-1, Data FR, DN, VW) and **Destination** (up to 10 characters) are in the channel's settings. DG-ID 0 receives every DG-ID. The call signs the radio sends (source, downlink, uplink) are set only from a computer for now (`rfoundry_debug.py radio ysf`).
+ - Scan stops on YSF channels and holds on a call you would hear there, at a deviation the radio can receive. Dual watch takes one as A or B.
+ 
+-### Wires-X rooms
++### Link on a YSF channel: Wires-X rooms
+ 
+ On a YSF channel that reaches a node (a repeater, or a hotspot running YSFGateway), the radio can ask the node which
+-room it is in, list its rooms, and connect it to one. Open it with **\***, **3** (Wires-X) on a channel, **\***, **9** in the VFO (where **3** is the voice format), or **Tools**, **Wires-X**
+-(the row is there on a YSF channel only). Host tested only: it has not been tried against a real node yet.
++room it is in, list its rooms, and connect it to one. Open it with **\***, **9** (Link), on a channel or in the VFO,
++with a key set to **Link**, or with **Tools**, **Wires-X** (the row is there on a YSF channel only). The screen has
++the same rows as Link on a DMR network. Host tested only: it has not been tried against a real node yet.
+ 
+-- Opening the screen sends nothing. Each row sends one short request: the radio transmits for about half a second by
+-  itself, without PTT, on the channel's transmit frequency and at its power. It waits up to 8 seconds for the answer.
++- Opening the screen sends nothing. A request is one short transmission: the radio transmits for about half a second
++  by itself, without PTT, on the channel's transmit frequency and at its power. It waits up to 8 seconds for the
++  answer.
+ - **Status** asks the node for its call sign and the room it is connected to, with the number of stations there.
+-- **Rooms** lists the node's rooms, 20 at a time, each with its ID and the stations in it. **Next page** and
+-  **Previous page** are the last rows. **OK** on a room connects the node to it.
+-- **Search rooms** asks for the rooms whose name has the text you type. **Connect by ID** takes a room's 5-digit ID
+-  (**#** switches the text entry to digits).
++- **Directory** shows the rooms you kept, up to seven, by name. Nothing is sent to read it. **OK** on a room connects
++  the node to it. Hold **OK** to let a room go.
++- In the directory, **All rooms** lists the node's rooms, 20 at a time, each with its ID and the stations in it.
++  **Next page** and **Previous page** are the last rows. **OK** on a room connects the node to it. Hold **OK** on a
++  room to keep it, with its name, and again to let it go.
++- **Search by name** asks for the rooms whose name has the text you type. **Who is there** asks the node about the
++  rooms you kept and lists the ones it knows with the stations in each.
++- **Dial a number** takes a room's 5-digit ID (**#** switches the text entry to digits).
+ - **Disconnect** takes the node out of its room.
+-- **Favorites** asks the node about the rooms you kept, up to seven, and lists the ones it knows with the stations in
+-  each. Hold **OK** on a room in any list to keep it, and again to let it go.
++- The **Link** tile shows the room the node last reported, until you change channel. The radio does not ask again by
++  itself: if someone else moves the node, **Status** shows it.
+ - A request is not sent while a call is coming in, PTT is held, the radio scans, or where PTT would be refused
+   (receive only, out of band, transmit inhibit). The screen says "Can't send now". A node that does not answer
+   shows "No answer from the node".
+diff --git a/docs/ux/information-architecture.md b/docs/ux/information-architecture.md
+index 3f2b097e..8e8770b2 100644
+--- a/docs/ux/information-architecture.md
++++ b/docs/ux/information-architecture.md
+@@ -146,7 +146,8 @@ On a P25, NXDN or YSF channel the grid is the FM one, with the mode's selectors
+ | Key | P25 | NXDN | YSF |
+ |---|---|---|---|
+ | 2 | NAC (3 hex digits; F7E hears every NAC, a repeater's F7F is refused) | RAN (0-63, 0 hears every RAN) | DG-ID (00-99, 00 hears every DG-ID) |
+-| 3 | Tone (FM only: says so) | Tone (FM only: says so) | Wires-X: the node's screen (status, rooms, search, connect, disconnect) |
++| 3 | Tone (FM only: says so) | Tone (FM only: says so) | Off on a channel (YSF has no tone); the voice format in the VFO |
++| 9 | Brightness | Brightness | Link: the node's screen, Wires-X (status, directory, dial, disconnect) |
+ | 8 | Talk group | Talk group | Destination call sign (empty: ALL) |
+ 
+ - Toggle tiles change on one press; cycle tiles (power, timeslot, bandwidth) advance one value per press; value tiles (CC, squelch, tone, brightness, NAC, RAN, DG-ID, talk group) open an inline editor (`NAV_UP`/`NAV_DOWN` or digits, `SELECT` or `QUICK` to close). A digit starts a new value; on the NAC tile Up/Down steps the last digit through A-F. The YSF destination opens the text entry screen.
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 8b62c647..fc3b7cb8 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -2449,6 +2449,42 @@ static unsigned wx_sim_linked;		// the room the node is in, 0: none
+ static uint32_t wx_sim_favs[YSF_WX_FAVS];	// the favorite rooms' ids, wx_sim_nfav of them
+ static uint8_t wx_sim_nfav;
+ 
++// The favorites' names, as the radio keeps them in its keyed area: a place per favorite
++static struct { uint32_t id; char name[YSF_WX_NAME_LEN + 1]; } wx_sim_names[7];
++
++void ui_svc_wx_fav_name(uint32_t id, char *name, size_t len)
++{
++	name[0] = '\0';
++	for (unsigned i = 0; i < 7; i++)
++		if (wx_sim_names[i].id == id + 1u)
++			snprintf(name, len, "%s", wx_sim_names[i].name);
++}
++
++void ui_svc_wx_fav_set_name(uint32_t id, const char *name)
++{
++	int at = -1, spare = -1;
++	bool fav = false;
++	for (unsigned k = 0; k < wx_sim_nfav; k++)
++		fav = fav || wx_sim_favs[k] == id;
++	if (!fav || name[0] == '\0')
++		return;
++	for (unsigned i = 0; i < 7; i++) {
++		bool used = false;
++		if (wx_sim_names[i].id == id + 1u)
++			at = (int)i;
++		for (unsigned k = 0; k < wx_sim_nfav; k++)
++			used = used || wx_sim_names[i].id == wx_sim_favs[k] + 1u;
++		if (!used && spare < 0)
++			spare = (int)i;
++	}
++	if (at < 0)
++		at = spare;
++	if (at < 0)
++		return;
++	wx_sim_names[at].id = id + 1u;
++	snprintf(wx_sim_names[at].name, sizeof wx_sim_names[at].name, "%s", name);
++}
++
+ uint8_t ui_svc_wx_favs(uint32_t ids[YSF_WX_FAVS])
+ {
+ 	memcpy(ids, wx_sim_favs, sizeof wx_sim_favs);
+@@ -3115,6 +3151,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+ 	wx_sim_state = RADIO_YSF_WX_IDLE;
+ 	wx_sim_sent = wx_sim_linked = 0;
+ 	wx_sim_nfav = 0;
++	memset(wx_sim_names, 0, sizeof wx_sim_names);
+ #endif
+ 	emergency_on = false;
+ 	sim_foreign = sim_held = false;
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index cffae406..75f123fa 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -86,8 +86,10 @@ static const flow_t flows[] = {
+ 	  "mode=ysf vfo=1 screen=home shows=YSF hides=FM", 0, false },
+ 	{ "YSF Narrow VFO is labeled on Home", "vfokey quick 4 4 4 back wait:4000", "",
+ 	  "mode=ysf vfo=1 screen=home shows=YSF hides=FM", 0, false },
+-	// The VFO's tile 3 is the voice format, so Wires-X is on tile 9 there (a channel keeps it on tile 3)
+-	{ "YSF VFO: Wires-X on tile 9", "vfokey quick 4 4 back wait:4000", "quick 9", "mode=ysf vfo=1 screen=wiresx", 3, false },
++#if CONFIG_YSF_WIRESX
++	// Link is tile 9 in the VFO as on a channel
++	{ "YSF VFO: Link on tile 9", "vfokey quick 4 4 back wait:4000", "quick 9", "mode=ysf vfo=1 screen=wiresx", 3, false },
++#endif
+ 	// A DMR repeater on a network (docs/spec/dmr-networks.md 7; ui_net.c). A classic channel is as before
+ 	{ "Net: a classic channel keeps Bright and the picker", "", "quick", "screen=quick hides=Link", 1, false },
+ 	{ "Net: a classic channel's Talk to", "", "quick 8", "screen=picker", 2, false },
+@@ -135,7 +137,7 @@ static const flow_t flows[] = {
+ 	{ "Net: the Link key", "net:sx", "linkkey", "screen=net-link shows=SystemX", 1, false },
+ 	{ "Net: the Link key on a classic channel", "", "linkkey", "screen=home shows=not_on", 1, false },
+ #if CONFIG_YSF_WIRESX
+-	{ "Net: the Link key on YSF is Wires-X", "dlmode:ysf", "linkkey", "screen=wiresx", 1, false },
++	{ "Net: the Link key on YSF is Wires-X", "dlmode:ysf", "linkkey", "screen=wiresx shows=Link", 1, false },
+ #endif
+ 	{ "Net: the Timeslot key", "net:bm", "tskey", "screen=home shows=Timeslot_2", 1, false },
+ 	{ "Net: the Timeslot key where the slot is fixed", "net:fd", "tskey", "screen=home shows=Slot_fixed", 1, false },
+@@ -194,30 +196,36 @@ static const flow_t flows[] = {
+ 	{ "M17: not on another mode's channel", "dlmode:m17 quick 8 dlmode:fm", "5", "m17sent=0 toast=On_an_M17_channel_only", 1, false },
+ #endif
+ #if CONFIG_YSF_WIRESX
+-	// Wires-X (ysf.md 9): tile 3 on a YSF channel. Opening it sends nothing; each row asks the node once
+-	{ "Wires-X: Quick 3 opens the node, nothing sent", "dlmode:ysf", "quick 3", "screen=wiresx count=6 focus=Status wxsent=0 shows=Status_asks_the_node", 2, false },
+-	{ "Wires-X: Status asks the node", "dlmode:ysf quick 3", "1", "screen=wiresx wxsent=1 shows=N0NODE-ND:_not_connected", 1, false },
+-	{ "Wires-X: Rooms lists a page", "dlmode:ysf quick 3", "2", "screen=wiresx-rooms wxsent=1 count=21 focus=ROOM-1 shows=1-20/45 shows=20001", 1, false },
+-	{ "Wires-X: next page, then the last one", "dlmode:ysf quick 3 2", "up ok up ok", "screen=wiresx-rooms wxsent=3 count=6 focus=ROOM-41 shows=41-45/45", 4, false },
+-	{ "Wires-X: previous page", "dlmode:ysf quick 3 2 up ok", "up up ok", "screen=wiresx-rooms wxsent=3 focus=ROOM-1 shows=1-20/45", 3, false },
+-	{ "Wires-X: OK on a room connects the node", "dlmode:ysf quick 3 2", "down down ok", "screen=wiresx wxsent=2 shows=ROOM-3_20003", 3, false },
+-	{ "Wires-X: Disconnect", "dlmode:ysf quick 3 2 ok", "5", "screen=wiresx wxsent=3 shows=not_connected", 1, false },
+-	{ "Wires-X: a silent node", "dlmode:ysf wxnode:off quick 3", "1 wait:9000", "screen=wiresx wxsent=1 shows=No_answer_from_the_node", 1, false },
+-	{ "Wires-X: asking twice waits for the first", "dlmode:ysf wxnode:off quick 3", "1 1", "screen=wiresx wxsent=1 toast=Still_asking_the_node", 2, false },
+-	{ "Wires-X: the radio can't send", "dlmode:ysf wxnode:refuse quick 3", "1", "screen=wiresx wxsent=0 shows=Can't_send_now", 1, false },
+-	// Favorites: OK held on a room keeps it; Favorites asks the node about the rooms kept and lists what it knows
+-	{ "Wires-X: no favorites yet", "dlmode:ysf quick 3", "6", "screen=wiresx wxsent=0 wxfavs=0 toast=None_yet:_hold_OK_on_a_room", 1, false },
+-	{ "Wires-X: OK held keeps a room", "dlmode:ysf quick 3 2 down down", "long:ok",
++	// Link on a YSF channel is Wires-X (ysf.md 9): tile 9, the rows of a DMR network's Link screen. Opening it or
++	// its directory sends nothing; each request asks the node once
++	{ "Wires-X: Quick 9 opens Link, nothing sent", "dlmode:ysf", "quick 9", "screen=wiresx count=4 focus=Status wxsent=0 shows=Link shows=Status_asks_the_node", 2, false },
++	{ "Wires-X: no tile of its own any more", "dlmode:ysf", "quick", "screen=quick hides=Wires-X hides=WiresX", 1, false },
++	{ "Wires-X: Status asks the node", "dlmode:ysf quick 9", "1", "screen=wiresx wxsent=1 shows=N0NODE-ND:_not_connected", 1, false },
++	{ "Wires-X: the directory is read without sending", "dlmode:ysf quick 9", "2", "screen=wiresx-directory wxsent=0 count=2 focus=All_rooms shows=Search_by_name shows=No_rooms_kept_yet", 1, false },
++	{ "Wires-X: All rooms lists a page", "dlmode:ysf quick 9 2", "ok", "screen=wiresx-rooms wxsent=1 count=21 focus=ROOM-1 shows=1-20/45 shows=20001", 1, false },
++	{ "Wires-X: next page, then the last one", "dlmode:ysf quick 9 2 ok", "up ok up ok", "screen=wiresx-rooms wxsent=3 count=6 focus=ROOM-41 shows=41-45/45", 4, false },
++	{ "Wires-X: previous page", "dlmode:ysf quick 9 2 ok up ok", "up up ok", "screen=wiresx-rooms wxsent=3 focus=ROOM-1 shows=1-20/45", 3, false },
++	{ "Wires-X: OK on a room connects the node", "dlmode:ysf quick 9 2 ok", "down down ok", "screen=wiresx wxsent=2 shows=ROOM-3_20003", 3, false },
++	{ "Wires-X: the room is on the tile", "dlmode:ysf quick 9 2 ok down down ok", "back", "screen=quick shows=ROOM-3 hides=Node", 1, false },
++	{ "Wires-X: another channel forgets the node", "dlmode:ysf quick 9 2 ok down down ok back back", "up dlmode:ysf quick 9 2", "screen=wiresx-directory hides=ROOM-3 wxsent=2", 5, false },
++	{ "Wires-X: Disconnect", "dlmode:ysf quick 9 2 ok ok", "4", "screen=wiresx wxsent=3 shows=not_connected", 1, false },
++	{ "Wires-X: a silent node", "dlmode:ysf wxnode:off quick 9", "1 wait:9000", "screen=wiresx wxsent=1 shows=No_answer_from_the_node", 1, false },
++	{ "Wires-X: asking twice waits for the first", "dlmode:ysf wxnode:off quick 9", "1 1", "screen=wiresx wxsent=1 toast=Still_asking_the_node", 2, false },
++	{ "Wires-X: the radio can't send", "dlmode:ysf wxnode:refuse quick 9", "1", "screen=wiresx wxsent=0 shows=Can't_send_now", 1, false },
++	{ "Wires-X: OK held keeps a room", "dlmode:ysf quick 9 2 ok down down", "long:ok",
+ 	  "screen=wiresx-rooms wxsent=1 wxfavs=1 focus=ROOM-3 toast=Added_to_favorites", 1, false },
+-	{ "Wires-X: held again lets it go", "dlmode:ysf quick 3 2 down down long:ok", "long:ok",
++	{ "Wires-X: held again lets it go", "dlmode:ysf quick 9 2 ok down down long:ok", "long:ok",
+ 	  "screen=wiresx-rooms wxfavs=0 toast=Removed_from_favorites", 1, false },
+-	{ "Wires-X: Favorites lists the rooms kept", "dlmode:ysf quick 3 2 down down long:ok down long:ok back", "6",
+-	  "screen=wiresx-rooms wxsent=2 wxfavs=2 count=2 focus=ROOM-3 shows=1-2/2 shows=20004", 1, false },
+-	{ "Wires-X: OK on a favorite connects the node", "dlmode:ysf quick 3 2 down down long:ok back 6", "ok",
+-	  "screen=wiresx wxsent=3 shows=ROOM-3_20003", 1, false },
+-	{ "Wires-X: a favorite let go from its own list", "dlmode:ysf quick 3 2 down down long:ok back 6", "long:ok back 6",
+-	  "screen=wiresx wxfavs=0 toast=None_yet:_hold_OK_on_a_room", 3, false },
+-	{ "Wires-X: eight favorites are one too many", "dlmode:ysf quick 3 2 long:ok down long:ok down long:ok down long:ok down long:ok down long:ok down long:ok down",
++	{ "Wires-X: rooms kept are in the directory by name, nothing sent", "dlmode:ysf quick 9 2 ok down down long:ok down long:ok back back", "2",
++	  "screen=wiresx-directory wxsent=1 wxfavs=2 count=5 focus=ROOM-3 shows=ROOM-4 shows=*20003 shows=Who_is_there", 1, false },
++	{ "Wires-X: OK on a room kept connects the node", "dlmode:ysf quick 9 2 ok down down long:ok back", "down ok",
++	  "screen=wiresx wxsent=2 shows=ROOM-3_20003", 2, false },
++	{ "Wires-X: Link counts the rooms kept", "dlmode:ysf quick 9 2 ok down down long:ok back", "back", "screen=wiresx wxfavs=1 shows=Directory", 1, false },
++	{ "Wires-X: a room let go from the directory", "dlmode:ysf quick 9 2 ok down down long:ok back down", "long:ok",
++	  "screen=wiresx-directory wxfavs=0 count=2 toast=Removed_from_favorites", 1, false },
++	{ "Wires-X: Who is there asks the node about the rooms kept", "dlmode:ysf quick 9 2 ok down down long:ok down long:ok back back 2", "down down ok",
++	  "screen=wiresx-rooms wxsent=2 count=2 focus=ROOM-3 shows=1-2/2 shows=20004", 3, false },
++	{ "Wires-X: eight favorites are one too many", "dlmode:ysf quick 9 2 ok long:ok down long:ok down long:ok down long:ok down long:ok down long:ok down long:ok down",
+ 	  "long:ok", "wxfavs=7 toast=Favorites_are_full", 1, false },
+ 	{ "Wires-X: Tools row on a YSF channel", "dlmode:ysf ok 6", "up ok", "screen=wiresx wxsent=0", 2, false },
+ 	{ "Wires-X: no Tools row on an FM channel", "", "ok 6", "screen=tools hides=Wires-X", 2, false },
+diff --git a/tests/host/ysfWiresxTest.c b/tests/host/ysfWiresxTest.c
+index b9bba84a..74b7971d 100644
+--- a/tests/host/ysfWiresxTest.c
++++ b/tests/host/ysfWiresxTest.c
+@@ -278,8 +278,60 @@ static void test_rx(void)
+ 	}
+ }
+ 
++// The names of the rooms kept: a place per room, reused when its room is let go
++static void test_names(void)
++{
++	uint8_t rec[YSF_WX_NAMES_LEN];
++	uint32_t ids[YSF_WX_KEPT] = { 21080, 27269, 5 };
++	char name[YSF_WX_NAME_LEN + 1];
++
++	memset(rec, 0xFF, sizeof rec);
++	ysf_wx_names_init(rec, -1);		// nothing stored
++	CHECK(rec[0] == 1);
++	ysf_wx_names_get(rec, 21080, name, sizeof name);
++	CHECK(name[0] == 0);
++	CHECK(ysf_wx_names_put(rec, 21080, "AMERICA-LINK", ids, 3));
++	CHECK(!ysf_wx_names_put(rec, 21080, "AMERICA-LINK", ids, 3));	// the same again: nothing to write
++	CHECK(ysf_wx_names_put(rec, 5, "A-NAME-OF-16-CHRS-AND-MORE", ids, 3));
++	CHECK(!ysf_wx_names_put(rec, 40000, "NOT-KEPT", ids, 3));	// not a room kept
++	CHECK(!ysf_wx_names_put(rec, 27269, "", ids, 3));
++	ysf_wx_names_get(rec, 21080, name, sizeof name);
++	CHECK(strcmp(name, "AMERICA-LINK") == 0);
++	ysf_wx_names_get(rec, 5, name, sizeof name);
++	CHECK(strcmp(name, "A-NAME-OF-16-CHR") == 0);
++	ysf_wx_names_get(rec, 5, name, 4);
++	CHECK(strcmp(name, "A-N") == 0);
++	ysf_wx_names_get(rec, 27269, name, sizeof name);
++	CHECK(name[0] == 0);
++	CHECK(ysf_wx_names_put(rec, 21080, "AMERICA LINK", ids, 3));	// the node renamed it
++	ysf_wx_names_get(rec, 21080, name, sizeof name);
++	CHECK(strcmp(name, "AMERICA LINK") == 0);
++	// Seven rooms kept fill the places; one let go gives its place to the next
++	for (unsigned i = 0; i < YSF_WX_KEPT; i++) {
++		ids[i] = 100 + i;
++		CHECK(ysf_wx_names_put(rec, ids[i], "ROOM", ids, i + 1));
++	}
++	ysf_wx_names_get(rec, 21080, name, sizeof name);
++	CHECK(name[0] == 0);
++	ids[3] = 99999;
++	CHECK(ysf_wx_names_put(rec, 99999, "LAST", ids, YSF_WX_KEPT));
++	ysf_wx_names_get(rec, 99999, name, sizeof name);
++	CHECK(strcmp(name, "LAST") == 0);
++	ysf_wx_names_get(rec, 103, name, sizeof name);
++	CHECK(name[0] == 0);
++	// Read back as stored; a record of another layout or length is emptied
++	ysf_wx_names_init(rec, YSF_WX_NAMES_LEN);
++	ysf_wx_names_get(rec, 99999, name, sizeof name);
++	CHECK(strcmp(name, "LAST") == 0);
++	rec[0] = 2;
++	ysf_wx_names_init(rec, YSF_WX_NAMES_LEN);
++	ysf_wx_names_get(rec, 99999, name, sizeof name);
++	CHECK(name[0] == 0 && rec[0] == 1);
++}
++
+ int main(void)
+ {
++	test_names();
+ 	test_requests();
+ 	test_category();
+ 	test_tx_frames();

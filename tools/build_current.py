@@ -208,6 +208,13 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'ysf-wiresx.patch', cwd=tree)
 	# M17 Quick menu, gateway commands and META; YSF position; Wires-X favorites
 	run('git', 'apply', '--binary', PATCH_DIR / 'm17-ysf-interactive.patch', cwd=tree)
+	# DMR repeaters on a network: a channel bound to a network definition, talkgroups by name from a directory file,
+	# the node's commands as calls the radio keys itself, the Link and directory screens; CONFIG_DMR_NETWORKS
+	run('git', 'apply', '--binary', PATCH_DIR / 'dmr-networks.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'link-fusion.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'link-p25-nxdn.patch', cwd=tree)
+	# (its D-STAR sources are in src/dstar, copied above; the rest of it is behind CONFIG_DSTAR)
+	run('git', 'apply', '--binary', PATCH_DIR / 'link-dstar.patch', cwd=tree)
 	for name in RELEASE_VARIANTS[1:]:
 		shutil.copyfile(VARIANT_DIR / (name + '.mk'), tree / 'config/variants' / (name + '.mk'))
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)

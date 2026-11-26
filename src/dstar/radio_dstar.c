@@ -11,6 +11,7 @@
 #include "dstar_codeplug.h"
 #include "ambe_wire.h"
 #include "dv_engine.h"
+#include "dv_slow.h"
 
 #define QUEUE 8u
 #define PCM_PERIOD_US (AUDIO_BLOCK_MS * 1000u)
@@ -39,7 +40,22 @@ typedef struct {
 	uint8_t source[8];
 	dstar_header_t header;
 	bool route_ok;
+	dstar_slow_t slow;	// modem task: the message of the call being received
+	uint8_t text[DSTAR_TEXT_CHARS];	// the last whole message, and a count that moves with each
+	uint8_t text_serial, text_call;
 } dstar_radio_t;
+
+// A command to the gateway (radio.h radio_req_dstar_cmd): while on, a transmission's destination is cmd_ur in place
+// of the channel's, and its voice is silence. Set and cleared by the radio task around a transmission it keys itself
+static uint8_t cmd_ur[8];
+static bool cmd_on;
+
+void radio_dstar_cmd(const char *ur)
+{
+	if (ur != NULL)
+		memcpy(cmd_ur, ur, sizeof(cmd_ur));
+	STORE(cmd_on, ur != NULL);
+}
 
 static const hal_audio_t *audio;
 static dstar_radio_t *radio;
@@ -83,7 +99,39 @@ static void start(const dstar_header_t *header, void *ctx)
 		uint8_t ch = header ? header->my[i] : ' ';
 		STORE(r->source[i], ch >= ' ' && ch <= '~' ? ch : ' ');
 	}
+	dstar_slow_reset(&r->slow);
 	STORE(r->call, (uint8_t)(LOAD(r->call) + 1u));
+}
+
+static void slow(const uint8_t data[DSTAR_SLOW_DATA_BYTES], uint8_t index, void *ctx)
+{
+	dstar_radio_t *r = ctx;
+	char text[DSTAR_TEXT_CHARS + 1];
+	if (!dstar_slow_frame(&r->slow, data, index, text))
+		return;
+	// A call repeats its message in every superframe: it counts once
+	uint8_t call = LOAD(r->call);
+	if (r->text_call == call && LOAD(r->text_serial) != 0 && memcmp(r->text, text, DSTAR_TEXT_CHARS) == 0)
+		return;
+	r->text_call = call;
+	for (unsigned i = 0; i < DSTAR_TEXT_CHARS; i++)
+		STORE(r->text[i], (uint8_t)text[i]);
+	uint8_t next = (uint8_t)(LOAD(r->text_serial) + 1u);
+	STORE(r->text_serial, next != 0 ? next : 1u);	// (0 is "none yet")
+}
+
+uint8_t radio_dstar_text(char out[DSTAR_TEXT_CHARS + 1])
+{
+	dstar_radio_t *r = radio;
+	uint8_t serial = r ? LOAD(r->text_serial) : 0;
+	memset(out, 0, DSTAR_TEXT_CHARS + 1);
+	if (serial != 0) {
+		for (unsigned i = 0; i < DSTAR_TEXT_CHARS; i++)
+			out[i] = (char)LOAD(r->text[i]);
+		for (unsigned i = DSTAR_TEXT_CHARS; i != 0 && out[i - 1] == ' '; i--)
+			out[i - 1] = '\0';
+	}
+	return serial;
 }
 
 static void voice(const uint8_t frame[DSTAR_VOICE_BYTES], void *ctx)
@@ -101,7 +149,10 @@ static void end(void *ctx)
 static bool tx_voice(uint8_t frame[DSTAR_VOICE_BYTES], void *ctx)
 {
 	dstar_radio_t *r = ctx;
-	return get(&r->tx, LOAD(r->tx_gen), frame);
+	bool got = get(&r->tx, LOAD(r->tx_gen), frame);
+	if (got && LOAD(cmd_on))
+		memcpy(frame, dstar_silence, DSTAR_VOICE_BYTES);	// a command carries no voice
+	return got;
 }
 
 static void speaker(dstar_radio_t *r, bool on)
@@ -235,7 +286,7 @@ bool radio_dstar_running(void)
 
 void radio_dstar_begin(const channel_t *channel, uint16_t number)
 {
-	static const dstar_engine_hooks_t hooks = { .rx = { start, voice, end }, .tx_voice = tx_voice };
+	static const dstar_engine_hooks_t hooks = { .rx = { start, voice, end, slow }, .tx_voice = tx_voice };
 	radio_dstar_end();
 	if (!radio_dstar_fits())
 		return;
@@ -318,7 +369,10 @@ static bool tx_prepare(void)
 	pause(r);
 	STORE(r->rx.tail, LOAD(r->rx.head));
 	STORE(r->tx_gen, (uint8_t)(LOAD(r->tx_gen) + 1u));
-	return dstar_engine_prime(&r->engine, &r->header);
+	dstar_header_t header = r->header;
+	if (LOAD(cmd_on))
+		memcpy(header.ur, cmd_ur, sizeof(header.ur));
+	return dstar_engine_prime(&r->engine, &header);
 }
 
 static bool tx_go(void)

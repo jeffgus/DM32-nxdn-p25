@@ -79,10 +79,12 @@ static void fill(void *ctx)
 				e->tail = true;
 				symbols(e, dstar_end, DSTAR_END_BITS);
 			} else {
-				static const uint8_t idle[3] = {0x66, 0x66, 0x66};
+				uint8_t slow[DSTAR_SLOW_DATA_BYTES] = {0x66, 0x66, 0x66};
 				if (!have_voice)
 					memcpy(voice, dstar_silence, sizeof(voice));
-				dstar_frame_encode(frame, voice, idle, e->seq);
+				if (e->seq != 0 && e->hooks.tx_slow && !e->hooks.tx_slow(slow, e->seq, e->ctx))
+					memset(slow, 0x66, sizeof(slow));
+				dstar_frame_encode(frame, voice, slow, e->seq);
 				e->seq = (e->seq + 1u) % DSTAR_SUPERFRAME_FRAMES;
 				symbols(e, frame, DSTAR_FRAME_BITS);
 			}
