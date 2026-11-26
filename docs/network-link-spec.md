@@ -620,7 +620,7 @@ patches were made on the D-STAR tree and have not been fitted to the one without
 | How SystemX is dialed; ADN's and AmComm's commands; DMR+ call types | Fields of a definition, edited in a file |
 | Whether a hotspot prefixes private calls | Private calls to people are sent unprefixed until known |
 | Several networks on one entry | The binding reserves room; phase 1 uses one entry per network |
-| Reflector descriptions for D-STAR: module names for REF (308), DCS (2,691), XRF (2,503) and XLX (2,626) are in `docs/data/dstar/`, from the operators' dashboards; about 430 reflectors gave none. Reuse terms unstated. P25 and NXDN reflector names exist in a hotspot's lists but come from dvref.com, whose use policy is unread, so they are not in the repo | Before lists are shipped |
+| Reflector descriptions for D-STAR: module names for REF (308), DCS (3,213), XRF (3,023) and XLX or URF (3,163) are in `docs/data/dstar/`, from the operators' dashboards; about half of the addresses gave none; `xlx-reflectors.tsv` has a comment per reflector. Reuse terms unstated. P25 and NXDN reflector names exist in a hotspot's lists but come from dvref.com, whose use policy is unread, so they are not in the repo | Before lists are shipped |
 | Making "Call back" lasting on a network repeater | Noted by the owner as a possible later change |
 | **Scanning** | Out of scope, and it will need a rethink (the owner, 2026-11-25). Scan and dual watch work on channels. A network repeater is one channel with a changing talkgroup, so a scan list of channels no longer expresses "scan these talkgroups", and a zone of repeaters scans repeaters, each heard on its whole slot. Phase 1 leaves scan as it is: a network repeater is scanned as the DMR channel it is |
 
