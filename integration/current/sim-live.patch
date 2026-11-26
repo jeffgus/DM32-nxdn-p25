@@ -1,0 +1,247 @@
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 18781693..ca21f3bf 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -821,6 +821,10 @@ TESTS += uiFlowTestDstar
+ uiFlowTestDstar: uiFlowTest.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/dstar/dstar_codeplug.h
+ 	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_YSF_WIRESX=1 -DCONFIG_DSTAR=1 -o $@ uiFlowTest.c $(UIAPP) $(CORE)/dstar/dstar_codeplug.c -lz -lm
+ 
++# uiSim with every mode's screens, to try the UI by hand: uiSimAll --live (tools/ui_live.py is its window)
++uiSimAll: uiSim.c $(UIDEPS) $(CJK) $(CORE)/dstar/dstar_codeplug.c $(CORE)/dstar/dstar_codeplug.h
++	$(CC) $(UIFLAGS) -DCONFIG_RSSI_GRAPH=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_YSF_WIRESX=1 -DCONFIG_DSTAR=1 -DCONFIG_M17=1 $(UI_LANG_FLAG) -o $@ uiSim.c $(UIAPP) $(CJK) $(CORE)/dstar/dstar_codeplug.c -lz -lm
++
+ uiFlowTestNxdnScrambler: uiFlowTest.c $(UIDEPS)
+ 	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_YSF_WIRESX=1 -DCONFIG_NXDN_SCRAMBLER=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
+ 
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 6563322a..7a93c063 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -1464,8 +1464,78 @@ static const struct { uint32_t num; const char *name; } net_sim_modules[] = {
+ #define NET_SIM_MODULES	(sizeof net_sim_modules / sizeof net_sim_modules[0])
+ static uint8_t net_sim_any(void);
+ 
++// Lists read from files in place of the made-up ones (sim_net_list, uiSim --list): one for each kind of network,
++// a P25 channel's apart from an NXDN channel's. Sorted by number, as the radio's directories are
++enum { NET_FILE_BM, NET_FILE_SX, NET_FILE_FD, NET_FILE_P25, NET_FILE_NXDN, NET_FILE_DS, NET_FILES };
++static struct { uint32_t *num; char (*name)[UI_NET_NAME]; uint16_t n; } net_file[NET_FILES];
++
++bool sim_net_list(const char *kind, const char *path)
++{
++	static const char *const kinds[NET_FILES] = { "bm", "sx", "fd", "p25", "nxdn", "dstar" };
++	int k = 0;
++	while (k < NET_FILES && strcmp(kind, kinds[k]) != 0)
++		k++;
++	FILE *f = k < NET_FILES ? fopen(path, "rb") : NULL;
++	if (f == NULL)
++		return false;
++	char line[128];
++	uint32_t cap = 0, n = 0, last = 0;
++	bool ok = true;
++	free(net_file[k].num);
++	free(net_file[k].name);
++	net_file[k].num = NULL;
++	net_file[k].name = NULL;
++	while (ok && n < 65535u && fgets(line, sizeof line, f) != NULL) {
++		char *end;
++		unsigned long v = strtoul(line, &end, 10);
++		if (end == line || v == 0)
++			continue;
++		ok = v > last;		// in order, each number once
++		if (n == cap) {
++			cap = cap ? cap * 2u : 256u;
++			net_file[k].num = realloc(net_file[k].num, cap * sizeof net_file[k].num[0]);
++			net_file[k].name = realloc(net_file[k].name, cap * sizeof net_file[k].name[0]);
++			if (net_file[k].num == NULL || net_file[k].name == NULL)
++				abort();
++		}
++		while (*end == '\t' || *end == ';')
++			end++;
++		end[strcspn(end, "\r\n")] = '\0';
++		net_file[k].num[n] = last = (uint32_t)v;
++		snprintf(net_file[k].name[n], UI_NET_NAME, "%s", end);
++		n++;
++	}
++	fclose(f);
++	net_file[k].n = (uint16_t)(ok ? n : 0);
++	return ok && n != 0;
++}
++
++// The file list of the channel on view, or -1: the made-up list
++static int net_sim_file(void)
++{
++	uint8_t k = net_sim_any();
++	int f = k == NET_SIM_BM ? NET_FILE_BM : k == NET_SIM_SX ? NET_FILE_SX : k == NET_SIM_FD ? NET_FILE_FD :
++		k == NET_SIM_DS ? NET_FILE_DS : k != NET_SIM_AIR ? -1 : view.ch.mode == RADIO_MODE_NXDN ? NET_FILE_NXDN :
++		NET_FILE_P25;
++	return f >= 0 && net_file[f].n != 0 ? f : -1;
++}
++
++static uint16_t net_sim_count(void)
++{
++	int f = net_sim_file();
++	return (uint16_t)(f >= 0 ? net_file[f].n : net_sim_any() == NET_SIM_DS ? NET_SIM_MODULES : NET_SIM_RECORDS);
++}
++
+ static bool net_sim_entry(uint16_t i, uint32_t *num, char *name, size_t len)
+ {
++	int f = net_sim_file();
++	if (f >= 0) {
++		if (i >= net_file[f].n)
++			return false;
++		*num = net_file[f].num[i];
++		snprintf(name, len, "%s", net_file[f].name[i]);
++		return true;
++	}
+ 	if (net_sim_any() == NET_SIM_DS) {
+ 		if (i >= NET_SIM_MODULES)
+ 			return false;
+@@ -1488,7 +1558,24 @@ static bool net_sim_entry(uint16_t i, uint32_t *num, char *name, size_t len)
+ static bool net_sim_lookup(uint32_t num, char *name, size_t len)
+ {
+ 	uint32_t n;
+-	for (uint16_t i = 0; i < NET_SIM_RECORDS; i++)
++	int f = net_sim_file();
++	if (f >= 0) {		// a long list: by halves
++		uint16_t lo = 0, hi = net_file[f].n;
++		while (lo < hi) {
++			uint16_t mid = (uint16_t)((lo + hi) / 2u);
++			if (net_file[f].num[mid] < num)
++				lo = (uint16_t)(mid + 1u);
++			else
++				hi = mid;
++		}
++		if (lo < net_file[f].n && net_file[f].num[lo] == num) {
++			snprintf(name, len, "%s", net_file[f].name[lo]);
++			return true;
++		}
++		name[0] = '\0';
++		return false;
++	}
++	for (uint16_t i = 0; i < net_sim_count(); i++)
+ 		if (net_sim_entry(i, &n, name, len) && n == num)
+ 			return true;
+ 	name[0] = '\0';
+@@ -1547,7 +1634,8 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
+ 	out->has_status = k != NET_SIM_BM && k != NET_SIM_AIR;
+ 	out->has_disconnect = true;
+ 	out->has_echo = true;
+-	out->records = (uint16_t)(k == NET_SIM_DS ? NET_SIM_MODULES : NET_SIM_RECORDS);
++	out->records = ch == view.channel_number ? net_sim_count() :
++		(uint16_t)(k == NET_SIM_DS ? NET_SIM_MODULES : NET_SIM_RECORDS);
+ 	if (k == NET_SIM_DS) {
+ 		out->fav_n = 0;
+ 		return true;
+@@ -1565,10 +1653,15 @@ uint16_t ui_svc_net_seek(uint32_t number)
+ {
+ 	char name[UI_NET_NAME];
+ 	uint32_t n;
+-	uint16_t i = 0;
+-	while (net_sim_entry(i, &n, name, sizeof name) && n < number)
+-		i++;
+-	return i;
++	uint16_t lo = 0, hi = net_sim_count();
++	while (lo < hi) {	// the first entry not below the number
++		uint16_t mid = (uint16_t)((lo + hi) / 2u);
++		if (net_sim_entry(mid, &n, name, sizeof name) && n < number)
++			lo = (uint16_t)(mid + 1u);
++		else
++			hi = mid;
++	}
++	return lo;
+ }
+ bool ui_svc_net_name(uint32_t number, char *name, size_t len)
+ {
+diff --git a/tests/host/sim/ui_sim.h b/tests/host/sim/ui_sim.h
+index 370a2b6c..e4f6d8a7 100644
+--- a/tests/host/sim/ui_sim.h
++++ b/tests/host/sim/ui_sim.h
+@@ -46,6 +46,9 @@ int sim_presses(void);
+ void sim_count_reset(void);
+ // Save the frame buffer as a PNG (scale 1..4)
+ bool sim_save_png(const char *path, int scale);
++// A network's directory from a file (CONFIG_DMR_NETWORKS): kind bm, sx, fd, p25, nxdn or dstar; a line is a number,
++// a tab or ';', and a name, the numbers ascending. It stays over sim_reset. False: no such kind, file or order
++bool sim_net_list(const char *kind, const char *path);
+ // Contact sheet: begin with the number of screens, add the frame buffer under a label after each, save as one
+ // palette PNG (all cells must be the same display class)
+ void sim_sheet_begin(int count, int scale);
+diff --git a/tests/host/uiSim.c b/tests/host/uiSim.c
+index 43267b40..5e843c81 100644
+--- a/tests/host/uiSim.c
++++ b/tests/host/uiSim.c
+@@ -644,12 +644,42 @@ static int run_sheets(const char *dir, const char *geom)
+ 	return fails != 0;
+ }
+ 
++// --live: a script a line from stdin, the screen saved to --out after each and a line of answer ("ok" or "FAIL" and
++// why). The line "reset" starts over. For a window that shows the picture and sends keys (tools/ui_live.py)
++static int run_live(const sim_geom_t *g, sim_map_t map, const char *out, int scale)
++{
++	char line[1024], err[256], tmp[1024];
++	if (out == NULL) {
++		fprintf(stderr, "--live needs --out\n");
++		return 2;
++	}
++	snprintf(tmp, sizeof tmp, "%s.tmp", out);
++	for (;;) {
++		bool ok = true;
++		if (!sim_save_png(tmp, scale) || rename(tmp, out) != 0) {	// whole or not there, for the reader
++			fprintf(stderr, "can't write %s\n", out);
++			return 2;
++		}
++		printf("ready\n");
++		fflush(stdout);
++		if (fgets(line, sizeof line, stdin) == NULL)
++			return 0;
++		line[strcspn(line, "\r\n")] = '\0';
++		if (strcmp(line, "reset") == 0)
++			sim_reset(g, map);
++		else
++			ok = sim_run(line, err, sizeof err);
++		printf(ok ? "ok\n" : "FAIL %s\n", err);
++	}
++}
++
+ int main(int argc, char **argv)
+ {
+ 	const sim_geom_t *g = &sim_geoms[0];
+ 	sim_map_t map = SIM_MAP_K;
+ 	const char *script = "", *out = NULL;
+ 	int scale = 2;
++	bool live = false;
+ 	for (int i = 1; i < argc; i++) {
+ 		const char *a = argv[i];
+ 		const char *v = i + 1 < argc ? argv[i + 1] : NULL;
+@@ -686,15 +716,29 @@ int main(int argc, char **argv)
+ 		} else if (strcmp(a, "--scale") == 0 && v != NULL) {
+ 			scale = atoi(v);
+ 			i++;
++		} else if (strcmp(a, "--live") == 0) {
++			live = true;
++#if CONFIG_DMR_NETWORKS
++		} else if (strcmp(a, "--list") == 0 && v != NULL && strchr(v, '=') != NULL) {
++			char kind[8];
++			snprintf(kind, sizeof kind, "%.*s", (int)(strchr(v, '=') - v), v);
++			if (!sim_net_list(kind, strchr(v, '=') + 1)) {
++				fprintf(stderr, "can't use the list %s\n", v);
++				return 2;
++			}
++			i++;
++#endif
+ 		} else {
+-			fprintf(stderr, "usage: uiSim [--geom G] [--map K|M|V|F] [--script S] [--out F.png] [--scale N] | "
+-				"--gallery DIR | --sheets DIR [GEOM]\n");
++			fprintf(stderr, "usage: uiSim [--geom G] [--map K|M|V|F] [--script S] [--out F.png] [--scale N] "
++				"[--list KIND=FILE]... [--live] | --gallery DIR | --sheets DIR [GEOM]\n");
+ 			return 2;
+ 		}
+ 	}
+ 	char err[256];
+ 	sim_reset(g, map);
+ 	bool ok = sim_run(script, err, sizeof err);
++	if (live)
++		return run_live(g, map, out, scale);
+ 	if (!ok)
+ 		printf("FAIL %s\n", err);
+ 	printf("presses %d\n", sim_presses());

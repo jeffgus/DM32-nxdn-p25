@@ -47,6 +47,13 @@ Hold OK on a talkgroup to make it a favorite.
 |---|---|---|---|
 | ![Home](docs/screens/networks/01-home-direct.png) | ![Quick](docs/screens/networks/02-quick.png) | ![Directory](docs/screens/networks/03-directory.png) | ![Number](docs/screens/networks/04-number-typed.png) |
 
+Search by name goes through the whole list, here BrandMeister's 1,850 talkgroups, and a call that comes in is named
+from the same list without the talkgroup being a contact.
+
+| Search by name | Found | A call, named by the directory |
+|---|---|---|
+| ![Search](docs/screens/networks/15-search.png) | ![Found](docs/screens/networks/16-search-found.png) | ![Call](docs/screens/networks/14-rx-call.png) |
+
 ### Reflector and node control: Link
 
 Quick tile 9, **Link**, on any network repeater, and a side key can be set to it. On a network where a talkgroup
@@ -67,6 +74,10 @@ Unlike DMR, a Wires-X node answers with data, so the radio shows the room the no
 |---|---|---|---|---|
 | ![Link](docs/screens/fusion/02-link.png) | ![Directory](docs/screens/fusion/06-directory.png) | ![Rooms](docs/screens/fusion/05-all-rooms.png) | ![Connected](docs/screens/fusion/07-connected.png) | ![Tile](docs/screens/fusion/08-quick-linked.png) |
 
+| Who is there |
+|---|
+| ![Who is there](docs/screens/fusion/09-who-is-there.png) |
+
 ### P25 and NXDN: a hotspot's reflectors
 
 A P25 or NXDN hotspot links to the reflector whose number is the talk group you transmit on. Tile 8 opens the
@@ -85,6 +96,13 @@ with a short text as well as by voice; the radio decodes that text and shows it 
 | Link | Directory | Linked | Unlinked |
 |---|---|---|---|
 | ![Link](docs/screens/dstar/02-link.png) | ![Directory](docs/screens/dstar/03-directory.png) | ![Linked](docs/screens/dstar/05-linked.png) | ![Unlinked](docs/screens/dstar/06-unlinked.png) |
+
+A reflector or module that is in no list is typed: **Link by name** takes `REF`, `DCS` or `XRF`, three digits and
+the module letter, and sends the link command.
+
+| Link by name | Sending | The gateway's answer |
+|---|---|---|
+| ![Typed](docs/screens/dstar/08-link-by-name.png) | ![Sending](docs/screens/dstar/09-link-by-name-sending.png) | ![Linked](docs/screens/dstar/10-link-by-name-linked.png) |
 
 ### What the radio can know about a link
 
@@ -139,6 +157,52 @@ los cambios de esta rama en [`integration/current/base.patch`](integration/curre
 > Firmware experimental. Úsalo bajo tu responsabilidad, solo en frecuencias en las que tengas licencia y con un respaldo de tu radio.
 >
 > **Sobre AES-256:** solo para sistemas comerciales / Part 90 autorizados para cifrar. No lo uses en bandas de radioaficionado: el servicio de aficionados es en claro, aun con licencia.
+
+### Putting a channel on a network, on the radio
+
+The channel's settings have a **Network** row under Mode. OK steps through None and the networks the radio holds
+that fit the channel's mode; saving the channel writes the choice with it, and the network's talkgroups or
+reflectors are then what Talk to and Link offer on that channel.
+
+| A plain DMR channel | OK: the first network | Saved | Home names the talkgroup |
+|---|---|---|---|
+| ![None](docs/screens/channel-editor/01-none.png) | ![BrandMeister](docs/screens/channel-editor/02-brandmeister.png) | ![Saved](docs/screens/channel-editor/03-saved.png) | ![Home](docs/screens/channel-editor/04-home.png) |
+
+| Mode stepped to P25 | A hotspot's reflectors | D-STAR: its own kind only | FM: no row |
+|---|---|---|---|
+| ![P25](docs/screens/channel-editor/05-mode-p25.png) | ![Reflectors](docs/screens/channel-editor/06-p25-reflectors.png) | ![D-STAR](docs/screens/channel-editor/07-dstar.png) | ![FM](docs/screens/channel-editor/08-fm-no-network.png) |
+
+The Mode row steps one channel through every mode the radio runs, and the rows under it change to what that mode
+uses:
+
+| DMR | P25 | NXDN | Fusion | M17 | D-STAR | FM |
+|---|---|---|---|---|---|---|
+| ![DMR](docs/screens/channel-editor/11-mode-dmr.png) | ![P25](docs/screens/channel-editor/12-mode-p25.png) | ![NXDN](docs/screens/channel-editor/13-mode-nxdn.png) | ![Fusion](docs/screens/channel-editor/14-mode-ysf.png) | ![M17](docs/screens/channel-editor/15-mode-m17.png) | ![D-STAR](docs/screens/channel-editor/16-mode-dstar.png) | ![FM](docs/screens/channel-editor/17-mode-fm.png) |
+
+The row is there on DMR, P25, NXDN and D-STAR channels when the radio holds at least one network. The networks and
+their lists still come from the computer (`net_write.py`), and so do a hotspot's prefix and a default talkgroup.
+A network does not say which mode it is for, so every network but D-STAR's is offered to DMR, P25 and NXDN alike.
+Built and tested on the computer only.
+
+### Trying the screens on a computer
+
+`python3 tools/ui_live.py` opens the radio's screen in a window, with a keypad beside it. It runs the firmware's own
+UI code on the project's UI simulator, so the screens, the keys and the search are the real ones. The radio behind
+them is a stand-in: a gateway that always links, a Wires-X node with a fixed room list. Nothing is transmitted.
+
+It needs the firmware tree first (`python3 tools/build_current.py`, once), Python's `tkinter`, and a C compiler.
+
+| Loaded | From | Entries |
+|---|---|---|
+| BrandMeister talkgroups | `docs/data/dmr/brandmeister-talkgroups.txt` (or `--bm FILE`) | 1,850 |
+| P25 reflectors | `docs/data/p25-nxdn/p25-reflectors.txt` | 484 |
+| NXDN reflectors | `docs/data/p25-nxdn/nxdn-reflectors.txt` | 439 |
+| D-STAR reflectors and modules | `docs/data/dstar/{ref,dcs,xrf}-modules.tsv` | 5,510 |
+
+The "Channel" buttons put the channel on view in a mode and on a network (DMR on BrandMeister, DMR through a
+dialed hotspot, P25, NXDN, D-STAR with and without a directory, Fusion, M17) and start over. Keyboard: arrows, Enter
+(OK), Esc (Back), digits, `q` Quick menu, `m` menu, `l` Link, `t` Talk to, space PTT; Shift or a right click is a
+long press. The two dialed DMR networks and the Fusion rooms still use the simulator's made-up lists.
 
 ## Modos digitales
 
