@@ -1,0 +1,977 @@
+diff --git a/core/nxdn/nxdn_engine.c b/core/nxdn/nxdn_engine.c
+index c294221f..42f6860c 100644
+--- a/core/nxdn/nxdn_engine.c
++++ b/core/nxdn/nxdn_engine.c
+@@ -157,7 +157,8 @@ static void tx_fill(void *ctx)
+ 			uint8_t ehr[NXDN_EHR_BYTES];
+ 
+ 			// (not done and nothing ready: a frame waits for its next voice frame)
+-			if (e->hooks.tx_voice && e->hooks.tx_voice(ehr, e->ctx) && nxdn_call_tx_voice(&e->tx, ehr))
++			if (e->hooks.tx_voice && e->hooks.tx_voice(ehr, e->ctx) &&
++			    nxdn_call_tx_voice(&e->tx, e->cfg.tx_silent ? e->cfg.silence : ehr))
+ 				continue;
+ 			if (!e->hooks.tx_voice ||
+ 				   (air_session_tx_state(&e->session) != AIR_TX_PRIMING && air_session_tx_queued(&e->session) < lead)) {
+diff --git a/core/nxdn/nxdn_engine.h b/core/nxdn/nxdn_engine.h
+index 461f1f4d..b61e010c 100644
+--- a/core/nxdn/nxdn_engine.h
++++ b/core/nxdn/nxdn_engine.h
+@@ -49,6 +49,7 @@ typedef struct {
+ 	bool emergency;
+ 	bool trunk;		// a trunked traffic channel: what we send is RTCH, not RDCH
+ 	const uint8_t *silence;	// a voice frame of silence (NXDN_EHR_BYTES), from the vocoder
++	bool tx_silent;		// what we send is silence, whatever the microphone gives (a command call the radio keys itself)
+ #if CONFIG_NXDN_SCRAMBLER
+ 	uint8_t scramble_kid;	// the key ID advertised in a scrambled transmission
+ 	bool scramble_tx;	// refuse PTT if the key is missing or the channel is trunked
+diff --git a/core/p25/p25_engine.c b/core/p25/p25_engine.c
+index 806a7f6d..c0919bf3 100644
+--- a/core/p25/p25_engine.c
++++ b/core/p25/p25_engine.c
+@@ -141,7 +141,7 @@ static void tx_fill(void *ctx)
+ 
+ 			// (not done and nothing ready: an LDU waits for its next voice frame)
+ 			if (e->hooks.tx_voice && e->hooks.tx_voice(imbe, e->ctx)) {
+-				p25_call_tx_voice(&e->tx, imbe);
++				p25_call_tx_voice(&e->tx, e->cfg.tx_silent ? e->cfg.silence : imbe);
+ 			} else if (!e->hooks.tx_voice ||
+ 				   (air_session_tx_state(&e->session) != AIR_TX_PRIMING && air_session_tx_queued(&e->session) < lead)) {
+ 				// (before the transmitter is on nothing is lost by waiting: the header is queued, that is enough)
+diff --git a/core/p25/p25_engine.h b/core/p25/p25_engine.h
+index 159c9302..1a6b0505 100644
+--- a/core/p25/p25_engine.h
++++ b/core/p25/p25_engine.h
+@@ -44,6 +44,7 @@ typedef struct {
+ 	p25_lc_t tx_lc;		// what we call: a talk group or a unit (src is set from unit_id)
+ 	bool talkaround;	// status symbols say direct (P25_SS_TALKAROUND); else unknown, as to a repeater
+ 	const uint8_t *silence;	// a voice frame of silence (P25_IMBE_BYTES), from the vocoder
++	bool tx_silent;		// what we send is silence, whatever the microphone gives (a command call the radio keys itself)
+ bool enc_tx;		// refuse PTT if this channel requires encryption and cannot encrypt
+ #if CONFIG_AIR_AES
+ 	const uint8_t *enc_key;	// this channel's traffic key, valid while the engine runs, or NULL
+diff --git a/core/radio/radio.h b/core/radio/radio.h
+index 738d507f..cbf11679 100644
+--- a/core/radio/radio.h
++++ b/core/radio/radio.h
+@@ -701,6 +701,10 @@ void radio_req_dmr_hear_all(bool on);
+ // (dialed: number, net_link_t). And a command call the radio keys itself: to id, a group or private call, for ms
+ void radio_req_dmr_net_tg(uint32_t number, uint8_t link);
+ void radio_req_dmr_net_cmd(uint32_t id, bool private_call, uint16_t ms);
++// The same on a conventional P25 or NXDN channel (a hotspot's gateway takes a call to a talk group as a command: 9999
++// unlinks it): a call of silence to talk group tg for ms that the radio keys itself, shown as a transmission. The
++// talk group PTT calls is not changed. Refused as PTT would be, and unless the channel is idle
++void radio_req_air_net_cmd(uint16_t tg, uint16_t ms);
+ // The talk target focused in a list (the UI calls it on every focus change; id 0 = none). A PTT press while one is
+ // focused transmits to it once (one-shot) and keeps it as the talk target for the reply window, then the channel's
+ // (or the chosen) target is back. BACK on Home (radio_req_reply_cancel) ends it at once
+diff --git a/core/radio/radio_nxdn.c b/core/radio/radio_nxdn.c
+index 982941ad..21ad993a 100644
+--- a/core/radio/radio_nxdn.c
++++ b/core/radio/radio_nxdn.c
+@@ -233,9 +233,22 @@ static bool trunk_cfg(const channel_t *ch, uint16_t number, nxdn_trunk_cfg_t *t)
+ 	return true;
+ }
+ 
++// A command call to a gateway (radio.h radio_req_air_net_cmd), as P25's: silence to group tg while it is not 0
++static uint16_t net_cmd_tg;
++
++void radio_nxdn_net_cmd(uint16_t tg)
++{
++	net_cmd_tg = tg;
++}
++
+ static void params(const channel_t *ch, uint16_t number, nxdn_engine_cfg_t *c)
+ {
+ 	params_channel(ch, number, c);
++	if (net_cmd_tg != 0) {
++		c->tx_call_type = NXDN_CALL_GROUP;
++		c->tx_dst = net_cmd_tg;
++		c->tx_silent = true;
++	}
+ 	if (trunked) {
+ 		c->rx_gid = 0;		// on a voice channel the follower chose: every call there plays
+ 		c->trunk = true;	// and what we send there is RTCH
+diff --git a/core/radio/radio_nxdn.h b/core/radio/radio_nxdn.h
+index 00f76e45..8a9907d5 100644
+--- a/core/radio/radio_nxdn.h
++++ b/core/radio/radio_nxdn.h
+@@ -90,6 +90,8 @@ bool radio_nxdn_take(channel_t *ch);
+ // settings'): what scan and dual watch visit
+ bool radio_nxdn_receives(const channel_t *ch, uint16_t number);
+ void radio_nxdn_settings(radio_nxdn_settings_t *out);		// any task
++// Radio task: a command call's group (0: none). While set, the engine's next parameters send silence to it
++void radio_nxdn_net_cmd(uint16_t tg);
+ void radio_nxdn_set_settings(const radio_nxdn_settings_t *s);	// radio task (RREQ_NXDN_SET)
+ 
+ // The Quick menu's changes (RREQ_NXDN_SET with a mask): which fields radio_nxdn_set_quick takes, as P25's
+diff --git a/core/radio/radio_p25.c b/core/radio/radio_p25.c
+index 6883b059..fe78438b 100644
+--- a/core/radio/radio_p25.c
++++ b/core/radio/radio_p25.c
+@@ -193,10 +193,24 @@ static void params_monitor(p25_engine_cfg_t *cfg)
+ 
+ static void params_channel(const channel_t *ch, uint16_t number, uint32_t own_id, p25_engine_cfg_t *cfg);
+ 
++// A command call to a gateway (radio.h radio_req_air_net_cmd): while tg is not 0, what is sent goes to that talk
++// group and is silence. The radio task sets it before keying and clears it after; nothing of the channel's or the
++// Quick menu's settings is touched
++static uint16_t net_cmd_tg;
++
++void radio_p25_net_cmd(uint16_t tg)
++{
++	net_cmd_tg = tg;
++}
++
+ void radio_p25_params(const channel_t *ch, uint16_t number, uint32_t own_id, p25_engine_cfg_t *cfg)
+ {
+ 	params_channel(ch, number, own_id, cfg);
+ 	params_monitor(cfg);
++	if (net_cmd_tg != 0) {
++		talk_lc(&cfg->tx_lc, false, net_cmd_tg);
++		cfg->tx_silent = true;
++	}
+ }
+ 
+ static void params_quick(p25_engine_cfg_t *cfg)
+diff --git a/core/radio/radio_p25.h b/core/radio/radio_p25.h
+index 167a35ab..948c9c26 100644
+--- a/core/radio/radio_p25.h
++++ b/core/radio/radio_p25.h
+@@ -130,6 +130,8 @@ bool radio_p25_fits(void);
+ // digital mode. False: left as read (parked)
+ bool radio_p25_take(channel_t *ch);
+ void radio_p25_settings(radio_p25_settings_t *out);	// any task
++// Radio task: a command call's talk group (0: none). While set, the engine's next parameters send silence to it
++void radio_p25_net_cmd(uint16_t tg);
+ void radio_p25_set_settings(const radio_p25_settings_t *s);	// radio task (RREQ_P25_SET)
+ 
+ // The Quick menu's changes (RREQ_P25_SET with a mask): which fields radio_p25_set_quick takes. A stored channel's
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 6b4c2690..af345ff2 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -7087,6 +7087,88 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
+ 	changed(sm);
+ }
+ 
++#if CONFIG_DMR_NETWORKS && (CONFIG_P25 || CONFIG_NXDN)
++// A command call on a conventional P25 or NXDN channel (radio.h radio_req_air_net_cmd): the mode's engine is given
++// the command's talk group and told to send silence, then keyed as PTT keys it, without the talk permit. It shows as
++// a transmission. At its time it is released as PTT is; once off the air the engine has the channel's parameters
++// again. The channel's and the Quick menu's talk group are never touched
++static void air_net_target(radio_sm_t *sm, uint16_t tg)
++{
++#if CONFIG_P25
++	if (sm->view.ch.mode == RADIO_MODE_P25)
++		radio_p25_net_cmd(tg);
++#endif
++#if CONFIG_NXDN
++	if (sm->view.ch.mode == RADIO_MODE_NXDN)
++		radio_nxdn_net_cmd(tg);
++#endif
++	air_apply(sm);
++}
++
++static void air_net_cmd_start(radio_sm_t *sm, uint16_t tg, uint32_t ms, uint32_t now_ms)
++{
++	uint8_t mode = sm->view.ch.mode;
++	bool busy = sm->ptt || sm->air_tx || sm->air_permit_ms != 0 || sm->net_cmd_keyed || sm->net_cmd_ending ||
++		    sm->hotspot || sm->standby;
++
++#if CONFIG_AIR_RAW
++	busy = busy || sm->air_bench;
++#endif
++#if CONFIG_SCAN
++	busy = busy || scan_on(&sm->scan);
++#endif
++	if (tg == 0 || busy || (mode != RADIO_MODE_P25 && mode != RADIO_MODE_NXDN) || sm->view.ch.kind != CODEPLUG_KIND_NONE)
++		return;
++	if (sm->view.state != RS_IDLE) {
++		deny(sm, TXDENY_BUSY);
++		return;
++	}
++	uint8_t why = tx_check(sm);
++	if (why == TXDENY_NONE && mode == RADIO_MODE_NXDN && !sm->codec)
++		why = TXDENY_NO_CODEC;	// (its silence frame is the vocoder's, as its voice is)
++	if (why != TXDENY_NONE) {
++		deny(sm, why);
++		return;
++	}
++	air_net_target(sm, tg);
++	sm->ptt = true;
++	air_key(sm, now_ms, sm->view.ch.tx_hz);
++	if (sm->view.state != RS_TX) {		// refused: the reason is on the screen
++		sm->ptt = false;
++		sm->net_cmd_ending = sm->air_tx;	// (an engine that began ends by itself: the target goes back then)
++		if (!sm->air_tx)
++			air_net_target(sm, 0);
++		return;
++	}
++	sm->net_cmd_keyed = true;
++	sm->net_cmd_until = now_ms + (ms != 0u ? ms : NET_KEY_DS_DEFAULT * 100u);
++	changed(sm);
++}
++
++// Every tick on such a channel
++static void air_net_cmd_follow(radio_sm_t *sm, uint32_t now_ms)
++{
++	if (sm->view.ch.mode != RADIO_MODE_P25 && sm->view.ch.mode != RADIO_MODE_NXDN)
++		return;
++	if (sm->net_cmd_keyed && (sm->view.state != RS_TX || (int32_t)(now_ms - sm->net_cmd_until) >= 0)) {
++		sm->net_cmd_keyed = false;
++		sm->net_cmd_ending = true;
++		if (sm->view.state == RS_TX)
++			ptt_release(sm, false, now_ms);
++		sm->ptt = false;
++	}
++	if (!sm->net_cmd_ending || sm->view.state == RS_TX || sm->air_tx)
++		return;		// still on the air
++	sm->net_cmd_ending = false;
++	air_net_target(sm, 0);
++	changed(sm);
++	if (sm->net_ptt_wait) {		// PTT pressed meanwhile and still held: it talks now, to the normal target
++		sm->net_ptt_wait = false;
++		ptt_down(sm, now_ms);
++	}
++}
++#endif
++
+ #if CONFIG_YSF_WIRESX || CONFIG_M17
+ // A transmission the radio makes by itself, staged in mode o's engine by the radio task (a Wires-X request,
+ // RREQ_YSF_WX; an M17 gateway command, RREQ_M17_CMD): the transmit checks PTT has, and only on an idle channel
+@@ -9486,6 +9568,11 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+ 		dmr_load_channel(sm);
+ 		dmr_reconfigure(sm);
+ 		break;
++#if CONFIG_P25 || CONFIG_NXDN
++	case RREQ_AIR_NET_CMD:
++		air_net_cmd_start(sm, (uint16_t)req->arg, (uint32_t)req->arg2, now_ms);
++		break;
++#endif
+ 	case RREQ_DMR_NET_CMD:
+ 		net_cmd_start(sm, (uint32_t)req->arg & 0xFFFFFFu, ((uint32_t)req->arg & (1u << 24)) != 0u,
+ 			      (uint32_t)req->arg2, now_ms);
+@@ -10588,6 +10675,9 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
+ 	if (air_running()) {
+ 		air_permit_poll(sm, now_ms);
+ 		air_tick(sm, now_ms);
++#if CONFIG_DMR_NETWORKS && (CONFIG_P25 || CONFIG_NXDN)
++		air_net_cmd_follow(sm, now_ms);
++#endif
+ 	}
+ #endif
+ #if CONFIG_AIR_RAW
+diff --git a/core/radio/radio_sm.h b/core/radio/radio_sm.h
+index f4b04a48..37801fa8 100644
+--- a/core/radio/radio_sm.h
++++ b/core/radio/radio_sm.h
+@@ -199,6 +199,7 @@ typedef enum {
+ 	RREQ_DMR_REPLAY,	// arg: radio_dmr_replay_cmd_t
+ 	RREQ_DMR_NET_TG,	// a repeater on a network (CONFIG_DMR_NETWORKS): arg = the number, arg2 = net_link_t
+ 	RREQ_DMR_NET_CMD,	// ... a command call: arg = ID (bits 23:0) | private (bit 24), arg2 = its time in ms
++	RREQ_AIR_NET_CMD,	// ... on a P25 or NXDN channel: arg = the talk group, arg2 = its time in ms
+ } radio_req_type_t;
+ 
+ // RREQ_TONE's argument: which (RADIO_TONE_*) in bits 25:24, the tone type in 23:16, the value in 15:0
+diff --git a/core/radio/radio_task.c b/core/radio/radio_task.c
+index 0ed14b65..7da8b0c5 100644
+--- a/core/radio/radio_task.c
++++ b/core/radio/radio_task.c
+@@ -487,6 +487,7 @@ void radio_req_dmr_net_cmd(uint32_t id, bool private_call, uint16_t ms)
+ {
+ 	post(RREQ_DMR_NET_CMD, (int32_t)((id & 0xFFFFFFu) | (private_call ? 1u << 24 : 0u)), ms);
+ }
++void radio_req_air_net_cmd(uint16_t tg, uint16_t ms) { post(RREQ_AIR_NET_CMD, tg, ms); }
+ // A lost focus change would send the next PTT to the wrong target: wait a little for room in the queue
+ void radio_req_dmr_focus(uint32_t id, bool private_call)
+ {
+diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
+index adab1b4c..cfe464e0 100644
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -1795,6 +1795,10 @@ static void quick_activate(int tile)
+ 		ui_st.quick_edit = true;
+ 		break;
+ 	case QT_AIR_TG:
++#if CONFIG_DMR_NETWORKS
++		if (ui_net_dir_open())
++			break;		// on a network: its directory, where digits typed are the number
++#endif
+ 		entry_cancel();
+ 		ui_st.air_edit = quick_air_target_current();
+ 		ui_st.quick_edit = true;
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index 92e98709..7999826b 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -212,6 +212,8 @@ bool ui_m17_tick(uint32_t now);			// what became of a command; true: redraw
+ extern const ui_scr_def_t ui_net_link_screen, ui_net_dir_screen, ui_net_find_screen;
+ void ui_net_reset(void);			// at ui_app_init
+ void ui_net_link_open(void);			// the Link screen, or a toast on a classic channel
++bool ui_net_air_on(const radio_view_t *v);	// a P25 or NXDN channel on a network
++const char *ui_net_air_name(const radio_view_t *v);	// ... its talk group's name for Home, "" without one
+ bool ui_net_dir_open(void);			// the directory as the talk target picker; false: not a direct network
+ bool ui_net_tick(uint32_t now);			// what became of a call, a search's next page; true: redraw
+ #endif
+diff --git a/core/ui/ui_net.c b/core/ui/ui_net.c
+index ebe8a052..8c4ff730 100644
+--- a/core/ui/ui_net.c
++++ b/core/ui/ui_net.c
+@@ -1,17 +1,21 @@
+ // SPDX-License-Identifier: GPL-3.0-or-later
+ // Copyright (c) 2026 Jeff Gustafson
+-// A DMR repeater on a network (docs/spec/dmr-networks.md, docs/user/07-channels-zones-vfo.md): the directory of the
++// A repeater or hotspot on a network (docs/spec/dmr-networks.md, docs/user/07-channels-zones-vfo.md): the directory of the
+ // network's talkgroups or reflectors, by name, and the Link screen, which asks the node to connect, disconnect, say
+ // what it is linked to, or echo. On a direct network (BrandMeister) picking an entry makes it the talkgroup PTT
+ // uses. On a dialed one (a network reached by dialing, a reflector) the radio calls the entry's number itself, for
+ // about a second, and PTT keeps talking on the network's gateway talkgroup. Nothing answers such a call but the
+ // node's own voice, so the screen only says whether it went out, and Home marks the link as asked for.
++// A conventional P25 or NXDN channel can be on a network too (a hotspot's reflectors): always direct, since such a
++// gateway links to the talk group it hears. Picking an entry sets the talk group for now, as the Quick tile does, and
++// Disconnect is a call of silence to the network's disconnect number that the radio keys itself.
+ #include "config.h"
+ #if CONFIG_DMR_NETWORKS	// the whole file
+ #include <string.h>
+ #include "ui_nav.h"
+ #include "ui_app.h"
+ #include "fmt.h"
++#include "codeplug/codeplug_modes.h"	// channel kinds: a trunked channel is never on such a network
+ 
+ // The text entry screen exists (ui_menus.c): searching and dialing need it
+ #define NET_TEXT	(CONFIG_CHANNEL_LIST && CONFIG_CHANNEL_EDIT)
+@@ -23,6 +27,7 @@ enum { SAY_NONE, SAY_SENDING, SAY_SENT, SAY_REFUSED };
+ 
+ static struct {
+ 	bool on;
++	bool air;		// a P25 or NXDN channel
+ 	ui_net_info_t info;
+ 	// A call under way: what was asked, so it is remembered once it is seen on the air
+ 	bool busy, seen;
+@@ -36,6 +41,7 @@ static struct {
+ 	uint32_t jump;		// digits typed in the directory: the number the list went to
+ 	// The linked entry's name for Home, read once per entry
+ 	uint32_t link_tg;
++	uint16_t link_ch;
+ 	bool link_read;
+ 	char link_name[UI_NET_NAME];
+ } nt;
+@@ -45,13 +51,56 @@ void ui_net_reset(void)
+ 	memset(&nt, 0, sizeof nt);
+ }
+ 
++static bool air_mode(const radio_view_t *v)
++{
++	return (CONFIG_P25 && v->ch.mode == RADIO_MODE_P25) || (CONFIG_NXDN && v->ch.mode == RADIO_MODE_NXDN);
++}
++
+ static bool refresh(void)
+ {
+ 	const radio_view_t *v = ui_view();
+-	nt.on = !v->vfo && v->ch.mode == RADIO_MODE_DMR && ui_svc_net_select(v->channel_number, v->ch.name, &nt.info);
++	nt.air = air_mode(v);
++	nt.on = !v->vfo && (v->ch.mode == RADIO_MODE_DMR || nt.air) && v->ch.kind == CODEPLUG_KIND_NONE &&
++		ui_svc_net_select(v->channel_number, v->ch.name, &nt.info) && !(nt.air && nt.info.dialed);
+ 	return nt.on;
+ }
+ 
++// The talk group PTT calls on a P25 or NXDN channel (0: a unit, or no such channel)
++static uint32_t air_talk(const radio_view_t *v)
++{
++#if CONFIG_P25
++	if (v->ch.mode == RADIO_MODE_P25)
++		return (v->p25.flags & RADIO_P25_TALK_UNIT) ? 0 : v->p25.talk;
++#endif
++#if CONFIG_NXDN
++	if (v->ch.mode == RADIO_MODE_NXDN)
++		return (v->nxdn.flags & RADIO_NXDN_TALK_UNIT) ? 0 : v->nxdn.talk;
++#endif
++	(void)v;
++	return 0;
++}
++
++// The entry in use, for its dot in a list
++static uint32_t in_use(void)
++{
++	const radio_view_t *v = ui_view();
++	return air_mode(v) ? air_talk(v) : v->dmr.net_tg;
++}
++
++// A P25 or NXDN channel on a network: tile 9 is Link there, and tile 8 opens the directory
++bool ui_net_air_on(const radio_view_t *v)
++{
++	return air_mode(v) && !v->vfo && v->ch.kind == CODEPLUG_KIND_NONE && !v->hotspot &&
++	       ui_svc_net_select(v->channel_number, v->ch.name, NULL);
++}
++
++// Home's talk line there: the talk group's name from the directory, after its number ("" when it has none)
++const char *ui_net_air_name(const radio_view_t *v)
++{
++	return nt.link_read && nt.link_tg == air_talk(v) && nt.link_ch == v->channel_number && ui_net_air_on(v) ?
++		nt.link_name : "";
++}
++
+ static const char *why_not(void)
+ {
+ 	return TR(NET_WHY_NOT_A_NETWORK, "This channel is not on a network");
+@@ -64,7 +113,7 @@ static void call(uint32_t number, uint8_t what)
+ 		ui_toast(TR(M17_TOAST_STILL_SENDING, "Still sending"));
+ 		return;
+ 	}
+-	if (!refresh() || !ui_svc_net_call(number, what)) {
++	if (!refresh() || !(nt.air ? ui_svc_net_air_call(what) : ui_svc_net_call(number, what))) {
+ 		ui_toast(what == 0 ? TR(NET_WHY_NUMBER, "Not a number of this network") : why_not());
+ 		return;
+ 	}
+@@ -87,11 +136,16 @@ bool ui_net_tick(uint32_t now)
+ 	const radio_view_t *v = ui_view();
+ 	bool redraw = false;
+ 	nt.now = now;
+-	// Home's name of the linked entry: read when the entry changes, not at every draw
+-	if ((v->dmr.net & RDMR_NET_DIALED) == 0 || v->dmr.net_tg == 0) {
++	// Home's name of the linked entry, or of a P25 or NXDN channel's talk group: read when it changes, not at every
++	// draw
++	bool air = ui_net_air_on(v);
++	uint32_t shown = air ? air_talk(v) : (v->ch.mode == RADIO_MODE_DMR && (v->dmr.net & RDMR_NET_DIALED)) ? v->dmr.net_tg : 0;
++	if (shown == 0) {
++		redraw = nt.link_read && nt.link_name[0] != '\0';
+ 		nt.link_read = false;
+-	} else if (!nt.link_read || nt.link_tg != v->dmr.net_tg) {
+-		nt.link_tg = v->dmr.net_tg;
++	} else if (!nt.link_read || nt.link_tg != shown || nt.link_ch != v->channel_number) {
++		nt.link_tg = shown;
++		nt.link_ch = v->channel_number;
+ 		nt.link_read = true;
+ 		nt.link_name[0] = '\0';
+ 		if (refresh())
+@@ -110,14 +164,17 @@ bool ui_net_tick(uint32_t now)
+ 	}
+ 	if (!nt.busy)
+ 		return redraw;
+-	if (v->dmr.net & RDMR_NET_CMD) {
++	// On DMR the view marks the command call; on P25 and NXDN it is the transmission itself
++	if (air_mode(v) ? v->state == RS_TX : (v->dmr.net & RDMR_NET_CMD) != 0) {
+ 		nt.seen = true;
+ 		return redraw;
+ 	}
+ 	if (nt.seen) {
+ 		// It went out. Only now is it what the node was asked: a call that was refused changes nothing
+ 		nt.say = SAY_SENT;
+-		if (nt.what == 0)
++		if (air_mode(v))
++			;	// (a direct network: nothing to mark)
++		else if (nt.what == 0)
+ 			ui_svc_net_asked(nt.number, NET_LINK_ASKED);
+ 		else if (nt.what == UI_NET_DISCONNECT)
+ 			ui_svc_net_asked(0, NET_LINK_DISCONNECTED);
+@@ -184,7 +241,7 @@ static void pick(uint32_t number)
+ 		}
+ 		return;
+ 	}
+-	if (!ui_svc_net_use(number)) {
++	if (!(nt.air ? ui_svc_air_target(number) : ui_svc_net_use(number))) {
+ 		ui_toast(TR(NET_WHY_NUMBER, "Not a number of this network"));
+ 		return;
+ 	}
+@@ -245,7 +302,7 @@ static void entry_item(ui_item_t *it, uint32_t number, const char *name, bool fa
+ 	if (fav)
+ 		sb_str(&b, "*");
+ 	sb_u32(&b, number, 1);
+-	if (number == ui_view()->dmr.net_tg && number != 0)
++	if (number == in_use() && number != 0)
+ 		it->flags |= UI_ITEM_TEMP;	// the one in use, or asked for: the dot
+ }
+ 
+@@ -307,7 +364,7 @@ static bool dir_key(const input_event_t *ev)
+ 	bool press = ev->gesture == GESTURE_PRESS;
+ 	if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9 && press) {
+ 		uint32_t n = nt.jump * 10u + (uint32_t)(ev->action - ACT_DIGIT_0);
+-		if (n > 0xFFFFFFu)
++		if (n > (nt.air ? 0xFFFFu : 0xFFFFFFu))
+ 			return true;
+ 		nt.jump = n;
+ 		ui_frame()->focus = (uint16_t)(DR_FIXED + nt.info.fav_n + ui_svc_net_seek(n));
+@@ -419,8 +476,9 @@ static uint8_t link_rows(uint8_t rows[LR_COUNT])
+ 		rows[n++] = LR_DISCONNECT;
+ 	if (nt.info.has_echo)
+ 		rows[n++] = LR_ECHO;
+-	if (!nt.info.dialed)
+-		rows[n++] = LR_KEEP;	// a dialed network's link is the node's, not a choice to carry along
++	if (!nt.info.dialed && !nt.air)
++		rows[n++] = LR_KEEP;	// a dialed network's link is the node's, not a choice to carry along; a P25 or NXDN
++					// channel's talk group is for now, as its Quick tile's
+ 	return n;
+ }
+ 
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index b44a2c24..25f9539f 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -36,6 +36,25 @@ static uint8_t ui_theme;
+ static uint8_t ui_accent;	// UI_ACCENT_*
+ static bool ui_strip_fill;
+ 
++// A P25 or NXDN channel on a network (ui_net.c): the talk group's name from the network's directory follows its number
++#if CONFIG_DMR_NETWORKS
++bool ui_net_air_on(const radio_view_t *v);
++const char *ui_net_air_name(const radio_view_t *v);
++#endif
++static void sb_air_name(sbuf_t *b, const radio_view_t *v)
++{
++#if CONFIG_DMR_NETWORKS
++	const char *name = ui_net_air_name(v);
++	if (name[0] != '\0') {
++		sb_str(b, " ");
++		sb_str(b, name);
++	}
++#else
++	(void)b;
++	(void)v;
++#endif
++}
++
+ #if CONFIG_UI_KAWAII
+ #include "kawaii_photo.h"
+ #define ROSE_PAPER RGB565(255, 240, 245)
+@@ -1540,6 +1559,7 @@ static void draw_talk(const radio_view_t *v, bool label_first)
+ 		if ((v->p25.flags & RADIO_P25_TALK_UNIT) == 0)
+ 			sb_str(&b, "TG ");
+ 		sb_u32(&b, v->p25.talk, 1);
++		sb_air_name(&b, v);
+ #endif
+ #if CONFIG_NXDN
+ 	} else if (v->ch.mode == RADIO_MODE_NXDN) {
+@@ -1547,6 +1567,7 @@ static void draw_talk(const radio_view_t *v, bool label_first)
+ 		if ((v->nxdn.flags & RADIO_NXDN_TALK_UNIT) == 0)
+ 			sb_str(&b, "TG ");
+ 		sb_u32(&b, v->nxdn.talk, 1);
++		sb_air_name(&b, v);
+ #endif
+ #if CONFIG_YSF
+ 	} else if (v->ch.mode == RADIO_MODE_YSF) {
+@@ -3020,12 +3041,14 @@ static void draw_tx(const radio_view_t *v, const ui_state_t *s)
+ 	case RADIO_MODE_P25:
+ 		sb_str(&b, (v->p25.flags & RADIO_P25_TALK_UNIT) ? "ID " : "TG ");
+ 		sb_u32(&b, v->p25.talk, 1);
++		sb_air_name(&b, v);
+ 		break;
+ #endif
+ #if CONFIG_NXDN
+ 	case RADIO_MODE_NXDN:
+ 		sb_str(&b, (v->nxdn.flags & RADIO_NXDN_TALK_UNIT) ? "ID " : "TG ");
+ 		sb_u32(&b, v->nxdn.talk, 1);
++		sb_air_name(&b, v);
+ 		break;
+ #endif
+ #if CONFIG_YSF
+@@ -4610,7 +4633,7 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
+ 		return QT_NXDN_TRUNK;	// in place of Bright (Settings keeps it)
+ #endif
+ #if CONFIG_DMR_NETWORKS
+-	if (v->ch.mode == RADIO_MODE_DMR && pos == 8 && (v->dmr.net & RDMR_NET_ON))
++	if (pos == 8 && ((v->ch.mode == RADIO_MODE_DMR && (v->dmr.net & RDMR_NET_ON)) || ui_net_air_on(v)))
+ 		return QT_LINK;		// in place of Bright (Settings keeps it), as every mode's node control
+ #endif
+ 	if (v->vfo && (kind == QT_MONITOR || kind == QT_PRIVACY || (air_mode && kind == QT_VOX)))
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index 4b959fac..7a15287c 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -147,6 +147,10 @@ bool ui_svc_net_use(uint32_t number);
+ // radio's view (RDMR_NET_CMD, or a refusal as PTT's)
+ bool ui_svc_net_call(uint32_t number, uint8_t what);
+ // The node was asked: remember the entry (0 with link NET_LINK_DISCONNECTED) across power-off, and show it
++// On a conventional P25 or NXDN channel on a network (always direct): what is UI_NET_DISCONNECT or UI_NET_STATUS, a
++// call of silence to the network's number for it that the radio keys itself (radio_req_air_net_cmd), or UI_NET_ECHO,
++// which makes the echo number the talk group for now. False: no such number, or it is not a talk group (over 65535)
++bool ui_svc_net_air_call(uint8_t what);
+ void ui_svc_net_asked(uint32_t number, uint8_t link);
+ // Settings > DMR: the talkgroup is kept between repeaters of one network, instead of each repeater's default
+ bool ui_svc_net_keep(void);
+diff --git a/core/ui/ui_svc_net.c b/core/ui/ui_svc_net.c
+index d4401165..529d06f8 100644
+--- a/core/ui/ui_svc_net.c
++++ b/core/ui/ui_svc_net.c
+@@ -171,6 +171,22 @@ bool ui_svc_net_call(uint32_t number, uint8_t what)
+ 	return true;
+ }
+ 
++bool ui_svc_net_air_call(uint8_t what)
++{
++	uint32_t id;
++	bool private_call;
++	if (!cur.on || cur.def.dialed || what == 0 ||
++	    !net_cmd(&cur.def, &cur.bind, what == UI_NET_DISCONNECT ? NET_CMD_DISCONNECT : what == UI_NET_STATUS ?
++		     NET_CMD_STATUS : NET_CMD_ECHO, &id, &private_call) || id == 0 || id > 0xFFFFu) {
++		return false;
++	}
++	if (what == UI_NET_ECHO) {
++		return ui_svc_air_target(id);
++	}
++	radio_req_air_net_cmd((uint16_t)id, (uint16_t)(cur.def.key_ds * 100u));
++	return true;
++}
++
+ void ui_svc_net_asked(uint32_t number, uint8_t link)
+ {
+ 	if (!cur.on || !cur.def.dialed) {
+diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
+index 476e2904..00119405 100644
+--- a/core/ui/ui_svc_stub.c
++++ b/core/ui/ui_svc_stub.c
+@@ -44,6 +44,7 @@ WEAK int ui_svc_net_find(const char *needle, uint16_t *i) { (void)needle; (void)
+ WEAK bool ui_svc_net_fav(uint32_t number) { (void)number; return false; }
+ WEAK bool ui_svc_net_use(uint32_t number) { (void)number; return false; }
+ WEAK bool ui_svc_net_call(uint32_t number, uint8_t what) { (void)number; (void)what; return false; }
++WEAK bool ui_svc_net_air_call(uint8_t what) { (void)what; return false; }
+ WEAK void ui_svc_net_asked(uint32_t number, uint8_t link) { (void)number; (void)link; }
+ WEAK bool ui_svc_net_keep(void) { return false; }
+ WEAK void ui_svc_net_set_keep(bool keep) { (void)keep; }
+diff --git a/docs/build-config.md b/docs/build-config.md
+index da325027..544ef12a 100644
+--- a/docs/build-config.md
++++ b/docs/build-config.md
+@@ -138,7 +138,7 @@ below are for an STM32F4 radio.
+ | `CONFIG_TFTP` | = DMR_IP_GATEWAY | TFTP server on the USB network link: `codeplug.bin` read and written (staged in `hal_flash_map_t.staging_*`, checked, then committed through the journal), `info.txt` (`docs/spec/tftp.md`). About 0.1 KB RAM |
+ | `CONFIG_TFTP_IDDB` | = TFTP | the DMR ID database over TFTP: `iddb.bin` read and written in place (header erased first, programmed last), and the database part of a combined `codeplug.bin` (`docs/spec/tftp.md` 5). About 2.2 KB of flash |
+ | `CONFIG_IDDB_COMPACT` | = DMR | the compact DMR ID database (format C, `docs/spec/iddb-compact.md`) read beside format N, listed as `IDDB_COMPACT` in the debug link features so the editor writes it only to radios that read it |
+-| `CONFIG_DMR_NETWORKS` | = DMR | DMR repeaters on a network (`docs/spec/dmr-networks.md`): a channel bound to a network definition, talkgroups and reflectors by name from a directory file in the data flash, the node's commands as calls the radio keys itself, and the Link and directory screens. Takes the last 512 KB of the DMR ID database's room for the directory file |
++| `CONFIG_DMR_NETWORKS` | = DMR | Repeaters and hotspots on a network (`docs/spec/dmr-networks.md`; DMR, and conventional P25 and NXDN channels, section 8): a channel bound to a network definition, talkgroups and reflectors by name from a directory file in the data flash, the node's commands as calls the radio keys itself, and the Link and directory screens. Takes the last 512 KB of the DMR ID database's room for the directory file |
+ | `CONFIG_DMR_CONTROL_STATION` | = DMR_IP_GATEWAY | control station mode for PC dispatch software: passthrough (the PC is the endpoint of the radio's own IP data while the link is up; the link layer stays on the radio) and the fixed link pair 192.168.10.1 / .2 instead of the address by DMR ID (`docs/spec/usb-network.md` 5). The power-on network setting belongs to `CONFIG_USB_NETWORK` |
+ | `CONFIG_SNMP` | = DMR_IP_GATEWAY | the SNMPv2c agent on UDP 161 over the USB network and over the air, the RadioFoundry MIB, notifications to the host and an RF manager (`core/snmp`, `docs/spec/snmp.md`). Management over the air read-only and RF notifications off by default. About 3.2 KB RAM |
+ | `CONFIG_P25` | = DMR | P25 Phase 1 conventional voice (`docs/spec/p25.md`), the one switch for all of it: the air interface (symbols with time stamps between a board's modem hardware and the core, the framer, the soft modem, the shared FEC; `docs/spec/air-interface.md`), the engine and the P25 channel mode in the radio core, which runs it in memory the DMR vocoder lends where the platform has it, the full-rate voice decoder and encoder in integers on the MBE core (`core/mbe`), and the codec of P25 channels in the codeplug (`core/p25/p25_codeplug.c`, `docs/spec/p25-codeplug.md`). Needs `DMR` (talk groups are the codeplug's contacts) and a board with `board_t.air` to run: a board without one lists it in `BOARD_NOT_WRITTEN` |
+diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
+index f6a04aa2..fcb3594d 100644
+--- a/docs/spec/dmr-networks.md
++++ b/docs/spec/dmr-networks.md
+@@ -189,3 +189,31 @@ width, default). A repeater names a channel that is already stored. List files a
+ The directory lists Search, the favorites, then every entry by number. OK picks; a long OK adds or removes a
+ favorite; digits are a number, the list goes to it and OK uses it whether it is listed or not. Link lists Status,
+ Directory, Dial a number, Disconnect and Echo test, leaving out what the network has no number for.
++
++## 8. P25 and NXDN channels on a network
++
++A conventional P25 or NXDN channel can be bound to a definition in the same way (2.3; the loader binds by channel
++name and does not look at the mode). It is the case of a hotspot whose gateway links to the reflector named by the
++talk group it hears, and unlinks on a call to one number.
++
++| Item | On P25 and NXDN |
++|---|---|
++| Kind of network | Direct only. A definition marked dialed is not used on such a channel |
++| Numbers | 1 to 65535, the talk group as it is sent. The prefix is not applied |
++| Picking an entry | Sets the talk group PTT calls for now, as the Quick tile does (`ui_svc_air_target`). It is not saved and lasts as long as the channel is selected |
++| "Keep talkgroup" and the saved state (5) | Not used |
++| Disconnect, Status | A command call (below) to the definition's number. Call types are ignored: always a group call |
++| Echo test | The echo number becomes the talk group for now; PTT and talk |
++| What is heard | Unchanged: the channel's own squelch |
++| Names | Home's talk line and the transmit screen show the talk group's name from the directory after its number. Received calls are not named |
++| Quick 8 | Opens the directory in place of the number editor |
++| Quick 9, the Link key | Link |
++
++The command call (`radio_req_air_net_cmd`): the mode's engine is given the command's talk group and told to send
++silence (`tx_silent` in the engine's parameters: the microphone's frames are taken and replaced), then keyed as PTT
++keys it, without the talk permit. It shows as a transmission. After the key time it is released as PTT is. Once off
++the air the engine has the channel's parameters again; the channel's and the Quick menu's talk group are never
++touched. It is refused as PTT would be, and unless the channel is idle. PTT pressed during it talks when it is over.
++
++The gateway's side (which numbers unlink or echo) is the definition's data. The usual values, 9999 to unlink and
++10 for the echo reflector, are from memory of how such gateways behave and have not been checked on the air.
+diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
+index 8772fdee..c13674d9 100644
+--- a/docs/user/07-channels-zones-vfo.md
++++ b/docs/user/07-channels-zones-vfo.md
+@@ -463,6 +463,22 @@ the same rows as Link on a DMR network. Host tested only: it has not been tried
+ - "Part of the list was lost" means a frame of the list was not received: the rooms shown are right, some are
+   missing. Ask again.
+ 
++### Link on a P25 or NXDN channel: a hotspot's reflectors
++
++A P25 or NXDN hotspot links to the reflector whose number is the talk group you transmit on. When the channel is
++on a network (set with the loader, as for DMR), the radio lists those reflectors by name. Host tested only.
++
++- **\***, **8** opens the directory: favorites first, then every entry by number. **OK** makes the entry the talk
++  group for now; the next PTT links the hotspot to it. Type digits to go to a number, and **OK** uses it. Home shows
++  the talk group's name after its number.
++- **\***, **9** (Link) has **Directory**, **Dial a number**, **Disconnect** and **Echo test**, where the network has
++  a number for them.
++- **Disconnect** is sent by the radio itself: it transmits silence for about a second on the network's disconnect
++  number, without PTT. Your talk group is not changed by it.
++- **Echo test** makes the echo reflector the talk group for now: PTT, talk, and listen.
++- The talk group picked this way is temporary, as one set on the Quick menu is: changing channel puts the channel's
++  own back.
++
+ ### Position in YSF and M17 calls
+ 
+ With **Settings > Location > Send in calls** on, a YSF call (DN or V/D mode 1) and an M17 call carry your position,
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index b22c8b11..49529914 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -378,7 +378,8 @@ RCP25   := $(RCORE) $(CORE)/radio/radio_p25.c $(CORE)/p25/p25_engine.c $(CORE)/a
+ radioCoreTestP25: $(RCP25) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/dmr/dmrDataService.h \
+                   $(CORE)/ui/ui_svc.h $(wildcard $(CORE)/p25/*.h) $(wildcard $(CORE)/air/*.h)
+ 	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
+-		-DCONFIG_P25=1 -DCONFIG_AIR_RAW=1 -DHAL_VOCODER_LEND_BYTES=0x4000 -o $@ $(RCP25) -lm
++		-DCONFIG_P25=1 -DCONFIG_AIR_RAW=1 -DHAL_VOCODER_LEND_BYTES=0x4000 -DCONFIG_DMR_NETWORKS=1 -o $@ $(RCP25) \
++		$(CORE)/codeplug/net_cfg.c $(CORE)/codeplug/net_dir.c -lm
+ 
+ # D-STAR in channel memory, on the same fake air provider.
+ ifneq ($(wildcard $(CORE)/dstar/radio_dstar.c),)
+@@ -406,7 +407,8 @@ RCNXDN  := $(RCORE) $(CORE)/radio/radio_nxdn.c $(CORE)/nxdn/nxdn_engine.c $(NXDN
+ radioCoreTestNxdn: $(RCNXDN) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/dmr/dmrDataService.h \
+                    $(CORE)/ui/ui_svc.h $(wildcard $(CORE)/nxdn/*.h) $(wildcard $(CORE)/air/*.h) $(wildcard $(CORE)/dmr/ambe/*.h)
+ 	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
+-		-DCONFIG_NXDN=1 -DCONFIG_AIR_RAW=1 -o $@ $(RCNXDN) -lm
++		-DCONFIG_NXDN=1 -DCONFIG_AIR_RAW=1 -DCONFIG_DMR_NETWORKS=1 -o $@ $(RCNXDN) \
++		$(CORE)/codeplug/net_cfg.c $(CORE)/codeplug/net_dir.c -lm
+ 
+ RCNXSC  := $(sort $(RCNXDN) $(SCRAMBLE))
+ radioCoreTestNxdnScrambler: $(RCNXSC) $(wildcard $(CORE)/radio/*.h $(CORE)/nxdn/*.h)
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index 9882b6d8..abd061d1 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -7231,6 +7231,51 @@ static void test_p25_tx(void)
+ 	radio_p25_stats(&st);
+ 	CHECK(st.tx_calls == 1 && st.tx_underruns == 0 && st.tx_syms > 0);
+ 
++#if CONFIG_DMR_NETWORKS
++	// A command call to a hotspot's gateway (radio_req_air_net_cmd): the radio keys itself for a call to talk group
++	// 9999 and ends it; the talk group PTT calls is the channel's afterwards
++	{
++		radio_req_t r = { RREQ_AIR_NET_CMD, 9999, 800 };
++		uint8_t starts = far_heard.starts, ends = far_heard.ends;
++
++		radio_sm_request(&sm, &r, now);
++		CHECK(sm.view.state == RS_TX && hw.keyed && hw.tx_calls == 2 && hw.led[LED_RED]);
++		run(700);
++		CHECK(sm.view.state == RS_TX && far_heard.starts == starts + 1 && far_heard.call.lc.lcf == P25_LCF_GROUP &&
++		      far_heard.call.lc.tgid == 9999 && far_heard.call.lc.src == own_dmr_id);
++		req(RREQ_PTT, 1);		// PTT during it waits: it never takes the command's talk group
++		run(200);
++		CHECK(far_heard.call.lc.tgid == 9999);
++		run(1200);
++		CHECK(far_heard.ends == ends + 1 && sm.view.state == RS_TX && hw.keyed && hw.tx_calls == 3);
++		CHECK(far_heard.starts == starts + 2 && far_heard.call.lc.tgid == 1);	// the held PTT talks, on talk group 1
++		req(RREQ_PTT, 0);
++		run(500);
++		CHECK(sm.view.state == RS_IDLE && !hw.keyed && far_heard.ends == ends + 2);
++		// Alone: it ends by itself and leaves the radio idle
++		radio_sm_request(&sm, &r, now);
++		run(1500);
++		CHECK(sm.view.state == RS_IDLE && !hw.keyed && hw.tx_calls == 4 && far_heard.ends == ends + 3 &&
++		      far_heard.call.lc.tgid == 9999);
++		// Not while PTT is held, and not to talk group 0
++		req(RREQ_PTT, 1);
++		run(300);
++		radio_sm_request(&sm, &r, now);
++		run(300);
++		CHECK(far_heard.call.lc.tgid == 1 && hw.tx_calls == 5);
++		req(RREQ_PTT, 0);
++		run(500);
++		r.arg = 0;
++		radio_sm_request(&sm, &r, now);
++		CHECK(sm.view.state == RS_IDLE && hw.tx_calls == 5);
++		// The counts the rest of this test goes by, as if only the first call had been made
++		hw.tx_calls = 1;
++		hw.tx_off_calls = 1;
++		far_heard.starts = starts;
++		far_heard.ends = ends;
++	}
++#endif
++
+ 	// Pressed again while the last one ends: keyed again once it is done
+ 	req(RREQ_PTT, 1);
+ 	run(400);
+@@ -9025,6 +9070,36 @@ static void test_nxdn_tx(void)
+ 	radio_nxdn_stats(&st);
+ 	CHECK(st.tx_calls == 1 && st.tx_underruns == 0 && st.tx_syms > 0);
+ 
++#if CONFIG_DMR_NETWORKS
++	// A command call to a hotspot's gateway: a call to group 9999 the radio keys and ends itself. It is silence:
++	// none of its frames is the encoder's. PTT calls group 1 again afterwards
++	{
++		radio_req_t r = { RREQ_AIR_NET_CMD, 9999, 800 };
++		uint8_t starts = nfar_heard.starts, ends = nfar_heard.ends;
++		uint16_t voice = nfar_heard.voice, enc = nfar_heard.enc;
++		int keys = hw.tx_calls, offs = hw.tx_off_calls;
++
++		radio_sm_request(&sm, &r, now);
++		CHECK(sm.view.state == RS_TX && hw.keyed && hw.tx_calls == keys + 1);
++		run(700);
++		CHECK(nfar_heard.starts == starts + 1 && nfar_heard.call.vcall.dst == 9999 &&
++		      nfar_heard.call.vcall.call_type == NXDN_CALL_GROUP && nfar_heard.call.vcall.src == 1);
++		run(1000);
++		CHECK(sm.view.state == RS_IDLE && !hw.keyed && nfar_heard.ends == ends + 1);
++		CHECK(nfar_heard.voice >= voice + 20 && nfar_heard.enc == enc);
++		req(RREQ_PTT, 1);
++		run(600);
++		CHECK(nfar_heard.call.vcall.dst == 1 && nfar_heard.enc > enc);
++		req(RREQ_PTT, 0);
++		run(500);
++		CHECK(sm.view.state == RS_IDLE && !hw.keyed);
++		hw.tx_calls = keys;
++		hw.tx_off_calls = offs;
++		nfar_heard.starts = starts;
++		nfar_heard.ends = ends;
++	}
++#endif
++
+ 	// Settings sent while transmitting: in force for the next transmission
+ 	req(RREQ_PTT, 1);
+ 	run(100);
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index fc3b7cb8..eb09e88c 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -1425,12 +1425,13 @@ static void changed(void)
+ // the first of them real names; a channel is bound to one with net:bm|sx|fd. A command call is on the air for a
+ // second, or refused (net:refuse) ---
+ static void default_target(void);
+-enum { NET_SIM_NONE, NET_SIM_BM, NET_SIM_SX, NET_SIM_FD };
++enum { NET_SIM_NONE, NET_SIM_BM, NET_SIM_SX, NET_SIM_FD,
++       NET_SIM_AIR };	// a hotspot's reflectors on a P25 or NXDN channel: direct, disconnect 9999, echo 10
+ static uint8_t net_sim_of[1025];	// by channel number
+ static bool net_sim_refuse;
+ static bool net_sim_keep;
+-static uint32_t net_sim_tg[4];		// by network: the talkgroup in use, or the entry asked for
+-static uint8_t net_sim_link[4];
++static uint32_t net_sim_tg[5];		// by network: the talkgroup in use, or the entry asked for
++static uint8_t net_sim_link[5];
+ static uint32_t net_sim_cmd_until, net_sim_deny_until;
+ static uint8_t net_sim_fav_n = 3;
+ static uint32_t net_sim_fav[UI_NET_FAVS] = { 3100, 91, 31665 };
+@@ -1448,6 +1449,12 @@ static uint8_t net_sim(void)
+ 	return view.vfo || view.ch.mode != RADIO_MODE_DMR ? NET_SIM_NONE : net_sim_of[view.channel_number];
+ }
+ 
++// The same whatever the mode: the directory is read on a P25 or NXDN channel too
++static uint8_t net_sim_any(void)
++{
++	return view.vfo ? NET_SIM_NONE : net_sim_of[view.channel_number];
++}
++
+ static bool net_sim_entry(uint16_t i, uint32_t *num, char *name, size_t len)
+ {
+ 	if (i < NET_SIM_NAMED) {
+@@ -1517,10 +1524,11 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
+ 	if (out == NULL)
+ 		return true;
+ 	memset(out, 0, sizeof *out);
+-	strcpy(out->name, k == NET_SIM_BM ? "BrandMeister" : k == NET_SIM_SX ? "SystemX" : "FreeDMR Dial");
+-	out->dialed = k != NET_SIM_BM;
++	strcpy(out->name, k == NET_SIM_BM ? "BrandMeister" : k == NET_SIM_SX ? "SystemX" : k == NET_SIM_AIR ? "Reflectors" :
++	       "FreeDMR Dial");
++	out->dialed = k != NET_SIM_BM && k != NET_SIM_AIR;
+ 	out->slot_locked = k == NET_SIM_FD;
+-	out->has_status = k != NET_SIM_BM;
++	out->has_status = k != NET_SIM_BM && k != NET_SIM_AIR;
+ 	out->has_disconnect = true;
+ 	out->has_echo = true;
+ 	out->records = (uint16_t)NET_SIM_RECORDS;
+@@ -1531,7 +1539,7 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
+ }
+ bool ui_svc_net_at(uint16_t i, uint32_t *number, char *name, size_t len)
+ {
+-	return net_sim() != NET_SIM_NONE && net_sim_entry(i, number, name, len);
++	return net_sim_any() != NET_SIM_NONE && net_sim_entry(i, number, name, len);
+ }
+ uint16_t ui_svc_net_seek(uint32_t number)
+ {
+@@ -1544,7 +1552,7 @@ uint16_t ui_svc_net_seek(uint32_t number)
+ }
+ bool ui_svc_net_name(uint32_t number, char *name, size_t len)
+ {
+-	return net_sim() != NET_SIM_NONE && net_sim_lookup(number, name, len);
++	return net_sim_any() != NET_SIM_NONE && net_sim_lookup(number, name, len);
+ }
+ int ui_svc_net_find(const char *needle, uint16_t *i)
+ {
+@@ -1617,6 +1625,30 @@ bool ui_svc_net_call(uint32_t number, uint8_t what)
+ 	changed();
+ 	return true;
+ }
++bool ui_svc_net_air_call(uint8_t what)
++{
++	if (net_sim_any() != NET_SIM_AIR || view.ch.mode == RADIO_MODE_DMR || what == 0 || what == UI_NET_STATUS)
++		return false;
++	if (what == UI_NET_ECHO)
++		return ui_svc_air_target(10);
++	sim_rec.net_calls++;
++	sim_rec.net_call_what = what;
++	sim_rec.net_call_number = 9999;
++	if (net_sim_refuse || view.state != RS_IDLE) {
++		if (view.state == RS_IDLE) {
++			view.state = RS_TX_DENIED;
++			view.tx_deny = TXDENY_BUSY;
++			net_sim_deny_until = now_ms + 300u;
++		}
++		changed();
++		return true;
++	}
++	net_sim_cmd_until = now_ms + 1000u;
++	view.state = RS_TX;	// (shown as the transmission it is)
++	changed();
++	return true;
++}
++
+ void ui_svc_net_asked(uint32_t number, uint8_t link)
+ {
+ 	uint8_t k = net_sim();
+@@ -4344,6 +4376,14 @@ static bool run_token(char *t, char *err, size_t len)
+ 			net_sim_refuse = arg[0] == 'r';
+ 			return true;
+ 		}
++		if (strcmp(arg, "air") == 0) {	// a P25 or NXDN channel on a hotspot's reflectors
++			if (view.vfo || (view.ch.mode != RADIO_MODE_P25 && view.ch.mode != RADIO_MODE_NXDN))
++				return false;
++			net_sim_of[view.channel_number] = NET_SIM_AIR;
++			changed();
++			advance(100);
++			return true;
++		}
+ 		if (view.vfo || view.ch.mode != RADIO_MODE_DMR)
+ 			return false;
+ 		net_sim_of[view.channel_number] = strcmp(arg, "bm") == 0 ? NET_SIM_BM : strcmp(arg, "sx") == 0 ? NET_SIM_SX :
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index 75f123fa..e40dc362 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -136,6 +136,24 @@ static const flow_t flows[] = {
+ 	{ "Net: and back to each repeater's default", "net:bm", "quick 9 5 5", "screen=net-link shows=default", 4, false },
+ 	{ "Net: the Link key", "net:sx", "linkkey", "screen=net-link shows=SystemX", 1, false },
+ 	{ "Net: the Link key on a classic channel", "", "linkkey", "screen=home shows=not_on", 1, false },
++	// A conventional P25 or NXDN channel on a network: a hotspot's reflectors. Always direct: the gateway links to the
++	// talk group it hears. Picking sets the talk group for now; Disconnect is a call the radio keys itself
++	{ "Air net: a P25 channel off a network keeps its tiles", "dlmode:p25", "quick 9", "screen=quick hides=Link", 2, false },
++	{ "Air net: the Link key off a network says why", "dlmode:p25", "linkkey", "screen=home toast=This_channel_is_not_on_a_network", 1, false },
++	{ "Air net: tile 9 is Link on P25", "dlmode:p25 net:air", "quick 9", "mode=p25 screen=net-link count=4 focus=Directory shows=Reflectors netcalls=0", 2, false },
++	{ "Air net: tile 8 is the directory", "dlmode:p25 net:air", "quick 8", "screen=net-directory focus=USA_Bridge", 2, false },
++	{ "Air net: OK makes the entry the talk group", "dlmode:p25 net:air", "quick 8 ok", "screen=home airtalk=3100 temporary=1 netcalls=0", 3, false },
++	{ "Air net: a number typed is used", "dlmode:p25 net:air", "quick 8 1 0 2 0 0 ok", "screen=home airtalk=10200", 8, false },
++	{ "Air net: no talk group over 65535", "dlmode:p25 net:air", "quick 8 7 0 0 0 0 0 ok", "screen=home airtalk=7000", 9, false },
++	{ "Air net: Disconnect is a call the radio makes", "dlmode:p25 net:air quick 9", "3", "screen=net-link netcalls=1 netcall=1,9999 shows=Sending", 1, false },
++	{ "Air net: and says it went out", "dlmode:p25 net:air quick 9", "3 wait:1500", "screen=net-link netcalls=1 shows=Sent.", 1, false },
++	{ "Air net: the talk group is not changed by it", "dlmode:p25 net:air quick 8 ok quick 9", "3 wait:1500 back back", "screen=home airtalk=3100", 3, false },
++	{ "Air net: refused", "dlmode:p25 net:air net:refuse quick 9", "3 wait:400", "screen=net-link shows=Can't_send_now", 1, false },
++	{ "Air net: Echo is a talk group for now", "dlmode:p25 net:air", "quick 9 4", "screen=home airtalk=10 netcalls=0", 3, false },
++#if CONFIG_NXDN
++	{ "Air net: NXDN the same", "dlmode:nxdn net:air", "quick 9 3 wait:1500", "mode=nxdn screen=net-link netcalls=1 shows=Sent.", 3, false },
++	{ "Air net: NXDN's directory", "dlmode:nxdn net:air", "quick 8 down ok", "screen=home airtalk=91", 4, false },
++#endif
+ #if CONFIG_YSF_WIRESX
+ 	{ "Net: the Link key on YSF is Wires-X", "dlmode:ysf", "linkkey", "screen=wiresx shows=Link", 1, false },
+ #endif
+diff --git a/tools/net_write.py b/tools/net_write.py
+index a40d96ed..2ef0d991 100644
+--- a/tools/net_write.py
++++ b/tools/net_write.py
+@@ -1,7 +1,7 @@
+ #!/usr/bin/env python3
+ # SPDX-License-Identifier: GPL-3.0-or-later
+ # Copyright (c) 2026 Jeff Gustafson
+-"""Networks for DMR repeaters (docs/spec/dmr-networks.md): builds the directory file from talkgroup and reflector
++"""Networks for repeaters and hotspots (docs/spec/dmr-networks.md): builds the directory file from talkgroup and reflector
+ lists, and puts it on the radio with the network definitions and the repeaters' bindings, over the fast codeplug
+ protocol (tools/cps_fast.py). The firmware reads them with core/codeplug/net_dir.c and net_cfg.c.
+ 

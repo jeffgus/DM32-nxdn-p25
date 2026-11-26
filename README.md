@@ -1,5 +1,127 @@
 # DM32-nxdn-p25 — NXDN-P25-DM32 multimodo para el Baofeng DM-32UV
 
+## This branch: usability first
+
+This branch (`research/network-link`) is a fork of
+[donttellmeimcute/DM32-nxdn-p25](https://github.com/donttellmeimcute/DM32-nxdn-p25), whose README follows below
+unchanged. The modes are that project's work. This branch does not add modes. It exists to make the radio simpler
+to use on the networks amateurs actually use:
+
+- **One way to work a reflector or room, whatever the mode.** Connecting, disconnecting and checking a node are
+  the same screen (Link, Quick tile 9) and the same keys on DMR, Fusion (Wires-X), M17 and D-STAR. The radio sends
+  the command itself; PTT only ever talks.
+- **A repeater is added once.** A repeater or hotspot is stored with its radio settings and the network it is on.
+  Talkgroups and reflectors come from that network's list, by name, instead of one codeplug channel for every
+  pair of repeater and talkgroup.
+- **Names, not numbers.** "3100 USA Bridge" and "Los Angeles ARC", from lists loaded into the radio the way the
+  RadioID database is.
+- **Networks are data.** BrandMeister, TGIF, SystemX, FreeDMR or one that appears next year is a short definition
+  and a list. None is built into the firmware.
+
+| Document | What it is |
+|---|---|
+| [docs/network-link-spec.md](docs/network-link-spec.md) | The design this branch builds from |
+| [docs/networks-overview.md](docs/networks-overview.md) | How each network works, and how that maps to the radio |
+| [docs/mode-gaps.md](docs/mode-gaps.md) | What is done and what is missing, by mode |
+| [docs/ram-report.md](docs/ram-report.md) | What each feature costs in RAM, and what this branch's image leaves out (the hotspot) |
+
+**State:** experimental. Nothing in this branch has been tried on a radio or on the air yet; everything below is
+tested on the computer only. DMR repeaters on a network, Fusion (Wires-X), P25 and NXDN hotspot reflectors and
+D-STAR are built on the common Link screen. M17's gateway commands open from the same tile and key but keep their
+earlier screen.
+
+### Choosing a talkgroup (DMR)
+
+A repeater on a direct network such as BrandMeister. Home names the talkgroup, and the **Talk** tile (or hold #)
+opens the network's directory. There are three ways to find a talkgroup in it:
+
+| Way | How |
+|---|---|
+| Scroll | The whole list, with Up/Down or the channel knob: favorites first, then every talkgroup in number order, each with its name |
+| Number | Type digits: the list jumps to that number, and OK uses it even when the list does not have it |
+| Name | The first row, **Search by name** |
+
+Hold OK on a talkgroup to make it a favorite.
+
+| Home | Quick menu | Directory | A number typed |
+|---|---|---|---|
+| ![Home](docs/screens/networks/01-home-direct.png) | ![Quick](docs/screens/networks/02-quick.png) | ![Directory](docs/screens/networks/03-directory.png) | ![Number](docs/screens/networks/04-number-typed.png) |
+
+### Reflector and node control: Link
+
+Quick tile 9, **Link**, on any network repeater, and a side key can be set to it. On a network where a talkgroup
+or reflector is dialed (SystemX, FreeDMR Dial-a-TG, DMR+), the radio makes the call itself for about a second and
+PTT keeps talking on the gateway talkgroup. The node answers by voice, so Home says only what was asked for.
+
+| Link | Sending | Sent | Home afterwards | After a disconnect |
+|---|---|---|---|---|
+| ![Link](docs/screens/networks/08-link-dialed.png) | ![Sending](docs/screens/networks/09-sending.png) | ![Sent](docs/screens/networks/10-sent.png) | ![Asked](docs/screens/networks/11-home-asked.png) | ![Not linked](docs/screens/networks/12-home-not-linked.png) |
+
+### Fusion: the same Link screen, for Wires-X
+
+On a YSF channel, tile 9 and the Link key open the same four rows. The directory holds the rooms you kept, by the
+names the node gave them, and reading it transmits nothing. **All rooms** and **Search by name** ask the node.
+Unlike DMR, a Wires-X node answers with data, so the radio shows the room the node itself reported.
+
+| Link | Directory | The node's rooms | Connected | Quick tile |
+|---|---|---|---|---|
+| ![Link](docs/screens/fusion/02-link.png) | ![Directory](docs/screens/fusion/06-directory.png) | ![Rooms](docs/screens/fusion/05-all-rooms.png) | ![Connected](docs/screens/fusion/07-connected.png) | ![Tile](docs/screens/fusion/08-quick-linked.png) |
+
+### P25 and NXDN: a hotspot's reflectors
+
+A P25 or NXDN hotspot links to the reflector whose number is the talk group you transmit on. Tile 8 opens the
+network's directory by name, and Home shows the name. Disconnect is a second of silence on the network's
+disconnect number that the radio sends itself; your talk group is not changed.
+
+| Home | Directory | Link | Disconnect sent |
+|---|---|---|---|
+| ![Home](docs/screens/p25-nxdn/01-home.png) | ![Directory](docs/screens/p25-nxdn/03-directory.png) | ![Link](docs/screens/p25-nxdn/04-link.png) | ![Sent](docs/screens/p25-nxdn/06-disconnect-sent.png) |
+
+### D-STAR: reflectors, and the gateway's own answer
+
+Every D-STAR channel has Link. The radio sends the link, unlink and status commands itself. A gateway answers
+with a short text as well as by voice; the radio decodes that text and shows it word for word.
+
+| Link | Directory | Linked | Unlinked |
+|---|---|---|---|
+| ![Link](docs/screens/dstar/02-link.png) | ![Directory](docs/screens/dstar/03-directory.png) | ![Linked](docs/screens/dstar/05-linked.png) | ![Unlinked](docs/screens/dstar/06-unlinked.png) |
+
+### What the radio can know about a link
+
+Whether the radio can show what a repeater or hotspot is linked to depends on the mode, not on this firmware.
+Where the node only answers by voice, the radio shows what it last asked for and marks it as asked.
+
+| Mode | Can the radio ask the node what it is linked to? | The answer comes as | What the radio shows | State here |
+|---|---|---|---|---|
+| Fusion (Wires-X) | Yes: a status request | Data: the node's call sign, the room's name, ID and station count | The room, as the node reported it | Built, computer tested |
+| D-STAR | Yes: the "I" command to the repeater or hotspot | Voice, and a 20-character text sent with it | The gateway's text, word for word, on the Link screen ("LINKED TO REF001 C"). Not yet on Home | Built, computer tested |
+| M17 | Yes: the INFO command to a gateway | Voice only | "Sent" | Command built; nothing to display |
+| DMR | Only where the network has a status number (the definition's status call) | Voice only | The talkgroup or reflector last asked for, marked "(asked)" | Built, computer tested |
+| P25, NXDN (hotspot) | No query known | Voice announcements from the hotspot, if any | The talk group you picked, with its name. That is what the next PTT links to, not a report from the hotspot | Built, computer tested |
+
+On DMR the radio also hears traffic, and a call's talkgroup is in every transmission. What that says about the
+link depends on how the network is reached:
+
+| DMR network type | Talkgroup heard on the air | Does it tell which talkgroup or reflector is linked? |
+|---|---|---|
+| Direct: system talkgroups (BrandMeister, TGIF, FreeDMR slot 1) | The real talkgroup of the call | Yes for that call: the radio shows its number and name. It does not show which other talkgroups are active on the repeater |
+| Dialed: a gateway talkgroup (DMR+ reflectors, FreeDMR Dial-a-TG, SystemX dialing) | Always the gateway talkgroup, such as 9 | No. Every reflector's traffic arrives on the same talkgroup, so the radio cannot tell them apart or see a change made by someone else |
+
+Nothing in these tables has been checked on the air. The command numbers and letters for D-STAR, P25 and NXDN
+gateways are from memory of how the common gateway software behaves (I, U, L), or from a hotspot's own lists
+(9999 Disconnect and 10 Parrot on P25 and NXDN).
+
+The screens are from the UI simulator at the DM-32UV's screen size, with a made-up directory. To load real
+networks and lists into a radio: `build/current/tools/net_write.py` (after `python3 tools/build_current.py`), with
+a definitions file as in [docs/network-link-spec.md](docs/network-link-spec.md) section 10. The same loader binds
+P25, NXDN and D-STAR channels; the D-STAR lists in `docs/data/dstar/` load as they are.
+
+**Not yet thought through: scanning.** Scan and dual watch work on channels. Once a repeater is one entry with a
+changing talkgroup, "scan my talkgroups" no longer maps to a list of channels, and scanning will need a rethink.
+That is out of scope for now and noted in the design.
+
+---
+
 [![Regálame un radio en Throne](https://img.shields.io/badge/Throne-Reg%C3%A1lame%20un%20radio-ff69b4?style=for-the-badge)](https://throne.com/lyraarsgoetia) [![Apóyame en Ko-fi](https://img.shields.io/badge/Ko--fi-Ap%C3%B3yame-ff5e5b?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/lyraarsgoetia)
 
 **¿Quieres firmware para tu radio?** Regálamelo desde mi lista de deseos y lo porto: **<https://throne.com/lyraarsgoetia>** · *Want firmware for your radio? Gift it from my wishlist and I'll port it.*

@@ -9,6 +9,9 @@
 typedef struct {
 	dstar_stream_ops_t rx;
 	bool (*tx_voice)(uint8_t voice[DSTAR_VOICE_BYTES], void *ctx);
+	// The slow data of the frame about to be sent, sequence 1 to 20 of its superframe, before the scrambler. NULL, or
+	// false: filler
+	bool (*tx_slow)(uint8_t slow[DSTAR_SLOW_DATA_BYTES], uint8_t sequence, void *ctx);
 } dstar_engine_hooks_t;
 
 typedef struct {
