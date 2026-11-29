@@ -460,6 +460,7 @@ name = "BrandMeister"
 tag = "BM"
 list = "TGList_BM.txt"          # number,name per line; '#' comments; also CSV with a header
 select = "direct"
+modes = ["dmr"]                 # offered to DMR channels only; left out: any mode its kind allows
 disconnect = 4000
 echo = 9990
 favorites = [3100, 91, 310]
@@ -629,6 +630,8 @@ patches were made on the D-STAR tree and have not been fitted to the one without
 
 | Date | Change |
 |---|---|
+| 2026-11-28 | [channel-networks.md](channel-networks.md) written, and a verifier agent (`.claude/agents/network-logic-verifier.md`) that checks the logic against the documents with probes of its own. Its first run found six faults, fixed in `network-fixes.patch` with the tests that were missing (channel-networks.md 8.1). Default image: 821,020 bytes of flash, 202,320 of RAM |
+| 2026-11-28 | The Network row's open items: rows for a hotspot's prefix and the default talkgroup on a DMR channel; a definition names its modes (octet 31 bits 4-7, `modes` in the loader's file) and is offered to those only; a deleted channel's binding goes with it; the unused-function warning with channel editing off fixed in `link-dstar.patch`; the catalogs synced and translated in a new last patch, `i18n-catalogs.patch` (Chinese in part: its glyph table lacks characters, and the font to rebuild it is not here). With all of it the default image is 820,796 bytes of flash and 202,320 of RAM: 1,516 and 56 over the image without the rows. A clean `build_current.py` reproduces the tree; host tested only |
 | 2026-11-26 | The channel editor's Network row (`channel-network.patch`, in-tree spec section 10): a channel is put on a network on the radio, 868 bytes of flash and 24 of RAM. The UI simulator in a window with the real lists (`tools/ui_live.py`, `sim-live.patch`). To do noted: FM channels on analog networks (section 13) |
 | 2026-11-26 | P25 and NXDN (11.4), D-STAR with the gateway's text answer (11.5); the lost request value of phase 1 fixed |
 | 2026-11-26 | Fusion on the common Link screen (11.3) |

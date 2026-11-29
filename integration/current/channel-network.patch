@@ -1,18 +1,44 @@
+diff --git a/core/codeplug/codeplug.c b/core/codeplug/codeplug.c
+index ac8a5b5f..8fed41e7 100644
+--- a/core/codeplug/codeplug.c
++++ b/core/codeplug/codeplug.c
+@@ -8,6 +8,7 @@
+ #include "codeplug.h"
+ #include "codeplug_kv.h"	// CODEPLUG_KV_ADDR: Start new clears the settings area
+ #include "codeplug_tag.h"
++#include "net_cfg.h"
+ #include "board.h"
+ #include "storage/storage.h"
+ 
+@@ -1199,6 +1200,11 @@ bool codeplug_delete_channel(uint16_t number)
+ 		serial++;
+ 	}
+ 	storage_unlock();
++#if CONFIG_DMR_NETWORKS
++	if (ok) {
++		net_bind_deleted(number);	// and its network: the next channel here is on none
++	}
++#endif
+ 	// Its tag goes too: a channel written at this number later is a new one. Nothing is written when there is none
+ 	return ok && codeplug_tag_remove(number);
+ }
 diff --git a/core/codeplug/net_cfg.c b/core/codeplug/net_cfg.c
-index 1ff403e3..e66c4178 100644
+index 1ff403e3..a00e27bf 100644
 --- a/core/codeplug/net_cfg.c
 +++ b/core/codeplug/net_cfg.c
-@@ -277,6 +277,33 @@ bool net_fav_toggle(net_def_t *d, uint32_t number)
+@@ -58,6 +58,7 @@ bool net_def_get(uint8_t n, net_def_t *d)
+ 	d->kind = v[30];
+ 	d->dialed = (v[31] & 1u) != 0u;
+ 	d->slot_locked = (v[31] & 2u) != 0u;
++	d->modes = v[31] >> 4;
+ 	d->call_private = v[32] & 0x0Fu;
+ 	d->gateway = le(&v[33], 3);
+ 	d->disconnect = le(&v[36], 3);
+@@ -277,6 +278,27 @@ bool net_fav_toggle(net_def_t *d, uint32_t number)
  	return true;
  }
  
-+uint8_t net_bind_net(uint16_t ch, const char *name)
-+{
-+	net_bind_t b;
-+	return net_bind_get(ch, name, &b, NULL) ? b.net : NET_NONE;
-+}
-+
-+bool net_bind_set(uint16_t ch, const char *name, uint8_t net)
++bool net_bind_set(uint16_t ch, const char *name, uint8_t net, uint8_t prefix, uint32_t def_tg)
 +{
 +	uint8_t v[BIND_LEN];
 +	int len = bind_raw(ch, v);
@@ -22,38 +48,56 @@ index 1ff403e3..e66c4178 100644
 +	if (net == NET_NONE) {
 +		return len < 0 || codeplug_kv_remove(bind_key(ch));
 +	}
-+	if (len < 4 || v[0] != 1u || v[1] != net) {	// another network's prefix and default mean nothing on this one
++	if (len < 6 || v[0] != 1u) {	// none, or one this build can't read: a new one, of the usual width
 +		memset(v, 0, BIND_LEN);
 +		v[0] = 1;
-+		v[1] = net;
-+		v[4] = NET_NONE;
-+		len = 5;
 +	}
++	v[1] = net;
 +	put(&v[2], codeplug_name_check(name), 2);
-+	return codeplug_kv_set(bind_key(ch), v, (uint16_t)(len > (int)BIND_LEN ? (int)BIND_LEN : len));
++	v[4] = prefix <= 9u ? prefix : NET_NONE;
++	put(&v[6], def_tg, 3);
++	return codeplug_kv_set(bind_key(ch), v, BIND_LEN);
 +}
 +
  void net_bind_renamed(uint16_t ch, const char *old_name, const char *new_name)
  {
  	uint8_t v[BIND_LEN];
 diff --git a/core/codeplug/net_cfg.h b/core/codeplug/net_cfg.h
-index 4ada8fed..099b370b 100644
+index 4ada8fed..9c863b2e 100644
 --- a/core/codeplug/net_cfg.h
 +++ b/core/codeplug/net_cfg.h
-@@ -79,6 +79,11 @@ bool net_cmd(const net_def_t *d, const net_bind_t *b, net_cmd_t cmd, uint32_t *i
+@@ -19,6 +19,10 @@
+ #define NET_FAV_MAX		8
+ #define NET_NAME_MAX		16
+ #define NET_NONE		0xFFu
++#define NET_MODE_DMR		1u		// net_def_t.modes
++#define NET_MODE_P25		2u
++#define NET_MODE_NXDN		4u
++#define NET_MODE_DSTAR		8u
+ #define NET_KEY_DS_DEFAULT	15		// a command's key time, tenths of a second
+ #define NET_ID_MAX		16776415u	// the largest DMR ID (CODEPLUG_DMR_ID_MAX)
+ 
+@@ -35,6 +39,7 @@ typedef struct {
+ 	uint8_t kind;			// 0 talkgroups, 1 reflectors, 2 reflectors with modules
+ 	bool dialed;			// picking an entry calls its number, then PTT uses gateway
+ 	bool slot_locked;
++	uint8_t modes;			// NET_MODE_ bits: the modes it is for, 0 = any its kind allows
+ 	uint8_t call_private;		// bit net_cmd_t: the command is a private call
+ 	uint32_t gateway;		// 0 = none, as the next four
+ 	uint32_t disconnect;
+@@ -79,6 +84,10 @@ bool net_cmd(const net_def_t *d, const net_bind_t *b, net_cmd_t cmd, uint32_t *i
  // Is number a favorite; add or remove it (a codeplug write). False: full, or the write failed
  bool net_fav_is(const net_def_t *d, uint32_t number);
  bool net_fav_toggle(net_def_t *d, uint32_t number);
-+// The network of channel ch's binding, NET_NONE when it has no live one
-+uint8_t net_bind_net(uint16_t ch, const char *name);
 +// The radio's channel editor: channel ch, named name, is on network net from now, NET_NONE on none (a codeplug
-+// write). A binding it had to the same network keeps its prefix and default talkgroup. False: the write failed
-+bool net_bind_set(uint16_t ch, const char *name, uint8_t net);
++// write), with this prefix (NET_NONE: none) and default talkgroup. The width a binding had is kept. False: the
++// write failed
++bool net_bind_set(uint16_t ch, const char *name, uint8_t net, uint8_t prefix, uint32_t def_tg);
  // The radio's channel editor: channel ch was renamed (its binding follows), deleted, or copied to ch_to under name
  void net_bind_renamed(uint16_t ch, const char *old_name, const char *new_name);
  void net_bind_deleted(uint16_t ch);
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 973d55a9..d2c1f962 100644
+index 973d55a9..278b70ec 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
 @@ -2552,7 +2552,7 @@ static const ui_scr_def_t chlist_screen = {
@@ -61,57 +105,66 @@ index 973d55a9..d2c1f962 100644
  // Without CONFIG_CHANNEL_EDIT the rows are read only and OK goes to the channel
  
 -enum { CE_NAME, CE_NUMBER, CE_MODE, CE_CODE, CE_RATE, CE_DEST, CE_TRUNK, CE_URCALL, CE_RPT1, CE_RPT2,
-+enum { CE_NAME, CE_NUMBER, CE_MODE, CE_NET, CE_CODE, CE_RATE, CE_DEST, CE_TRUNK, CE_URCALL, CE_RPT1, CE_RPT2,
++enum { CE_NAME, CE_NUMBER, CE_MODE, CE_NET, CE_NET_PREFIX, CE_NET_TG, CE_CODE, CE_RATE, CE_DEST, CE_TRUNK, CE_URCALL, CE_RPT1, CE_RPT2,
         CE_RX, CE_TX, CE_POWER, CE_RX_ONLY, CE_BW, CE_RX_TONE, CE_TX_TONE, CE_VOX,
         CE_BURST,
         CE_ANI, CE_ANI_SEND, CE_ANI_ID, CE_ANI_DECODE,	// an FM channel's signaling ID (MDC-1200): its type, when it is sent, the ID, decode
-@@ -2637,6 +2637,39 @@ static void ced_aes_set(int32_t id)
+@@ -2637,6 +2637,46 @@ static void ced_aes_set(int32_t id)
  static uint8_t ced_rows[CE_COUNT];
  static uint8_t ced_n;
  
 +// The Network row (docs/spec/dmr-networks.md 10): the network a DMR, P25, NXDN or D-STAR channel is on, one of those
 +// the codeplug defines. It is no part of the channel's record: a binding beside it, written when the channel is saved
 +#if CONFIG_DMR_NETWORKS && CONFIG_CHANNEL_EDIT
-+static uint8_t ced_net = UI_NET_NO_NET, ced_net_orig = UI_NET_NO_NET;
++#define CED_NO_BIND	{ UI_NET_NO_NET, UI_NET_NO_NET, 0 }
++static ui_net_bind_t ced_nb = CED_NO_BIND, ced_nb_orig = CED_NO_BIND;
 +
-+// Whether a network of this kind is one for the channel being edited: reflectors with modules are D-STAR's, and
-+// D-STAR has no others
-+static bool ced_net_fits(uint8_t kind)
++// A plain DMR channel: the one kind a binding's prefix and default talkgroup are for
++static bool ced_net_dmr(void)
 +{
-+	if (ced_is_dstar(&ced_ch))
-+		return kind == 2;
-+	bool dmr = CONFIG_DMR && ced_ch.mode == RADIO_MODE_DMR && ced_ch.kind == CODEPLUG_KIND_NONE &&
++	return CONFIG_DMR && ced_ch.mode == RADIO_MODE_DMR && ced_ch.kind == CODEPLUG_KIND_NONE &&
 +		!radio_listen_band(ced_ch.rx_hz);
-+	return kind != 2 && (dmr || ced_is_p25(&ced_ch) || ced_is_nxdn(&ced_ch));
++}
++
++// Whether a network is one for the channel being edited: reflectors with modules are D-STAR's, and D-STAR has no
++// others; a definition that names its modes is for those only
++static bool ced_net_fits(uint8_t kind, uint8_t modes)
++{
++	uint8_t mode = ced_is_dstar(&ced_ch) ? UI_NET_MODE_DSTAR : ced_net_dmr() ? UI_NET_MODE_DMR :
++		       ced_is_p25(&ced_ch) ? UI_NET_MODE_P25 : ced_is_nxdn(&ced_ch) ? UI_NET_MODE_NXDN : 0;
++	return mode != 0 && (kind == 2) == (mode == UI_NET_MODE_DSTAR) && (modes == 0 || (modes & mode) != 0);
 +}
 +
 +// The next network that fits after n, or none
 +static uint8_t ced_net_next(uint8_t n)
 +{
 +	char name[17];
-+	uint8_t kind;
++	uint8_t kind, modes;
 +	for (n = (uint8_t)(n == UI_NET_NO_NET ? 0 : n + 1u); n < UI_NET_NETS; n++)
-+		if (ui_svc_net_def(n, name, &kind) && ced_net_fits(kind))
++		if (ui_svc_net_def(n, name, &kind, &modes) && ced_net_fits(kind, modes))
 +			return n;
 +	return UI_NET_NO_NET;
 +}
 +
 +static void ced_net_read(uint16_t num, const char *name)
 +{
-+	ced_net = ced_net_orig = num != 0 ? ui_svc_net_of(num, name) : UI_NET_NO_NET;
++	ui_svc_net_of(num, name, &ced_nb);	// channel 0 is on none
++	ced_nb_orig = ced_nb;
 +}
 +#endif
 +
  #if CONFIG_CHANNEL_EDIT
  #define CE_TOT_MAX	495
  #define CE_TOT_STEP	15
-@@ -2741,6 +2774,13 @@ static bool ced_changed(uint8_t r)
+@@ -2741,6 +2781,15 @@ static bool ced_changed(uint8_t r)
  	}
  	if (r >= CE_ZONES)
  		return false;
-+	if (r == CE_NET) {
++	if (r >= CE_NET && r <= CE_NET_TG) {
 +#if CONFIG_DMR_NETWORKS
-+		return ced_net != ced_net_orig;
++		// The two under it are a DMR channel's: on another they are not shown, so they never count as a change
++		return r == CE_NET ? ced_nb.net != ced_nb_orig.net : !ced_net_dmr() ? false :
++		       r == CE_NET_PREFIX ? ced_nb.prefix != ced_nb_orig.prefix : ced_nb.def_tg != ced_nb_orig.def_tg;
 +#else
 +		return false;
 +#endif
@@ -119,30 +172,36 @@ index 973d55a9..d2c1f962 100644
  #if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF || CONFIG_DSTAR
  	if (r == CE_CODE || r == CE_RATE || r == CE_DEST || r == CE_TRUNK || r == CE_NXDN_SCRAMBLER ||
  	    (r >= CE_URCALL && r <= CE_RPT2) ||
-@@ -3137,7 +3177,22 @@ static void ced_build(void)
+@@ -3137,7 +3186,28 @@ static void ced_build(void)
  #endif
  	bool nfm = board_nfm_rx_only(ced_ch.rx_hz);
  	ced_n = 0;
 +#if CONFIG_DMR_NETWORKS && CONFIG_CHANNEL_EDIT
 +	char net_name[17];
-+	uint8_t net_kind;
++	uint8_t net_kind, net_modes;
 +	// A network the mode stepped to has no use for goes with the step; the row is there when there is one to pick
-+	if (ced_net != UI_NET_NO_NET && !(ui_svc_net_def(ced_net, net_name, &net_kind) && ced_net_fits(net_kind)))
-+		ced_net = UI_NET_NO_NET;
-+	bool net_row = !into && (ced_net != UI_NET_NO_NET || ced_net_next(UI_NET_NO_NET) != UI_NET_NO_NET);
++	if (ced_nb.net != UI_NET_NO_NET &&
++	    !(ui_svc_net_def(ced_nb.net, net_name, &net_kind, &net_modes) && ced_net_fits(net_kind, net_modes)))
++		ced_nb.net = UI_NET_NO_NET;
++	if (ced_nb.net == UI_NET_NO_NET || !ced_net_dmr()) {	// and what a hotspot or a default is to it
++		ced_nb.prefix = UI_NET_NO_NET;
++		ced_nb.def_tg = 0;
++	}
++	bool net_row = !into && (ced_nb.net != UI_NET_NO_NET || ced_net_next(UI_NET_NO_NET) != UI_NET_NO_NET);
++	bool net_dmr_rows = net_row && ced_nb.net != UI_NET_NO_NET && ced_net_dmr();
 +#else
-+	bool net_row = false;
++	bool net_row = false, net_dmr_rows = false;
 +#endif
  	for (uint8_t r = 0; r < CE_COUNT; r++) {
-+		if (r == CE_NET) {
-+			if (net_row)
++		if (r >= CE_NET && r <= CE_NET_TG) {
++			if (r == CE_NET ? net_row : net_dmr_rows)
 +				ced_rows[ced_n++] = r;
 +			continue;
 +		}
  		if (r == CE_AES && (!CONFIG_AIR_AES || into || !(p25 || nxdn)))
  			continue;
  #if CONFIG_P25
-@@ -3229,6 +3284,9 @@ static void chinfo_enter(void)
+@@ -3229,6 +3299,9 @@ static void chinfo_enter(void)
  		zone_copy_name(name, ced_ch.name);
  		strcpy(ced_ch.name, name);
  		ced_orig = ced_ch;
@@ -152,18 +211,18 @@ index 973d55a9..d2c1f962 100644
  		return;
  	}
  	ced_new = ced_new || ced_into;
-@@ -3239,6 +3297,10 @@ static void chinfo_enter(void)
+@@ -3239,6 +3312,10 @@ static void chinfo_enter(void)
  		ced_from_view();
  		ced_air_read(ced_src, &cv->ch);
  		ced_orig = ced_ch;
 +#if CONFIG_DMR_NETWORKS
 +		ced_net_read(ced_src, cv->ch.name);	// a new channel from the one in use is on its network
-+		ced_net_orig = UI_NET_NO_NET;
++		ced_nb_orig = (ui_net_bind_t)CED_NO_BIND;
 +#endif
  		return;
  	}
  	ced_src = ced_num;
-@@ -3248,6 +3310,9 @@ static void chinfo_enter(void)
+@@ -3248,6 +3325,9 @@ static void chinfo_enter(void)
  	ced_air_read(ced_num, &ced_ch);
  #if CONFIG_CHANNEL_EDIT
  	ced_orig = ced_ch;
@@ -173,16 +232,26 @@ index 973d55a9..d2c1f962 100644
  #endif
  	radio_apply_nfm_rx(&ced_ch);
  }
-@@ -3401,7 +3466,7 @@ static const char *ced_dmr_privacy_name(uint8_t type)
+@@ -3401,7 +3481,8 @@ static const char *ced_dmr_privacy_name(uint8_t type)
  static void chinfo_item(uint16_t i, ui_item_t *it)
  {
  	static const tr_id_t labels[CE_COUNT] = { TRN(LABEL_NAME, "Name"), TRN(CHAN_LABEL_NUMBER, "Number"),
 -		TRN(LABEL_MODE, "Mode"), TRX(CHAN_LABEL_NAC, "NAC"), TRN(CHAN_LABEL_RATE, "Rate"),
-+		TRN(LABEL_MODE, "Mode"), TRN(CHAN_LABEL_NETWORK, "Network"), TRX(CHAN_LABEL_NAC, "NAC"), TRN(CHAN_LABEL_RATE, "Rate"),
++		TRN(LABEL_MODE, "Mode"), TRN(CHAN_LABEL_NETWORK, "Network"),
++		TRN(CHAN_LABEL_NET_PREFIX, "Hotspot prefix"), TRN(CHAN_LABEL_NET_TG, "Default TG"), TRX(CHAN_LABEL_NAC, "NAC"), TRN(CHAN_LABEL_RATE, "Rate"),
  		TRN(CHAN_LABEL_DEST, "Destination"), TRN(CHAN_LABEL_TRUNK, "Trunk"),
  		TRX(CHAN_LABEL_URCALL, "URCALL"), TRX(CHAN_LABEL_RPT1, "RPT1"), TRX(CHAN_LABEL_RPT2, "RPT2"),
  		TRX(CHAN_LABEL_RX, "RX"), TRX(CHAN_LABEL_TX, "TX"), TRN(LABEL_POWER, "Power"),
-@@ -3475,6 +3540,14 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+@@ -3445,7 +3526,7 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+ 	sbuf_t b;
+ 	sb_init(&b, it->value, sizeof it->value);
+ #if CONFIG_CHANNEL_EDIT
+-	if (editing && (r == CE_RX || r == CE_TX || r == CE_ID || (r == CE_ANI_ID && ced_len > 0) ||
++	if (editing && (r == CE_RX || r == CE_TX || r == CE_ID || r == CE_NET_TG || (r == CE_ANI_ID && ced_len > 0) ||
+ 			(r == CE_CODE && ced_is_p25(ch) && ced_len > 0))) {
+ 		// What has been typed so far: "446.07_", "3101_"
+ 		uint8_t mhz = ced_len == UI_ENTRY_MAX ? UI_ENTRY_GHZ_MHZ : UI_ENTRY_MHZ;
+@@ -3475,6 +3556,27 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
  		sb_str(&b, *call ? call : r == CE_URCALL ? "CQCQCQ" : "DIRECT");
  		break;
  	}
@@ -190,39 +259,108 @@ index 973d55a9..d2c1f962 100644
 +#if CONFIG_DMR_NETWORKS && CONFIG_CHANNEL_EDIT
 +	case CE_NET: {
 +		char name[17];
-+		uint8_t kind;
-+		sb_str(&b, ced_net != UI_NET_NO_NET && ui_svc_net_def(ced_net, name, &kind) ? name : TR(VALUE_NONE, "None"));
++		uint8_t kind, modes;
++		sb_str(&b, ced_nb.net != UI_NET_NO_NET && ui_svc_net_def(ced_nb.net, name, &kind, &modes) ? name :
++		       TR(VALUE_NONE, "None"));
 +		break;
 +	}
++	case CE_NET_PREFIX:
++		if (ced_nb.prefix <= 9)
++			sb_u32(&b, ced_nb.prefix, 1);
++		else
++			sb_str(&b, TR(VALUE_NONE, "None"));
++		break;
++	case CE_NET_TG:
++		if (ced_nb.def_tg != 0)
++			sb_u32(&b, ced_nb.def_tg, 1);
++		else
++			sb_str(&b, TR(CHAN_VALUE_NET_CONTACT, "The contact"));
++		break;
  #endif
  	case CE_MODE:
  		// What the radio does with it: a listen band is AM or FM whatever the channel says
-@@ -3845,6 +3918,13 @@ static void ced_save(bool as_new)
+@@ -3845,6 +3947,13 @@ static void ced_save(bool as_new)
  		ui_toast(TR(TOAST_CANT_SAVE_NOW, "Couldn't save now: try again"));
  		return;
  	}
 +#if CONFIG_DMR_NETWORKS
 +	// The binding follows the channel: its new name, its new number, the network picked. It is found by the name's
 +	// check, so it is written whenever there is or was one
-+	if (ced_net != UI_NET_NO_NET || ced_net_orig != UI_NET_NO_NET)
-+		(void)ui_svc_net_bind(num, ced_ch.name, ced_net);
-+	ced_net_orig = ced_net;
++	if (ced_nb.net != UI_NET_NO_NET || ced_nb_orig.net != UI_NET_NO_NET)
++		(void)ui_svc_net_bind(num, ced_ch.name, &ced_nb);
++	ced_nb_orig = ced_nb;
 +#endif
  	ced_num = num;
  	ced_src = num;
  	ui_frame()->arg = num;
-@@ -4297,6 +4377,11 @@ static void chinfo_select(uint16_t i, bool hold)
+@@ -3994,6 +4103,7 @@ static void ced_digit(char d)
+ 	case CE_TX:
+ 		ui_freq_entry_digit(ced_digits, &ced_len, d);
+ 		break;
++	case CE_NET_TG:		// a talkgroup of the network: as an ID, without the prefix
+ 	case CE_ID:
+ 		if (ced_len >= CE_ID_DIGITS)
+ 			break;
+@@ -4148,6 +4258,12 @@ static void ced_commit(void)
+ 		}
+ 		break;
+ 	}
++#if CONFIG_DMR_NETWORKS
++	case CE_NET_TG:
++		if (ced_len > 0)
++			ced_nb.def_tg = (uint32_t)ced_val;	// 0 = the channel's contact
++		break;
++#endif
+ 	case CE_ID:
+ #if CONFIG_NXDN
+ 		if (ced_len > 0 && ced_is_nxdn(c) && ced_val > (int32_t)NXDN_CP_UNIT_MAX) {
+@@ -4219,7 +4335,7 @@ static bool chinfo_key(const input_event_t *ev)
+ 	int dir = ev->action == ACT_NAV_UP ? 1 : ev->action == ACT_NAV_DOWN ? -1 :
+ 		ev->action == ACT_ENC_STEP ? (ev->value > 0 ? 1 : -1) : 0;
+ 	if (dir != 0 && ev->gesture != GESTURE_UP) {
+-		if (ced_edit != CE_RX && ced_edit != CE_TX && ced_edit != CE_ID)
++		if (ced_edit != CE_RX && ced_edit != CE_TX && ced_edit != CE_ID && ced_edit != CE_NET_TG)
+ 			ced_spin(dir);	// typed fields ignore the knob, so the focus can't move under them either
+ 		ui_dirty();
+ 		return true;
+@@ -4230,7 +4346,7 @@ static bool chinfo_key(const input_event_t *ev)
+ 		return true;
+ 	}
+ 	if (ev->action == ACT_BACK && ev->gesture == GESTURE_PRESS) {
+-		if ((ced_edit == CE_RX || ced_edit == CE_TX || ced_edit == CE_ID || ced_edit == CE_RX_TONE ||
++		if ((ced_edit == CE_RX || ced_edit == CE_TX || ced_edit == CE_ID || ced_edit == CE_NET_TG || ced_edit == CE_RX_TONE ||
+ 		     ced_edit == CE_TX_TONE || ced_edit == CE_ANI_ID || (ced_edit == CE_CODE && ced_is_p25(&ced_ch))) && ced_len > 0) {
+ 			ced_digits[--ced_len] = 0;	// takes the last digit back
+ 			if (ced_edit != CE_CODE && ced_edit != CE_ANI_ID)
+@@ -4297,6 +4413,20 @@ static void chinfo_select(uint16_t i, bool hold)
  			ced_mode_step();
  		}
  		break;
 +#if CONFIG_DMR_NETWORKS
-+	case CE_NET:
-+		ced_net = ced_net_next(ced_net);	// the next one that fits, None after the last
++	case CE_NET: {
++		uint8_t was = ced_nb.net;
++		ced_nb.net = ced_net_next(was);	// the next one that fits, None after the last
++		if (ced_nb.net != was) {	// a prefix and a default are one network's
++			ced_nb.prefix = UI_NET_NO_NET;
++			ced_nb.def_tg = 0;
++		}
++		break;
++	}
++	case CE_NET_PREFIX:	// None, 0 to 9, None
++		ced_nb.prefix = ced_nb.prefix > 9 ? 0 : ced_nb.prefix == 9 ? UI_NET_NO_NET : (uint8_t)(ced_nb.prefix + 1u);
 +		break;
 +#endif
  	case CE_DMR_PRIVACY:
  		ced_edit = r;
  		ced_val = c->dmr_privacy;
+@@ -4323,6 +4453,7 @@ static void chinfo_select(uint16_t i, bool hold)
+ 	case CE_RX:
+ 	case CE_TX:
+ 	case CE_ID:
++	case CE_NET_TG:
+ 	case CE_ANI_ID:
+ 		ced_edit = r;
+ 		ced_len = 0;
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
 index 52286c7a..c6fd5ae4 100644
 --- a/core/ui/ui_screens.c
@@ -244,27 +382,33 @@ index 52286c7a..c6fd5ae4 100644
  #if CONFIG_UI_KAWAII
  #include "kawaii_photo.h"
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index a1815044..1831e7b6 100644
+index a1815044..3cca08ee 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
-@@ -157,6 +157,15 @@ bool ui_svc_net_air_call(uint8_t what);
+@@ -157,6 +157,21 @@ bool ui_svc_net_air_call(uint8_t what);
  bool ui_svc_dstar_cmd(const char ur[8]);
  uint8_t ui_svc_dstar_text(char out[21]);
  void ui_svc_net_asked(uint32_t number, uint8_t link);
-+// The channel editor's Network row. The network channel ch (named name) is on, UI_NET_NO_NET for none; network n's
-+// name and kind (0 talkgroups, 1 reflectors, 2 reflectors with modules), false where there is no network n; and the
-+// channel put on network n, or on none, when the editor saves it (a codeplug write, done later). Networks are
-+// numbered 0 to UI_NET_NETS - 1
++// The channel editor's Network rows. What channel ch (named name) is bound to; network n's name, kind (0
++// talkgroups, 1 reflectors, 2 reflectors with modules) and the modes it is for (UI_NET_MODE_ bits, 0 = any its kind
++// allows), false where there is no network n; and the channel bound as b says, when the editor saves it (a codeplug
++// write, done later). Networks are numbered 0 to UI_NET_NETS - 1
 +#define UI_NET_NO_NET	0xFFu
 +#define UI_NET_NETS	32
-+uint8_t ui_svc_net_of(uint16_t ch, const char *name);
-+bool ui_svc_net_def(uint8_t n, char name[17], uint8_t *kind);
-+bool ui_svc_net_bind(uint16_t ch, const char *name, uint8_t n);
++enum { UI_NET_MODE_DMR = 1, UI_NET_MODE_P25 = 2, UI_NET_MODE_NXDN = 4, UI_NET_MODE_DSTAR = 8 };
++typedef struct {
++	uint8_t net;		// UI_NET_NO_NET: on none
++	uint8_t prefix;		// the digit a hotspot puts before the network's numbers, UI_NET_NO_NET: none
++	uint32_t def_tg;	// the default talkgroup in the network's numbering, 0 = the channel's contact
++} ui_net_bind_t;
++void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b);
++bool ui_svc_net_def(uint8_t n, char name[17], uint8_t *kind, uint8_t *modes);
++bool ui_svc_net_bind(uint16_t ch, const char *name, const ui_net_bind_t *b);
  // Settings > DMR: the talkgroup is kept between repeaters of one network, instead of each repeater's default
  bool ui_svc_net_keep(void);
  void ui_svc_net_set_keep(bool keep);
 diff --git a/core/ui/ui_svc_net.c b/core/ui/ui_svc_net.c
-index 59608bd5..18f4ff3d 100644
+index 59608bd5..f8296d49 100644
 --- a/core/ui/ui_svc_net.c
 +++ b/core/ui/ui_svc_net.c
 @@ -27,7 +27,10 @@ static struct {
@@ -274,7 +418,7 @@ index 59608bd5..18f4ff3d 100644
 -	volatile bool state, fav, keep;
 +	volatile bool state, fav, keep, bind;
 +	uint16_t bind_ch;
-+	uint8_t bind_net;
++	ui_net_bind_t bind_to;
 +	char bind_name[CODEPLUG_NAME_LEN + 1];
  	uint16_t state_check;
  	uint32_t state_tg;
@@ -285,21 +429,28 @@ index 59608bd5..18f4ff3d 100644
  	}
 +	if (job.bind) {
 +		job.bind = false;
-+		(void)net_bind_set(job.bind_ch, job.bind_name, job.bind_net);
++		(void)net_bind_set(job.bind_ch, job.bind_name, job.bind_to.net, job.bind_to.prefix, job.bind_to.def_tg);
 +	}
  	if (job.keep) {
  		job.keep = false;
  		(void)net_state_set_keep(job.keep_on);
-@@ -111,6 +118,35 @@ int ui_svc_net_find(const char *needle, uint16_t *i)
+@@ -111,6 +118,43 @@ int ui_svc_net_find(const char *needle, uint16_t *i)
  	return cur.on ? net_dir_find(&cur.dir, needle, i) : -1;
  }
  
-+uint8_t ui_svc_net_of(uint16_t ch, const char *name)
++void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b)
 +{
-+	return net_bind_net(ch, name);
++	net_bind_t nb;
++	b->net = b->prefix = UI_NET_NO_NET;
++	b->def_tg = 0;
++	if (net_bind_get(ch, name, &nb, NULL)) {
++		b->net = nb.net;
++		b->prefix = nb.prefix;
++		b->def_tg = nb.def_tg;
++	}
 +}
 +
-+bool ui_svc_net_def(uint8_t n, char name[17], uint8_t *kind)
++bool ui_svc_net_def(uint8_t n, char name[17], uint8_t *kind, uint8_t *modes)
 +{
 +	net_def_t d;
 +	if (!net_def_get(n, &d)) {
@@ -307,16 +458,17 @@ index 59608bd5..18f4ff3d 100644
 +	}
 +	memcpy(name, d.name, 17);
 +	*kind = d.kind;
++	*modes = d.modes;
 +	return true;
 +}
 +
-+bool ui_svc_net_bind(uint16_t ch, const char *name, uint8_t n)
++bool ui_svc_net_bind(uint16_t ch, const char *name, const ui_net_bind_t *b)
 +{
 +	if (job.bind) {
 +		return false;	// the last one is not written yet
 +	}
 +	job.bind_ch = ch;
-+	job.bind_net = n;
++	job.bind_to = *b;
 +	memcpy(job.bind_name, name, sizeof(job.bind_name));
 +	job.bind_name[CODEPLUG_NAME_LEN] = '\0';
 +	job.bind = true;
@@ -327,89 +479,175 @@ index 59608bd5..18f4ff3d 100644
  {
  	if (!cur.on || job.fav || (!net_fav_is(&cur.def, number) && cur.def.fav_n >= NET_FAV_MAX)) {
 diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
-index 5c531e20..2a293c07 100644
+index 5c531e20..d069651b 100644
 --- a/core/ui/ui_svc_stub.c
 +++ b/core/ui/ui_svc_stub.c
 @@ -37,6 +37,9 @@ WEAK bool ui_svc_ysf_dt(uint8_t dt) { (void)dt; return false; }
  #if CONFIG_M17
  #if CONFIG_DMR_NETWORKS
  WEAK bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out) { (void)ch; (void)name; (void)out; return false; }
-+WEAK uint8_t ui_svc_net_of(uint16_t ch, const char *name) { (void)ch; (void)name; return UI_NET_NO_NET; }
-+WEAK bool ui_svc_net_def(uint8_t n, char name[17], uint8_t *kind) { (void)n; (void)name; (void)kind; return false; }
-+WEAK bool ui_svc_net_bind(uint16_t ch, const char *name, uint8_t n) { (void)ch; (void)name; (void)n; return false; }
++WEAK void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b) { (void)ch; (void)name; b->net = b->prefix = UI_NET_NO_NET; b->def_tg = 0; }
++WEAK bool ui_svc_net_def(uint8_t n, char name[17], uint8_t *kind, uint8_t *modes) { (void)n; (void)name; (void)kind; (void)modes; return false; }
++WEAK bool ui_svc_net_bind(uint16_t ch, const char *name, const ui_net_bind_t *b) { (void)ch; (void)name; (void)b; return false; }
  WEAK bool ui_svc_net_at(uint16_t i, uint32_t *number, char *name, size_t len) { (void)i; (void)number; (void)name; (void)len; return false; }
  WEAK uint16_t ui_svc_net_seek(uint32_t number) { (void)number; return 0; }
  WEAK bool ui_svc_net_name(uint32_t number, char *name, size_t len) { (void)number; if (len) name[0] = '\0'; return false; }
 diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
-index 9ac60947..e05fbb82 100644
+index 9ac60947..b33a6748 100644
 --- a/docs/spec/dmr-networks.md
 +++ b/docs/spec/dmr-networks.md
-@@ -263,3 +263,25 @@ command. Digits typed do nothing there. An XLX reflector is listed under the nam
+@@ -87,7 +87,7 @@ Numbers are little endian. A 3-byte number of 0 means none.
+ | 18 | 4 | This radio's DMR ID on the network, 0 = its own |
+ | 22 | 8 | Directory tag, ASCII, space padded; all spaces = no directory |
+ | 30 | 1 | Directory kind: 0 talkgroups, 1 reflectors, 2 reflectors with modules |
+-| 31 | 1 | Bit 0 dialed, bit 1 the timeslot can't be changed |
++| 31 | 1 | Bit 0 dialed, bit 1 the timeslot can't be changed. Bits 4-7: the modes it is for (DMR, P25, NXDN, D-STAR), none set = any its kind allows |
+ | 32 | 1 | Set = a private call, clear = a group call: bit 0 connect, bit 1 disconnect, bit 2 status, bit 3 echo |
+ | 33 | 3 | Gateway talkgroup |
+ | 36 | 3 | Disconnect number |
+@@ -174,8 +174,8 @@ It is written from the housekeeping task, as every codeplug write is.
+ 
+ `tools/net_write.py build|put|show|restore`, over the fast codeplug protocol. Its definitions file is TOML:
+ `[[network]]` tables (name, tag, list, columns, strip_prefix, kind, select, connect_call, gateway, disconnect,
+-status, echo, slot_locked, key_time, favorites, own_id) and `[[repeater]]` tables (channel, network, prefix,
+-width, default). A repeater names a channel that is already stored. List files are a number and a name a line.
++status, echo, slot_locked, modes, key_time, favorites, own_id) and `[[repeater]]` tables (channel, network, prefix,
++width, default). `modes` is a list of `dmr`, `p25`, `nxdn`, `dstar`: the channel editor offers the network to those only. A repeater names a channel that is already stored. List files are a number and a name a line.
+ 
+ ## 7. Screens
+ 
+@@ -263,3 +263,31 @@ command. Digits typed do nothing there. An XLX reflector is listed under the nam
  Not written: the favorites of such a directory can be set by the loader only; a Home line for the link; the
  message of ordinary calls on the receive screen; D-STAR in the VFO has Link without a directory.
  Not checked: anything on the air. The command forms are those of the common gateway software, from memory.
 +
-+## 10. The channel editor's Network row
++## 10. The channel editor's Network rows
 +
-+The binding of a channel (section 3) can be set on the radio. The definitions and their directories cannot: they
-+come from the loader.
++The binding of a channel (2.3) can be set on the radio. The definitions and their directories cannot: they come
++from the loader.
++
++| Row | Shown | OK |
++|---|---|---|
++| Network | On a plain DMR channel and on a P25, NXDN or D-STAR channel, when the codeplug holds a definition that fits or the channel is bound. Not in a listen band, not on Copy here | The next definition that fits, by its number; None after the last |
++| Hotspot prefix | On a plain DMR channel with a network picked | None, 0 to 9, None |
++| Default TG | The same | Opens it: digits type a talkgroup in the network's numbering, OK keeps it. 0 is the channel's contact |
 +
 +| Item | |
 +|---|---|
 +| Where | The channel's settings, under Mode, with `CONFIG_CHANNEL_EDIT` |
-+| Shown | On a plain DMR channel and on a P25, NXDN or D-STAR channel, when the codeplug holds a definition that fits or the channel is bound. Not in a listen band, not on Copy here |
-+| Fits | D-STAR: definitions of kind 2 only. DMR, P25, NXDN: every other definition. A definition does not name a mode, so one made for P25 is offered to a DMR channel |
-+| OK | The next definition that fits, by its number; None after the last |
-+| Mode stepped | A network that no longer fits is dropped with the step |
++| Fits | D-STAR: definitions of kind 2 only. DMR, P25, NXDN: every other definition. A definition that names its modes (2.2, octet 31) is offered to those only; one that names none, to every mode its kind allows |
++| Mode stepped | A network that no longer fits is dropped with the step, and the prefix and default talkgroup with it or when the channel is no longer DMR |
++| Another network picked | The prefix is None and the default talkgroup the contact again: they were the other network's |
 +| Save | `net_bind_set` on the storage task, after the channel's own write, whenever the channel is or was bound. The binding is found by the channel's number and its name's check, so it is written again for a new name and for Save as new channel |
-+| The same network again | Its prefix, width and default talkgroup are kept |
-+| Another network | Written without a prefix and without a default talkgroup: those are the loader's to set |
++| Width | Not on the radio. A binding keeps the width it has; a new one has 6 |
 +| None | The binding's record is removed |
-+| New channel from current | Starts on the network of the channel in use |
++| New channel from current | Starts on the network of the channel in use, with its prefix and default talkgroup |
++| Channel deleted | `codeplug_delete_channel` removes its binding with its tag |
 +
-+Not written: rows for the prefix and the default talkgroup; a deleted channel's binding stays (it is not read, its
-+name check no longer matches); a mode in the definition. Cost in the default image of the first radio it was built
-+for: 868 bytes of flash, 24 of RAM. Host tested (`uiFlowTest` "Net editor", `netCfgTest`), not on a radio.
++Not written: a row for the prefix's width; the default talkgroup is not checked against the directory or the
++prefix's width (a number that does not fit is refused when it is used, as one from the loader is). Cost in the
++default image of the first radio it was built for: 1516 bytes of flash, 56 of RAM. Host tested (`uiFlowTest`
++"Net editor", `netCfgTest`, `netWriteTest.py`), not on a radio.
 diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
-index 3f212835..f7df5063 100644
+index 3f212835..5e1a5a06 100644
 --- a/docs/user/07-channels-zones-vfo.md
 +++ b/docs/user/07-channels-zones-vfo.md
-@@ -353,6 +353,9 @@ silent.
+@@ -353,6 +353,12 @@ silent.
  - **NAC** sets the network access code both ways. Type its hex digits; **Up** and **Down** step the last digit
    through 0-9 and A-F, so for 1A5 type 1, 9, **Up**, 5. F7E receives every NAC. The talk group is **TX contact**, your
    unit ID **Own ID**.
-+- **Network**, under Mode, puts the channel on one of the networks the radio holds: **OK** steps through them and
-+  **None**. It is there on DMR, P25, NXDN and D-STAR channels once a network has been loaded from a computer. Save the
-+  channel to keep it. Host tested only.
++- **Network**, under Mode, puts the channel on one of the networks the radio holds: **OK** steps through those for
++  the channel's mode and **None**. It is there on DMR, P25, NXDN and D-STAR channels once a network has been loaded
++  from a computer. Save the channel to keep it. Host tested only.
++- A DMR channel on a network has two more rows. **Hotspot prefix** is the digit a hotspot puts before that
++  network's numbers: **OK** steps None, 0 to 9. **Default TG** is the talkgroup the channel starts on: **OK**, type
++  the network's number, **OK**; 0 means the channel's contact. Picking another network clears both.
  - **OK** on Mode steps to NXDN, then YSF, then FM, then DMR, then back to P25 with its settings as they were, so a slip costs nothing.
    Saving the channel as FM or DMR removes its P25 settings: the radio asks first ("Save as FM?"), and "No, keep editing" is the
    default. **Save as new channel** leaves the P25 channel as it is.
 diff --git a/tests/host/netCfgTest.c b/tests/host/netCfgTest.c
-index 2af5a583..0165d17c 100644
+index 2af5a583..3e8ca110 100644
 --- a/tests/host/netCfgTest.c
 +++ b/tests/host/netCfgTest.c
-@@ -390,8 +390,19 @@ static void test_cfg(void)
+@@ -316,7 +316,7 @@ static void test_cfg(void)
+ 
+ 	put_def(0, "BrandMeister", "BM", 0, 0, 0, 4000, 0, 9990, 50);
+ 	put_def(3, "SystemX", "SYSTEMX", 1, 0x04, 9, 4000, 5000, 9990, 50);
+-	put_def(4, "FreeDMR Dial", "FREEDMR", 3, 0x07, 9, 4000, 5000, 9990, 50);
++	put_def(4, "FreeDMR Dial", "FREEDMR", 3 | NET_MODE_DMR << 4, 0x07, 9, 4000, 5000, 9990, 50);
+ 	CHECK(net_def_get(0, &d) && strcmp(d.name, "BrandMeister") == 0 && memcmp(d.tag, "BM      ", 8) == 0 && d.tx &&
+ 	      !d.dialed && !d.slot_locked && d.disconnect == 4000 && d.echo == 9990 && d.status == 0 && d.gateway == 0 &&
+ 	      d.key_ds == NET_KEY_DS_DEFAULT && d.fav_n == 0 && d.check == codeplug_name_check("BrandMeister"));
+@@ -390,8 +390,31 @@ static void test_cfg(void)
  	CHECK(net_bind_get(30, "HS copy", &b, &d) && b.net == 3 && b.prefix == 4 && b.def_tg == 91);
  	net_bind_copied(2, "Plain", 30, "HS copy");			// a plain channel copied over it: plain
  	CHECK(!net_bind_get(30, "HS copy", &b, &d));
-+	CHECK(net_bind_set(7, "HS renamed", 3) && net_bind_get(7, "HS renamed", &b, &d) && b.prefix == 4 && b.def_tg == 91);
-+	CHECK(net_bind_set(7, "HS SystemX", 0) && net_bind_get(7, "HS SystemX", &b, &d) && b.net == 0 &&
++	// The editor's Network rows: the same network under a new name with what the rows say, the width kept; another
++	// network; a new binding has the usual width; none removes it; no channel 0. A definition's modes
++	CHECK(net_bind_set(7, "HS renamed", 3, 4, 91) && net_bind_get(7, "HS renamed", &b, &d) && b.prefix == 4 &&
++	      b.def_tg == 91 && !net_bind_get(7, "HS SystemX", &b, &d));
++	put_bind(8, "Wide", 3, 4, 5, 91, 9);
++	CHECK(net_bind_set(8, "Wide", 3, 7, 310) && net_bind_get(8, "Wide", &b, &d) && b.prefix == 7 && b.width == 5 &&
++	      b.def_tg == 310);
++	CHECK(net_bind_set(7, "HS SystemX", 0, NET_NONE, 0) && net_bind_get(7, "HS SystemX", &b, &d) && b.net == 0 &&
 +	      b.prefix == NET_NONE && b.def_tg == 0);
  	net_bind_deleted(7);
- 	CHECK(!net_bind_get(7, "HS SystemX", &b, &d));
-+	// The editor's Network row: a channel put on a network has no prefix and no default; the same network again
-+	// (a rename) keeps both; another network drops them; none removes the binding; no channel 0
-+	CHECK(net_bind_net(40, "New rpt") == NET_NONE && net_bind_set(40, "New rpt", 3) && net_bind_net(40, "New rpt") == 3);
-+	CHECK(net_bind_get(40, "New rpt", &b, &d) && b.net == 3 && b.prefix == NET_NONE && b.def_tg == 0);
+-	CHECK(!net_bind_get(7, "HS SystemX", &b, &d));
++	net_bind_deleted(8);
++	CHECK(!net_bind_get(7, "HS SystemX", &b, &d) && !net_bind_get(8, "Wide", &b, &d));
++	CHECK(!net_bind_get(40, "New rpt", &b, &d) && net_bind_set(40, "New rpt", 3, NET_NONE, 0) &&
++	      net_bind_get(40, "New rpt", &b, &d) && b.net == 3 && b.prefix == NET_NONE && b.width == 6 && b.def_tg == 0);
 +	net_bind_copied(40, "New rpt", 41, "Kept");
-+	CHECK(net_bind_set(40, "Renamed", 3) && !net_bind_get(40, "New rpt", &b, &d) && net_bind_net(40, "Renamed") == 3);
-+	CHECK(net_bind_set(40, "Renamed", NET_NONE) && net_bind_net(40, "Renamed") == NET_NONE && net_bind_net(41, "Kept") == 3);
-+	CHECK(net_bind_set(40, "Renamed", NET_NONE) && !net_bind_set(0, "x", 3) && !net_bind_set(1025, "x", 3));
++	CHECK(net_bind_set(40, "Renamed", 3, 12, 0) && !net_bind_get(40, "New rpt", &b, &d) &&
++	      net_bind_get(40, "Renamed", &b, &d) && b.prefix == NET_NONE);	// no digit: no prefix
++	CHECK(net_bind_set(40, "Renamed", NET_NONE, NET_NONE, 0) && !net_bind_get(40, "Renamed", &b, &d) &&
++	      net_bind_get(41, "Kept", &b, &d) && b.net == 3);
++	CHECK(net_bind_set(40, "Renamed", NET_NONE, NET_NONE, 0) && !net_bind_set(0, "x", 3, NET_NONE, 0) &&
++	      !net_bind_set(1025, "x", 3, NET_NONE, 0));
++	// A channel deleted from the codeplug takes its binding with it
++	put_bind(50, "Going", 3, 4, 6, 91, 9);
++	CHECK(net_bind_get(50, "Going", &b, &d) && codeplug_delete_channel(50) && !net_bind_get(50, "Going", &b, &d));
++	CHECK(net_def_get(4, &d) && d.modes == NET_MODE_DMR && d.dialed && d.slot_locked && net_def_get(3, &d) && d.modes == 0);
  	// What was last chosen, by network: read back, replaced, the ninth network takes the slot unused longest
  	uint32_t tg;
  	net_link_t link;
+diff --git a/tests/host/netWriteTest.py b/tests/host/netWriteTest.py
+index e7f4db5a..64499ca3 100644
+--- a/tests/host/netWriteTest.py
++++ b/tests/host/netWriteTest.py
+@@ -59,6 +59,7 @@ select = "dialed"
+ connect_call = "private"
+ gateway = 9
+ slot_locked = true
++modes = ["dmr"]
+ key_time = 2.5
+ 
+ [[network]]
+@@ -176,8 +177,10 @@ def main():
+               b0[49] == 3 and b0[50:53] == (3100).to_bytes(3, "little"), "BrandMeister's record")
+         check(b1[31] == 1 and b1[32] == 0x04 and b1[33:36] == (9).to_bytes(3, "little") and
+               b1[39:42] == (5000).to_bytes(3, "little"), "SystemX: dialed, status a private call")
+-        check(b2[31] == 3 and b2[32] == 0x01 and b2[48] == 25 and b3[30] == 1, "slot lock, connect call, key time, kind")
+-        for bad in ('select = "sideways"', 'select = "dialed"', "favorites = [1,2,3,4,5,6,7,8,9]", 'tag = "lower"'):
++        check(b2[31] == 0x13 and b2[32] == 0x01 and b2[48] == 25 and b3[30] == 1 and b3[31] == 1,
++              "slot lock, modes, connect call, key time, kind")
++        check(nw.encode_def({"name": "X", "modes": ["p25", "nxdn"]})[31] == 0x60, "modes: P25 and NXDN")
++        for bad in ('modes = ["fm"]', 'select = "sideways"', 'select = "dialed"', "favorites = [1,2,3,4,5,6,7,8,9]", 'tag = "lower"'):
+             try:
+                 nw.encode_def({"name": "X", "tag": "T", **nw.tomllib.loads(bad)})
+                 check(False, f"accepted: {bad}")
+@@ -227,7 +230,8 @@ def main():
+         check(r.returncode == 0 and "4 network(s), 2 repeater(s), 3 directories" in r.stdout, f"put: {r.stdout} {r.stderr}")
+         r = run("show")
+         check(r.returncode == 0 and "directories: BM 607, SYSTEMX 4, DMRPLUS 3" in r.stdout and
+-              "network 1: SystemX (dialed, directory SYSTEMX)" in r.stdout and
++              "network 1: SystemX (dialed, any mode, directory SYSTEMX)" in r.stdout and
++              "network 2: SystemX locked (dialed, for dmr, directory SYSTEMX)" in r.stdout and
+               f"repeater: channel {first} {names[first].decode('latin-1')!r} on network 1, prefix 4, default 91" in r.stdout and
+               "stale" not in r.stdout, f"show after: {r.stdout} {r.stderr}")
+         with open(img, "rb") as f:
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index 7a93c063..99bbf45b 100644
+index 7a93c063..3bcb9f32 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
 @@ -46,6 +46,9 @@
@@ -448,15 +686,28 @@ index 7a93c063..99bbf45b 100644
  void radio_m17_settings(radio_m17_settings_t *s)
  {
  	*s = (radio_m17_settings_t){ .can = view.m17.tx_can };
-@@ -1430,6 +1434,7 @@ enum { NET_SIM_NONE, NET_SIM_BM, NET_SIM_SX, NET_SIM_FD,
+@@ -1429,7 +1433,10 @@ enum { NET_SIM_NONE, NET_SIM_BM, NET_SIM_SX, NET_SIM_FD,
+        NET_SIM_AIR,	// a hotspot's reflectors on a P25 or NXDN channel: direct, disconnect 9999, echo 10
         NET_SIM_DS };	// D-STAR reflectors and modules (net:ds on a D-STAR channel)
  static uint8_t net_sim_of[1025];	// by channel number
++static uint8_t net_sim_pre[1025];	// the binding's prefix, NET_NONE none
++static uint32_t net_sim_def[1025];	// and its default talkgroup
  static bool net_sim_refuse;
 +static bool net_sim_defs;		// the codeplug defines the networks: any net: token, or netdefs
  static bool net_sim_keep;
  static uint32_t net_sim_tg[6];		// by network: the talkgroup in use, or the entry asked for
  static uint8_t net_sim_link[6];
-@@ -1618,6 +1623,39 @@ static void net_sim_apply(void)
+@@ -1599,8 +1606,7 @@ static void net_sim_apply(void)
+ 	view.dmr.net_n = k;
+ 	view.dmr.net_tg = net_sim_tg[k];
+ 	view.dmr.net_link = net_sim_link[k];
+-	if (k == NET_SIM_SX)
+-		view.dmr.net_prefix = 4;
++	view.dmr.net_prefix = net_sim_pre[view.channel_number];
+ 	if (temp_target)
+ 		return;		// a target chosen for now, the echo number too, stays on top
+ 	if (k == NET_SIM_BM) {
+@@ -1618,6 +1624,49 @@ static void net_sim_apply(void)
  	view.dmr.target_manual = false;
  }
  
@@ -466,25 +717,35 @@ index 7a93c063..99bbf45b 100644
 +	return k == NET_SIM_BM ? "BrandMeister" : k == NET_SIM_SX ? "SystemX" : k == NET_SIM_AIR ? "Reflectors" :
 +	       k == NET_SIM_DS ? "D-STAR nets" : "FreeDMR Dial";
 +}
-+uint8_t ui_svc_net_of(uint16_t ch, const char *name)
++void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b)
 +{
 +	(void)name;
-+	return ch >= 1 && ch <= 1024 && net_sim_of[ch] != NET_SIM_NONE ? (uint8_t)(net_sim_of[ch] - 1u) : UI_NET_NO_NET;
++	b->net = b->prefix = UI_NET_NO_NET;
++	b->def_tg = 0;
++	if (ch >= 1 && ch <= 1024 && net_sim_of[ch] != NET_SIM_NONE) {
++		b->net = (uint8_t)(net_sim_of[ch] - 1u);
++		b->prefix = net_sim_pre[ch];
++		b->def_tg = net_sim_def[ch];
++	}
 +}
-+bool ui_svc_net_def(uint8_t n, char name[17], uint8_t *kind)
++bool ui_svc_net_def(uint8_t n, char name[17], uint8_t *kind, uint8_t *modes)
 +{
 +	if (n >= NET_SIM_DS || !net_sim_defs)
 +		return false;
 +	snprintf(name, 17, "%s", net_sim_name((uint8_t)(n + 1u)));
 +	*kind = n + 1u == NET_SIM_DS ? 2 : n + 1u == NET_SIM_AIR ? 1 : 0;
++	*modes = n + 1u == NET_SIM_DS ? UI_NET_MODE_DSTAR : n + 1u == NET_SIM_AIR ? UI_NET_MODE_P25 | UI_NET_MODE_NXDN :
++		 UI_NET_MODE_DMR;
 +	return true;
 +}
-+bool ui_svc_net_bind(uint16_t ch, const char *name, uint8_t n)
++bool ui_svc_net_bind(uint16_t ch, const char *name, const ui_net_bind_t *b)
 +{
 +	(void)name;
 +	if (ch < 1 || ch > 1024)
 +		return false;
-+	net_sim_of[ch] = n == UI_NET_NO_NET ? NET_SIM_NONE : (uint8_t)(n + 1u);
++	net_sim_of[ch] = b->net == UI_NET_NO_NET ? NET_SIM_NONE : (uint8_t)(b->net + 1u);
++	net_sim_pre[ch] = b->prefix <= 9 ? b->prefix : NET_NONE;
++	net_sim_def[ch] = b->def_tg;
 +	sim_rec.net_binds++;
 +	if (!view.vfo && ch == view.channel_number) {
 +		default_target();
@@ -496,7 +757,7 @@ index 7a93c063..99bbf45b 100644
  bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
  {
  	uint8_t k = ch <= 1024 ? net_sim_of[ch] : NET_SIM_NONE;
-@@ -1627,8 +1665,7 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
+@@ -1627,8 +1676,7 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
  	if (out == NULL)
  		return true;
  	memset(out, 0, sizeof *out);
@@ -506,8 +767,21 @@ index 7a93c063..99bbf45b 100644
  	out->dialed = k != NET_SIM_BM && k != NET_SIM_AIR;
  	out->slot_locked = k == NET_SIM_FD;
  	out->has_status = k != NET_SIM_BM && k != NET_SIM_AIR;
-@@ -3338,7 +3375,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+@@ -1640,7 +1688,7 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
+ 		out->fav_n = 0;
+ 		return true;
+ 	}
+-	out->def_tg = k == NET_SIM_BM ? 3100 : 0;
++	out->def_tg = net_sim_def[ch];
+ 	out->fav_n = net_sim_fav_n;
+ 	memcpy(out->fav, net_sim_fav, sizeof out->fav);
+ 	return true;
+@@ -3336,9 +3384,11 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+ {
+ #if CONFIG_DMR_NETWORKS
  	memset(net_sim_of, 0, sizeof net_sim_of);
++	memset(net_sim_pre, NET_NONE, sizeof net_sim_pre);
++	memset(net_sim_def, 0, sizeof net_sim_def);
  	memset(net_sim_tg, 0, sizeof net_sim_tg);
  	memset(net_sim_link, 0, sizeof net_sim_link);
 -	net_sim_refuse = net_sim_keep = false;
@@ -515,7 +789,7 @@ index 7a93c063..99bbf45b 100644
  	ds_sim_ur[0] = ds_sim_text[0] = ds_sim_linked[0] = '\0';
  	ds_sim_serial = 0;
  	ds_sim_answer_at = 0;
-@@ -3437,6 +3474,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+@@ -3437,6 +3487,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
  	view.volume_src = RVOL_KNOB;
  	p25_radio = false;
  	nxdn_radio = false;
@@ -523,16 +797,18 @@ index 7a93c063..99bbf45b 100644
  #if CONFIG_DSTAR
  	dstar_radio = false;
  #endif
-@@ -3696,6 +3734,8 @@ static bool check(const char *kv, char *err, size_t len)
+@@ -3696,6 +3747,10 @@ static bool check(const char *kv, char *err, size_t len)
  #if CONFIG_DMR_NETWORKS
  	else if (strcmp(key, "nettg") == 0) snprintf(got, sizeof got, "%u", (unsigned)view.dmr.net_tg);
  	else if (strcmp(key, "netlink") == 0) snprintf(got, sizeof got, "%u", view.dmr.net_link);
 +	else if (strcmp(key, "netbinds") == 0) snprintf(got, sizeof got, "%u", (unsigned)sim_rec.net_binds);
++	else if (strcmp(key, "netprefix") == 0) snprintf(got, sizeof got, "%u", view.vfo ? 0u : net_sim_pre[view.channel_number]);	// 255 none
++	else if (strcmp(key, "netdef") == 0) snprintf(got, sizeof got, "%u", view.vfo ? 0u : (unsigned)net_sim_def[view.channel_number]);
 +	else if (strcmp(key, "netof") == 0) snprintf(got, sizeof got, "%u", view.vfo ? 0u : net_sim_of[view.channel_number]);	// 0 none, 1 BrandMeister ...
  	else if (strcmp(key, "netcalls") == 0) snprintf(got, sizeof got, "%u", sim_rec.net_calls);
  	else if (strcmp(key, "dsur") == 0) {	// the D-STAR command sent last, its spaces as dots
  		snprintf(got, sizeof got, "%s", ds_sim_ur);
-@@ -4552,7 +4592,12 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4552,7 +4607,12 @@ static bool run_token(char *t, char *err, size_t len)
  		ds_sim_silent = strcmp(arg, "off") == 0;
  		return true;
  	}
@@ -545,7 +821,16 @@ index 7a93c063..99bbf45b 100644
  		if (strcmp(arg, "refuse") == 0 || strcmp(arg, "ok") == 0) {
  			net_sim_refuse = arg[0] == 'r';
  			return true;
-@@ -4742,6 +4787,13 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4577,6 +4637,8 @@ static bool run_token(char *t, char *err, size_t len)
+ 			return false;
+ 		net_sim_of[view.channel_number] = strcmp(arg, "bm") == 0 ? NET_SIM_BM : strcmp(arg, "sx") == 0 ? NET_SIM_SX :
+ 			strcmp(arg, "fd") == 0 ? NET_SIM_FD : NET_SIM_NONE;
++		net_sim_pre[view.channel_number] = strcmp(arg, "sx") == 0 ? 4 : NET_NONE;	// a hotspot's prefix
++		net_sim_def[view.channel_number] = strcmp(arg, "bm") == 0 ? 3100 : 0;
+ 		default_target();
+ 		changed();
+ 		advance(100);
+@@ -4742,6 +4804,13 @@ static bool run_token(char *t, char *err, size_t len)
  		p25_radio = true;
  		return true;
  	}
@@ -572,10 +857,10 @@ index e4f6d8a7..1b3737ee 100644
  	uint8_t net_call_what;		// one's kind (0 a connect) and number
  	uint32_t net_call_number;
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 78867f8e..de9d972d 100644
+index 78867f8e..c29568bc 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -132,6 +132,23 @@ static const flow_t flows[] = {
+@@ -132,6 +132,37 @@ static const flow_t flows[] = {
  	{ "Net: the slot is fixed where the network says", "net:fd", "quick 2", "screen=quick shows=Slot_fixed", 2, false },
  	{ "Net: the slot changes elsewhere", "net:bm", "quick 2", "screen=quick hides=Slot_fixed", 2, false },
  	{ "Net: off again", "net:bm net:off", "quick", "hides=Link", 1, false },
@@ -586,11 +871,25 @@ index 78867f8e..de9d972d 100644
 +	{ "Net editor: saved, the channel is on it", "netdefs", "ok 5 ok down down down ok long:ok",
 +	  "toast=Saved_channel_3 netof=1 netbinds=1 nettg=3100", 8, true },
 +	{ "Net editor: a bound channel names its network", "net:sx", "ok 5 ok down down down", "focus=Network shows=SystemX", 6, false },
-+	{ "Net editor: None follows the last network", "net:fd", "ok 5 ok down down down ok ok long:ok", "netof=0 netbinds=1", 9, true },
++	{ "Net editor: None follows the last network", "net:fd", "ok 5 ok down down down ok long:ok", "netof=0 netbinds=1", 8, true },
++	{ "Net editor: no prefix or default without a network", "netdefs", "ok 5 ok down down down", "hides=Hotspot_prefix hides=Default_TG", 6, false },
++	{ "Net editor: a bound DMR channel shows its hotspot's prefix", "net:sx", "ok 5 ok down down down down", "focus=Hotspot_prefix shows=4", 7, false },
++	{ "Net editor: OK steps the prefix, saved with the channel", "net:sx", "ok 5 ok down down down down ok long:ok",
++	  "netof=2 netprefix=5 netbinds=1", 9, true },
++	{ "Net editor: None follows 9", "net:sx", "ok 5 ok down down down down ok ok ok ok ok ok long:ok", "netprefix=255", 14, true },
++	{ "Net editor: the default talkgroup is shown", "net:bm", "ok 5 ok down down down down down", "focus=Default_TG shows=3100", 8, false },
++	{ "Net editor: and typed", "net:bm", "ok 5 ok down down down down down ok 9 1 ok long:ok", "netdef=91 netbinds=1", 13, true },
++	{ "Net editor: 0 is the channel's contact", "net:bm", "ok 5 ok down down down down down ok 0 ok", "focus=Default_TG shows=The_contact", 11, false },
++	{ "Net editor: another network has no prefix yet", "net:sx", "ok 5 ok down down down ok down", "focus=Hotspot_prefix shows=None hides=SystemX", 8, false },
 +	{ "Net editor: a save that changes nothing else writes no binding", "netdefs", "ok 5 ok down down ok ok long:ok", "netbinds=0", 9, true },
 +	{ "Net editor: FM has no network", "net:bm", "ok 5 ok down down ok", "focus=Mode hides=Network", 7, false },
 +	{ "Net editor: the network goes with the mode", "net:bm", "ok 5 ok down down ok long:ok", "netof=0 netbinds=1", 8, true },
 +	{ "Net editor: a new channel from one on a network is on it", "net:bm", "ok 5 up up up ok long:ok", "toast=Saved_as_channel_41 netbinds=1", 7, true },
++#if CONFIG_P25
++	{ "Net editor: a P25 channel is offered the networks for P25", "dlmode:p25 netdefs", "ok 5 up up up ok down down down ok",
++	  "focus=Network shows=Reflectors hides=BrandMeister hides=Hotspot_prefix", 10, false },
++	{ "Net editor: and None after them", "dlmode:p25 netdefs", "ok 5 up up up ok down down down ok ok", "focus=Network shows=None", 11, false },
++#endif
 +#if CONFIG_DSTAR
 +	{ "Net editor: D-STAR is offered its own kind only", "dstar dlmode:dstar netdefs", "ok 5 up up up ok down down down ok",
 +	  "focus=Network shows=D-STAR_nets hides=BrandMeister", 10, false },
@@ -599,3 +898,56 @@ index 78867f8e..de9d972d 100644
  	{ "Net: keep the talkgroup between repeaters", "net:bm", "quick 9 5", "screen=net-link shows=kept", 3, false },
  	{ "Net: and back to each repeater's default", "net:bm", "quick 9 5 5", "screen=net-link shows=default", 4, false },
  	{ "Net: the Link key", "net:sx", "linkkey", "screen=net-link shows=SystemX", 1, false },
+diff --git a/tools/net_write.py b/tools/net_write.py
+index 0b9d3067..4ff872c5 100644
+--- a/tools/net_write.py
++++ b/tools/net_write.py
+@@ -11,7 +11,7 @@ protocol (tools/cps_fast.py). The firmware reads them with core/codeplug/net_dir
+   net_write.py restore FILE [--port PORT]  put back the backup a put saved
+ 
+ DEFS is a TOML file (docs/spec/dmr-networks.md 6): [[network]] tables (name, tag, list, select, gateway, disconnect,
+-status, echo, slot_locked, favorites, ...) and [[repeater]] tables (channel, network, prefix, default). Lists are
++status, echo, slot_locked, modes, favorites, ...) and [[repeater]] tables (channel, network, prefix, default). Lists are
+ text files of a number and a name a line, separated by ';' or ','; lines starting with '#' are skipped.
+ """
+ import argparse
+@@ -47,6 +47,7 @@ KV_ADDR = 0xE000                # the keyed area's sector in the EEPROM image (c
+ KV_MAGIC = b"RFKV"
+ ID_MAX = 16776415
+ KINDS = {"talkgroups": 0, "reflectors": 1, "modules": 2}
++MODES = {"dmr": 1, "p25": 2, "nxdn": 4, "dstar": 8}  # a definition's modes, bits 4-7 of its octet 31
+ BACKUP_MAGIC = b"NwBk"
+ CMDS = ("connect", "disconnect", "status", "echo")
+ 
+@@ -281,6 +282,11 @@ def encode_def(net):
+     kind = KINDS.get(net.get("kind", "talkgroups"))
+     if kind is None:
+         raise DefsError(f"{net['name']}: kind is one of {', '.join(KINDS)}")
++    modes = 0
++    for m in net.get("modes", []):
++        if m not in MODES:
++            raise DefsError(f"{net['name']}: modes are of {', '.join(MODES)}")
++        modes |= MODES[m]
+     flags_b = 1 if net.get("connect_call", "group") == "private" else 0
+     nums = []
+     for bit, key in ((1, "disconnect"), (2, "status"), (3, "echo")):
+@@ -301,7 +307,7 @@ def encode_def(net):
+     u24 = lambda v: struct.pack("<I", v)[:3]  # noqa: E731
+     return (bytes([1, 0 if net.get("listen_only") else 1]) + name.ljust(16, b"\0") +
+             struct.pack("<I", int(net.get("own_id", 0))) + tag +
+-            bytes([kind, (1 if select == "dialed" else 0) | (2 if net.get("slot_locked") else 0), flags_b]) +
++            bytes([kind, (1 if select == "dialed" else 0) | (2 if net.get("slot_locked") else 0) | modes << 4, flags_b]) +
+             u24(gateway) + b"".join(u24(n) for n in nums) + u24(int(net.get("module_base", 0))) +
+             bytes([max(0, min(255, key_ds)), len(favs)]) + b"".join(u24(f) for f in favs))
+ 
+@@ -546,7 +552,9 @@ def show(link, out=sys.stdout):
+             name = v[2:18].split(b"\0")[0].split(b"\xff")[0].decode("latin-1")
+             tag = v[22:30].decode("ascii", "replace").strip() if len(v) >= 30 else ""
+             dialed = len(v) > 31 and v[31] & 1
+-            print(f"network {k - KEY_DEF}: {name} ({'dialed' if dialed else 'direct'}, directory {tag or 'none'}"
++            modes = [m for m, bit in MODES.items() if len(v) > 31 and v[31] >> 4 & bit]
++            print(f"network {k - KEY_DEF}: {name} ({'dialed' if dialed else 'direct'}, "
++                  f"{'for ' + ' '.join(modes) if modes else 'any mode'}, directory {tag or 'none'}"
+                   f"{'' if not tag or tag_bytes(tag) in dirs else ', NOT in the file'})", file=out)
+     chans = channels(link)
+     for k, v in entries:

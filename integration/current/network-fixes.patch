@@ -1,0 +1,710 @@
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 6bc9859f..67329fd4 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -1090,6 +1090,11 @@ static void set_channel(radio_sm_t *sm, uint16_t pos, const channel_t *ch)
+ 	sm->view.vfo = false;
+ 	sm->view.zone_pos = pos;
+ 	sm->view.channel_number = sm->zone.channels[pos];
++#if CONFIG_DMR_NETWORKS
++	if (sm->net_pick_ch != sm->view.channel_number) {
++		sm->net_pick_ch = 0;	// a talkgroup picked on a network lasts as long as its channel, whatever the next one is
++	}
++#endif
+ #if RADIO_MDC_RX
+ 	// Another channel: the MDC-1200 IDs heard were the last one's
+ 	sm->view.mdc.source = sm->view.mdc.last_source = 0;
+@@ -1172,6 +1177,9 @@ static void load_vfo(radio_sm_t *sm)
+ 	sm->activity_reset = true;
+ 	sm->view.ch = sm->vfo_ch;
+ 	sm->view.vfo = true;
++#if CONFIG_DMR_NETWORKS
++	sm->net_pick_ch = 0;	// as set_channel
++#endif
+ #if RADIO_MDC_RX
+ 	sm->view.mdc.source = sm->view.mdc.last_source = 0;	// as set_channel
+ 	sm->view.mdc.last_ms = 0;
+@@ -1719,11 +1727,14 @@ static void net_load(radio_sm_t *sm)
+ 		(void)net_dir_init();		// the file was written since: read its header again
+ 		(void)net_dir_open(d->tag, &sm->net_dir);
+ 	}
+-	uint32_t stored = 0, def_tg = sm->net_bind.def_tg, id;
++	uint32_t stored = 0, def_tg = sm->net_bind.def_tg, contact = 0, id;
+ 	net_link_t link = NET_LINK_NOTHING;
+ 	(void)net_state_get(d->check, &stored, &link);
+-	if (def_tg == 0 && !sm->talk_private) {
+-		(void)net_number_in(&sm->net_bind, sm->talk_id, &def_tg);	// the channel's own contact
++	if (!sm->talk_private) {
++		(void)net_number_in(&sm->net_bind, sm->talk_id, &contact);	// the channel's own contact
++	}
++	if (def_tg == 0) {
++		def_tg = contact;
+ 	}
+ 	bool picked = sm->net_pick_ch == sm->view.channel_number && sm->net_pick_check == d->check;
+ 	if (d->dialed) {
+@@ -1732,7 +1743,11 @@ static void net_load(radio_sm_t *sm)
+ 			sm->net_tg = stored;
+ 			sm->net_link = (uint8_t)link;
+ 		}
+-		if (d->gateway != 0 && net_number_out(&sm->net_bind, d->gateway, &id)) {
++		if (d->gateway != 0) {
++			if (!net_number_out(&sm->net_bind, d->gateway, &id)) {
++				sm->net_on = false;	// a gateway talkgroup this repeater's prefix can't send: a classic channel,
++				return;			// never a call to another number than the one shown
++			}
+ 			sm->talk_id = id;
+ 			sm->talk_private = false;
+ 			sm->talk_ts = 0;
+@@ -1743,10 +1758,17 @@ static void net_load(radio_sm_t *sm)
+ 		sm->net_tg = net_state_keep() && stored != 0 ? stored : def_tg;
+ 	}
+ 	sm->net_link = NET_LINK_NOTHING;
++	// A talkgroup the prefix can't send (longer than its width) is not the one in use: the contact's is, and when
++	// that doesn't fit either, none, with the contact called as on a classic channel. What is shown is what is called
++	if (sm->net_tg != 0 && !net_number_out(&sm->net_bind, sm->net_tg, &id)) {
++		sm->net_tg = contact;
++	}
+ 	if (sm->net_tg != 0 && net_number_out(&sm->net_bind, sm->net_tg, &id)) {
+ 		sm->talk_id = id;
+ 		sm->talk_private = false;
+ 		sm->talk_ts = 0;
++	} else {
++		sm->net_tg = 0;
+ 	}
+ }
+ #endif
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 278b70ec..e4a0c573 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -2640,7 +2640,7 @@ static uint8_t ced_n;
+ // The Network row (docs/spec/dmr-networks.md 10): the network a DMR, P25, NXDN or D-STAR channel is on, one of those
+ // the codeplug defines. It is no part of the channel's record: a binding beside it, written when the channel is saved
+ #if CONFIG_DMR_NETWORKS && CONFIG_CHANNEL_EDIT
+-#define CED_NO_BIND	{ UI_NET_NO_NET, UI_NET_NO_NET, 0 }
++#define CED_NO_BIND	{ UI_NET_NO_NET, UI_NET_NO_NET, 6, 0 }
+ static ui_net_bind_t ced_nb = CED_NO_BIND, ced_nb_orig = CED_NO_BIND;
+ 
+ // A plain DMR channel: the one kind a binding's prefix and default talkgroup are for
+@@ -2652,20 +2652,36 @@ static bool ced_net_dmr(void)
+ 
+ // Whether a network is one for the channel being edited: reflectors with modules are D-STAR's, and D-STAR has no
+ // others; a definition that names its modes is for those only
+-static bool ced_net_fits(uint8_t kind, uint8_t modes)
++static bool ced_net_fits(const ui_net_def_t *d)
+ {
+ 	uint8_t mode = ced_is_dstar(&ced_ch) ? UI_NET_MODE_DSTAR : ced_net_dmr() ? UI_NET_MODE_DMR :
+ 		       ced_is_p25(&ced_ch) ? UI_NET_MODE_P25 : ced_is_nxdn(&ced_ch) ? UI_NET_MODE_NXDN : 0;
+-	return mode != 0 && (kind == 2) == (mode == UI_NET_MODE_DSTAR) && (modes == 0 || (modes & mode) != 0);
++	if (d->dialed && (mode == UI_NET_MODE_P25 || mode == UI_NET_MODE_NXDN))
++		return false;	// those are always direct
++	return mode != 0 && (d->kind == 2) == (mode == UI_NET_MODE_DSTAR) && (d->modes == 0 || (d->modes & mode) != 0);
++}
++
++// Whether network n is there and fits
++static bool ced_net_ok(uint8_t n)
++{
++	ui_net_def_t d;
++	return ui_svc_net_def(n, &d) && ced_net_fits(&d);
++}
++
++// Whether a talkgroup is one the prefix can send: at most its width in digits
++static bool ced_net_tg_fits(uint32_t tg)
++{
++	uint32_t unit = 1;
++	for (uint8_t i = 0; i < ced_nb.width && i < 9; i++)
++		unit *= 10u;
++	return ced_nb.prefix > 9 || tg < unit;
+ }
+ 
+ // The next network that fits after n, or none
+ static uint8_t ced_net_next(uint8_t n)
+ {
+-	char name[17];
+-	uint8_t kind, modes;
+ 	for (n = (uint8_t)(n == UI_NET_NO_NET ? 0 : n + 1u); n < UI_NET_NETS; n++)
+-		if (ui_svc_net_def(n, name, &kind, &modes) && ced_net_fits(kind, modes))
++		if (ced_net_ok(n))
+ 			return n;
+ 	return UI_NET_NO_NET;
+ }
+@@ -2673,6 +2689,10 @@ static uint8_t ced_net_next(uint8_t n)
+ static void ced_net_read(uint16_t num, const char *name)
+ {
+ 	ui_svc_net_of(num, name, &ced_nb);	// channel 0 is on none
++	// A binding the loader made to a network that is not one for this channel is not the editor's to judge: the
++	// row says None, and saving leaves the record alone unless a network is picked
++	if (ced_nb.net != UI_NET_NO_NET && !ced_net_ok(ced_nb.net))
++		ced_nb = (ui_net_bind_t)CED_NO_BIND;
+ 	ced_nb_orig = ced_nb;
+ }
+ #endif
+@@ -3187,11 +3207,8 @@ static void ced_build(void)
+ 	bool nfm = board_nfm_rx_only(ced_ch.rx_hz);
+ 	ced_n = 0;
+ #if CONFIG_DMR_NETWORKS && CONFIG_CHANNEL_EDIT
+-	char net_name[17];
+-	uint8_t net_kind, net_modes;
+ 	// A network the mode stepped to has no use for goes with the step; the row is there when there is one to pick
+-	if (ced_nb.net != UI_NET_NO_NET &&
+-	    !(ui_svc_net_def(ced_nb.net, net_name, &net_kind, &net_modes) && ced_net_fits(net_kind, net_modes)))
++	if (ced_nb.net != UI_NET_NO_NET && !ced_net_ok(ced_nb.net))
+ 		ced_nb.net = UI_NET_NO_NET;
+ 	if (ced_nb.net == UI_NET_NO_NET || !ced_net_dmr()) {	// and what a hotspot or a default is to it
+ 		ced_nb.prefix = UI_NET_NO_NET;
+@@ -3559,10 +3576,8 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+ #endif
+ #if CONFIG_DMR_NETWORKS && CONFIG_CHANNEL_EDIT
+ 	case CE_NET: {
+-		char name[17];
+-		uint8_t kind, modes;
+-		sb_str(&b, ced_nb.net != UI_NET_NO_NET && ui_svc_net_def(ced_nb.net, name, &kind, &modes) ? name :
+-		       TR(VALUE_NONE, "None"));
++		ui_net_def_t d;
++		sb_str(&b, ced_nb.net != UI_NET_NO_NET && ui_svc_net_def(ced_nb.net, &d) ? d.name : TR(VALUE_NONE, "None"));
+ 		break;
+ 	}
+ 	case CE_NET_PREFIX:
+@@ -3950,9 +3965,10 @@ static void ced_save(bool as_new)
+ #if CONFIG_DMR_NETWORKS
+ 	// The binding follows the channel: its new name, its new number, the network picked. It is found by the name's
+ 	// check, so it is written whenever there is or was one
+-	if (ced_nb.net != UI_NET_NO_NET || ced_nb_orig.net != UI_NET_NO_NET)
+-		(void)ui_svc_net_bind(num, ced_ch.name, &ced_nb);
+-	ced_nb_orig = ced_nb;
++	// A write that could not be taken (the one before is still on its way) leaves the rows marked as changed, so
++	// the next save writes it
++	if ((ced_nb.net == UI_NET_NO_NET && ced_nb_orig.net == UI_NET_NO_NET) || ui_svc_net_bind(num, ced_ch.name, &ced_nb))
++		ced_nb_orig = ced_nb;
+ #endif
+ 	ced_num = num;
+ 	ced_src = num;
+@@ -4260,6 +4276,10 @@ static void ced_commit(void)
+ 	}
+ #if CONFIG_DMR_NETWORKS
+ 	case CE_NET_TG:
++		if (ced_len > 0 && !ced_net_tg_fits((uint32_t)ced_val)) {
++			ui_toast(TR(CHAN_TOAST_NET_TG_LONG, "Too long for the hotspot prefix"));
++			return;
++		}
+ 		if (ced_len > 0)
+ 			ced_nb.def_tg = (uint32_t)ced_val;	// 0 = the channel's contact
+ 		break;
+@@ -4425,6 +4445,8 @@ static void chinfo_select(uint16_t i, bool hold)
+ 	}
+ 	case CE_NET_PREFIX:	// None, 0 to 9, None
+ 		ced_nb.prefix = ced_nb.prefix > 9 ? 0 : ced_nb.prefix == 9 ? UI_NET_NO_NET : (uint8_t)(ced_nb.prefix + 1u);
++		if (!ced_net_tg_fits(ced_nb.def_tg))
++			ced_nb.def_tg = 0;	// one the prefix can't send: the contact
+ 		break;
+ #endif
+ 	case CE_DMR_PRIVACY:
+diff --git a/core/ui/ui_net.c b/core/ui/ui_net.c
+index 81e45b39..86359c09 100644
+--- a/core/ui/ui_net.c
++++ b/core/ui/ui_net.c
+@@ -174,8 +174,9 @@ bool ui_net_link_on(const radio_view_t *v)
+ // A P25 or NXDN channel on a network: tile 9 is Link there, and tile 8 opens the directory
+ bool ui_net_air_on(const radio_view_t *v)
+ {
++	ui_net_info_t info;	// a dialed network is none here: Link would refuse, so tile 9 is not Link
+ 	return air_mode(v) && !v->vfo && v->ch.kind == CODEPLUG_KIND_NONE && !v->hotspot &&
+-	       ui_svc_net_select(v->channel_number, v->ch.name, NULL);
++	       ui_svc_net_select(v->channel_number, v->ch.name, &info) && !info.dialed;
+ }
+ 
+ // Home's talk line there: the talk group's name from the directory, after its number ("" when it has none)
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index 3cca08ee..0c4fba28 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -157,9 +157,9 @@ bool ui_svc_net_air_call(uint8_t what);
+ bool ui_svc_dstar_cmd(const char ur[8]);
+ uint8_t ui_svc_dstar_text(char out[21]);
+ void ui_svc_net_asked(uint32_t number, uint8_t link);
+-// The channel editor's Network rows. What channel ch (named name) is bound to; network n's name, kind (0
+-// talkgroups, 1 reflectors, 2 reflectors with modules) and the modes it is for (UI_NET_MODE_ bits, 0 = any its kind
+-// allows), false where there is no network n; and the channel bound as b says, when the editor saves it (a codeplug
++// The channel editor's Network rows. What channel ch (named name) is bound to; network n: its name, kind (0
++// talkgroups, 1 reflectors, 2 reflectors with modules), the modes it is for (UI_NET_MODE_ bits, 0 = any its kind
++// allows) and whether it is dialed, false where there is no network n; and the channel bound as b says, when the editor saves it (a codeplug
+ // write, done later). Networks are numbered 0 to UI_NET_NETS - 1
+ #define UI_NET_NO_NET	0xFFu
+ #define UI_NET_NETS	32
+@@ -167,10 +167,16 @@ enum { UI_NET_MODE_DMR = 1, UI_NET_MODE_P25 = 2, UI_NET_MODE_NXDN = 4, UI_NET_MO
+ typedef struct {
+ 	uint8_t net;		// UI_NET_NO_NET: on none
+ 	uint8_t prefix;		// the digit a hotspot puts before the network's numbers, UI_NET_NO_NET: none
++	uint8_t width;		// digits after the prefix (read only: a binding keeps its own)
+ 	uint32_t def_tg;	// the default talkgroup in the network's numbering, 0 = the channel's contact
+ } ui_net_bind_t;
++typedef struct {
++	char name[17];
++	uint8_t kind, modes;
++	bool dialed;		// never used on a P25 or NXDN channel (dmr-networks.md 8)
++} ui_net_def_t;
+ void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b);
+-bool ui_svc_net_def(uint8_t n, char name[17], uint8_t *kind, uint8_t *modes);
++bool ui_svc_net_def(uint8_t n, ui_net_def_t *d);
+ bool ui_svc_net_bind(uint16_t ch, const char *name, const ui_net_bind_t *b);
+ // Settings > DMR: the talkgroup is kept between repeaters of one network, instead of each repeater's default
+ bool ui_svc_net_keep(void);
+diff --git a/core/ui/ui_svc_net.c b/core/ui/ui_svc_net.c
+index f8296d49..66155b90 100644
+--- a/core/ui/ui_svc_net.c
++++ b/core/ui/ui_svc_net.c
+@@ -122,23 +122,26 @@ void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b)
+ {
+ 	net_bind_t nb;
+ 	b->net = b->prefix = UI_NET_NO_NET;
++	b->width = 6;
+ 	b->def_tg = 0;
+ 	if (net_bind_get(ch, name, &nb, NULL)) {
+ 		b->net = nb.net;
+ 		b->prefix = nb.prefix;
++		b->width = nb.width;
+ 		b->def_tg = nb.def_tg;
+ 	}
+ }
+ 
+-bool ui_svc_net_def(uint8_t n, char name[17], uint8_t *kind, uint8_t *modes)
++bool ui_svc_net_def(uint8_t n, ui_net_def_t *out)
+ {
+ 	net_def_t d;
+ 	if (!net_def_get(n, &d)) {
+ 		return false;
+ 	}
+-	memcpy(name, d.name, 17);
+-	*kind = d.kind;
+-	*modes = d.modes;
++	memcpy(out->name, d.name, sizeof(out->name));
++	out->kind = d.kind;
++	out->modes = d.modes;
++	out->dialed = d.dialed;
+ 	return true;
+ }
+ 
+@@ -152,7 +155,11 @@ bool ui_svc_net_bind(uint16_t ch, const char *name, const ui_net_bind_t *b)
+ 	memcpy(job.bind_name, name, sizeof(job.bind_name));
+ 	job.bind_name[CODEPLUG_NAME_LEN] = '\0';
+ 	job.bind = true;
+-	return storage_job_post(net_job, NULL);
++	if (!storage_job_post(net_job, NULL)) {
++		job.bind = false;	// another write is on its way: not taken, and said so
++		return false;
++	}
++	return true;
+ }
+ 
+ bool ui_svc_net_fav(uint32_t number)
+@@ -219,8 +226,10 @@ bool ui_svc_net_air_call(uint8_t what)
+ {
+ 	uint32_t id;
+ 	bool private_call;
++	net_bind_t plain = cur.bind;
++	plain.prefix = NET_NONE;	// a talk group is sent as it is: the prefix is DMR's
+ 	if (!cur.on || cur.def.dialed || what == 0 ||
+-	    !net_cmd(&cur.def, &cur.bind, what == UI_NET_DISCONNECT ? NET_CMD_DISCONNECT : what == UI_NET_STATUS ?
++	    !net_cmd(&cur.def, &plain, what == UI_NET_DISCONNECT ? NET_CMD_DISCONNECT : what == UI_NET_STATUS ?
+ 		     NET_CMD_STATUS : NET_CMD_ECHO, &id, &private_call) || id == 0 || id > 0xFFFFu) {
+ 		return false;
+ 	}
+diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
+index d069651b..bccd694f 100644
+--- a/core/ui/ui_svc_stub.c
++++ b/core/ui/ui_svc_stub.c
+@@ -37,8 +37,8 @@ WEAK bool ui_svc_ysf_dt(uint8_t dt) { (void)dt; return false; }
+ #if CONFIG_M17
+ #if CONFIG_DMR_NETWORKS
+ WEAK bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out) { (void)ch; (void)name; (void)out; return false; }
+-WEAK void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b) { (void)ch; (void)name; b->net = b->prefix = UI_NET_NO_NET; b->def_tg = 0; }
+-WEAK bool ui_svc_net_def(uint8_t n, char name[17], uint8_t *kind, uint8_t *modes) { (void)n; (void)name; (void)kind; (void)modes; return false; }
++WEAK void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b) { (void)ch; (void)name; b->net = b->prefix = UI_NET_NO_NET; b->width = 6; b->def_tg = 0; }
++WEAK bool ui_svc_net_def(uint8_t n, ui_net_def_t *d) { (void)n; (void)d; return false; }
+ WEAK bool ui_svc_net_bind(uint16_t ch, const char *name, const ui_net_bind_t *b) { (void)ch; (void)name; (void)b; return false; }
+ WEAK bool ui_svc_net_at(uint16_t i, uint32_t *number, char *name, size_t len) { (void)i; (void)number; (void)name; (void)len; return false; }
+ WEAK uint16_t ui_svc_net_seek(uint32_t number) { (void)number; return 0; }
+diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
+index b33a6748..324d87c7 100644
+--- a/docs/spec/dmr-networks.md
++++ b/docs/spec/dmr-networks.md
+@@ -41,7 +41,8 @@ here applies to it.
+ | Direct | The talkgroup chosen on this channel since it was selected; else, with "keep" on (5), the one stored for the network; else the binding's default; else the channel's own contact |
+ | Dialed | The gateway talkgroup. The entry shown as asked for is the one stored for the network |
+ 
+-A choice made on a channel lasts as long as the channel is selected, as a talk target chosen for now does. Two
++A choice made on a channel lasts as long as the channel is selected, as a talk target chosen for now does: any
++other channel, of any mode, and the VFO end it. Two
+ definitions are the same network only when they are the same record.
+ 
+ ### 1.3 What is heard
+@@ -57,6 +58,8 @@ A hotspot on several networks tells them apart by a digit in front of the number
+ |---|---|
+ | Sent | prefix x 10^width + number, for the talk target, the gateway talkgroup and every command number |
+ | Refused | A number of more than width digits; a result that is 0 or above 16776415 |
++| A talkgroup that is refused | Never shown as the one in use. A default or stored talkgroup the prefix can't send gives way to the channel's contact, with the prefix; when that can't be sent either, no talkgroup is in use and the contact is called as on a classic channel. A dialed network whose gateway talkgroup can't be sent makes the channel a classic one |
++| Prefix 0 | A prefix like any other: 91 is sent as 91, a number of more than width digits is refused, and only received IDs below 10^width are the network's. None passes every number both ways |
+ | Received | A group ID that carries the prefix is the number after it; any other is shown as it came |
+ | Private calls to stations | Not prefixed |
+ 
+@@ -81,7 +84,7 @@ Numbers are little endian. A 3-byte number of 0 means none.
+ 
+ | Offset | Size | Field |
+ |---|---|---|
+-| 0 | 1 | Layout: 1. 0 and 0xFF: no record. Another value: read as a direct network with its directory and no commands |
++| 0 | 1 | Layout: 1. 0 and 0xFF: no record. Another value: read as a direct network with its directory and no commands, of kind 0 and no modes |
+ | 1 | 1 | Flags: bit 0 transmit allowed (clear: listen only) |
+ | 2 | 16 | Name, NUL or 0xFF padded |
+ | 18 | 4 | This radio's DMR ID on the network, 0 = its own |
+@@ -111,8 +114,10 @@ A shorter record reads the fields it lacks as 0. Favorites are changed on the ra
+ | 5 | 1 | Width; 0 = 6 |
+ | 6 | 3 | Default talkgroup, 0 = the channel's contact |
+ 
+-Live when the channel is a plain DMR channel, its name's check equals the stored one, and the definition exists.
+-Any other binding is kept as found and never applied.
++Live when the channel's name's check equals the stored one and the definition exists, on a plain DMR channel, and
++on a conventional P25 or NXDN channel (8) or a D-STAR channel (9) with a definition they can use. Any other binding
++is kept as found and never applied. The prefix, width and default talkgroup are a DMR channel's: other modes pass
++them over.
+ 
+ ## 3. A command call
+ 
+@@ -174,8 +179,11 @@ It is written from the housekeeping task, as every codeplug write is.
+ 
+ `tools/net_write.py build|put|show|restore`, over the fast codeplug protocol. Its definitions file is TOML:
+ `[[network]]` tables (name, tag, list, columns, strip_prefix, kind, select, connect_call, gateway, disconnect,
+-status, echo, slot_locked, modes, key_time, favorites, own_id) and `[[repeater]]` tables (channel, network, prefix,
+-width, default). `modes` is a list of `dmr`, `p25`, `nxdn`, `dstar`: the channel editor offers the network to those only. A repeater names a channel that is already stored. List files are a number and a name a line.
++status, echo, slot_locked, listen_only, module_base, modes, key_time, favorites, own_id) and `[[repeater]]` tables
++(channel, network, prefix, width, default). A command is a number, or `{ number = N, call = "private" }`. A key
++that is none of these is an error. A repeater whose prefix can't send its default talkgroup or one of its
++network's numbers (gateway, disconnect, status, echo) is an error. The loader binds by channel name and does not
++look at the channel's mode. `modes` is a list of `dmr`, `p25`, `nxdn`, `dstar`: the channel editor offers the network to those only. A repeater names a channel that is already stored. List files are a number and a name a line.
+ 
+ ## 7. Screens
+ 
+@@ -198,8 +206,8 @@ talk group it hears, and unlinks on a call to one number.
+ 
+ | Item | On P25 and NXDN |
+ |---|---|
+-| Kind of network | Direct only. A definition marked dialed is not used on such a channel |
+-| Numbers | 1 to 65535, the talk group as it is sent. The prefix is not applied |
++| Kind of network | Direct only. A definition marked dialed is not used on such a channel: tile 9 is not Link there, and the channel editor does not offer it |
++| Numbers | 1 to 65535, the talk group as it is sent. The prefix is not applied, to the talk group or to a command's number, whatever the binding holds |
+ | Picking an entry | Sets the talk group PTT calls for now, as the Quick tile does (`ui_svc_air_target`). It is not saved and lasts as long as the channel is selected |
+ | "Keep talkgroup" and the saved state (5) | Not used |
+ | Disconnect, Status | A command call (below) to the definition's number. Call types are ignored: always a group call |
+@@ -216,7 +224,7 @@ the air the engine has the channel's parameters again; the channel's and the Qui
+ touched. It is refused as PTT would be, and unless the channel is idle. PTT pressed during it talks when it is over.
+ 
+ The gateway's side (which numbers unlink or echo) is the definition's data. The usual values, 9999 to unlink and
+-10 for the echo reflector, are from memory of how such gateways behave and have not been checked on the air.
++10 for the echo reflector, are the ones a hotspot's own P25 and NXDN lists name Disconnect and Parrot. They have not been checked on the air.
+ 
+ ## 9. D-STAR channels
+ 
+@@ -278,7 +286,10 @@ from the loader.
+ | Item | |
+ |---|---|
+ | Where | The channel's settings, under Mode, with `CONFIG_CHANNEL_EDIT` |
+-| Fits | D-STAR: definitions of kind 2 only. DMR, P25, NXDN: every other definition. A definition that names its modes (2.2, octet 31) is offered to those only; one that names none, to every mode its kind allows |
++| Fits | D-STAR: definitions of kind 2 only. DMR, P25, NXDN: every other definition, a dialed one on DMR only. A definition that names its modes (2.2, octet 31) is offered to those only; one that names none, to every mode its kind allows |
++| A stored binding that does not fit | The loader can leave one (it does not look at the mode). The row says None and a save leaves the record alone, unless a network is picked |
++| Default TG and the prefix | A talkgroup of more digits than the binding's width is refused when typed ("Too long for the hotspot prefix"); stepping the prefix onto one that no longer fits makes it the contact |
++| A write not taken | `ui_svc_net_bind` returns false while another codeplug write of the UI's is on its way. The rows stay marked as changed and the next save writes the binding |
+ | Mode stepped | A network that no longer fits is dropped with the step, and the prefix and default talkgroup with it or when the channel is no longer DMR |
+ | Another network picked | The prefix is None and the default talkgroup the contact again: they were the other network's |
+ | Save | `net_bind_set` on the storage task, after the channel's own write, whenever the channel is or was bound. The binding is found by the channel's number and its name's check, so it is written again for a new name and for Save as new channel |
+@@ -287,7 +298,6 @@ from the loader.
+ | New channel from current | Starts on the network of the channel in use, with its prefix and default talkgroup |
+ | Channel deleted | `codeplug_delete_channel` removes its binding with its tag |
+ 
+-Not written: a row for the prefix's width; the default talkgroup is not checked against the directory or the
+-prefix's width (a number that does not fit is refused when it is used, as one from the loader is). Cost in the
+-default image of the first radio it was built for: 1516 bytes of flash, 56 of RAM. Host tested (`uiFlowTest`
++Not written: a row for the prefix's width; the default talkgroup is not checked against the directory. Cost in the
++default image of the first radio it was built for: 1740 bytes of flash, 56 of RAM. Host tested (`uiFlowTest`
+ "Net editor", `netCfgTest`, `netWriteTest.py`), not on a radio.
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index ca21f3bf..a6231acb 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -1612,8 +1612,8 @@ run-cpkv: codeplugKvTest
+ # DMR repeaters on a network (CONFIG_DMR_NETWORKS, docs/spec/dmr-networks.md): the directory file read in place and the
+ # definitions, bindings, prefix and favorites; netWriteTest.py checks tools/net_write.py's file against the reader
+ TESTS   += netCfgTest
+-netCfgTest: netCfgTest.c $(CPEDIT) $(CORE)/codeplug/net_dir.c $(CORE)/codeplug/net_cfg.c $(CORE)/codeplug/dmr_iddb.c $(wildcard $(CORE)/codeplug/*.h $(CORE)/storage/*.h sim/sim_flash.h)
+-	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_DMR_NETWORKS=1 -o $@ netCfgTest.c $(CPEDIT) $(CORE)/codeplug/net_dir.c $(CORE)/codeplug/net_cfg.c $(CORE)/codeplug/dmr_iddb.c
++netCfgTest: netCfgTest.c $(CPEDIT) $(CORE)/codeplug/net_dir.c $(CORE)/codeplug/net_cfg.c $(CORE)/codeplug/dmr_iddb.c $(CORE)/ui/ui_svc_net.c $(CORE)/ui/ui_svc.h $(wildcard $(CORE)/codeplug/*.h $(CORE)/storage/*.h sim/sim_flash.h)
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_DMR_NETWORKS=1 -o $@ netCfgTest.c $(CPEDIT) $(CORE)/codeplug/net_dir.c $(CORE)/codeplug/net_cfg.c $(CORE)/codeplug/dmr_iddb.c $(CORE)/ui/ui_svc_net.c
+ 
+ run: run-netcfg
+ run-netcfg: netCfgTest
+diff --git a/tests/host/netCfgTest.c b/tests/host/netCfgTest.c
+index 3e8ca110..a02b5944 100644
+--- a/tests/host/netCfgTest.c
++++ b/tests/host/netCfgTest.c
+@@ -15,6 +15,8 @@
+ #include "codeplug/net_dir.h"
+ #include "storage/storage.h"
+ #include "sim/sim_flash.h"
++#include "ui/ui_svc.h"
++#include "radio/radio.h"
+ 
+ static int failures;
+ 
+@@ -476,6 +478,53 @@ static int dump(const char *path, const char *tag)
+ 	return failures != 0;
+ }
+ 
++// The UI's service (core/ui/ui_svc_net.c) on the same records. What it asks of the radio core is recorded here
++static uint32_t asked_air_tg, asked_air_target;
++static unsigned asked_air_n;
++void radio_req_air_net_cmd(uint16_t tg, uint16_t ms) { (void)ms; asked_air_tg = tg; asked_air_n++; }
++void radio_req_dmr_net_cmd(uint32_t id, bool private_call, uint16_t ms) { (void)id; (void)private_call; (void)ms; }
++void radio_req_dmr_net_tg(uint32_t number, uint8_t link) { (void)number; (void)link; }
++void radio_req_dmr_target(uint32_t id, bool private_call) { (void)id; (void)private_call; }
++bool ui_svc_air_target(uint32_t id) { asked_air_target = id; return true; }
++
++static void test_ui_service(void)
++{
++	ui_net_info_t info;
++	ui_net_def_t ud;
++	ui_net_bind_t ub;
++	net_bind_t b;
++	net_def_t d;
++	fresh();
++	// A P25 or NXDN channel's command numbers are talk groups: sent as they are, whatever prefix its binding holds
++	put_def(10, "Reflectors", "P25", 0, 0, 0, 9999, 0, 10, 50);
++	put_bind(60, "P25 hotspot", 10, 4, 6, 0, 9);
++	CHECK(ui_svc_net_select(60, "P25 hotspot", &info) && !info.dialed && info.has_disconnect && info.has_echo);
++	CHECK(ui_svc_net_air_call(UI_NET_DISCONNECT) && asked_air_n == 1 && asked_air_tg == 9999);
++	CHECK(ui_svc_net_air_call(UI_NET_ECHO) && asked_air_target == 10 && asked_air_n == 1);
++	CHECK(!ui_svc_net_air_call(UI_NET_STATUS) && asked_air_n == 1);	// no such number
++	// What the editor reads: a definition's kind, modes and whether it is dialed; a binding with its width
++	put_def(11, "Dialed any", "X", 1, 0, 9, 4000, 0, 0, 50);
++	put_def(12, "For NXDN", "Y", (uint8_t)(NET_MODE_NXDN << 4), 0, 0, 0, 0, 0, 50);
++	CHECK(ui_svc_net_def(11, &ud) && ud.dialed && ud.modes == 0 && ud.kind == 0 && strcmp(ud.name, "Dialed any") == 0);
++	CHECK(ui_svc_net_def(12, &ud) && !ud.dialed && ud.modes == UI_NET_MODE_NXDN && !ui_svc_net_def(13, &ud));
++	put_bind(62, "Narrow", 11, 7, 5, 91, 9);
++	ui_svc_net_of(62, "Narrow", &ub);
++	CHECK(ub.net == 11 && ub.prefix == 7 && ub.width == 5 && ub.def_tg == 91);
++	ui_svc_net_of(63, "None", &ub);
++	CHECK(ub.net == UI_NET_NO_NET && ub.prefix == UI_NET_NO_NET && ub.width == 6 && ub.def_tg == 0);
++	// A binding is written on the storage task. One that can't be taken says so and is not left half posted
++	ub = (ui_net_bind_t){ .net = 11, .prefix = 3, .width = 6, .def_tg = 310 };
++	CHECK(ui_svc_net_bind(63, "First", &ub) && !ui_svc_net_bind(64, "Second", &ub));
++	CHECK(!net_bind_get(63, "First", &b, &d));
++	storage_job_poll();
++	CHECK(net_bind_get(63, "First", &b, &d) && b.net == 11 && b.prefix == 3 && b.def_tg == 310 &&
++	      !net_bind_get(64, "Second", &b, &d));
++	CHECK(ui_svc_net_bind(64, "Second", &ub));
++	storage_job_poll();
++	CHECK(net_bind_get(64, "Second", &b, &d) && b.net == 11);
++	sim_flash_free();
++}
++
+ int main(int argc, char **argv)
+ {
+ 	if (argc == 3) {
+@@ -484,6 +533,7 @@ int main(int argc, char **argv)
+ 	test_dir();
+ 	test_iddb_room();
+ 	test_cfg();
++	test_ui_service();
+ 	if (failures != 0) {
+ 		printf("netCfgTest: %d failure(s)\n", failures);
+ 		return 1;
+diff --git a/tests/host/netWriteTest.py b/tests/host/netWriteTest.py
+index 64499ca3..f679668c 100644
+--- a/tests/host/netWriteTest.py
++++ b/tests/host/netWriteTest.py
+@@ -180,6 +180,13 @@ def main():
+         check(b2[31] == 0x13 and b2[32] == 0x01 and b2[48] == 25 and b3[30] == 1 and b3[31] == 1,
+               "slot lock, modes, connect call, key time, kind")
+         check(nw.encode_def({"name": "X", "modes": ["p25", "nxdn"]})[31] == 0x60, "modes: P25 and NXDN")
++        with open(os.path.join(d, "typo.toml"), "w", encoding="utf-8") as f:
++            f.write('[[network]]\nname = "X"\nmode = ["dmr"]\n')
++        try:
++            nw.load_defs(os.path.join(d, "typo.toml"))
++            check(False, "accepted: a key that is none")
++        except nw.DefsError:
++            pass
+         for bad in ('modes = ["fm"]', 'select = "sideways"', 'select = "dialed"', "favorites = [1,2,3,4,5,6,7,8,9]", 'tag = "lower"'):
+             try:
+                 nw.encode_def({"name": "X", "tag": "T", **nw.tomllib.loads(bad)})
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index 4ec7602e..893bac06 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -3425,6 +3425,35 @@ static void test_dmr_networks(void)
+ 	CHECK(d->net == RDMR_NET_ON && d->net_tg == 91 && d->target_id == 91);
+ 	net_goto(3);
+ 	CHECK(d->net_tg == 3100);
++	// The choice ends with its channel whatever the next one is: an FM channel, the VFO
++	req(RREQ_DMR_NET_TG, 310);
++	run(20);
++	net_goto(0);
++	net_goto(3);
++	CHECK(d->net_tg == 3100 && d->target_id == 3100);
++	req(RREQ_DMR_NET_TG, 310);
++	run(20);
++	CHECK(d->net_tg == 310);
++	req(RREQ_VFO, 1);
++	run(50);
++	req(RREQ_VFO, 0);
++	run(50);
++	CHECK(!sm.view.vfo && d->net_tg == 3100 && d->target_id == 3100);
++	// A default talkgroup longer than the prefix's width can't be sent: the contact's is the one in use, shown and
++	// called with the prefix, never the long one shown and another called
++	net_put_bind(3, "Rptr two", 0, 4, 1234567);
++	cp_serial++;
++	net_goto(0);
++	net_goto(2);
++	CHECK(d->net == RDMR_NET_ON && d->net_tg != 0 && d->net_tg != 1234567 && d->target_id == 4000000u + d->net_tg);
++	first = sim.air_count;
++	tx_once();
++	air_lc(first, &l);
++	CHECK(l.dst == d->target_id);
++	run(12000);
++	net_put_bind(3, "Rptr two", 0, NET_NONE, 91);
++	cp_serial++;
++	net_goto(3);
+ 
+ 	// The hotspot on SystemX, prefix 4: PTT talks on the gateway talkgroup with the prefix, the slot is locked
+ 	net_goto(4);
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 3bcb9f32..16ceeb7f 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -1436,6 +1436,7 @@ static uint8_t net_sim_of[1025];	// by channel number
+ static uint8_t net_sim_pre[1025];	// the binding's prefix, NET_NONE none
+ static uint32_t net_sim_def[1025];	// and its default talkgroup
+ static bool net_sim_refuse;
++static bool net_sim_anymode;		// the definitions name no modes (netanymode)
+ static bool net_sim_defs;		// the codeplug defines the networks: any net: token, or netdefs
+ static bool net_sim_keep;
+ static uint32_t net_sim_tg[6];		// by network: the talkgroup in use, or the entry asked for
+@@ -1634,6 +1635,7 @@ void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b)
+ {
+ 	(void)name;
+ 	b->net = b->prefix = UI_NET_NO_NET;
++	b->width = 6;
+ 	b->def_tg = 0;
+ 	if (ch >= 1 && ch <= 1024 && net_sim_of[ch] != NET_SIM_NONE) {
+ 		b->net = (uint8_t)(net_sim_of[ch] - 1u);
+@@ -1641,14 +1643,16 @@ void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b)
+ 		b->def_tg = net_sim_def[ch];
+ 	}
+ }
+-bool ui_svc_net_def(uint8_t n, char name[17], uint8_t *kind, uint8_t *modes)
++bool ui_svc_net_def(uint8_t n, ui_net_def_t *d)
+ {
++	uint8_t k = (uint8_t)(n + 1u);
+ 	if (n >= NET_SIM_DS || !net_sim_defs)
+ 		return false;
+-	snprintf(name, 17, "%s", net_sim_name((uint8_t)(n + 1u)));
+-	*kind = n + 1u == NET_SIM_DS ? 2 : n + 1u == NET_SIM_AIR ? 1 : 0;
+-	*modes = n + 1u == NET_SIM_DS ? UI_NET_MODE_DSTAR : n + 1u == NET_SIM_AIR ? UI_NET_MODE_P25 | UI_NET_MODE_NXDN :
+-		 UI_NET_MODE_DMR;
++	snprintf(d->name, sizeof d->name, "%s", net_sim_name(k));
++	d->kind = k == NET_SIM_DS ? 2 : k == NET_SIM_AIR ? 1 : 0;
++	d->modes = net_sim_anymode ? 0 : k == NET_SIM_DS ? UI_NET_MODE_DSTAR : k == NET_SIM_AIR ?
++		   UI_NET_MODE_P25 | UI_NET_MODE_NXDN : UI_NET_MODE_DMR;
++	d->dialed = k == NET_SIM_SX || k == NET_SIM_FD;
+ 	return true;
+ }
+ bool ui_svc_net_bind(uint16_t ch, const char *name, const ui_net_bind_t *b)
+@@ -3388,7 +3392,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+ 	memset(net_sim_def, 0, sizeof net_sim_def);
+ 	memset(net_sim_tg, 0, sizeof net_sim_tg);
+ 	memset(net_sim_link, 0, sizeof net_sim_link);
+-	net_sim_refuse = net_sim_keep = net_sim_defs = false;
++	net_sim_refuse = net_sim_keep = net_sim_defs = net_sim_anymode = false;
+ 	ds_sim_ur[0] = ds_sim_text[0] = ds_sim_linked[0] = '\0';
+ 	ds_sim_serial = 0;
+ 	ds_sim_answer_at = 0;
+@@ -4607,6 +4611,17 @@ static bool run_token(char *t, char *err, size_t len)
+ 		ds_sim_silent = strcmp(arg, "off") == 0;
+ 		return true;
+ 	}
++	if (strcmp(t, "netanymode") == 0) {	// the definitions name no modes: offered by their kind alone
++		net_sim_defs = net_sim_anymode = true;
++		return true;
++	}
++	if (strcmp(t, "netraw") == 0 && arg != NULL) {	// a binding as a loader may leave it, whatever the channel's mode
++		net_sim_defs = true;
++		if (view.vfo)
++			return false;
++		net_sim_of[view.channel_number] = (uint8_t)atoi(arg);
++		return true;
++	}
+ 	if (strcmp(t, "netdefs") == 0) {	// the codeplug defines the networks, no channel is on one yet
+ 		net_sim_defs = true;
+ 		return true;
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index c29568bc..138fc995 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -153,7 +153,16 @@ static const flow_t flows[] = {
+ 	{ "Net editor: FM has no network", "net:bm", "ok 5 ok down down ok", "focus=Mode hides=Network", 7, false },
+ 	{ "Net editor: the network goes with the mode", "net:bm", "ok 5 ok down down ok long:ok", "netof=0 netbinds=1", 8, true },
+ 	{ "Net editor: a new channel from one on a network is on it", "net:bm", "ok 5 up up up ok long:ok", "toast=Saved_as_channel_41 netbinds=1", 7, true },
++	{ "Net editor: a default longer than the prefix's width is refused", "net:sx", "ok 5 ok down down down down down ok 1 2 3 4 5 6 7 ok",
++	  "focus=Default_TG toast=Too_long_for_the_hotspot_prefix", 17, false },
++	{ "Net editor: six digits fit", "net:sx", "ok 5 ok down down down down down ok 1 2 3 4 5 6 ok long:ok", "netdef=123456 netprefix=4", 17, true },
++	{ "Net editor: a prefix stepped onto a long default clears it", "net:bm", "ok 5 ok down down down down down ok 1 2 3 4 5 6 7 ok up ok down",
++	  "focus=Default_TG shows=The_contact", 20, false },
++	{ "Net editor: a binding that is not this mode's is left alone", "netraw:4", "ok 5 ok down down down long:ok",
++	  "toast=No_changes_to_save netof=4 netbinds=0", 7, true },
+ #if CONFIG_P25
++	{ "Net editor: a dialed network is not offered to P25", "dlmode:p25 netanymode", "ok 5 up up up ok down down down ok ok",
++	  "focus=Network shows=Reflectors hides=SystemX", 11, false },
+ 	{ "Net editor: a P25 channel is offered the networks for P25", "dlmode:p25 netdefs", "ok 5 up up up ok down down down ok",
+ 	  "focus=Network shows=Reflectors hides=BrandMeister hides=Hotspot_prefix", 10, false },
+ 	{ "Net editor: and None after them", "dlmode:p25 netdefs", "ok 5 up up up ok down down down ok ok", "focus=Network shows=None", 11, false },
+diff --git a/tools/net_write.py b/tools/net_write.py
+index 4ff872c5..088dc85c 100644
+--- a/tools/net_write.py
++++ b/tools/net_write.py
+@@ -50,6 +50,10 @@ KINDS = {"talkgroups": 0, "reflectors": 1, "modules": 2}
+ MODES = {"dmr": 1, "p25": 2, "nxdn": 4, "dstar": 8}  # a definition's modes, bits 4-7 of its octet 31
+ BACKUP_MAGIC = b"NwBk"
+ CMDS = ("connect", "disconnect", "status", "echo")
++NET_KEYS = ("name", "tag", "list", "columns", "strip_prefix", "strip_width", "kind", "modes", "select", "connect_call",
++            "gateway", "disconnect", "status", "echo", "slot_locked", "listen_only", "module_base", "key_time",
++            "favorites", "own_id")
++REPEATER_KEYS = ("channel", "network", "prefix", "width", "default")
+ 
+ 
+ class DefsError(Exception):
+@@ -328,6 +332,13 @@ def load_defs(path):
+     names = [n.get("name") for n in nets]
+     if len(set(names)) != len(names) or None in names:
+         raise DefsError("every network needs a name of its own")
++    # A key that is not one of these would be passed over without a word: a misspelled "modes" gives a network
++    # offered to every mode
++    for what, tables, keys in (("network", nets, NET_KEYS), ("repeater", defs.get("repeater", []), REPEATER_KEYS)):
++        for t in tables:
++            for k in t:
++                if k not in keys:
++                    raise DefsError(f"{what} {t.get('name', t.get('channel'))!r}: no such key {k!r}")
+     return defs, os.path.dirname(os.path.abspath(path))
+ 
+ 
+@@ -461,6 +472,15 @@ def bindings(defs, chans):
+         default = int(rp.get("default", 0))
+         if default:
+             number_out(prefix, width, default)
++        # The network's own numbers go through this repeater's prefix too: one that can't is found here, not on the air
++        net = defs["network"][nets.index(rp["network"])]
++        for key in ("gateway", "disconnect", "status", "echo"):
++            n = _cmd(net, key)[0]
++            if n:
++                try:
++                    number_out(prefix, width, n)
++                except DefsError as e:
++                    raise DefsError(f"repeater {rp['channel']!r}: the network's {key} number: {e}") from None
+         out[where[0]] = encode_bind(nets.index(rp["network"]), name, prefix, 0 if width == 6 else width, default)
+     return out
+ 

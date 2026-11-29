@@ -21,6 +21,7 @@ to use on the networks amateurs actually use:
 | Document | What it is |
 |---|---|
 | [docs/network-link-spec.md](docs/network-link-spec.md) | The design this branch builds from |
+| [docs/channel-networks.md](docs/channel-networks.md) | How the channel editor, the network files and each mode's link control fit together |
 | [docs/networks-overview.md](docs/networks-overview.md) | How each network works, and how that maps to the radio |
 | [docs/mode-gaps.md](docs/mode-gaps.md) | What is done and what is missing, by mode |
 | [docs/ram-report.md](docs/ram-report.md) | What each feature costs in RAM, and what this branch's image leaves out (the hotspot) |
@@ -179,9 +180,17 @@ uses:
 |---|---|---|---|---|---|---|
 | ![DMR](docs/screens/channel-editor/11-mode-dmr.png) | ![P25](docs/screens/channel-editor/12-mode-p25.png) | ![NXDN](docs/screens/channel-editor/13-mode-nxdn.png) | ![Fusion](docs/screens/channel-editor/14-mode-ysf.png) | ![M17](docs/screens/channel-editor/15-mode-m17.png) | ![D-STAR](docs/screens/channel-editor/16-mode-dstar.png) | ![FM](docs/screens/channel-editor/17-mode-fm.png) |
 
-The row is there on DMR, P25, NXDN and D-STAR channels when the radio holds at least one network. The networks and
-their lists still come from the computer (`net_write.py`), and so do a hotspot's prefix and a default talkgroup.
-A network does not say which mode it is for, so every network but D-STAR's is offered to DMR, P25 and NXDN alike.
+A DMR channel on a network has two more rows: the digit a hotspot puts before that network's numbers, and the
+talkgroup the channel starts on.
+
+| Hotspot prefix: OK steps None, 0 to 9 | Default TG: typed |
+|---|---|
+| ![Prefix](docs/screens/channel-editor/09-hotspot-prefix.png) | ![Default TG](docs/screens/channel-editor/10-default-tg.png) |
+
+The Network row is there on DMR, P25, NXDN and D-STAR channels when the radio holds at least one network. The
+networks and their lists still come from the computer (`net_write.py`). A network can say which modes it is for
+(`modes = ["p25", "nxdn"]` in its definition), and is then offered to channels of those modes only; one that does
+not say is offered to every mode its kind allows. Deleting a channel removes its network binding with it.
 Built and tested on the computer only.
 
 ### Trying the screens on a computer
