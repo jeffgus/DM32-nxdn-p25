@@ -217,6 +217,11 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'link-dstar.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'sim-live.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'channel-network.patch', cwd=tree)
+	# What the network-logic-verifier agent found (docs/channel-networks.md): numbers a prefix can't send, a pick that
+	# outlived its channel, the prefix on P25 and NXDN commands, dialed networks offered to those, the editor's saves
+	run('git', 'apply', '--binary', PATCH_DIR / 'network-fixes.patch', cwd=tree)
+	# The catalogs, last: every string of the patches above, synced (tools/i18n.py --sync) and translated
+	run('git', 'apply', '--binary', PATCH_DIR / 'i18n-catalogs.patch', cwd=tree)
 	for name in RELEASE_VARIANTS[1:]:
 		shutil.copyfile(VARIANT_DIR / (name + '.mk'), tree / 'config/variants' / (name + '.mk'))
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)

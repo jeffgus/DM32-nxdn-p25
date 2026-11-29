@@ -1,0 +1,254 @@
+# Channels on a network: how the editor, the files and the modes fit together
+
+This page explains what the channel editor's Network rows store, how the radio gets from a channel to the right
+list of talkgroups, reflectors or rooms, and how each mode asks a repeater or hotspot to link, unlink or report.
+It is the plain description. The exact layouts are in the firmware tree's own specifications:
+
+| Subject | Specification (in `build/current` after `tools/build_current.py`) |
+|---|---|
+| DMR networks, P25, NXDN, D-STAR, the editor's rows | `docs/spec/dmr-networks.md` |
+| Fusion and Wires-X | `docs/spec/ysf.md` section 9 |
+| M17 gateway commands | `docs/spec/m17.md` section 8 |
+
+**Status.** Everything here is built and tested on a computer only. Nothing has been tried on a radio or on the
+air. Command numbers and letters come from how the common gateway software behaves; section 8 lists what is
+unconfirmed.
+
+## 1. The four pieces
+
+| Piece | Where it lives | What it holds | Who writes it |
+|---|---|---|---|
+| Channel | The codeplug, as always | Frequency, mode, color code, contact and so on. Nothing about networks | The CPS, the radio's channel editor |
+| Network definition | The codeplug's keyed area, keys `0xD100` to `0xD11F` (up to 32) | Name, directory tag, kind, the modes it is for, direct or dialed, gateway talkgroup, the disconnect, status and echo numbers, slot lock, favorites | `tools/net_write.py` only. Favorites are also changed on the radio |
+| Binding | The keyed area, key `0xD400` + channel number - 1 | Which definition the channel is on, a check of the channel's name, the hotspot prefix, its width, the default talkgroup | `net_write.py`, and the channel editor's Network rows |
+| Directory | A file in the last 512 KB of the data flash | For each network's tag: every number with its name, sorted by number | `net_write.py` only |
+
+A fifth record, the state (key `0xD0F0`), remembers per network what was last chosen or asked for, and the "Keep
+talkgroup" choice.
+
+The channel record itself is never changed. A radio or tool that does not know these records sees an ordinary
+channel.
+
+## 2. From a channel to its list
+
+When a channel is selected the radio follows this chain. Any broken link makes the channel a classic one, and
+nothing on this page applies to it.
+
+1. **Binding.** Read the record at `0xD400 + channel - 1`. It must be layout 1, and its stored name check must
+   equal the check of the channel's present name. A binding left by a channel that was since renamed by another
+   tool, or replaced, does not match and is ignored.
+2. **Definition.** Read definition *n* named by the binding. It must exist.
+3. **Directory.** Take the definition's 8-character tag and find its row in the directory file's table. A
+   definition with a blank tag, or a tag the file lacks, has no directory: numbers still work, names do not.
+4. **Lookup.** A number's name is found through the directory's index (one index read, part of one page). The
+   list is read in place, a few records at a time; nothing is copied to RAM. A search by name reads a page a step.
+
+The definition decides what the list is and what picking an entry does. The binding decides how numbers are sent
+through this particular repeater or hotspot.
+
+## 3. The channel editor's rows
+
+The channel's settings (**OK**, **5**, **OK** on the channel in use) gained three rows under Mode.
+
+| Row | Shown | OK does | Stored in |
+|---|---|---|---|
+| Network | On a plain DMR, P25, NXDN or D-STAR channel, when the radio holds a definition that fits or the channel is already bound. Not in a listen band, not on Copy here | Steps to the next definition that fits, by its number; None after the last | The binding's definition number |
+| Hotspot prefix | On a DMR channel with a network picked | Steps None, 0 to 9, None | The binding's prefix |
+| Default TG | The same | Opens it; digits type a talkgroup in the network's own numbering; OK keeps it. 0 means the channel's contact | The binding's default talkgroup |
+
+Rules the editor follows:
+
+| Rule | Detail |
+|---|---|
+| What fits | A D-STAR channel: only definitions of the kind "reflectors with modules". DMR, P25, NXDN: every other kind. A definition that names its modes is offered to those modes only; one that names none is offered to every mode its kind allows |
+| Mode stepped | A network that no longer fits is dropped with the step. The prefix and default talkgroup go with it, and whenever the channel is no longer DMR |
+| Another network picked | The prefix returns to None and the default talkgroup to the contact. They belonged to the other network |
+| Save | The binding is written after the channel, whenever the channel is or was bound. It is written again under a new name and for Save as new channel, because it is found by the name's check |
+| None | The binding record is removed |
+| New channel from current | Starts on the network of the channel in use, with its prefix and default talkgroup |
+| Channel deleted | Its binding is removed with it |
+| Width | Not on the radio. A binding keeps the width it has; a new one gets 6 |
+| Not editable on the radio | Definitions and directories. They come from `net_write.py` |
+
+FM, Fusion and M17 channels have no Network row. Fusion and M17 need none (sections 6 and 7). FM is a to-do
+(section 9).
+
+## 4. The network files
+
+`net_write.py` reads one TOML file and the list files it names, builds the directory file, and writes it with the
+definitions and bindings.
+
+```toml
+[[network]]
+name = "BrandMeister"
+tag = "BM"                      # ties the definition to its directory
+list = "brandmeister-talkgroups.txt"
+columns = { name = 2 }          # this list is number;option;name;description
+kind = "talkgroups"             # or "reflectors", or "modules" (D-STAR)
+modes = ["dmr"]                 # the editor offers it to these modes only; left out: any its kind allows
+select = "direct"               # or "dialed"
+disconnect = 4000
+echo = 9990
+favorites = [3100, 91, 310]
+
+[[repeater]]
+channel = "Hotspot BM"          # an existing channel, by name
+network = "BrandMeister"
+prefix = 4                      # optional: this hotspot's digit for the network
+default = 91                    # optional: the talkgroup the channel starts on
+```
+
+| Key | Effect on the radio |
+|---|---|
+| `tag` | Which directory the definition reads |
+| `kind` | `talkgroups` and `reflectors` are lists of numbers. `modules` is D-STAR's: an entry is a reflector and a module |
+| `modes` | Which channels the editor offers the network to |
+| `select` | `direct` or `dialed`: what picking an entry does (section 5.1) |
+| `gateway` | A dialed network's talkgroup for PTT |
+| `disconnect`, `status`, `echo` | The numbers the Link screen calls. A row is left out when its number is missing |
+| `connect_call`, and `call = "private"` on a command | Whether that command is a private or a group call |
+| `slot_locked` | The timeslot can't be changed from the Quick menu |
+| `columns`, `strip_prefix` | Which column of the list holds the name; a digit to take off the front of the list's numbers |
+| `key_time`, `own_id` | A command's key time in seconds; this radio's ID on the network |
+| `[[repeater]]` | Writes a binding, the same record the editor's rows write. It also takes `width`, the digits after the prefix |
+
+The lists in `docs/data/` are in the form the loader reads: `dmr/brandmeister-talkgroups.txt` (with `columns` as
+above), `p25-nxdn/p25-reflectors.txt` and `nxdn-reflectors.txt`, and for D-STAR `dstar/ref-modules.tsv`,
+`dcs-modules.tsv` and `xrf-modules.tsv`. `xlx-modules.tsv` is not: an XLX reflector is linked under its DCS or XRF
+name. A key the loader does not know is an error.
+
+## 5. How each mode uses it
+
+The same two screens serve every mode: the **directory** (Quick 8) and **Link** (Quick 9 or the Link key). What a
+row does depends on how that mode's gateways are controlled.
+
+| Mode | Where the list comes from | Picking an entry | Link, unlink, status | What the radio learns back |
+|---|---|---|---|---|
+| DMR, direct network | The directory file | It becomes the talkgroup PTT uses. Nothing is sent | A short call to the definition's number | Nothing: the talkgroup is the radio's own choice |
+| DMR, dialed network | The directory file | The radio calls the entry's number, then PTT talks on the gateway talkgroup | A short call to the definition's number | Nothing: the node answers by voice. The radio shows what it asked for, marked "asked" |
+| P25, NXDN | The directory file | It becomes the talk group for now | A short call to the definition's number | Nothing |
+| D-STAR | The directory file (kind `modules`), or typed | The radio sends the link command | A short transmission with the command as its destination call sign | The gateway's 20-character text, shown word for word |
+| Fusion | The node itself, asked by radio | The radio asks the node to connect | A Wires-X request | The node's reply: its state, room and member count |
+| M17 | Typed | The radio sends the link command | A short transmission with the command as its destination | Nothing: the gateway answers by voice |
+
+### 5.1 DMR: direct and dialed
+
+**Direct** (BrandMeister style). The network routes by talkgroup. Picking talkgroup 3100 simply makes 3100 the
+target of PTT. There is no gateway group and no link to make.
+
+On loading the channel the talk target is, in order: the talkgroup chosen on this channel since it was selected;
+with "Keep talkgroup" on, the one stored for the network; the binding's default talkgroup; the channel's own
+contact.
+
+**Dialed** (a node or reflector that must be told what to connect to). There are two numbers in play:
+
+| Number | Used for |
+|---|---|
+| The entry's own number | A short connect call the radio makes itself when the entry is picked |
+| The gateway talkgroup | Every PTT afterwards. The node passes it to whatever it is connected to |
+
+So picking an entry is "link", PTT is "talk on the gateway group", and Disconnect is "unlink". The radio cannot
+know whether the link succeeded. It stores and shows what it asked for.
+
+**The command call.** Connect, disconnect and status are voice calls of silence that the radio keys itself, without
+PTT, for the definition's key time (1.5 s unless set), as a group or private call as the definition says. They are
+refused wherever PTT would be, and unless the channel is idle. Echo on a direct network is different: it makes the
+echo number the talk target for now, and the user talks.
+
+**The prefix.** A hotspot on several networks tells them apart by a digit in front of the number. With prefix 4 and
+width 6, talkgroup 91 is sent as 4000091 and the disconnect number 4000 as 4004000. A received group ID carrying
+the prefix is shown without it. A number longer than the width cannot be sent and is never the talkgroup in use.
+Private calls to stations are not prefixed.
+
+**What is heard.** Every talkgroup on the channel's own timeslot and color code. The channel's RX group list is
+not used on a network channel.
+
+### 5.2 P25 and NXDN
+
+Always direct: the hotspot's gateway links to the reflector named by the talk group it hears. Numbers are 1 to
+65535 and the prefix is not applied. A picked entry holds for as long as the channel is selected and is not saved;
+there is no "Keep talkgroup". Disconnect and Status are calls of silence to the definition's number: the engine is
+told to send silence, so the microphone is never on the air. Echo makes the echo number the talk group for now.
+
+### 5.3 D-STAR
+
+A gateway's command is the destination call sign of a transmission. Link is on every D-STAR channel, bound or not;
+the binding only adds the Directory row.
+
+| Row | Destination sent |
+|---|---|
+| Status | Seven spaces and `I` |
+| Link by name, or OK on a directory entry | The reflector, the module, then `L`: `REF001CL` |
+| Disconnect | Seven spaces and `U` |
+
+The radio keys the command itself for 1.5 s with silent voice frames and the channel's own header otherwise. The
+channel's destination is back for the next PTT. A directory entry's number encodes the reflector and module: type
+(REF 1, DCS 2, XRF 3) x 100000 + reflector x 100 + module (A = 1), so `REF001 C` is 100103. The first 20-character
+message received within 15 s of a command is shown on Link as `Gateway:` and the text. The radio does not
+interpret it.
+
+## 6. Fusion: the node is the directory
+
+Fusion needs no network file and no Network row, because a Wires-X node answers questions over the air. This is
+the one mode with a real remote query.
+
+| Step | What happens |
+|---|---|
+| Request | The radio keys itself for about 0.6 s and sends one Wires-X message in Data FR frames: status (DX), a page of rooms (ALL), a search by name, connect to a room ID, or disconnect |
+| Reply | The node answers about a second later with a message the radio reassembles and parses: its call sign, its state (refused, busy, not connected, connected), the room's ID and name, the member count; or a page of 20 rooms with names and member counts |
+| Wait | Up to 8 s. No reply is reported as "No answer from the node" |
+
+| Link row | Does |
+|---|---|
+| Status | Asks the node what it is connected to |
+| Directory | The radio's own short list; opening it sends nothing. Search by name, All rooms and Who is there each send a request when chosen; the rooms kept as favorites are listed from memory. OK on a room sends the connect request |
+| Dial a number | A room's 5-digit ID |
+| Disconnect | Takes the node out of its room |
+
+Favorites are kept on the radio with the names the node supplied (keyed record `0xD0F1`). The room shown on the
+Quick tile is the node's own last report. It is forgotten on a channel change and not refreshed by itself.
+
+## 7. M17
+
+M17 also has no network file. An M17 gateway reads the destination of a transmission as a command: `ECHO`, `INFO`,
+`UNLINK`, or a reflector's name with its module (`M17-USA A`). The gateway screen sends link, info and unlink as a
+0.36 s transmission of the radio's own; Echo and Call everyone only set the destination for PTT. The gateway
+answers by voice, so the radio only knows the command went out.
+
+## 8. What is unconfirmed
+
+| Item | State |
+|---|---|
+| Any of it on a radio or on the air | Not done |
+| DMR command numbers (4000, 5000, 9990) | From how common gateways behave |
+| P25 and NXDN 9999 to unlink and 10 for the parrot | Named so in a WPSD hotspot's own lists; not tried |
+| D-STAR `I`, `U`, `L` | From memory of the common gateway software |
+| Wires-X messages | Reverse engineered by others; host tested against a simulated node only |
+| The default talkgroup typed on the radio | Checked against the prefix's width, not against the directory |
+
+### 8.1 Faults the verifier found on its first run (2026-11-28), all fixed
+
+| Fault | Now |
+|---|---|
+| A talkgroup too long for the prefix's width was shown while PTT called the contact, unprefixed | Never shown as in use: the contact's talkgroup takes its place, with the prefix. The editor refuses one when typed, and the loader refuses a network number the prefix can't send |
+| A picked talkgroup outlived its channel when the next one was the VFO or not DMR | Any other channel and the VFO end it |
+| P25 and NXDN command numbers got the binding's prefix | Sent as they are |
+| A dialed definition was offered to a P25 or NXDN channel | Not offered, and tile 9 is not Link on such a binding |
+| Saving an untouched channel removed a stored binding that did not fit its mode | The row says None and the record is left alone unless a network is picked |
+| A binding write could be dropped while another was pending | The rows stay marked as changed and the next save writes it |
+
+The loader also refuses a key it does not know, so a misspelled `modes` is an error.
+
+## 9. Not built
+
+- FM channels on a network (EchoLink, AllStar, IRLP by DTMF): a to-do, nothing designed
+  ([network-link-spec.md](network-link-spec.md) section 13).
+- A row for the prefix's width.
+- Editing definitions or loading directories on the radio.
+- Scanning across a network's talkgroups.
+
+## 10. Checking this page against the code
+
+The `network-logic-verifier` agent (`.claude/agents/network-logic-verifier.md`) reads this page and the
+specifications, works out what the firmware should do, and tests that against the built code with its own probes.
+Run it after any change to the patches that touch networks, the channel editor or the loader.

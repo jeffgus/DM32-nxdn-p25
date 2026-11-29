@@ -293,7 +293,7 @@ index 7999826b..3f96e777 100644
  const char *ui_net_air_name(const radio_view_t *v);	// ... its talk group's name for Home, "" without one
  bool ui_net_dir_open(void);			// the directory as the talk target picker; false: not a direct network
 diff --git a/core/ui/ui_net.c b/core/ui/ui_net.c
-index 8c4ff730..3e5a576b 100644
+index 8c4ff730..81e45b39 100644
 --- a/core/ui/ui_net.c
 +++ b/core/ui/ui_net.c
 @@ -9,6 +9,10 @@
@@ -330,7 +330,7 @@ index 8c4ff730..3e5a576b 100644
  	ui_net_info_t info;
  	// A call under way: what was asked, so it is remembered once it is seen on the air
  	bool busy, seen;
-@@ -56,9 +70,71 @@ static bool air_mode(const radio_view_t *v)
+@@ -56,9 +70,73 @@ static bool air_mode(const radio_view_t *v)
  	return (CONFIG_P25 && v->ch.mode == RADIO_MODE_P25) || (CONFIG_NXDN && v->ch.mode == RADIO_MODE_NXDN);
  }
  
@@ -357,6 +357,7 @@ index 8c4ff730..3e5a576b 100644
 +	return true;
 +}
 +
++#if NET_TEXT
 +// What is typed for one, "REF001C" or "ref001 c", as its number (0: not one)
 +static uint32_t module_number(const char *text)
 +{
@@ -381,6 +382,7 @@ index 8c4ff730..3e5a576b 100644
 +	}
 +	return type * 100000u + refl * 100u + (uint32_t)(s[6] - 'A') + 1u;
 +}
++#endif
 +
  static bool refresh(void)
  {
@@ -402,7 +404,7 @@ index 8c4ff730..3e5a576b 100644
  	nt.air = air_mode(v);
  	nt.on = !v->vfo && (v->ch.mode == RADIO_MODE_DMR || nt.air) && v->ch.kind == CODEPLUG_KIND_NONE &&
  		ui_svc_net_select(v->channel_number, v->ch.name, &nt.info) && !(nt.air && nt.info.dialed);
-@@ -87,6 +163,12 @@ static uint32_t in_use(void)
+@@ -87,6 +165,12 @@ static uint32_t in_use(void)
  	return air_mode(v) ? air_talk(v) : v->dmr.net_tg;
  }
  
@@ -415,7 +417,7 @@ index 8c4ff730..3e5a576b 100644
  // A P25 or NXDN channel on a network: tile 9 is Link there, and tile 8 opens the directory
  bool ui_net_air_on(const radio_view_t *v)
  {
-@@ -106,6 +188,31 @@ static const char *why_not(void)
+@@ -106,6 +190,31 @@ static const char *why_not(void)
  	return TR(NET_WHY_NOT_A_NETWORK, "This channel is not on a network");
  }
  
@@ -447,7 +449,7 @@ index 8c4ff730..3e5a576b 100644
  // --- A call the radio makes itself ---
  static void call(uint32_t number, uint8_t what)
  {
-@@ -113,7 +220,8 @@ static void call(uint32_t number, uint8_t what)
+@@ -113,7 +222,8 @@ static void call(uint32_t number, uint8_t what)
  		ui_toast(TR(M17_TOAST_STILL_SENDING, "Still sending"));
  		return;
  	}
@@ -457,7 +459,7 @@ index 8c4ff730..3e5a576b 100644
  		ui_toast(what == 0 ? TR(NET_WHY_NUMBER, "Not a number of this network") : why_not());
  		return;
  	}
-@@ -162,17 +270,37 @@ bool ui_net_tick(uint32_t now)
+@@ -162,17 +272,37 @@ bool ui_net_tick(uint32_t now)
  			nt.searching = false;
  		redraw = true;
  	}
@@ -498,7 +500,7 @@ index 8c4ff730..3e5a576b 100644
  			;	// (a direct network: nothing to mark)
  		else if (nt.what == 0)
  			ui_svc_net_asked(nt.number, NET_LINK_ASKED);
-@@ -291,8 +419,13 @@ static bool dir_row(uint16_t i, uint32_t *number, char *name, size_t len, bool *
+@@ -291,8 +421,13 @@ static bool dir_row(uint16_t i, uint32_t *number, char *name, size_t len, bool *
  static void entry_item(ui_item_t *it, uint32_t number, const char *name, bool fav)
  {
  	sbuf_t b;
@@ -512,7 +514,7 @@ index 8c4ff730..3e5a576b 100644
  	} else {
  		sb_init(&b, it->label, sizeof it->label);
  		sb_str(&b, "TG ");
-@@ -301,7 +434,10 @@ static void entry_item(ui_item_t *it, uint32_t number, const char *name, bool fa
+@@ -301,7 +436,10 @@ static void entry_item(ui_item_t *it, uint32_t number, const char *name, bool fa
  	sb_init(&b, it->value, sizeof it->value);
  	if (fav)
  		sb_str(&b, "*");
@@ -524,7 +526,7 @@ index 8c4ff730..3e5a576b 100644
  	if (number == in_use() && number != 0)
  		it->flags |= UI_ITEM_TEMP;	// the one in use, or asked for: the dot
  }
-@@ -362,6 +498,8 @@ static void dir_select(uint16_t i, bool hold)
+@@ -362,6 +500,8 @@ static void dir_select(uint16_t i, bool hold)
  static bool dir_key(const input_event_t *ev)
  {
  	bool press = ev->gesture == GESTURE_PRESS;
@@ -533,7 +535,7 @@ index 8c4ff730..3e5a576b 100644
  	if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9 && press) {
  		uint32_t n = nt.jump * 10u + (uint32_t)(ev->action - ACT_DIGIT_0);
  		if (n > (nt.air ? 0xFFFFu : 0xFFFFFFu))
-@@ -470,7 +608,8 @@ static uint8_t link_rows(uint8_t rows[LR_COUNT])
+@@ -470,7 +610,8 @@ static uint8_t link_rows(uint8_t rows[LR_COUNT])
  		return 0;
  	if (nt.info.has_status)
  		rows[n++] = LR_STATUS;
@@ -543,7 +545,7 @@ index 8c4ff730..3e5a576b 100644
  	rows[n++] = LR_DIAL;
  	if (nt.info.has_disconnect)
  		rows[n++] = LR_DISCONNECT;
-@@ -490,6 +629,15 @@ static uint16_t link_count(void)
+@@ -490,6 +631,15 @@ static uint16_t link_count(void)
  
  static const char *link_body(void)
  {
@@ -559,7 +561,7 @@ index 8c4ff730..3e5a576b 100644
  	switch (nt.say) {
  	case SAY_SENDING: return TR(M17_SAY_SENDING, "Sending...");
  	case SAY_SENT: return TR(NET_SAY_SENT, "Sent. The node answers by voice.");
-@@ -511,7 +659,8 @@ static void link_item(uint16_t i, ui_item_t *it)
+@@ -511,7 +661,8 @@ static void link_item(uint16_t i, ui_item_t *it)
  	sbuf_t b;
  	if (i >= link_rows(rows))
  		return;
@@ -569,7 +571,7 @@ index 8c4ff730..3e5a576b 100644
  	item_num_set(it, (uint16_t)(i + 1u));
  	if (rows[i] == LR_DIRECTORY) {
  		sb_init(&b, it->value, sizeof it->value);
-@@ -521,6 +670,20 @@ static void link_item(uint16_t i, ui_item_t *it)
+@@ -521,6 +672,20 @@ static void link_item(uint16_t i, ui_item_t *it)
  		str_copy(it->value, sizeof it->value, ui_svc_net_keep() ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
  }
  
@@ -590,7 +592,7 @@ index 8c4ff730..3e5a576b 100644
  static void link_select(uint16_t i, bool hold)
  {
  	uint8_t rows[LR_COUNT];
-@@ -535,6 +698,16 @@ static void link_select(uint16_t i, bool hold)
+@@ -535,6 +700,16 @@ static void link_select(uint16_t i, bool hold)
  		ui_push(SCR_NET_DIR, 0);
  		break;
  	case LR_DIAL:
