@@ -220,6 +220,9 @@ def prepare(tree, dstar=False):
 	# What the network-logic-verifier agent found (docs/channel-networks.md): numbers a prefix can't send, a pick that
 	# outlived its channel, the prefix on P25 and NXDN commands, dialed networks offered to those, the editor's saves
 	run('git', 'apply', '--binary', PATCH_DIR / 'network-fixes.patch', cwd=tree)
+	# A caller's position in a D-STAR call's slow data (CONFIG_DSTAR_GPS; its D-STAR sources are in src/dstar), and a
+	# caller's speed, course and altitude read and shown on YSF, M17 and D-STAR
+	run('git', 'apply', '--binary', PATCH_DIR / 'call-position.patch', cwd=tree)
 	# The catalogs, last: every string of the patches above, synced (tools/i18n.py --sync) and translated
 	run('git', 'apply', '--binary', PATCH_DIR / 'i18n-catalogs.patch', cwd=tree)
 	for name in RELEASE_VARIANTS[1:]:

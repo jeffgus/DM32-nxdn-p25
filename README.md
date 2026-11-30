@@ -23,6 +23,7 @@ to use on the networks amateurs actually use:
 | [docs/network-link-spec.md](docs/network-link-spec.md) | The design this branch builds from |
 | [docs/channel-networks.md](docs/channel-networks.md) | How the channel editor, the network files and each mode's link control fit together |
 | [docs/networks-overview.md](docs/networks-overview.md) | How each network works, and how that maps to the radio |
+| [docs/location-sharing.md](docs/location-sharing.md) | Where a station's position travels in each mode, which standard defines it, and what is not built (P25, NXDN) |
 | [docs/mode-gaps.md](docs/mode-gaps.md) | What is done and what is missing, by mode |
 | [docs/ram-report.md](docs/ram-report.md) | What each feature costs in RAM, and what this branch's image leaves out (the hotspot) |
 

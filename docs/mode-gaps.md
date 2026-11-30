@@ -85,6 +85,17 @@ Not items of the list above, but they close gaps in it. All host tested only. De
 | P25, NXDN | A hotspot's reflectors by name, Disconnect sent by the radio as silence | `link-p25-nxdn.patch` |
 | D-STAR | Link, unlink and status commands; the gateway's 20-character answer decoded and shown; a reflector and module directory | `link-dstar.patch`, `src/dstar/dv_slow.c` |
 
+### Position with voice (2026-11-28)
+
+Which modes carry a caller's position, by which standard, and what is not built: [location-sharing.md](location-sharing.md).
+
+| Mode | Added | Where |
+|---|---|---|
+| YSF, M17, D-STAR | A caller's speed, course and altitude (YSF: speed and course) read and shown on Home in turn with the range. Host tested only | `position.md` 6.1 in the tree |
+| D-STAR | A caller's position read from its slow data (D-PRS lines and NMEA sentences) and shown on Home as distance and bearing; ours sent as a D-PRS line with Settings > Location > Send in calls. A D-PRS gateway may forward it to the public APRS network. Host tested only | `src/dstar/dv_dprs.c`, `CONFIG_DSTAR_GPS` |
+| P25 | Nothing. The standard way (Tier 1, TIA-102.BAJB) is a paywalled document and a data packet, not part of the voice; in-voice formats are vendor-proprietary | gap 27 |
+| NXDN | Nothing. The standard defines a data call inside the voice call but not its contents; the makers' formats are not published | gap 37 |
+
 ## YSF (System Fusion)
 
 | # | Gap | Interactive | Basis | Status | Notes |
@@ -141,7 +152,7 @@ an arbitrary talkgroup or ID by hand are all present.
 | # | Gap | Interactive | Basis | Status | Notes |
 |---|---|---|---|---|---|
 | 26 | Packet data (PDU) | no | spec |  | Not written; the units are refused |
-| 27 | Text and location services over packet data | yes | inferred |  | Depends on 26 |
+| 27 | Text and location services over packet data | yes | inferred |  | Depends on 26. Location: Tier 1 (TIA-102.BAJB) needs the standard, which was not read; a position inside the voice exists only in vendor formats. Options in [location-sharing.md](location-sharing.md) |
 | 28 | Over-the-air rekeying (OTAR) | no | inferred |  | Depends on 26 |
 | 29 | Trunking: unit-to-unit calls out | yes | spec |  | |
 | 30 | Trunking: emergency | yes | spec |  | |
@@ -156,7 +167,7 @@ an arbitrary talkgroup or ID by hand are all present.
 | # | Gap | Interactive | Basis | Status | Notes |
 |---|---|---|---|---|---|
 | 36 | 9600 bit/s full-rate voice (EFR) | no | spec |  | Half-rate voice works at both 4800 and 9600 bit/s |
-| 37 | Data (UDCH, short data messages) | yes | spec |  | Not written |
+| 37 | Data (UDCH, short data messages) | yes | spec |  | Not written. A position with voice would ride in a short data call in FACCH1, whose contents the standard does not define ([location-sharing.md](location-sharing.md)) |
 | 38 | Status and other supplementary messages | yes | spec |  | Not written |
 | 39 | Trunking: control channel (RCCH) following and transmit | no | spec | fork (receive) | The fork's `nxdn-trunking.patch` follows NXDN48/96 Type-C control channels, listen only. Transmit is open |
 

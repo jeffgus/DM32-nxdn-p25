@@ -213,6 +213,36 @@ The transmitter starts microphone capture after the modem changes to transmit mo
 The Pi-Star live log shows where a call stops. If nothing at all appears while you transmit, the hotspot does not
 hear a valid signal. Report it with the radio's version, mode and frequency.
 
+## Sharing your position in calls
+
+**Settings › Location › Send in calls** (off by default) puts your position into your voice calls, so the people
+listening see how far away you are and in which direction. One switch covers every mode that can carry it.
+
+| Mode | With Send in calls on | A caller's position |
+|---|---|---|
+| DMR | In every call (GPS Info) | Shown |
+| Fusion (YSF) | In DN and V/D mode 1 calls; not in VW | Shown |
+| M17 | In every call | Shown |
+| D-STAR | As a D-PRS report in the slow data, at the start of a call and about every 5 seconds | Shown, from D-PRS reports and from the GPS sentences older radios send |
+| P25 | Nothing is sent | Not shown |
+| NXDN | Nothing is sent | Not shown |
+
+- The position is the one when you press PTT: from the GPS, or the fixed position you typed in.
+- Home shows a caller's position as distance and bearing ("N0CALL 12.3 km NE"), or as coordinates when the radio
+  has no position of its own.
+- When the caller also sends its speed, course and altitude, the line changes every 3 seconds between the range and
+  those: "N0CALL 45 km/h 270° 1250 m" (on a narrow screen without the call sign). What it does not send is left
+  out; a station standing still shows no course. Fusion carries speed and course, M17 and D-STAR also the altitude,
+  DMR none of them. Your own go out with your position when the GPS has them.
+- **On D-STAR your position can leave the channel.** A repeater or hotspot gateway with D-PRS that hears you may
+  forward it to APRS-IS, the public APRS network, where sites such as aprs.fi show your call sign and position to
+  anyone. Leave Send in calls off if you do not want that.
+- P25 and NXDN have no open, in-voice way to do this, so nothing is built for them.
+  [location-sharing.md](location-sharing.md) says what exists in each mode and what was and was not checked.
+- Host tested only: none of it has been tried against another make of radio or a gateway by this project.
+
+Reporting your position to an APRS gateway over DMR is a different thing, set under the APRS settings.
+
 ## Using a P25 trunk channel
 
 | PTT line | Meaning |
