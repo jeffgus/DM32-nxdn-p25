@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (c) 2026 Jeff Gustafson -->
+<!-- The firmware's UI simulator in a page: tools/ui_web/build.sh puts the WebAssembly module where WASM_BASE64 is -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DM-32UV UI simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: the radio (screen over keypad) on the left, the bench controls (channel, events, script) on the right;
+   one column on a phone, the radio first */
+:root {
+	--bg: #eef0ec;
+	--panel: #fbfcfa;
+	--ink: #1d2420;
+	--muted: #5d6a62;
+	--line: #c9d0c9;
+	--key: #e2e6e0;
+	--key-ink: #1d2420;
+	--accent: #b4530a;
+	--bad: #a8201a;
+	--body: "IBM Plex Sans", system-ui, sans-serif;
+	--mono: "IBM Plex Mono", ui-monospace, monospace;
+	color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme="light"]) {
+		--bg: #141815; --panel: #1c211d; --ink: #e6ebe5; --muted: #98a59c; --line: #343d36;
+		--key: #2a322c; --key-ink: #e6ebe5; --accent: #f0a04b; --bad: #ff8a80;
+		color-scheme: dark;
+	}
+}
+:root[data-theme="dark"] {
+	--bg: #141815; --panel: #1c211d; --ink: #e6ebe5; --muted: #98a59c; --line: #343d36;
+	--key: #2a322c; --key-ink: #e6ebe5; --accent: #f0a04b; --bad: #ff8a80;
+	color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--body); padding: 16px; }
+h1 { font-size: 20px; font-weight: 600; margin: 0; }
+h2 { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+p { margin: 0; }
+header { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin-bottom: 14px; }
+header p { color: var(--muted); max-width: 65ch; }
+main { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.radio, .bench { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.radio { display: flex; flex-direction: column; gap: 12px; flex: 0 1 330px; min-width: 0; }
+.bench { display: flex; flex-direction: column; gap: 18px; flex: 1 1 320px; min-width: 0; }
+.lens { background: #000; border-radius: 6px; padding: 10px 20px; display: flex; justify-content: center; }
+canvas { width: 100%; max-width: 330px; height: auto; image-rendering: pixelated; display: block; }
+#status { font: 13px/1.4 var(--mono); color: var(--muted); min-height: 2.8em; overflow-wrap: anywhere; }
+#status.bad { color: var(--bad); }
+.pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+button {
+	font: 500 14px/1.2 var(--body); color: var(--key-ink); background: var(--key); border: 1px solid var(--line);
+	border-radius: 6px; padding: 10px 8px; cursor: pointer; touch-action: manipulation; user-select: none;
+	-webkit-user-select: none;
+}
+.grid2 button { text-align: left; }
+button:hover { border-color: var(--accent); }
+button:active, button.down { background: var(--accent); color: var(--panel); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.row { display: flex; gap: 6px; flex-wrap: wrap; }
+input[type="text"] {
+	flex: 1 1 180px; min-width: 0; font: 14px var(--mono); color: var(--ink); background: var(--bg);
+	border: 1px solid var(--line); border-radius: 6px; padding: 9px 10px;
+}
+.hint { color: var(--muted); font-size: 13px; max-width: 65ch; }
+kbd { font: 12px var(--mono); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<header>
+	<h1>DM-32UV UI simulator</h1>
+	<p>The firmware's own screen code, running in this page. The radio behind it is a stand-in: nothing transmits or receives.</p>
+</header>
+<main>
+	<section class="radio" aria-label="Radio">
+		<div class="lens"><canvas id="screen" width="220" height="310" aria-label="Radio screen"></canvas></div>
+		<div class="pad" id="pad"></div>
+		<p id="status" role="status">Loading the simulator</p>
+	</section>
+	<section class="bench" aria-label="Bench controls">
+		<div>
+			<h2>Channel (starts over)</h2>
+			<div class="grid2" id="setups"></div>
+		</div>
+		<div>
+			<h2>Things that happen</h2>
+			<div class="grid2" id="events"></div>
+		</div>
+		<div>
+			<h2>Script</h2>
+			<form class="row" id="scriptform">
+				<input type="text" id="script" autocomplete="off" spellcheck="false" aria-label="Simulator script" placeholder="ok 5 ok down down expect:screen=chanedit">
+				<button type="submit">Run</button>
+			</form>
+			<p class="hint" style="margin-top:6px">The simulator's test words: keys, setup words, <kbd>wait:MS</kbd>, <kbd>expect:key=value</kbd>.</p>
+		</div>
+		<div>
+			<h2>Clock</h2>
+			<div class="row">
+				<button type="button" id="clock" aria-pressed="false">Pause the clock</button>
+				<button type="button" id="plus3">Add 3 seconds</button>
+			</div>
+			<p class="hint" id="time" style="margin-top:6px"></p>
+		</div>
+		<p class="hint">Keyboard: arrows, <kbd>Enter</kbd> OK, <kbd>Esc</kbd> or <kbd>Backspace</kbd> Back, <kbd>0</kbd>-<kbd>9</kbd>, <kbd>q</kbd> Quick, <kbd>m</kbd> Menu, <kbd>l</kbd> Link, <kbd>t</kbd> Talk to, <kbd>Space</kbd> PTT, <kbd>PgUp</kbd> <kbd>PgDn</kbd> the knob. Hold <kbd>Shift</kbd>, right click, or press and hold a button for a long press.</p>
+	</section>
+</main>
+<script>
+const WASM = "WASM_BASE64";
+const GEOM = "240x320i10x5";	// the DM-32UV's screen behind its bezel
+const SETUPS = [
+	["DMR: BrandMeister", "net:bm"], ["DMR: hotspot, dialed", "net:sx"], ["DMR: FreeDMR dial", "net:fd"],
+	["DMR: no network", ""], ["P25 reflectors", "dlmode:p25 net:air"], ["NXDN reflectors", "dlmode:nxdn net:air"],
+	["D-STAR + directory", "dlmode:dstar net:ds dsgw:on"], ["D-STAR, no directory", "dlmode:dstar"],
+	["Fusion (Wires-X)", "dlmode:ysf wxnode:on"], ["M17", "dlmode:m17 m17cmd:on"],
+];
+const EVENTS = [
+	["DMR call in", "call:3120123,3100,g"], ["D-STAR gateway silent", "dsgw:off"], ["Wires-X node silent", "wxnode:off"],
+	["Commands refused", "net:refuse"], ["Commands accepted", "net:ok"],
+];
+const PAD = [["quick", "up", "ctx"], ["left", "ok", "right"], ["back", "down", "linkkey"], ["1", "2", "3"],
+	["4", "5", "6"], ["7", "8", "9"], ["tt", "0", "ptt"], ["enc-", "mon", "enc+"]];
+const LABEL = { quick: "Quick", ctx: "Menu", ok: "OK", back: "Back", linkkey: "Link", tt: "Talk to", ptt: "PTT",
+	"enc-": "Knob −", "enc+": "Knob +", mon: "Monitor", up: "▲", down: "▼", left: "◀", right: "▶" };
+const KEYS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "ok", Escape: "back",
+	Backspace: "back", q: "quick", m: "ctx", l: "linkkey", t: "tt", " ": "ptt", PageUp: "enc-", PageDown: "enc+" };
+const NO_LONG = ["ptt", "enc-", "enc+"];
+const $ = (id) => document.getElementById(id);
+const status = $("status"), canvas = $("screen"), ctx = canvas.getContext("2d");
+let x, mem, paused = false;
+
+function say(text, bad) {
+	status.textContent = text;
+	status.classList.toggle("bad", !!bad);
+}
+
+// The few system calls the C library asks for: no files, no clock of its own, output thrown away
+const wasi = {
+	environ_get: () => 0,
+	environ_sizes_get: (n, size) => { const v = new DataView(mem.buffer); v.setUint32(n, 0, true); v.setUint32(size, 0, true); return 0; },
+	clock_time_get: (id, prec, at) => { new DataView(mem.buffer).setBigUint64(at, 0n, true); return 0; },
+	fd_close: () => 0,
+	fd_prestat_get: () => 8,
+	fd_prestat_dir_name: () => 8,
+	fd_seek: () => 70,
+	fd_write: (fd, iov, n, done) => {
+		const v = new DataView(mem.buffer);
+		let total = 0;
+		for (let i = 0; i < n; i++)
+			total += v.getUint32(iov + 8 * i + 4, true);
+		v.setUint32(done, total, true);
+		return 0;
+	},
+	proc_exit: (code) => { throw new Error("the simulator stopped (" + code + ")"); },
+	random_get: (at, n) => { new Uint8Array(mem.buffer, at, n).fill(0); return 0; },
+};
+
+function put(text) {
+	const b = new TextEncoder().encode(text);
+	if (b.length >= x.web_script_size())
+		return false;
+	const at = x.web_script();
+	const u = new Uint8Array(mem.buffer, at, b.length + 1);
+	u.set(b);
+	u[b.length] = 0;
+	return true;
+}
+
+function draw() {
+	x.web_draw();
+	const w = x.web_width(), h = x.web_height();
+	if (canvas.width !== w || canvas.height !== h) {
+		canvas.width = w;
+		canvas.height = h;
+	}
+	const px = new Uint8ClampedArray(mem.buffer, x.web_pixels(), w * h * 4);
+	ctx.putImageData(new ImageData(new Uint8ClampedArray(px), w, h), 0, 0);
+	$("time").textContent = "Radio time " + (x.web_now() / 1000).toFixed(1) + " s" + (paused ? ", paused" : "");
+}
+
+// Run a script; note is shown when it works (null: leave the status line alone)
+function run(script, note) {
+	if (!x)
+		return false;
+	if (!put(script)) {
+		say("That script is too long", true);
+		return false;
+	}
+	const ok = x.web_run() === 1;
+	if (!ok) {
+		const u = new Uint8Array(mem.buffer, x.web_err(), 256);
+		say(new TextDecoder().decode(u.subarray(0, u.indexOf(0))), true);
+	} else if (note !== null && note !== undefined) {
+		say(note);
+	}
+	draw();
+	return ok;
+}
+
+function reset(script, note) {
+	put(GEOM);
+	x.web_reset();
+	run(("allmodes netdefs " + script).trim(), note);
+}
+
+function key(name, long) {
+	run(long && !NO_LONG.includes(name) ? "long:" + name : name, "");
+}
+
+function button(parent, text, act) {
+	const b = document.createElement("button");
+	b.type = "button";
+	b.textContent = text;
+	b.addEventListener("click", act);
+	parent.appendChild(b);
+	return b;
+}
+
+function build() {
+	for (const row of PAD) {
+		for (const name of row) {
+			let held = null, was_long = false;
+			const b = button($("pad"), LABEL[name] || name, (e) => {
+				if (was_long) {
+					was_long = false;
+					return;
+				}
+				key(name, e.shiftKey);
+			});
+			b.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!was_long) key(name, true); });
+			b.addEventListener("pointerdown", (e) => {
+				if (e.pointerType === "mouse")
+					return;
+				was_long = false;
+				held = setTimeout(() => { was_long = true; key(name, true); }, 600);
+			});
+			for (const ev of ["pointerup", "pointerleave", "pointercancel"])
+				b.addEventListener(ev, () => clearTimeout(held));
+		}
+	}
+	for (const [text, script] of SETUPS)
+		button($("setups"), text, () => reset(script, text));
+	for (const [text, script] of EVENTS)
+		button($("events"), text, () => run(script, text));
+	$("scriptform").addEventListener("submit", (e) => {
+		e.preventDefault();
+		const s = $("script").value.trim();
+		if (s === "reset")
+			reset("", "Started over");
+		else if (s)
+			run(s, "Ran: " + s);
+	});
+	$("clock").addEventListener("click", () => {
+		paused = !paused;
+		$("clock").setAttribute("aria-pressed", String(paused));
+		$("clock").textContent = paused ? "Run the clock" : "Pause the clock";
+		draw();
+	});
+	$("plus3").addEventListener("click", () => run("wait:3000", null));
+	document.addEventListener("keydown", (e) => {
+		if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey)
+			return;
+		const name = /^[0-9]$/.test(e.key) ? e.key : KEYS[e.key] || KEYS[e.key.toLowerCase()];
+		if (!name)
+			return;
+		e.preventDefault();
+		if (!e.repeat)
+			key(name, e.shiftKey);
+	});
+	// The radio's clock: messages time out, a command call ends, the caller line alternates
+	setInterval(() => { if (!paused && !document.hidden) run("wait:100", null); }, 100);
+}
+
+async function start() {
+	try {
+		const bytes = Uint8Array.from(atob(WASM), (c) => c.charCodeAt(0));
+		const { instance } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi });
+		x = instance.exports;
+		mem = x.memory;
+		x._initialize();
+		build();
+		reset(SETUPS[0][1], SETUPS[0][0]);
+	} catch (e) {
+		say("The simulator did not start: " + e.message, true);
+	}
+}
+start();
+</script>
+</body>
+</html>
