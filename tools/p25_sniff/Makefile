@@ -11,7 +11,7 @@ WARN    := -std=gnu99 -Wall -Wextra
 FWFLAGS := -I$(FW)/core -I$(FW)/hal -I$(FW)/drivers -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_AIR_AES=0
 
 FW_FEC  := $(wildcard $(FW)/core/fec/*.c)
-FW_P25  := $(FW)/core/p25/p25_unit.c $(FW)/core/p25/p25_tsbk.c
+FW_P25  := $(FW)/core/p25/p25_unit.c $(FW)/core/p25/p25_tsbk.c $(FW)/core/p25/p25_lsd.c
 FW_HDRS := $(wildcard $(FW)/core/p25/*.h) $(wildcard $(FW)/core/fec/*.h) $(wildcard $(FW)/core/air/*.h)
 
 all: p25_sniff
