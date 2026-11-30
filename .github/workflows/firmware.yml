@@ -3,7 +3,9 @@
 # publishes it as a new release: v<YYYY.MM.DD>-<short commit>, with rfoundry-dm32-<version>.bin, its
 # rfoundry-release/1 manifest and SHA256SUMS. The web flasher (dm32-web-cps-flasher, its Sync firmware workflow) picks
 # up the latest release and installs it from then on.
-# A manual run (Actions > Firmware > Run workflow) does the same, with an optional version name of your own.
+# A manual run (Actions > Firmware > Run workflow) does the same, with an optional version name of your own. On a
+# branch other than main it builds the full image only (the preset and mode-combination images when asked) and
+# publishes it as a pre-release marked experimental, never as the latest release.
 #
 # Never fetches the stock firmware or any AMBE material: the toolchain bootstrap fetches only the compiler sources
 # (SOURCES_ONLY), the build (tools/build_current.py) uses no stock material, and tools/release.py refuses an image that
@@ -23,6 +25,10 @@ on:
       title:
         description: "Release title (default: NXDN-P25-DM32 <version>)"
         required: false
+      presets:
+        description: "Also build the preset and mode-combination images (not built with this branch's patches before)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -72,11 +78,15 @@ jobs:
           tests="radioFeaturesTest radioCoreTestNxdn radioListenBandsTest aprsRadioTest rda5807mTest voiceCipherTest dmrAesTest dmrPrivacyTest dmrCallTest dmrCallTestAes hrc7000DmrTest hrc7000AirTest p25Test p25EngineTest p25EngineTestAes p25VoiceTest
             nxdnTest nxdnEngineTest nxdnEngineTestAes aesTest ysfTest ysfEngineTest radioCoreTestYsf
             radioCoreTestP25Nxdn radioCoreTestAirInterop fd6818Test m17Test m17VoiceTest radioCoreTestM17 radioCoreTestDstar
-            mmdvmTest codeplugEditTest codeplugEditTestDstar codeplugTagTest settingsTest uiFlowTest uiFlowTestReplay uiFlowTestDstar"
-          make -C "$T" -j4 $tests
+            mmdvmTest codeplugEditTest codeplugEditTestDstar codeplugTagTest settingsTest uiFlowTest uiFlowTestReplay uiFlowTestDstar
+            uiFlowTestM17 netCfgTest dstarDprsTest ysfGpsTest"
+          make -C "$T" -j4 $tests cpsSim
           for t in $tests; do
             (cd "$T" && ./"$t")
           done
+          # The network loader against the simulated radio, and the P25 capture analyzer against its own test signal
+          (cd "$T" && python3 netWriteTest.py)
+          make -C tools/p25_sniff check
 
       - name: Decode current NXDN48 TX with MMDVMHost
         run: |
@@ -111,6 +121,7 @@ jobs:
         id: package
         env:
           INPUT_VERSION: ${{ github.event.inputs.version }}
+          INPUT_PRESETS: ${{ github.event.inputs.presets }}
         run: |
           set -eu
           VERSION="${INPUT_VERSION:-$(date -u +%Y.%m.%d)-${GITHUB_SHA::8}}"
@@ -118,9 +129,10 @@ jobs:
           # The manifest's git and git_time are this repository's commit: release.py reads them from the tree's objects
           git -C "$TREE" fetch -q --depth=1 "$GITHUB_WORKSPACE" "$GITHUB_SHA"
           mkdir -p dist
-          # release.py asks make print-config for the manifest: pass the same optional features as build_current.py,
-          # otherwise the image contains M17/MDC1200 but the flasher's manifest incorrectly lists them as off
-          (cd "$TREE" && MAKEFLAGS="CROSS=$GITHUB_WORKSPACE/toolchain/bin/csky-elf- CONFIG_M17=y CONFIG_MDC1200=y" \
+          # release.py asks make print-config for the manifest: pass the same optional features as build_current.py's
+          # default build (every mode, no MMDVM hotspot, the HTTP status page and the single-frequency repeater),
+          # otherwise the manifest lists features the image does not have
+          (cd "$TREE" && MAKEFLAGS="CROSS=$GITHUB_WORKSPACE/toolchain/bin/csky-elf- CONFIG_M17=y CONFIG_MDC1200=y CONFIG_DSTAR=y CONFIG_HOTSPOT=n CONFIG_NET_HTTP=y CONFIG_SFR=y" \
             python3 tools/release.py --board dm32 --version "$VERSION" --git "$GITHUB_SHA" \
             --bin build/dm32/rfoundry_dm32.bin --out "$GITHUB_WORKSPACE/dist")
           python3 - "$GITHUB_WORKSPACE/dist/rfoundry-dm32-$VERSION.json" <<'PY'
@@ -137,8 +149,17 @@ jobs:
               raise SystemExit("release manifest unexpectedly enables AIR_RAW")
           if "BCAST_FM" not in enabled or "BCAST_FM" in disabled:
               raise SystemExit("release manifest is missing broadcast FM")
-          print("Manifest features verified: M17=y MDC1200=y AIR_RAW=n BCAST_FM=y")
+          if not {"DSTAR", "NET_HTTP", "SFR"} <= enabled or "HOTSPOT" not in disabled:
+              raise SystemExit("release manifest does not match the build: D-STAR, HTTP and SFR on, hotspot off")
+          print("Manifest features verified: M17=y MDC1200=y DSTAR=y NET_HTTP=y SFR=y HOTSPOT=n AIR_RAW=n BCAST_FM=y")
           PY
+          # The preset and mode-combination images: on main and its pull requests as before, by hand only when asked
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$INPUT_PRESETS" != true ]; then
+            ls -l dist
+            cat dist/SHA256SUMS
+            echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           for PRESET in multimode dmr-fm; do
             (
               cd "$TREE"
@@ -165,8 +186,9 @@ jobs:
           name: rfoundry-dm32-${{ steps.package.outputs.version }}
           path: dist/*
 
+      # From main, the latest release. From a manual run on any other branch, a pre-release marked experimental
       - name: Publish the release
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch' || (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.package.outputs.version }}
@@ -174,6 +196,27 @@ jobs:
         run: |
           set -eu
           TAG="v$VERSION"
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            {
+              echo "Experimental build of branch $GITHUB_REF_NAME at ${GITHUB_SHA::8}, for the Baofeng DM-32UV, without the AMBE codec."
+              echo "Not a stable release: features in it are untested on a radio unless the documents say otherwise."
+              echo
+              echo "Configuration: every digital mode, no MMDVM hotspot, HTTP status page and single-frequency repeater on."
+              echo
+              git log -1 --format='%B' "$GITHUB_SHA"
+              echo
+              echo '```'
+              cat dist/SHA256SUMS
+              echo '```'
+            } > notes.md
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+            else
+              gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+                --title "${TITLE:-Experimental $GITHUB_REF_NAME $VERSION}" --notes-file notes.md
+            fi
+            exit 0
+          fi
           {
             git log -1 --format='%B' "$GITHUB_SHA"
             echo
