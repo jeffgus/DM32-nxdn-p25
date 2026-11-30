@@ -79,7 +79,7 @@ jobs:
             nxdnTest nxdnEngineTest nxdnEngineTestAes aesTest ysfTest ysfEngineTest radioCoreTestYsf
             radioCoreTestP25Nxdn radioCoreTestAirInterop fd6818Test m17Test m17VoiceTest radioCoreTestM17 radioCoreTestDstar
             mmdvmTest codeplugEditTest codeplugEditTestDstar codeplugTagTest settingsTest uiFlowTest uiFlowTestReplay uiFlowTestDstar
-            uiFlowTestM17 netCfgTest dstarDprsTest ysfGpsTest p25TestNoGps radioCoreTestP25 radioCoreTestP25NoGps"
+            uiFlowTestM17 netCfgTest dstarDprsTest ysfGpsTest p25TestNoGps p25TestNoAlias radioCoreTestP25 radioCoreTestP25NoGps radioCoreTestP25NoAlias"
           make -C "$T" -j4 $tests cpsSim
           for t in $tests; do
             (cd "$T" && ./"$t")
@@ -179,6 +179,19 @@ jobs:
           ls -l dist
           cat dist/SHA256SUMS
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      # The UI simulator as one web page, beside the image. It may not build where the runner's clang or wasi-libc
+      # differ from the ones it was written with: the release is then made without it
+      - name: Build the UI simulator page
+        continue-on-error: true
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          set -eu
+          sudo apt-get install -y --no-install-recommends lld wasi-libc
+          make -C build/current/tests/host uiSimAll
+          sh tools/ui_web/build.sh
+          cp tools/ui_web/out/index.html dist/ui-simulator.html
 
       - name: Keep as artifact
         uses: actions/upload-artifact@v4
