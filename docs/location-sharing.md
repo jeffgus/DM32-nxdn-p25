@@ -3,7 +3,7 @@
 This page says, for each mode the radio speaks, whether a station's position can travel with or beside its voice,
 how, which document defines it, what other equipment can read it, and what has been checked. It is the plain
 description. The exact layouts are in the firmware tree's own specifications under `build/current/docs/spec/`
-(`position.md`, `dmr-voice.md`, `aprs.md`, `ysf.md`, `m17.md`).
+(`position.md`, `dmr-voice.md`, `aprs.md`, `ysf.md`, `m17.md`, `p25.md`).
 
 The standing of each method is one of:
 
@@ -24,11 +24,12 @@ The standing of each method is one of:
 | Fusion (YSF) | Sent and received | A 20-byte message in the data units of a V/D transmission | Vendor-proprietary (Yaesu), known from gateway software | Send in calls |
 | M17 | Sent and received | GNSS data in the link setup frame's META field | Open standard (M17 specification) | Send in calls |
 | D-STAR | Sent and received | A D-PRS line in the slow data; NMEA sentences also read | Open standard (JARL) | Send in calls |
-| P25 | **Not built** | Standard: a data packet beside the voice. In the voice: vendor formats only | Paywalled standard (TIA-102.BAJB); vendor-proprietary in the voice | none |
+| P25, in the call | **Received only**; not sent | A manufacturer-specific link control word in every second LDU1 of the voice call | Vendor-proprietary (Motorola, MFID `0x90`), learned from the owner's own recordings | none (nothing is sent) |
+| P25, the standard's way | **Not built** | A data packet beside the voice (Tier 1 Location Service) | Paywalled standard (TIA-102.BAJB) | none |
 | NXDN | **Not built** | Standard carrier (a data call inside the voice call), contents not defined | Open standard for the carrier; vendor-proprietary contents | none |
 
 **Send in calls** is Settings > Location > Send in calls, off by default. One switch covers DMR, Fusion, M17 and
-D-STAR. The position sent is the one at PTT, with the position service's ambiguity setting applied.
+D-STAR. It does nothing on P25: a P25 caller's position is shown, ours is never sent. The position sent is the one at PTT, with the position service's ambiguity setting applied.
 
 A position heard shows on Home as distance and bearing ("12.3 km NE"), or as coordinates when the radio has no
 position of its own.
@@ -47,9 +48,12 @@ three leaves the line as it was.
 | M17 | sent and read | sent and read | sent and read |
 | D-STAR, D-PRS | sent and read | sent and read | sent and read |
 | D-STAR, NMEA (read only) | read (`$xxRMC`) | read (`$xxRMC`) | read (`$xxGGA`) |
-| P25, NXDN | nothing built | nothing built | nothing built |
+| P25, in the call (read only) | not carried | not carried | not carried |
+| NXDN | nothing built | nothing built | nothing built |
 
 - DMR's GPS Info word has room for a position and its error only.
+- P25: the link control word has a latitude and a longitude and nothing else. No speed, course or altitude was seen
+  anywhere in the recorded calls.
 - Fusion: speed and course are read as APRS Mic-E reads the same bytes. A speed and a course of 0 together are
   taken as "not said", because that is how a sender without them fills the bytes. Our own sender writes a known
   course of exactly north as 0, which a reader takes as not known.
@@ -152,40 +156,90 @@ Not checked:
 
 ## P25
 
-**Nothing is built.**
+**Receive is built. Send is not.** Build switch `CONFIG_P25_GPS`.
 
-What exists:
+| | |
+|---|---|
+| Supported | Received: a caller's position shows on Home as distance and bearing. Nothing is sent |
+| How | A link control word in the voice call itself. A radio that shares its location sends, in every second LDU1, a manufacturer-specific word in place of the call's own. No data packet is involved |
+| Defined by | Nothing published. The word carries Motorola's manufacturer ID (`0x90`) and was observed from a Motorola radio. The layout was learned from the owner's own over-the-air recordings ([p25-capture.md](p25-capture.md)), with no outside source |
+| Standing | Vendor-proprietary, learned from the air |
+| Who sends it | The radio that was recorded, with location sharing on. Whether other models, other firmware versions or other makers send the same word is not known |
+| Checked | The decoded position against the sending radio's own display: the same to about 2 m. Host tests of the receive path. The firmware itself has not yet received such a call on a radio |
+| Specification | `build/current/docs/spec/p25.md` 4.1, `position.md` 6.1 |
+
+The word, nine octets, as every P25 link control word:
+
+| Octet | Content |
+|---|---|
+| 0 | `0x06`, the format |
+| 1 | `0x90`, the manufacturer ID |
+| 2 | a flag, seen as `0x00` and `0x01` |
+| 3 to 5 | latitude, 24 bits, most significant octet first: degrees x 2^23 / 90 |
+| 6 to 8 | longitude, 24 bits, most significant octet first, two's complement: degrees x 2^23 / 180 |
+
+A step is about 1.2 m of latitude. A made-up example by the formula: 40 N is `38 E3 8E`, 75 W is `CA AA AB`.
+
+What was seen on the air:
+
+- The call's own word (group call, talk group, source ID) and the position word strictly in turn, so a position
+  every 0.72 s for the whole transmission.
+- The position word has no sender ID. The sender is the source of the call it comes in.
+- The value did not change within a transmission.
+- A repeater passed the word through unchanged.
+- A radio not sharing its location sent only the call's own word.
+- No speed, course or altitude, and no data packet (PDU), anywhere in the recordings.
+
+Confirmed, assumed, unknown:
+
+| | |
+|---|---|
+| Confirmed | The marker octets, the scale of both fields, north latitude, west longitude (negative, two's complement) |
+| Assumed | South latitude as two's complement, as the longitude is. Only northern positions were recorded. If it is wrong, a southern caller shows in the wrong place |
+| Unknown | The flag octet: it changed between transmissions with no pattern found, and positions were right with either value. The receiver ignores it |
+| Unknown | What the radio sends without a GPS fix |
+| Unknown | A second word of the same manufacturer, in the repeater's terminator (TDULC): `0F 90 10 00 00 xx` then the source ID, `xx` varying by transmission. The receiver does not read it |
+
+What the firmware does with it:
+
+- The caller of the call gets the position. Home shows "ID 3101234 > TG 7 12.3 km NE"; on a narrow screen the range
+  takes the place of the talk group. Without a position of our own it shows the coordinates.
+- A position that arrives before the call has named its caller (the position word came first, or a late entry) is
+  held until the caller is known.
+- It stays with the last call heard and is forgotten when the next call starts.
+- The link control is not encrypted in P25 Phase 1, so an encrypted call's position is read too.
+- The call's talk group, source and squelch are untouched by the word. This was already so before the change: the
+  firmware refused every manufacturer-specific word, so a radio sharing its location was received normally, without
+  its position. Host tests now hold that, with the switch on and off.
+- Cost: about 570 bytes of flash and 8 bytes of RAM on the DM-32. `CONFIG_P25_GPS=n` leaves it out.
+
+Not built:
 
 | Method | Standing | What is known |
 |---|---|---|
-| Tier 1 Location Service | Paywalled standard: TIA-102.BAJB (current revision BAJB-B). Not read | From public abstracts: it "utilizes a dedicated Service Access Point on the P25 Common Air Interface to transport location information formatted as described in NMEA 0183", radio to radio, direct or through a conventional repeater, without IP. It is a data packet sent beside the voice, not inside it |
+| Sending our own position in the voice | Vendor-proprietary | The word above could be sent. It is not: it would put another maker's ID on our transmissions, with a flag octet whose meaning is not known. The owner decides |
+| Tier 1 Location Service | Paywalled standard: TIA-102.BAJB (current revision BAJB-B). Not read | From public abstracts: it "utilizes a dedicated Service Access Point on the P25 Common Air Interface to transport location information formatted as described in NMEA 0183", radio to radio, direct or through a conventional repeater, without IP. It is a data packet sent beside the voice, not inside it. **Not seen on the air** in the recordings: the recorded radio sent no packet |
 | Tier 2 Location Service | Paywalled standard: TIA-102.BAJC. Not read | A request and response protocol over UDP/IP, for conventional or trunked data systems with a host |
-| Location inside the voice call ("location on PTT") | Vendor-proprietary | A 2024 CISA/SAFECOM paper calls it "currently vendor proprietary" with "GPS embedded in the voice packet". One maker says it sends location "along the low-speed data channel". No format is published |
 
-What "on PTT" and "on PTT release" mean in practice, from vendor manuals: a Tier 1 packet is sent to a configured
-target unit ID when the PTT is released (Kenwood NX-5000 P25 function reference: "Tier 1 Location Service compliant
-with TIA-102.BAJB", "GPS data can be sent when the PTT switch is released"), or before the voice (a BK programming
-option, "Send PTT Trigger Pre-Tx"). Nothing is sent without a target ID.
-
-Options:
-
-| Option | What it gives | What it needs |
-|---|---|---|
-| 1. Nothing | | |
-| 2. Tier 1 on PTT release, sent and received | The only form other P25 radios read, when they are set up for it and the report is addressed to them or to all | The standard (the SAP value, the sentence and the packet form are not known here), and conventional packet data, which the firmware does not have (gap 26 in [mode-gaps.md](mode-gaps.md)). Estimated 3 to 4 KB of flash |
-| 3. A private format inside the voice, in the low speed data | Range and bearing between radios running this firmware only | About 0.6 KB of flash (estimate). Nothing else can read it, and another maker uses the same channel with an unknown format |
-
-Recommended: option 2 once the standard is in hand; until then nothing. The owner decides.
+What "on PTT" and "on PTT release" mean for Tier 1, from vendor manuals: a packet is sent to a configured target
+unit ID when the PTT is released (Kenwood NX-5000 P25 function reference: "Tier 1 Location Service compliant with
+TIA-102.BAJB", "GPS data can be sent when the PTT switch is released"), or before the voice (a BK programming option,
+"Send PTT Trigger Pre-Tx"). Reading or sending it needs the standard and conventional packet data, which the
+firmware does not have (gap 26 in [mode-gaps.md](mode-gaps.md)).
 
 Not confirmed:
 
-- Anything inside TIA-102.BAJB, BAJC, AABF (link control words) or BAAC (reserved values). No standard link control
-  word for position is known here, but that is from memory, not from the document.
-- Any maker's in-voice format.
-- What amateur P25 hotspots and reflectors pass. The expectation, not confirmed, is that they carry voice units only,
-  so a Tier 1 packet would stop at the hotspot.
+- Anything inside TIA-102.BAJB, BAJC, AABF (link control words) or BAAC (reserved values).
+- Any other maker's in-voice format. A 2024 CISA/SAFECOM paper calls location in the voice "currently vendor
+  proprietary"; one maker says it sends location "along the low-speed data channel", which is not what was recorded
+  here.
+- What amateur P25 hotspots and reflectors pass. A hotspot that rebuilds the link control from the call's talk group
+  and source would drop the position word.
+- Trunked systems. The voice channel's link control goes through the same code, but no trunked call with the word
+  was recorded.
 
-Sources: <https://standards.globalspec.com/std/1168223/tia-102-bajb>, <https://standards.tiaonline.org/node/1870>,
+Sources for the standards and manuals: <https://standards.globalspec.com/std/1168223/tia-102-bajb>,
+<https://standards.tiaonline.org/node/1870>,
 <https://cisa.gov/sites/default/files/2024-08/safecom_ncswic_gps_for_public_safety_24_0814_final_508c.pdf>,
 <https://portal.au.jvckenwood.com/cdn/shop/files/NX-5x00_P25_FUNC_K_Ver530_1.pdf>,
 <https://www.bktechnologies.com/service-portal/edu_details/8>.
@@ -228,4 +282,6 @@ Sources: <https://www.qsl.net/k/kb9mwr/projects/dv/nxdn/NXDN-TS-1-A_v0103.pdf>,
 ## How this was researched
 
 From published standards, manufacturers' manuals and descriptive articles only. No other firmware's source, no
-gateway or decoder source and no disassembly was read for the D-STAR, P25 and NXDN sections.
+gateway or decoder source and no disassembly was read for the D-STAR, P25 and NXDN sections. The P25 in-voice format
+is from the owner's own over-the-air recordings, read with `tools/p25_sniff`; no recording, position or radio ID
+is in the repository.

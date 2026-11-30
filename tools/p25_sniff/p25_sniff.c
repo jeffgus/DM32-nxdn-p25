@@ -433,12 +433,23 @@ static void print_status(const uint8_t *unit, int nsyms)
 			out(kinds == 1 ? " %d" : " %d(x%u)", v, n[v]);
 }
 
-// A link control word as the firmware reads it. Anything it does not read is flagged: a position in the voice
-// would be a word like that
+// A place as degrees and decimal minutes ("40 00.0000 N 075 00.0000 W") from 1e-7 degree
+static void out_place(int32_t lat, int32_t lon)
+{
+	uint32_t la = (uint32_t)(lat < 0 ? -(int64_t)lat : lat), lo = (uint32_t)(lon < 0 ? -(int64_t)lon : lon);
+
+	out("%02u %07.4f %c %03u %07.4f %c", la / 10000000u, (double)(la % 10000000u) * 60.0 / 1e7, lat < 0 ? 'S' : 'N',
+	    lo / 10000000u, (double)(lo % 10000000u) * 60.0 / 1e7, lon < 0 ? 'W' : 'E');
+}
+
+// A link control word as the firmware reads it. Anything it does not read is flagged. The word some radios say
+// where they are with (MFID 90, format 06: found with this tool, docs/p25-capture.md) is read by the firmware's own
+// decoder
 static void print_lc(const char *kind, const uint8_t lc[P25_LC_BYTES], int rs, double t)
 {
 	p25_lc_t p;
 	bool known = p25_lc_parse(lc, &p);
+	int32_t lat, lon;
 
 	note(kind, lc, P25_LC_BYTES, t);
 	out("      LC ");
@@ -449,7 +460,11 @@ static void print_lc(const char *kind, const uint8_t lc[P25_LC_BYTES], int rs, d
 		out("group call, TG %u, source %u%s\n", p.tgid, (unsigned)p.src, p.emergency ? ", emergency" : "");
 	else if (known)
 		out("unit to unit call, to %u, source %u\n", (unsigned)p.dst, (unsigned)p.src);
-	else if (p.mfid != 0)
+	else if (p25_lc_position(lc, &lat, &lon)) {
+		out("position of the sender, flag %02X, ", lc[2]);
+		out_place(lat, lon);
+		out(" (%.6f, %.6f)\n", lat / 1e7, lon / 1e7);
+	} else if (p.mfid != 0)
 		out("** MFID %02X: MANUFACTURER-SPECIFIC, not read by the firmware **\n", p.mfid);
 	else
 		out("** LCO NOT KNOWN TO THE FIRMWARE **\n");
@@ -999,8 +1014,12 @@ static void print_totals(dsp_t *d)
 			if (!strncmp(kind, "LC in", 5)) {
 				p25_lc_t p;
 
+				int32_t lat, lon;
+
 				if (p25_lc_parse(seen[i].key, &p))
 					printf(p.lcf == P25_LCF_GROUP ? "  group call" : "  unit to unit call");
+				else if (p25_lc_position(seen[i].key, &lat, &lon))
+					printf("  position of the sender (%.6f, %.6f)", lat / 1e7, lon / 1e7);
 				else
 					printf(p.mfid ? "  ** MANUFACTURER-SPECIFIC **" : "  ** LCO NOT KNOWN TO THE FIRMWARE **");
 			}

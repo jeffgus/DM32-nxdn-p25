@@ -3,7 +3,8 @@
 // The self-test's recordings for p25_sniff. One made-up stretch of a P25 channel:
 //
 //   a voice call from the firmware's transmit side (p25_call.c): HDU, five LDUs, TDU. One LDU1 carries a
-//     manufacturer's link control word and one LDU low speed data, both put in by hand
+//     manufacturer's link control word nobody reads, one the manufacturer-specific word that says where the sender
+//     is (40 N 75 W by the formula, not a place anybody was) and one LDU low speed data, all put in by hand
 //   a TDULC built with the firmware's unit functions, with a link control word the firmware does not know
 //   250 ms of no carrier
 //   an unconfirmed packet built by hand: the header block and the data blocks through the firmware's rate 1/2
@@ -40,6 +41,8 @@
 
 static const char NMEA_BODY[] = "GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W";
 static const uint8_t LC_MFR[P25_LC_BYTES] = { 0x21, 0x90, 0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02, 0x03 };
+// 40 * 2^23 / 90 = 3728270 (38E38E); 75 * 2^23 / 180 = 3495253, its two's complement CAAAAB. Flag octet 01
+static const uint8_t LC_POS[P25_LC_BYTES] = { 0x06, 0x90, 0x01, 0x38, 0xE3, 0x8E, 0xCA, 0xAA, 0xAB };
 static const uint8_t LC_TERM[P25_LC_BYTES] = { 0x0F, 0x00, 0x00, 0x00, 0x00, 0x00, 0x74, 0xCB, 0xB1 };
 static const uint8_t LSD[2] = { 0xA5, 0x3C };
 
@@ -140,6 +143,8 @@ static void make_call(void)
 					p25_ldu_lc_put(t.unit, LC_MFR);
 				if (ldus == 4)
 					p25_ldu_lsd_put(t.unit, LSD);
+				if (ldus == 5)
+					p25_ldu_lc_put(t.unit, LC_POS);
 			}
 			for (uint16_t i = 0; i < n; i++)
 				put_sym(air_sym_get(t.unit, (uint16_t)(first + i)));
@@ -168,6 +173,9 @@ static void make_call(void)
 	fprintf(expect, "group call, TG %u, source %u\n", TGID, SRC);
 	expect_hex("LC ", LC_MFR, sizeof LC_MFR);
 	fprintf(expect, "** MFID 90: MANUFACTURER-SPECIFIC\n");
+	expect_hex("LC ", LC_POS, sizeof LC_POS);
+	// (the word's steps are 0.0000107 and 0.0000215 degree: the nearest below 40 N and 75 W)
+	fprintf(expect, "LCF 06 MFID 90: position of the sender, flag 01, 39 59.9999 N 074 59.9996 W (39.999998, -74.999993)\n");
 	fprintf(expect, "LSD %02X %02X\n", LSD[0], LSD[1]);
 	fprintf(expect, "ES MI 000000000000000000  ALGID 80 (clear)  KID 0000\n");
 	fprintf(expect, "TDU   NAC %03X\n", NAC);
