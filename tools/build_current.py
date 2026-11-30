@@ -223,6 +223,8 @@ def prepare(tree, dstar=False):
 	# A caller's position in a D-STAR call's slow data (CONFIG_DSTAR_GPS; its D-STAR sources are in src/dstar), and a
 	# caller's speed, course and altitude read and shown on YSF, M17 and D-STAR
 	run('git', 'apply', '--binary', PATCH_DIR / 'call-position.patch', cwd=tree)
+	# P25: the position a caller sends in its link control (a manufacturer-specific word, learned off the air), read
+	run('git', 'apply', '--binary', PATCH_DIR / 'p25-position.patch', cwd=tree)
 	# The catalogs, last: every string of the patches above, synced (tools/i18n.py --sync) and translated
 	run('git', 'apply', '--binary', PATCH_DIR / 'i18n-catalogs.patch', cwd=tree)
 	for name in RELEASE_VARIANTS[1:]:

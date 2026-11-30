@@ -93,7 +93,7 @@ Which modes carry a caller's position, by which standard, and what is not built:
 |---|---|---|
 | YSF, M17, D-STAR | A caller's speed, course and altitude (YSF: speed and course) read and shown on Home in turn with the range. Host tested only | `position.md` 6.1 in the tree |
 | D-STAR | A caller's position read from its slow data (D-PRS lines and NMEA sentences) and shown on Home as distance and bearing; ours sent as a D-PRS line with Settings > Location > Send in calls. A D-PRS gateway may forward it to the public APRS network. Host tested only | `src/dstar/dv_dprs.c`, `CONFIG_DSTAR_GPS` |
-| P25 | Nothing. The standard way (Tier 1, TIA-102.BAJB) is a paywalled document and a data packet, not part of the voice; in-voice formats are vendor-proprietary | gap 27 |
+| P25 (2026-11-29) | A caller's position read from a manufacturer-specific link control word (MFID `0x90`, observed from a Motorola radio) that alternates with the call's own in LDU1, and shown on Home as distance and bearing. Learned from the owner's recordings; receive only, nothing sent. Host tested only. The standard way (Tier 1, TIA-102.BAJB) is a paywalled document and a data packet beside the voice: not built, and not seen on the air | `p25.md` 4.1 in the tree, `CONFIG_P25_GPS`; gap 27 |
 | NXDN | Nothing. The standard defines a data call inside the voice call but not its contents; the makers' formats are not published | gap 37 |
 
 ## YSF (System Fusion)
@@ -152,7 +152,7 @@ an arbitrary talkgroup or ID by hand are all present.
 | # | Gap | Interactive | Basis | Status | Notes |
 |---|---|---|---|---|---|
 | 26 | Packet data (PDU) | no | spec |  | Not written; the units are refused |
-| 27 | Text and location services over packet data | yes | inferred |  | Depends on 26. Location: Tier 1 (TIA-102.BAJB) needs the standard, which was not read; a position inside the voice exists only in vendor formats. Options in [location-sharing.md](location-sharing.md) |
+| 27 | Text and location services over packet data | yes | inferred |  | Depends on 26. Location: Tier 1 (TIA-102.BAJB) needs the standard, which was not read. A position inside the voice exists only in vendor formats: one of them, a link control word, is received (`CONFIG_P25_GPS`), none is sent. [location-sharing.md](location-sharing.md) |
 | 28 | Over-the-air rekeying (OTAR) | no | inferred |  | Depends on 26 |
 | 29 | Trunking: unit-to-unit calls out | yes | spec |  | |
 | 30 | Trunking: emergency | yes | spec |  | |

@@ -1,11 +1,32 @@
 # Recording a P25 radio that sends its position
 
-The firmware has P25 voice but no location sharing, because the format is not known here (see the P25 section of
-[location-sharing.md](location-sharing.md)). This page is the procedure for learning it from a real radio: record
-the radio on the air with an RTL-SDR, run the recording through `tools/p25_sniff`, and compare what is on the air
-with location on and with location off.
+This page is the procedure for learning how a P25 radio sends its position: record the radio on the air with an
+RTL-SDR, run the recording through `tools/p25_sniff`, and compare what is on the air with location on and with
+location off. It was written before the format was known, and the questions below are left as they were asked.
 
-Nothing on this page has been tried on a real radio yet. The tool has only read signals made by its own test.
+The procedure has since been run. What it found is next; the firmware now reads that format (the P25
+section of [location-sharing.md](location-sharing.md)). The procedure stays for the next radio: another model,
+another maker, or a radio that sends a data packet.
+
+## What was found
+
+From the owner's own over-the-air recordings of a Motorola radio, some of them through a repeater. No recording,
+position or radio ID is kept in the repository.
+
+| Question | Answer |
+|---|---|
+| A data packet, or inside the voice? | Inside the voice. No packet (PDU) was seen in any recording |
+| Where in the voice? | The link control of LDU1. A manufacturer-specific word, format `0x06` with manufacturer ID `0x90`, takes turns with the call's own word: every second LDU1, a position every 0.72 s for the whole transmission |
+| The layout | Octet 2 a flag (`0x00` or `0x01`). Octets 3 to 5 the latitude, degrees x 2^23 / 90. Octets 6 to 8 the longitude, degrees x 2^23 / 180, two's complement. 24 bits each, most significant octet first, about 1.2 m a step |
+| How it was confirmed | The decoded position against the radio's own display: the same to about 2 m. West longitudes are negative |
+| Whose position? | The word has no sender ID: the sender is the source in the call's own word |
+| A radio not sharing its location | Only the call's own word, in every LDU1 |
+| Through the repeater | The word came through unchanged |
+| Speed, course, altitude | None, anywhere |
+| Still open | The flag octet (it changed between transmissions, no pattern found). South latitudes (none recorded; assumed two's complement). What is sent without a fix. A second word of the same manufacturer in the repeater's terminator: `0F 90 10 00 00 xx` and the source ID, `xx` varying |
+
+The tool now names the word in its dump ("position of the sender", with the flag and the place in degrees and
+decimal minutes), using the firmware's own decoder. The firmware side: `CONFIG_P25_GPS`, `build/current/docs/spec/p25.md` 4.1.
 
 ## What is not known
 
@@ -135,6 +156,8 @@ What to look for, comparing `02-on-a` with `01-off` (the two `--summary` files s
   payload holds one with a valid checksum.
 - Lines marked `** LCO NOT KNOWN TO THE FIRMWARE **` or `** MFID ..: MANUFACTURER-SPECIFIC **`: link control words
   the firmware does not read. A position inside the voice would be one of these.
+- Lines that say `position of the sender`: the word found with this procedure, read by the firmware's decoder.
+  Compare the place it prints with the second GPS.
 - `LSD` values other than `00 00`.
 - `TSDU` records and records with an unknown DUID.
 
@@ -148,8 +171,8 @@ What to look for, comparing `02-on-a` with `01-off` (the two `--summary` files s
 
 ## Limits of the tool
 
-- It has been tested only against signals built by the firmware's own P25 code. The self-test proves the two agree
-  with each other, not that either agrees with a real radio.
+- Its self-test uses only signals built by the firmware's own P25 code: it proves the two agree with each other,
+  not that either agrees with a real radio. It has since read real recordings, some of them through a repeater.
 - A packet's header fields beyond format, SAP, manufacturer ID and block count, and the CRC-32 it tries, are from
   memory of the standard and marked as unverified in the dump. The raw octets are always printed, so nothing is
   lost if a guess is wrong.

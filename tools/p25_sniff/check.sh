@@ -71,7 +71,8 @@ fi
 # The summary: each distinct value once, with its count
 ./p25_sniff --iq-u8 --rate 240000 --summary out/iq240.u8 > out/summary.txt 2>&1
 ok=1
-grep -q "00 00 00 00 12 34 74 CB B1  x2 " out/summary.txt || ok=0
+grep -q "00 00 00 00 12 34 74 CB B1  x1 .*group call" out/summary.txt || ok=0
+grep -q "06 90 01 38 E3 8E CA AA AB  x1 .*position of the sender (39.999998, -74.999993)" out/summary.txt || ok=0
 grep -q "21 90 DE AD BE EF 01 02 03  x1 .*MANUFACTURER-SPECIFIC" out/summary.txt || ok=0
 grep -q "0F 00 00 00 00 00 74 CB B1  x1 .*LCO NOT KNOWN" out/summary.txt || ok=0
 grep -q "A5 3C  x1 " out/summary.txt || ok=0

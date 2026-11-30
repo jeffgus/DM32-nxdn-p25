@@ -155,7 +155,8 @@ DM-32 build, but sending typed text has not been checked on the physical radio.
 The screen shows:
 - The PTT line with the talkgroup.
 - The NAC or RAN.
-- The caller's talkgroup and unit ID during a call.
+- The caller's talkgroup and unit ID during a call, and on P25 how far away the caller is when it sends its
+  position ([Sharing your position in calls](#sharing-your-position-in-calls)).
 
 Calls on another talkgroup, NAC or RAN, or encrypted calls that are not decrypted, show but do not play. An encrypted P25 call shows why on a second line ([AES-256](#aes-256-conventional-voice)).
 
@@ -224,7 +225,7 @@ listening see how far away you are and in which direction. One switch covers eve
 | Fusion (YSF) | In DN and V/D mode 1 calls; not in VW | Shown |
 | M17 | In every call | Shown |
 | D-STAR | As a D-PRS report in the slow data, at the start of a call and about every 5 seconds | Shown, from D-PRS reports and from the GPS sentences older radios send |
-| P25 | Nothing is sent | Not shown |
+| P25 | Nothing is sent | Shown, from radios that send it inside the voice call (a Motorola format) |
 | NXDN | Nothing is sent | Not shown |
 
 - The position is the one when you press PTT: from the GPS, or the fixed position you typed in.
@@ -237,7 +238,12 @@ listening see how far away you are and in which direction. One switch covers eve
 - **On D-STAR your position can leave the channel.** A repeater or hotspot gateway with D-PRS that hears you may
   forward it to APRS-IS, the public APRS network, where sites such as aprs.fi show your call sign and position to
   anyone. Leave Send in calls off if you do not want that.
-- P25 and NXDN have no open, in-voice way to do this, so nothing is built for them.
+- **P25 is receive only.** Some P25 radios with location sharing on send their position inside the voice call.
+  Home then shows it after the call: "ID 3101234 > TG 7 12.3 km NE", or "ID 3101234 12.3 km NE" on a narrow screen.
+  There is no speed, course or altitude. It works direct and through a repeater, and for encrypted calls. The format
+  is not published: it was learned from recordings, checked for north latitudes and west longitudes, and assumed
+  for south. Your own position is never sent on P25.
+- NXDN has no open, in-voice way to do this, so nothing is built for it.
   [location-sharing.md](location-sharing.md) says what exists in each mode and what was and was not checked.
 - Host tested only: none of it has been tried against another make of radio or a gateway by this project.
 
