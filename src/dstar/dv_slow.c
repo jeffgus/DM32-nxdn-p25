@@ -6,6 +6,7 @@
 #include <string.h>
 
 #define TYPE_TEXT 0x40u
+#define TYPE_DATA 0x30u
 #define FILLER 0x66u
 
 static const uint8_t scramble[DSTAR_SLOW_DATA_BYTES] = { 0x70, 0x4F, 0x93 };
@@ -18,6 +19,7 @@ void dstar_slow_reset(dstar_slow_t *s)
 bool dstar_slow_frame(dstar_slow_t *s, const uint8_t slow[DSTAR_SLOW_DATA_BYTES], uint8_t index,
 	char out[DSTAR_TEXT_CHARS + 1])
 {
+	s->data = 0;
 	if (index == 0 || index >= DSTAR_SUPERFRAME_FRAMES) {
 		s->first = 0;
 		return false;
@@ -36,6 +38,8 @@ bool dstar_slow_frame(dstar_slow_t *s, const uint8_t slow[DSTAR_SLOW_DATA_BYTES]
 	for (unsigned i = 0; i < DSTAR_SLOW_DATA_BYTES; i++)
 		s->block[DSTAR_SLOW_DATA_BYTES + i] = slow[i] ^ scramble[i];
 	unsigned n = s->block[0] & 0x0Fu;
+	if ((s->block[0] & 0xF0u) == TYPE_DATA && n >= 1u && n <= 5u)
+		s->data = (uint8_t)n;
 	if ((s->block[0] & 0xF0u) != TYPE_TEXT || n > 3u)
 		return false;
 	for (unsigned i = 0; i < 5; i++) {
@@ -62,5 +66,22 @@ void dstar_slow_text_frame(const char *text, uint8_t index, uint8_t slow[DSTAR_S
 		for (unsigned i = 0; i < 5; i++)
 			block[1u + i] = n * 5u + i < len ? (uint8_t)text[n * 5u + i] : (uint8_t)' ';
 	}
+	memcpy(slow, block + ((index & 1u) ? 0 : DSTAR_SLOW_DATA_BYTES), DSTAR_SLOW_DATA_BYTES);
+}
+
+unsigned dstar_slow_data(const dstar_slow_t *s, uint8_t out[5])
+{
+	memcpy(out, s->block + 1, s->data);
+	return s->data;
+}
+
+void dstar_slow_data_frame(const uint8_t *data, unsigned n, uint8_t index, uint8_t slow[DSTAR_SLOW_DATA_BYTES])
+{
+	uint8_t block[6] = { FILLER, FILLER, FILLER, FILLER, FILLER, FILLER };
+
+	if (n > 5u)
+		n = 5u;
+	block[0] = (uint8_t)(TYPE_DATA | n);
+	memcpy(block + 1, data, n);
 	memcpy(slow, block + ((index & 1u) ? 0 : DSTAR_SLOW_DATA_BYTES), DSTAR_SLOW_DATA_BYTES);
 }

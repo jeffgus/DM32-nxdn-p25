@@ -12,6 +12,10 @@
 #include "ambe_wire.h"
 #include "dv_engine.h"
 #include "dv_slow.h"
+#if CONFIG_DSTAR_GPS
+#include "aprs/aprs.h"		// APRS_TOCALL: the destination of our position reports, APRS's own
+#include "dv_dprs.h"
+#endif
 
 #define QUEUE 8u
 #define PCM_PERIOD_US (AUDIO_BLOCK_MS * 1000u)
@@ -19,6 +23,8 @@
 #define STACK_BYTES 8192u
 #define LOAD(field) __atomic_load_n(&(field), __ATOMIC_ACQUIRE)
 #define STORE(field, value) __atomic_store_n(&(field), (value), __ATOMIC_RELEASE)
+// Our position is sent again this many blocks after it began: about 5 s (ten blocks in a superframe of 420 ms)
+#define POSITION_REPEAT_BLOCKS 119u
 
 // The modem task receives and transmits air frames. The audio task decodes
 // and encodes PCM. Each queue has one producer and one consumer.
@@ -43,6 +49,20 @@ typedef struct {
 	dstar_slow_t slow;	// modem task: the message of the call being received
 	uint8_t text[DSTAR_TEXT_CHARS];	// the last whole message, and a count that moves with each
 	uint8_t text_serial, text_call;
+#if CONFIG_DSTAR_GPS
+	// Where the caller is, from its slow data (dv_dprs.h). Modem task: the line in hand, and what the call has said
+	// so far; pos_seq is odd while that is written. Radio task: its copy (radio_dstar_heard)
+	dstar_dprs_t dprs;
+	int32_t pos_lat, pos_lon, heard_lat, heard_lon;
+	int32_t pos_alt, heard_alt;		// meters, INT32_MIN: not said
+	uint16_t pos_speed, pos_course, heard_speed, heard_course;	// km/h and degrees, 0xFFFF: not said
+	uint8_t pos_seq;
+	bool pos_ok, heard_ok;
+	// Ours, for the transmission: the line (gps_len 0: none), the block of the repeat cycle that is next, and the
+	// bytes the block being sent carries
+	char gps_line[DSTAR_DPRS_LINE];
+	uint8_t gps_len, gps_block, gps_at, gps_n;
+#endif
 } dstar_radio_t;
 
 // A command to the gateway (radio.h radio_req_dstar_cmd): while on, a transmission's destination is cmd_ur in place
@@ -56,6 +76,15 @@ void radio_dstar_cmd(const char *ur)
 		memcpy(cmd_ur, ur, sizeof(cmd_ur));
 	STORE(cmd_on, ur != NULL);
 }
+
+#if CONFIG_DSTAR_GPS
+// Our position for the next transmission (radio_dstar_tx_position), from the radio task before it keys
+static struct {
+	bool have;
+	uint16_t speed_kmh, course;
+	int32_t lat, lon, alt_m;
+} own_pos;
+#endif
 
 static const hal_audio_t *audio;
 static dstar_radio_t *radio;
@@ -92,6 +121,92 @@ static bool get(voice_queue_t *q, uint8_t gen, uint8_t *frame)
 	return false;
 }
 
+#if CONFIG_DSTAR_GPS
+// Modem task: where the call being received is and how it moves, or (p NULL) that it has not said. A D-PRS line
+// says all it knows at once. NMEA sentences each say a part (RMC the speed and course, GGA the altitude): what one
+// leaves out stays as the call's last sentence had it
+static void position(dstar_radio_t *r, const dstar_dprs_pos_t *p)
+{
+	uint8_t seq = LOAD(r->pos_seq);
+	bool part = p != NULL && p->call[0] == '\0' && LOAD(r->pos_ok);
+
+	STORE(r->pos_seq, (uint8_t)(seq + 1u));
+	STORE(r->pos_ok, p != NULL);
+	STORE(r->pos_lat, p ? p->lat : 0);
+	STORE(r->pos_lon, p ? p->lon : 0);
+	if (!part || p->speed_kmh != DSTAR_DPRS_NONE) {
+		STORE(r->pos_speed, p ? p->speed_kmh : DSTAR_DPRS_NONE);
+		STORE(r->pos_course, p ? p->course : DSTAR_DPRS_NONE);
+	}
+	if (!part || p->alt_m != DSTAR_DPRS_NO_ALT)
+		STORE(r->pos_alt, p ? p->alt_m : DSTAR_DPRS_NO_ALT);
+	STORE(r->pos_seq, (uint8_t)(seq + 2u));
+}
+
+bool radio_dstar_heard(int32_t *lat, int32_t *lon, uint16_t *speed_kmh, uint16_t *course, int32_t *alt_m)
+{
+	dstar_radio_t *r = radio;
+
+	*speed_kmh = *course = DSTAR_DPRS_NONE;
+	*alt_m = DSTAR_DPRS_NO_ALT;
+	if (!r)
+		return false;
+	uint8_t seq = LOAD(r->pos_seq);
+	if (!(seq & 1u)) {
+		bool ok = LOAD(r->pos_ok);
+		int32_t la = LOAD(r->pos_lat), lo = LOAD(r->pos_lon), al = LOAD(r->pos_alt);
+		uint16_t sp = LOAD(r->pos_speed), co = LOAD(r->pos_course);
+
+		if (LOAD(r->pos_seq) == seq) {	// (else it was being written: the next poll has it)
+			r->heard_ok = ok;
+			r->heard_lat = la;
+			r->heard_lon = lo;
+			r->heard_alt = al;
+			r->heard_speed = sp;
+			r->heard_course = co;
+		}
+	}
+	if (r->heard_ok) {
+		*lat = r->heard_lat;
+		*lon = r->heard_lon;
+		*speed_kmh = r->heard_speed;
+		*course = r->heard_course;
+		*alt_m = r->heard_alt;
+	}
+	return r->heard_ok;
+}
+
+void radio_dstar_tx_position(bool have, int32_t lat, int32_t lon, uint16_t speed_kmh, uint16_t course, int32_t alt_m)
+{
+	own_pos.have = have;
+	own_pos.lat = lat;
+	own_pos.lon = lon;
+	own_pos.speed_kmh = speed_kmh;
+	own_pos.course = course;
+	own_pos.alt_m = alt_m;
+}
+
+// Modem task: the slow data of the frame about to go out. Our line goes out five bytes a block from the first block
+// of the transmission and again every POSITION_REPEAT_BLOCKS; the blocks between carry filler
+static bool tx_data(uint8_t slow[DSTAR_SLOW_DATA_BYTES], uint8_t sequence, void *ctx)
+{
+	dstar_radio_t *r = ctx;
+
+	if (sequence & 1u) {	// a block's first frame: what the block carries
+		unsigned at = r->gps_block * 5u;
+
+		r->gps_n = at >= r->gps_len ? 0 : r->gps_len - at < 5u ? (uint8_t)(r->gps_len - at) : 5u;
+		r->gps_at = (uint8_t)(r->gps_n != 0 ? at : 0);
+		if (++r->gps_block >= POSITION_REPEAT_BLOCKS)
+			r->gps_block = 0;
+	}
+	if (r->gps_n == 0)
+		return false;
+	dstar_slow_data_frame((const uint8_t *)r->gps_line + r->gps_at, r->gps_n, sequence, slow);
+	return true;
+}
+#endif
+
 static void start(const dstar_header_t *header, void *ctx)
 {
 	dstar_radio_t *r = ctx;
@@ -100,6 +215,10 @@ static void start(const dstar_header_t *header, void *ctx)
 		STORE(r->source[i], ch >= ' ' && ch <= '~' ? ch : ' ');
 	}
 	dstar_slow_reset(&r->slow);
+#if CONFIG_DSTAR_GPS
+	dstar_dprs_reset(&r->dprs);
+	position(r, NULL);	// a call says where it is itself, or nothing is known
+#endif
 	STORE(r->call, (uint8_t)(LOAD(r->call) + 1u));
 }
 
@@ -107,7 +226,21 @@ static void slow(const uint8_t data[DSTAR_SLOW_DATA_BYTES], uint8_t index, void 
 {
 	dstar_radio_t *r = ctx;
 	char text[DSTAR_TEXT_CHARS + 1];
-	if (!dstar_slow_frame(&r->slow, data, index, text))
+	bool whole = dstar_slow_frame(&r->slow, data, index, text);
+#if CONFIG_DSTAR_GPS
+	// Simple data: the lines a position comes in. A D-PRS line names its station, and a gateway can send other
+	// stations' lines: only the caller's own counts
+	uint8_t bytes[5];
+	unsigned n = dstar_slow_data(&r->slow, bytes);
+	for (unsigned i = 0; i < n; i++) {
+		dstar_dprs_pos_t pos;
+
+		if (dstar_dprs_byte(&r->dprs, bytes[i], &pos) &&
+		    (pos.call[0] == '\0' || dstar_dprs_from(pos.call, r->source)))
+			position(r, &pos);
+	}
+#endif
+	if (!whole)
 		return;
 	// A call repeats its message in every superframe: it counts once
 	uint8_t call = LOAD(r->call);
@@ -286,7 +419,11 @@ bool radio_dstar_running(void)
 
 void radio_dstar_begin(const channel_t *channel, uint16_t number)
 {
-	static const dstar_engine_hooks_t hooks = { .rx = { start, voice, end, slow }, .tx_voice = tx_voice };
+	static const dstar_engine_hooks_t hooks = { .rx = { start, voice, end, slow }, .tx_voice = tx_voice,
+#if CONFIG_DSTAR_GPS
+						    .tx_slow = tx_data,
+#endif
+	};
 	radio_dstar_end();
 	if (!radio_dstar_fits())
 		return;
@@ -372,6 +509,12 @@ static bool tx_prepare(void)
 	dstar_header_t header = r->header;
 	if (LOAD(cmd_on))
 		memcpy(header.ur, cmd_ur, sizeof(header.ur));
+#if CONFIG_DSTAR_GPS
+	// Our position goes with our voice, not with a command to the gateway
+	r->gps_block = r->gps_n = 0;
+	r->gps_len = own_pos.have && !LOAD(cmd_on) ? (uint8_t)dstar_dprs_encode(r->gps_line, header.my, APRS_TOCALL,
+		own_pos.lat, own_pos.lon, own_pos.speed_kmh, own_pos.course, own_pos.alt_m) : 0;
+#endif
 	return dstar_engine_prime(&r->engine, &header);
 }
 
