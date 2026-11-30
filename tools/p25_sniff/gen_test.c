@@ -11,6 +11,8 @@
 //     block encoder (p25_block_put); the header's fields, the padding and the CRC-32 are this file's own
 //   a second packet whose two data blocks are in the rate 3/4 code (the firmware's trellis encoder, called here)
 //   a one-block inbound trunking unit (the firmware's p25_isp_unit) and a unit with a data unit ID nobody knows
+//   a second voice call, from a radio that repeats its name in the low speed data (docs/p25-in-call-data.md 3.1):
+//     HDU, thirteen LDUs, TDU. The name is made up ("N0CALL"), and so are its two check octets
 //
 // shaped as C4FM (raised cosine 0.2 with the inverse sinc shaper, +-1800 / +-600 Hz at 4800 symbols a second) and
 // written as rtl_sdr would (unsigned 8-bit I/Q with a frequency offset and noise) and as rtl_fm would (signed 16-bit
@@ -25,17 +27,23 @@
 #include "air/air_syms.h"
 #include "fec/trellis.h"
 #include "p25/p25.h"
+#include "p25/p25_lsd.h"
 #include "p25/p25_tsbk.h"
 
 #define NAC		0x4A7
 #define TGID		0x1234u
 #define SRC		7654321u
+#define SRC_NAMED	7654322u
+#define NAME		"N0CALL"
+#define NAME_K1		0x3C		// the check octets' formula is not known: any two do for a reader
+#define NAME_K2		0xD7
+#define NAMED_LDUS	13		// two whole copies of the name message are twelve
 #define PDU_SAP		0x2A
 #define PDU_LLID	0x00BEEFu
 #define UNKNOWN_DUID	0x9
 #define UNKNOWN_SYMS	144
 #define SYM_RATE	4800.0
-#define MAX_SYMS	12000
+#define MAX_SYMS	26000
 #define SPAN		8		// symbols each side of the shaping filter
 #define FINE		64		// table steps per symbol
 
@@ -182,6 +190,52 @@ static void make_call(void)
 	fprintf(expect, "TDULC NAC %03X\n", NAC);
 	expect_hex("LC ", LC_TERM, sizeof LC_TERM);
 	fprintf(expect, "** LCO NOT KNOWN TO THE FIRMWARE **\n");
+}
+
+// The second call: every LDU carries the next two octets of the name message, from the first LDU1 on, as the radio
+// that was heard does. The tool must print the name with the twelfth LDU, where the second copy ends
+static void make_named_call(void)
+{
+	static p25_call_tx_t t;
+	p25_lc_t lc = { .lcf = P25_LCF_GROUP, .tgid = TGID, .src = SRC_NAMED };
+	uint8_t imbe[P25_IMBE_BYTES], silence[P25_IMBE_BYTES], raw[P25_LC_BYTES], msg[P25_LSD_NAME_BYTES];
+	int given = 0, ldus = 0;
+	uint16_t first, n;
+
+	memset(silence, 0x5A, sizeof silence);
+	p25_lsd_name_build(NAME, NAME_K1, NAME_K2, msg);
+	lead(6);
+	p25_call_tx_begin(&t, NAC, &lc, P25_SS_UNKNOWN);
+	for (int guard = 0; guard < 100000 && !p25_call_tx_done(&t); guard++) {
+		n = p25_call_tx_ready(&t, &first);
+		if (n) {
+			if (first == 0 && n < P25_LDU_SYMS && p25_call_tx_wants_voice(&t)) {
+				const uint8_t lsd[2] = { msg[(2 * ldus) % P25_LSD_NAME_BYTES], msg[(2 * ldus + 1) % P25_LSD_NAME_BYTES] };
+
+				p25_ldu_lsd_put(t.unit, lsd);
+				ldus++;
+			}
+			for (uint16_t i = 0; i < n; i++)
+				put_sym(air_sym_get(t.unit, (uint16_t)(first + i)));
+			p25_call_tx_sent(&t, n);
+		} else if (given < NAMED_LDUS * P25_VOICE_FRAMES) {
+			for (unsigned i = 0; i < sizeof imbe; i++)
+				imbe[i] = (uint8_t)rng();
+			p25_call_tx_voice(&t, imbe);
+			given++;
+		} else {
+			p25_call_tx_end(&t, silence);
+		}
+	}
+	lead(4);
+
+	p25_lc_build(&lc, raw);
+	expect_hex("LC ", raw, sizeof raw);
+	fprintf(expect, "group call, TG %u, source %u\n", TGID, SRC_NAMED);
+	for (int i = 0; i < P25_LSD_NAME_BYTES; i += 2)
+		fprintf(expect, "LSD %02X %02X\n", msg[i], msg[i + 1]);
+	fprintf(expect, "LSD name \"%s\": the message 02 08, the name, check octets %02X %02X, twice in a row\n", NAME, NAME_K1,
+		NAME_K2);
 }
 
 static void make_packet(void)
@@ -434,8 +488,11 @@ int main(int argc, char **argv)
 	make_packet_34();
 	carrier_off(100);
 	make_others();
-	fprintf(expect, "units: HDU 1, LDU1 3, LDU2 2, TDU 1, TDULC 1, PDU 2, TSDU 1, unknown 1\n");
-	fprintf(expect, "voice frames: 45 \n");
+	carrier_off(100);
+	make_named_call();
+	fprintf(expect, "units: HDU 2, LDU1 %d, LDU2 %d, TDU 2, TDULC 1, PDU 2, TSDU 1, unknown 1\n", 3 + (NAMED_LDUS + 1) / 2,
+		2 + NAMED_LDUS / 2);
+	fprintf(expect, "voice frames: %d \n", 45 + NAMED_LDUS * P25_VOICE_FRAMES);
 	fprintf(expect, "NACs seen: %03X\n", NAC);
 	fclose(expect);
 

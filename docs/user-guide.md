@@ -157,6 +157,12 @@ The screen shows:
 - The NAC or RAN.
 - The caller's talkgroup and unit ID during a call, and on P25 how far away the caller is when it sends its
   position ([Sharing your position in calls](#sharing-your-position-in-calls)).
+- On P25, the caller's name before its ID when its radio sends one (`N0CALL ID 3101234 > TG 7`). Some Motorola
+  radios repeat the name set in them, up to eight characters, beside the voice. It appears two to three seconds
+  into the call, once it was received twice with no difference. Where the line is too narrow for the name, the ID,
+  the talkgroup and the distance together, it changes every 3 seconds so that each is shown in turn. **Settings >
+  Talk & listen > Show talker alias** turns it off. Receive only: the radio sends no name on P25. Not yet tried on
+  the air.
 
 Calls on another talkgroup, NAC or RAN, or encrypted calls that are not decrypted, show but do not play. An encrypted P25 call shows why on a second line ([AES-256](#aes-256-conventional-voice)).
 

@@ -162,7 +162,7 @@ Not checked:
 |---|---|
 | Supported | Received: a caller's position shows on Home as distance and bearing. Nothing is sent |
 | How | A link control word in the voice call itself. A radio that shares its location sends, in every second LDU1, a manufacturer-specific word in place of the call's own. No data packet is involved |
-| Defined by | Nothing published. The word carries Motorola's manufacturer ID (`0x90`) and was observed from a Motorola radio. The layout was learned from the owner's own over-the-air recordings ([p25-capture.md](p25-capture.md)), with no outside source |
+| Defined by | Nothing published. The word carries Motorola's manufacturer ID (`0x90`) and was observed from a Motorola radio. The layout was learned from the owner's own over-the-air recordings ([p25-capture.md](p25-capture.md)), with no outside source. Every octet seen, and what is still unknown: [p25-in-call-data.md](p25-in-call-data.md) |
 | Standing | Vendor-proprietary, learned from the air |
 | Who sends it | The radio that was recorded, with location sharing on. Whether other models, other firmware versions or other makers send the same word is not known |
 | Checked | The decoded position against the sending radio's own display: the same to about 2 m. Host tests of the receive path. The firmware itself has not yet received such a call on a radio |

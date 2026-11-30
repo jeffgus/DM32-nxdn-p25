@@ -23,6 +23,7 @@
 #include "air/air_syms.h"
 #include "fec/trellis.h"
 #include "p25/p25.h"
+#include "p25/p25_lsd.h"
 #include "p25/p25_tsbk.h"
 
 #include "dsp.h"
@@ -40,6 +41,9 @@
 #define LOSS_LAG	6			// ... which is about this many symbols after the signal went
 #define BLOCK_ERRS_LOST	12			// bits a trellis decode disagrees with: past this the block is not that code's
 #define COAST_MAX	2			// LDUs in a row placed by the call's order when their NID is lost
+#define LDU_S		0.18			// an LDU lasts this long
+#define LSD_GAP_S	(1.5 * LDU_S)		// LDUs further apart than this: one or more were lost between them
+#define LSD_OVER_S	1.0			// ... and than this: another transmission
 #define DUID_TSDU	P25_DUID_TSDU
 
 // ── Options and totals ──
@@ -474,17 +478,49 @@ static void print_lc(const char *kind, const uint8_t lc[P25_LC_BYTES], int rs, d
 		    lc[0] >> 7, (lc[0] >> 6) & 1, lc[0] & 0x3F);
 }
 
-static void print_lsd(const uint8_t *unit, double t)
+// The name some radios repeat in the low speed data (docs/p25-in-call-data.md 3.1), collected over a transmission by
+// the firmware's own collector (core/p25/p25_lsd.c): it takes a name when two copies of the message in a row agree
+static struct {
+	p25_lsd_name_t s;
+	char name[P25_LSD_NAME_MAX + 1];
+	uint8_t duid;		// of the LDU before, 0xFF: none in this transmission yet
+	double t;		// ... and when it started
+} lsd_name = { .duid = 0xFF };
+
+// A transmission starts or ends: the next LDU's low speed data begin a stream of their own
+static void lsd_name_new(void)
+{
+	p25_lsd_name_reset(&lsd_name.s);
+	lsd_name.name[0] = '\0';
+	lsd_name.duid = 0xFF;
+}
+
+static void print_lsd(const uint8_t *unit, uint8_t duid, double t)
 {
 	uint8_t lsd[2];
 	int r = p25_ldu_lsd_get(unit, lsd);
 
+	// The stream goes on only from the LDU right before: after a long silence it is another transmission, after
+	// a lost LDU (the same kind twice, or too long since the last) the octets in between are missing
+	if (lsd_name.duid != 0xFF && t - lsd_name.t > LSD_OVER_S)
+		lsd_name_new();
+	else if (lsd_name.duid != 0xFF && (duid == lsd_name.duid || t - lsd_name.t > LSD_GAP_S))
+		p25_lsd_name_gap(&lsd_name.s);
+	lsd_name.duid = duid;
+	lsd_name.t = t;
 	if (r < 0) {
 		out("      LSD undecodable\n");
+		p25_lsd_name_gap(&lsd_name.s);
 		return;
 	}
 	note("LSD", lsd, 2, t);
 	out("      LSD %02X %02X  (errs %d)\n", lsd[0], lsd[1], r);
+	if (p25_lsd_name_put(&lsd_name.s, lsd, lsd_name.name)) {
+		// (the collector holds the copy it just took: the name padded to eight, then the check octets)
+		note("LSD name", lsd_name.s.last, P25_LSD_NAME_MAX + 2, t);
+		out("      LSD name \"%s\": the message 02 08, the name, check octets %02X %02X, twice in a row\n", lsd_name.name,
+		    lsd_name.s.last[P25_LSD_NAME_MAX], lsd_name.s.last[P25_LSD_NAME_MAX + 1]);
+	}
 }
 
 // The 98 dibits of block k of a unit of blocks, one per byte
@@ -641,7 +677,7 @@ static void do_ldu(const uint8_t *unit, uint8_t duid, double t)
 			out("  ALGID %02X (%s)  KID %02X%02X  (rs_errs %d)\n", es[9], algid_name(es[9]), es[10], es[11], r);
 		}
 	}
-	print_lsd(unit, t);
+	print_lsd(unit, duid, t);
 }
 
 static void do_tdulc(const uint8_t *unit, double t)
@@ -863,10 +899,11 @@ static int64_t handle_unit(const head_t *h)
 		print_header_line(h, name, unit, s.n, truncated);
 		if (!truncated)
 			switch (h->duid) {
-			case P25_DUID_HDU: do_hdu(unit, t); break;
+			case P25_DUID_HDU: lsd_name_new(); do_hdu(unit, t); break;
 			case P25_DUID_LDU1:
 			case P25_DUID_LDU2: do_ldu(unit, h->duid, t); break;
-			case P25_DUID_TDULC: do_tdulc(unit, t); break;
+			case P25_DUID_TDULC: lsd_name_new(); do_tdulc(unit, t); break;
+			case P25_DUID_TDU: lsd_name_new(); break;
 			default: break;
 			}
 		tot.units[h->duid]++;
@@ -1023,6 +1060,14 @@ static void print_totals(dsp_t *d)
 				else
 					printf(p.mfid ? "  ** MANUFACTURER-SPECIFIC **" : "  ** LCO NOT KNOWN TO THE FIRMWARE **");
 			}
+			if (!strcmp(kind, "LSD name")) {
+				// (the name as sent, padded to eight characters; the last two octets are its check octets)
+				int len = P25_LSD_NAME_MAX;
+
+				while (len > 0 && seen[i].key[len - 1] == ' ')
+					len--;
+				printf("  \"%.*s\"", len, (const char *)seen[i].key);
+			}
 			printf("\n");
 		}
 		printf("\n");
@@ -1078,7 +1123,8 @@ static void usage(FILE *f)
 		"  --iq-u8        FILE is rtl_sdr output: unsigned 8-bit I/Q pairs, the signal near the center\n"
 		"  --fm-s16       FILE is rtl_fm output: signed 16-bit little-endian discriminator audio\n"
 		"  --rate N       samples per second of FILE (240000 or 1200000 for I/Q, 48000 for audio)\n"
-		"  --summary      only the distinct link control words, packet SAPs, low speed data and so on,\n"
+		"  --summary      only the distinct link control words, packet SAPs, low speed data, names read\n"
+		"                 from the low speed data and so on,\n"
 		"                 with counts and first-seen times, to compare two recordings\n"
 		"  --raw          also every unit's symbols, and frame syncs whose NID did not decode\n"
 		"  --nac HEX      only units of this NAC\n"

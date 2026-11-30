@@ -96,6 +96,10 @@ Which modes carry a caller's position, by which standard, and what is not built:
 | P25 (2026-11-29) | A caller's position read from a manufacturer-specific link control word (MFID `0x90`, observed from a Motorola radio) that alternates with the call's own in LDU1, and shown on Home as distance and bearing. Learned from the owner's recordings; receive only, nothing sent. Host tested only. The standard way (Tier 1, TIA-102.BAJB) is a paywalled document and a data packet beside the voice: not built, and not seen on the air | `p25.md` 4.1 in the tree, `CONFIG_P25_GPS`; gap 27 |
 | NXDN | Nothing. The standard defines a data call inside the voice call but not its contents; the makers' formats are not published | gap 37 |
 
+### A caller's name on P25 (2026-11-30)
+
+A caller's name read from a message some Motorola radios repeat in the low speed data of the voice (12 octets: `02 08`, eight ASCII characters, two check octets of unknown formula), and shown on Home before the caller's ID. Accepted when two copies in a row agree. Learned from the owner's recordings ([p25-in-call-data.md](p25-in-call-data.md)); receive only, nothing sent. Host tested only. In the tree: `p25.md` 4.2, `CONFIG_P25_ALIAS`.
+
 ## YSF (System Fusion)
 
 | # | Gap | Interactive | Basis | Status | Notes |
