@@ -281,6 +281,10 @@ function build() {
 }
 
 async function start() {
+	if (WASM.length < 100) {
+		say("This is the page's source, without the simulator in it. Open the built page: ui-simulator.html of a release, or tools/ui_web/out/index.html after tools/ui_web/build.sh.", true);
+		return;
+	}
 	try {
 		const bytes = Uint8Array.from(atob(WASM), (c) => c.charCodeAt(0));
 		const { instance } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: wasi });
