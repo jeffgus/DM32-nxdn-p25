@@ -45,12 +45,12 @@ Done with them, though not items of this list:
 - Home shows who is calling on a YSF or M17 channel (caller and destination; on M17 the reflector, as "via"). Before,
   it showed nothing about the caller.
 - "Send in DMR calls" is now "Send in calls" and covers DMR, YSF and M17. It is off by default.
-- Earlier, in `ysf-wiresx.patch`: Wires-X node status, room list, search, connect by room or ID,
+- Earlier, in `link-wiresx.patch` (named `ysf-wiresx.patch` until the fork added its own patch of that name): Wires-X node status, room list, search, connect by room or ID,
   and disconnect.
 
 Changed by the re-fit on the fork's update (2026-11-25):
 
-- Favorites are 7 rooms, not 8: the fork's settings record had 16 bytes left in its page, and 7 rooms fit them.
+- Favorites are 7 rooms, not 8. Their ids are in a keyed codeplug record of their own (`0xD0F2`) since the re-fit of 2026-12-01: the fork filled the settings page they were in.
 - In the YSF VFO, Wires-X is on Quick tile 9. The fork put the voice format on the VFO's tile 3. A stored channel
   keeps Wires-X on tile 3.
 - The fork added its own caller line on Home for YSF (call sign only). Ours replaces it: caller, destination and
@@ -98,7 +98,7 @@ Which modes carry a caller's position, by which standard, and what is not built:
 
 ### A caller's name on P25 (2026-11-30)
 
-A caller's name read from a message some Motorola radios repeat in the low speed data of the voice (12 octets: `02 08`, eight ASCII characters, two check octets of unknown formula), and shown on Home before the caller's ID. Accepted when two copies in a row agree. Learned from the owner's recordings ([p25-in-call-data.md](p25-in-call-data.md)); receive only, nothing sent. Host tested only. In the tree: `p25.md` 4.2, `CONFIG_P25_ALIAS`.
+A caller's name read from a message some Motorola radios repeat in the low speed data of the voice (12 octets: `02 08`, eight ASCII characters, two check octets, Reed-Solomon parity, found later and not used yet), and shown on Home before the caller's ID. Accepted when two copies in a row agree. Learned from the owner's recordings ([p25-in-call-data.md](p25-in-call-data.md)); receive only, nothing sent. Host tested only. In the tree: `p25.md` 4.2, `CONFIG_P25_ALIAS`.
 
 ## YSF (System Fusion)
 

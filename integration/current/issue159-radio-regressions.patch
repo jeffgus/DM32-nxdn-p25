@@ -1,0 +1,958 @@
+diff --git a/boards/dm32/board.c b/boards/dm32/board.c
+index 342948c..6978931 100644
+--- a/boards/dm32/board.c
++++ b/boards/dm32/board.c
+@@ -250,8 +250,10 @@ static const hal_flash_map_t flash_map = {
+ 	.settings_addr = 0x711000u,
+ 	.settings_size = 0x008000u,	// 8 sectors
+ 	.journal_addr = 0x719000u,	// 2 sectors
+-	.satellite_addr = CONFIG_SATELLITE_TLE ? 0x71B000u : 0u,
+-	.satellite_size = CONFIG_SATELLITE_TLE ? 0x003000u : 0u,	// 3 sectors; 8 KB remains for the stub write test
++#if CONFIG_SATELLITE_TLE
++	.satellite_addr = 0x71B000u,
++	.satellite_size = 0x003000u,	// 3 sectors; 8 KB remains for the stub write test
++#endif
+ 	.openfw_eeprom = 0x700000u,
+ 	.openfw_flash = 0x720000u,
+ 	.openfw_end = 0xF00000u,
+diff --git a/boards/dm32/board.toml b/boards/dm32/board.toml
+index 053b8ca..61c37d6 100644
+--- a/boards/dm32/board.toml
++++ b/boards/dm32/board.toml
+@@ -85,9 +85,9 @@ progmem = 0x100000
+ tested = true
+ # the factory calibration: the 4 KB page of the stock codeplug area whose last byte is 2 (hardware-dm32.md 11.1)
+ calibration = { area = 0xC9000, page_id = 2 }
+-# stubtool --write-test erases and programs these 16 KB: the gap between the sector journal and the open-firmware
+-# flash image in board.c's flash map, which nothing stores in
+-write_test = 0x71C000
++# Two free sectors between the optional satellite area and the open-firmware flash image.
++write_test = 0x71E000
++write_test_size = 0x2000
+ 
+ # The codec slot and windows come from boards/dm32/memory.ld (__codec_*); profile is the id rfoundry gives a merged codec
+ [codec]
+diff --git a/core/air/air_framer.c b/core/air/air_framer.c
+index 6809501..e50fa98 100644
+--- a/core/air/air_framer.c
++++ b/core/air/air_framer.c
+@@ -461,7 +461,7 @@ void air_framer_init(air_framer_t *fr, const air_mode_t *mode, void *ctx, uint8_
+ 
+ void air_framer_rx_reset(air_framer_t *fr)
+ {
+-	search_start(fr);
++	drop(fr);
+ 	fr->run = 0;
+ 	fr->reg = 0;
+ 	fr->relock = false;
+diff --git a/core/air/air_framer.h b/core/air/air_framer.h
+index fa9e08d..e9527e8 100644
+--- a/core/air/air_framer.h
++++ b/core/air/air_framer.h
+@@ -99,7 +99,7 @@ typedef struct {
+ // buf_syms: the mode's longest unit, or less when it takes long units in pieces; never under 2 x AIR_SYNC_SYMS_MAX
+ void air_framer_init(air_framer_t *fr, const air_mode_t *mode, void *ctx, uint8_t *hard, int8_t *soft,
+ 		     uint16_t buf_syms);
+-// Back to searching with nothing remembered (a retune, the start of a session). Never calls rx_lost
++// Back to searching with nothing remembered (a retune, the start of a session). Ends any confirmed receive lock through rx_lost
+ void air_framer_rx_reset(air_framer_t *fr);
+ // A received chunk (the provider's AIR_EV_RX). Calls the mode's hooks from inside
+ void air_framer_rx(air_framer_t *fr, const air_chunk_t *c);
+diff --git a/core/hotspot/hotspotSplit.c b/core/hotspot/hotspotSplit.c
+index d64e422..8d2476c 100644
+--- a/core/hotspot/hotspotSplit.c
++++ b/core/hotspot/hotspotSplit.c
+@@ -1458,11 +1458,12 @@ static uint8_t tx_sched(const uint8_t *p, uint8_t len, uint8_t *data, uint8_t *r
+ 			e->burst = r != NET_SKIP;
+ 			e->cach_valid = has_cach;
+ 			e->cach = host_cach;
+-			e->b = b;
+-			e->lc_valid = lc != NULL;
+-			if (lc != NULL) {
++			// An idle slot with CACH has no burst or link-control data to copy.
++			if (e->burst)
++				e->b = b;
++			e->lc_valid = e->burst && lc != NULL;
++			if (e->lc_valid)
+ 				memcpy(e->lc, lc, LC_LEN);
+-			}
+ 			outcome = same ? SPLIT_SCHED_REPLACED : SPLIT_SCHED_QUEUED;
+ 		}
+ 		if (outcome == SPLIT_SCHED_REPLACED) {
+diff --git a/core/p25/p25_follow.c b/core/p25/p25_follow.c
+index e955881..42b5229 100644
+--- a/core/p25/p25_follow.c
++++ b/core/p25/p25_follow.c
+@@ -20,7 +20,8 @@ _Static_assert(sizeof(p25_follow_t) <= 480, "the trunking follower grew past its
+ 
+ enum { PH_DWELL, PH_IDENT, PH_BACKOFF };
+ // Why a voice channel is left
+-enum { LEAVE_TERM, LEAVE_ENC, LEAVE_OTHER };
++enum { LEAVE_OTHER, LEAVE_TERM, LEAVE_ENC_GRANT, LEAVE_ENC_VOICE, LEAVE_NO_VOICE };
++#define VOICE_RETRY_MS 5000u
+ 
+ static bool elapsed(uint32_t now, uint32_t since, uint32_t ms)
+ {
+@@ -265,20 +266,31 @@ static bool consider(p25_follow_t *f, uint8_t op, bool unit, uint16_t ch, uint16
+ 		// we don't hold (its answer to our request is acc_grant's), or another unit with our identity
+ 		return false;
+ 	}
+-	// The call just left on its terminator: its updates go on a little while, and so do the grants of our own call
+-	// (we talked, the site repeats them). An encrypted call skipped: its grants repeated and its updates (which carry
+-	// no service options) are skipped for as long as they come
+-	if ((update || f->left_enc || (src && src == c->unit_id)) && ch == f->left_ch && tg == f->left_tg && !elapsed(now, f->t_left, P25_FOLLOW_REJOIN_MS)) {
+-		if (f->left_enc)
+-			f->t_left = now;
+-		return false;
++	// A clear full grant supersedes encryption advertised by an earlier grant. It cannot override
++	// encryption we actually decoded on the voice channel, since sites can advertise it incorrectly.
++	if (ch == f->left_ch && tg == f->left_tg && !elapsed(now, f->t_left, P25_FOLLOW_REJOIN_MS)) {
++		bool encrypted = f->left_reason == LEAVE_ENC_GRANT || f->left_reason == LEAVE_ENC_VOICE;
++		if (f->left_reason == LEAVE_ENC_GRANT && has_svc && !(svc & P25_SVC_PROTECTED)) {
++			f->left_reason = LEAVE_OTHER;
++		} else if (encrypted || (f->left_reason == LEAVE_TERM && (update || (src && src == c->unit_id)))) {
++			if (encrypted)
++				f->t_left = now;
++			return false;
++		}
++	}
++	// Keep a short, fixed cooldown per failed voice channel so alternating grants cannot
++	// immediately pull the receiver back off the control channel.
++	for (unsigned n = 0; n < sizeof f->failed_voice / sizeof f->failed_voice[0]; n++) {
++		if (f->failed_voice[n].valid && f->failed_voice[n].ch == ch &&
++		    !elapsed(now, f->failed_voice[n].at, VOICE_RETRY_MS))
++			return false;
+ 	}
+ 	if (has_svc && (svc & P25_SVC_PROTECTED) && (c->flags & P25_FOLLOW_SKIP_ENC)) {
+ 		count(&f->view.enc_skip);
+ 		refuse(f, P25_REFUSE_ENC, tg);
+ 		f->left_ch = ch;
+ 		f->left_tg = tg;
+-		f->left_enc = true;
++		f->left_reason = LEAVE_ENC_GRANT;
+ 		f->t_left = now;
+ 		return false;
+ 	}
+@@ -300,6 +312,7 @@ static bool consider(p25_follow_t *f, uint8_t op, bool unit, uint16_t ch, uint16
+ 	f->view.dst = unit ? dst : 0;
+ 	f->view.src = src;
+ 	f->left_ch = ch;
++	f->voice_heard = false;
+ 	f->t_call = f->t_good = now;
+ 	count(&f->view.follows);
+ 	tune(f, hz, unit ? P25_FOLLOW_TUNE_UNIT : P25_FOLLOW_TUNE_GROUP, unit ? dst : tg);
+@@ -310,15 +323,22 @@ static bool consider(p25_follow_t *f, uint8_t op, bool unit, uint16_t ch, uint16
+ // not joined again on its updates
+ static void leave(p25_follow_t *f, uint8_t why, uint32_t now)
+ {
+-	bool keep = why == LEAVE_TERM || why == LEAVE_ENC;
+-
+-	if (!f->view.unit_call && f->cfg->hold_ms && why != LEAVE_ENC) {
++	bool keep = why == LEAVE_TERM || why == LEAVE_ENC_VOICE;
++
++	if (why == LEAVE_NO_VOICE) {
++		unsigned slot = f->next_failed_voice;
++		f->failed_voice[slot].at = now;
++		f->failed_voice[slot].ch = f->left_ch;
++		f->failed_voice[slot].valid = true;
++		f->next_failed_voice = (slot + 1) % (sizeof f->failed_voice / sizeof f->failed_voice[0]);
++	}
++	if (!f->view.unit_call && f->cfg->hold_ms && (why == LEAVE_TERM || (why == LEAVE_OTHER && f->voice_heard))) {
+ 		f->hold_tg = f->view.tg;
+ 		f->t_hold = now;
+ 	}
+ 	f->left_tg = keep ? f->view.tg : 0;
+ 	f->left_ch = keep ? f->left_ch : 0;
+-	f->left_enc = why == LEAVE_ENC;
++	f->left_reason = why;
+ 	f->t_left = now;
+ 	f->view.cc = f->good;
+ 	f->view.cc_hz = cc_hz(f, f->good);
+@@ -862,8 +882,10 @@ void p25_follow_unit(p25_follow_t *f, const p25_rx_unit_t *u, uint32_t now)
+ 	case P25_DUID_HDU:
+ 	case P25_DUID_LDU1:
+ 	case P25_DUID_LDU2:
+-		if (f->view.state == P25_FOLLOW_VOICE)
++		if (f->view.state == P25_FOLLOW_VOICE) {
++			f->voice_heard = true;
+ 			f->t_good = now;
++		}
+ 		break;
+ 	case P25_DUID_TDU:
+ 	case P25_DUID_TDULC:
+@@ -891,7 +913,7 @@ void p25_follow_call(p25_follow_t *f, const p25_call_t *c, uint32_t now)
+ 		if (f->cfg->flags & P25_FOLLOW_SKIP_ENC) {
+ 			count(&f->view.enc_skip);
+ 			refuse(f, P25_REFUSE_ENC, f->view.tg);
+-			leave(f, LEAVE_ENC, now);
++			leave(f, LEAVE_ENC_VOICE, now);
+ 		}
+ 	} else if (c->have_lc && !f->view.src) {
+ 		f->view.src = c->lc.src;
+@@ -940,7 +962,7 @@ void p25_follow_tick(p25_follow_t *f, uint32_t now)
+ 			}
+ 		} else if (elapsed(now, f->t_good, c->voice_lost_ms ? c->voice_lost_ms : P25_FOLLOW_VOICE_LOST_MS)) {
+ 			count(&f->view.voice_lost);
+-			leave(f, LEAVE_OTHER, now);
++			leave(f, f->voice_heard ? LEAVE_OTHER : LEAVE_NO_VOICE, now);
+ 		} else if (elapsed(now, f->t_call, c->call_max_ms ? c->call_max_ms : P25_FOLLOW_CALL_MAX_MS)) {
+ 			leave(f, LEAVE_OTHER, now);
+ 		}
+diff --git a/core/p25/p25_follow.h b/core/p25/p25_follow.h
+index 0cc6930..7ddd615 100644
+--- a/core/p25/p25_follow.h
++++ b/core/p25/p25_follow.h
+@@ -203,7 +203,7 @@ typedef struct {
+ 	uint32_t t_nocc;	// no control channel since
+ 	uint32_t t_call;	// on the voice channel since
+ 	uint32_t t_hold;	// the talk group hold began
+-	uint32_t t_left;	// left a call on its terminator
++	uint32_t t_left;	// left or skipped a call
+ 	uint32_t backoff;	// ms
+ 	uint16_t hold_tg, left_tg, left_ch;
+ 	uint16_t learn[P25_FOLLOW_LEARN];
+@@ -211,7 +211,14 @@ typedef struct {
+ 	uint8_t good;		// the last control channel that answered, 0xFF none
+ 	uint8_t tried;		// candidates tried in this pass
+ 	uint8_t phase;		// in a hunt: dwell, identity wait, backoff
+-	bool left_enc;		// left_ch / left_tg is an encrypted call skipped
++	uint8_t left_reason;	// why left_ch / left_tg was left or skipped
++	bool voice_heard;	// at least one voice unit on the current grant
++	struct {
++		uint32_t at;
++		uint16_t ch;
++		bool valid;
++	} failed_voice[2];
++	uint8_t next_failed_voice;
+ 	bool tuning;		// a tune was asked: units are of the old channel until p25_follow_retuned
+ 	bool have_id;		// the candidate's system identity matched
+ 	volatile uint8_t seq;	// odd while view is written
+diff --git a/core/p25/p25_tsbk.c b/core/p25/p25_tsbk.c
+index 7683457..6637f02 100644
+--- a/core/p25/p25_tsbk.c
++++ b/core/p25/p25_tsbk.c
+@@ -392,10 +392,9 @@ void p25_isp_make(const p25_isp_t *m, uint8_t blk[P25_TSBK_BYTES])
+ 		arg_put(blk, 40, 24, m->src);
+ 		break;
+ 	case P25_ISP_GRP_AFF_REQ:
+-		arg_put(blk, 0, 1, m->emergency);
+-		arg_put(blk, 4, 12, m->sysid);
+-		arg_put(blk, 16, 16, m->tg);
+-		arg_put(blk, 32, 24, m->src);
++		arg_put(blk, 12, 12, m->sysid);
++		arg_put(blk, 24, 16, m->tg);
++		arg_put(blk, 40, 24, m->src);
+ 		break;
+ 	case P25_ISP_U_REG_REQ:
+ 		arg_put(blk, 8, 20, m->wacn);
+@@ -422,10 +421,9 @@ bool p25_isp_parse(const uint8_t blk[P25_TSBK_BYTES], p25_isp_t *m)
+ 		m->src = arg(blk, 40, 24);
+ 		break;
+ 	case P25_ISP_GRP_AFF_REQ:
+-		m->emergency = arg(blk, 0, 1) != 0;
+-		m->sysid = (uint16_t)arg(blk, 4, 12);
+-		m->tg = (uint16_t)arg(blk, 16, 16);
+-		m->src = arg(blk, 32, 24);
++		m->sysid = (uint16_t)arg(blk, 12, 12);
++		m->tg = (uint16_t)arg(blk, 24, 16);
++		m->src = arg(blk, 40, 24);
+ 		break;
+ 	case P25_ISP_U_REG_REQ:
+ 		m->wacn = arg(blk, 8, 20);
+diff --git a/core/p25/p25_tsbk.h b/core/p25/p25_tsbk.h
+index 3dc4d29..4a2e286 100644
+--- a/core/p25/p25_tsbk.h
++++ b/core/p25/p25_tsbk.h
+@@ -169,7 +169,6 @@ typedef struct {
+ 	uint8_t opcode, mfid;
+ 	bool known;		// a layout decoded here (the three above, MFID 0)
+ 	uint8_t svc;		// voice request: service options
+-	bool emergency;		// affiliation request
+ 	uint32_t wacn;		// registration request
+ 	uint16_t sysid;		// registration and affiliation requests
+ 	uint16_t tg;		// voice and affiliation requests
+diff --git a/core/radio/radio_nxdn.c b/core/radio/radio_nxdn.c
+index dd500d4..32e2ab9 100644
+--- a/core/radio/radio_nxdn.c
++++ b/core/radio/radio_nxdn.c
+@@ -256,7 +256,7 @@ static void params_quick(nxdn_engine_cfg_t *c)
+ 		c->rx_ran = quick.rx_ran;
+ 		c->tx_ran = quick.tx_ran;
+ 	}
+-	if (quick_mask & RADIO_NXDN_QUICK_TG) {
++	if (!trunked && (quick_mask & RADIO_NXDN_QUICK_TG)) {
+ 		c->tx_call_type = NXDN_CALL_GROUP;
+ 		c->tx_dst = quick.tx_dst;
+ 	}
+@@ -598,6 +598,10 @@ void radio_nxdn_apply(const channel_t *ch, uint16_t number)
+ 	bool want = trunk_cfg(ch, number, &tcfg);
+ 
+ 	if (want != trunked || (want && tcfg.cc_hz != trunk.cfg.cc_hz)) {
++		if (!want && !trunk_tune(ch->rx_hz, NULL)) {
++			radio_nxdn_end();
++			return;
++		}
+ 		radio_nxdn_begin(ch, number);	// trunked now or no longer, or another site: start over
+ 		return;
+ 	}
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 2903dd5..83fbf48 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -303,6 +303,9 @@ static inline bool voice_streaming(void)
+ #endif
+ #if CONFIG_M17
+ 	on = on || m17VoiceStreaming();
++#endif
++#if CONFIG_DSTAR
++	on = on || radio_dstar_streaming();
+ #endif
+ 	return on;
+ }
+@@ -5215,6 +5218,7 @@ static bool scan_step(radio_sm_t *sm, uint32_t now_ms)
+ 	}
+ #endif
+ 	scan_t *sc = &sm->scan;
++	bool same_hold = false;
+ 	if (sc->kind == SCAN_DUAL) {
+ 		if (!dual_tune(sm, (uint8_t)!sm->dual_at, now_ms)) {
+ 			scan_stop(sm, false, now_ms);
+@@ -5241,11 +5245,9 @@ static bool scan_step(radio_sm_t *sm, uint32_t now_ms)
+ 		vfo_set_hz(sm, hz);
+ 		tune(sm, now_ms);
+ 	} else {
+-		int pos;
+-		if (sc->peeking && !scan_pos_skipped(sc, sc->sweep_pos) && scan_usable(sc->sweep_pos, sm))
+-			pos = sc->sweep_pos;
+-		else
+-			pos = scan_next_pos(sc, sm->zone.count, scan_usable, sm);
++		bool resume_peek = sc->peeking && !scan_pos_skipped(sc, sc->sweep_pos) && scan_usable(sc->sweep_pos, sm);
++		same_hold = resume_peek && sc->phase != SCAN_PH_RESUME;
++		int pos = resume_peek ? sc->sweep_pos : scan_next_pos(sc, sm->zone.count, scan_usable, sm);
+ 		sc->peeking = false;
+ 		channel_t ch;
+ 		if (pos < 0 || !channel_read(sm->zone.channels[pos], &ch)) {
+@@ -5256,6 +5258,7 @@ static bool scan_step(radio_sm_t *sm, uint32_t now_ms)
+ 		tune(sm, now_ms);
+ 	}
+ 	scan_tuned(sc, now_ms);
++	sc->returning_from_peek = same_hold;
+ 	scan_publish(sm);
+ 	return true;
+ }
+@@ -5750,20 +5753,25 @@ static void scan_service(radio_sm_t *sm, const radio_status_t *st, uint32_t now_
+ 	sc->cfg.carrier_hold_ms = dmr || air ? RADIO_SCAN_DMR_CARRIER_MS : 0;
+ 	if (sc->kind != SCAN_DUAL)
+ 		sc->cfg.delay_ms = sm->set.scan_delay_ms;
+-	if (sc->watch) {
+-		// The priority call lasts through carrier drop and the normal reply delay.
+-		sc->cfg.resume = SCAN_RESUME_CARRIER;
+-		if (sc->phase == SCAN_PH_HOLD && active && sm->view.zone_pos != sc->priority_pos &&
+-		    now_ms - sc->tuned_ms >= 2000u && !scan_pos_skipped(sc, sc->priority_pos) &&
+-		    scan_usable(sc->priority_pos, sm)) {
+-			sc->since_priority = SCAN_PRIORITY_EVERY;
+-			if (scan_step(sm, now_ms))
+-				sc->peeking = true;
+-			return;
+-		}
++	if (sc->watch && sc->phase == SCAN_PH_HOLD && active && sm->view.zone_pos != sc->priority_pos &&
++	    now_ms - sc->tuned_ms >= 2000u && !scan_pos_skipped(sc, sc->priority_pos) &&
++	    scan_usable(sc->priority_pos, sm) &&
++	    (sc->cfg.resume != SCAN_RESUME_TIME || !sc->cfg.hold_ms || now_ms - sc->phase_ms < sc->cfg.hold_ms)) {
++		sc->since_priority = SCAN_PRIORITY_EVERY;
++		sc->peek_hold_ms = sc->phase_ms;
++		if (scan_step(sm, now_ms))
++			sc->peeking = true;
++		return;
+ 	}
+ 	uint8_t was = sc->phase;
+-	switch (scan_poll(sc, now_ms, active, carrier, sync)) {
++	bool returning = sc->returning_from_peek;
++	uint8_t resume = sc->cfg.resume;
++	// A priority call holds after carrier drop unless the user chose to stop on a signal.
++	if (sc->watch && sm->view.zone_pos == sc->priority_pos && resume != SCAN_RESUME_STOP)
++		sc->cfg.resume = SCAN_RESUME_CARRIER;
++	scan_act_t action = scan_poll(sc, now_ms, active, carrier, sync);
++	sc->cfg.resume = resume;
++	switch (action) {
+ 	case SCAN_ACT_NEXT:
+ 		scan_step(sm, now_ms);
+ 		return;
+@@ -5773,7 +5781,7 @@ static void scan_service(radio_sm_t *sm, const radio_status_t *st, uint32_t now_
+ 	default:
+ 		break;
+ 	}
+-	if (sc->phase == SCAN_PH_HOLD && was != SCAN_PH_HOLD && was != SCAN_PH_RESUME && sm->set.scan_beep) {
++	if (!returning && sc->phase == SCAN_PH_HOLD && was != SCAN_PH_HOLD && was != SCAN_PH_RESUME && sm->set.scan_beep) {
+ 		beep(sm, BEEP_SCAN_HOLD);
+ 	}
+ 	scan_publish(sm);
+diff --git a/core/radio/scan.c b/core/radio/scan.c
+index 6face45..b247324 100644
+--- a/core/radio/scan.c
++++ b/core/radio/scan.c
+@@ -60,6 +60,7 @@ void scan_tuned(scan_t *s, uint32_t now_ms)
+ 	s->synced = false;
+ 	s->quiet_samples = 0;
+ 	s->steps++;
++	s->returning_from_peek = false;
+ 	phase(s, SCAN_PH_LISTEN, now_ms);
+ }
+ 
+@@ -112,8 +113,13 @@ void scan_talked(scan_t *s, uint32_t now_ms)
+ 
+ static scan_act_t hold(scan_t *s, uint32_t now_ms)
+ {
+-	s->holds++;
+-	phase(s, SCAN_PH_HOLD, now_ms);
++	if (s->returning_from_peek) {
++		phase(s, SCAN_PH_HOLD, s->peek_hold_ms);
++		s->returning_from_peek = false;
++	} else {
++		s->holds++;
++		phase(s, SCAN_PH_HOLD, now_ms);
++	}
+ 	return s->cfg.resume == SCAN_RESUME_STOP ? SCAN_ACT_STOP : SCAN_ACT_NONE;
+ }
+ 
+diff --git a/core/radio/scan.h b/core/radio/scan.h
+index 67435a7..17fb65f 100644
+--- a/core/radio/scan.h
++++ b/core/radio/scan.h
+@@ -56,6 +56,8 @@ typedef struct {
+ 	uint16_t priority_pos;
+ 	bool watch;		// the zone has a designated priority channel
+ 	bool peeking;		// sweep_pos holds the interrupted channel
++	bool returning_from_peek;
++	uint32_t peek_hold_ms;	// when the interrupted hold began
+ 	uint16_t sweep_pos;	// the zone sweep's last position (priority revisits don't move it)
+ 	uint8_t since_priority;	// stops since the start channel
+ 	// Nuisance delete: zone positions, or VFO frequencies, left out until the scan stops
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index 85f36bf..89c9844 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -5174,7 +5174,7 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+ #if CONFIG_NXDN
+ 		if (v->ch.mode == RADIO_MODE_NXDN) {
+ 			sb_u32(&b, editing ? s->air_edit : v->nxdn.talk, 1);
+-			return true;
++			return v->vfo || v->nxdn.trunk == RADIO_NXDN_TRUNK_OFF;
+ 		}
+ #endif
+ 		return false;
+diff --git a/core/ui/ui_svc_radio.c b/core/ui/ui_svc_radio.c
+index 92f43db..4779ae6 100644
+--- a/core/ui/ui_svc_radio.c
++++ b/core/ui/ui_svc_radio.c
+@@ -240,6 +240,8 @@ bool ui_svc_air_target(uint32_t id)
+ #endif
+ #if CONFIG_NXDN
+ 	if (ui_svc_view.ch.mode == RADIO_MODE_NXDN) {
++		if (!ui_svc_view.vfo && ui_svc_view.nxdn.trunk != RADIO_NXDN_TRUNK_OFF)
++			return false;
+ 		radio_nxdn_settings_t s;
+ 		if (!radio_nxdn_in_force(&s)) {
+ 			if (ui_svc_view.ch.kind != CODEPLUG_KIND_NONE)
+diff --git a/docs/dev/board-registry.md b/docs/dev/board-registry.md
+index 9c1cdcc..36d7969 100644
+--- a/docs/dev/board-registry.md
++++ b/docs/dev/board-registry.md
+@@ -194,7 +194,7 @@ original firmware's or the bootloader's DFU device before an install (`origbacku
+ 
+ | Platform stub | Required | Optional |
+ |---|---|---|
+-| `stubtool` (HR_C7000) | `hold_power` (the stub drives the power latch), `progmem` (program flash size), `calibration` | `stock_console` (the original firmware answers a console the web flasher reads), `read_rate`, `write_test` (the data flash offset of the 16 KB `--write-test` erases and programs; the check refuses one that overlaps the flash map, a protected region or the chip's end, or a NAND. Without it the tool writes no data flash), `rom_entry` (the boot ROM starts the application itself: the flag sector at program flash 0 names this entry) |
++| `stubtool` (HR_C7000) | `hold_power` (the stub drives the power latch), `progmem` (program flash size), `calibration` | `stock_console` (the original firmware answers a console the web flasher reads), `read_rate`, `write_test` (the data flash offset that `--write-test` erases and programs; the size defaults to 16 KB and can be set with `write_test_size`; the check refuses one that overlaps the flash map, a protected region or the chip's end, or a NAND. Without it the tool writes no data flash), `rom_entry` (the boot ROM starts the application itself: the flag sector at program flash 0 names this entry) |
+ | `f4stub` (STM32F4) | `spi = { bus, mode, hz }` (the SPI flash's bus 1-3, SPI mode 0-3, fastest clock) | `idle_cs` (up to two `pins.h` names of other chip selects on that bus, held high) |
+ 
+ A key of another platform's stub fails the check.
+diff --git a/docs/spec/nxdn-trunking.md b/docs/spec/nxdn-trunking.md
+index 891ac9b..7b86113 100644
+--- a/docs/spec/nxdn-trunking.md
++++ b/docs/spec/nxdn-trunking.md
+@@ -76,6 +76,7 @@ ID is the channel's or the radio's (nxdn-codeplug.md 1).
+ |---|---|
+ | Codeplug Editor, NXDN channel | Trunked, Follow every group, Channel plan base, Channel plan spacing |
+ | Radio, channel editor | Row **Trunk** under Rate: Off, Group, All groups (a press steps through them). Saved with the channel |
++| Radio, stored trunked channel | Quick shows the programmed talk group. Change it in the channel or contact editor |
+ | Radio, VFO quick menu (NXDN) | Tile 9 **Trunk** in place of Bright: Off, Grp, All. The VFO's RX frequency is the control channel, its TX frequency the inbound one, DFA only (no plan), the TG tile's group. The value ends in `?` while not registered and `*` on a voice channel. Saving the VFO as a channel keeps it |
+ 
+ ## 5. Limits
+diff --git a/docs/spec/p25-trunking.md b/docs/spec/p25-trunking.md
+index 810165d..72f1a26 100644
+--- a/docs/spec/p25-trunking.md
++++ b/docs/spec/p25-trunking.md
+@@ -105,9 +105,10 @@ MFID `0x00`, LB set.
+ | Opcode | Request | Fields sent (bit offsets in the arguments) |
+ |---|---|---|
+ | `0x2C` | unit registration request | reserved 8, WACN 20 @8, system 12 @28, unit ID 24 @40 |
+-| `0x28` | group affiliation request | emergency 1 @0, reserved 3, system 12 @4, group 16 @16, unit ID 24 @32, reserved 8 |
++| `0x28` | group affiliation request | reserved 12, system 12 @12, group 16 @24, unit ID 24 @40 |
+ | `0x00` | group voice service request | service options 8 @0, reserved 16, group 16 @24, unit ID 24 @40 |
+ 
++The group affiliation request follows Figure 12 of [Understanding Implicit P25 Control Channel Functions](https://www.viavisolutions.com/en-us/literature/understanding-advanced-p25-control-channel-functions-discontinued-application-notes-en.pdf).
+ The registration request carries the WACN and system ID the control channel names (or the configured ones). Service
+ options are 0 (no emergency, clear, half duplex, priority 0).
+ 
+@@ -177,7 +178,8 @@ to or from `unit_id`, unless `P25_FOLLOW_NO_UNIT`):
+ | A TDMA identifier other than single-slot full rate | not followed (view: refused TDMA): the voice path plays Phase 1 only |
+ | A group grant whose source is our own unit | not followed: not a call to listen to. As the answer to our voice request it is taken by the transmit side (5) |
+ | A call left on its terminator | its updates are not followed for 1.5 s; a new grant is |
+-| `hold_ms` after a followed group call | only that group is followed |
++| Voice channel with no decoded voice units | it cools down for 5 s without arming talk group hold |
++| `hold_ms` after a heard group call | only that group is followed |
+ | Otherwise | `tune(hz, GROUP or UNIT, group or target)`, state VOICE |
+ 
+ On the voice channel the follower watches the call layer's fields (`rx_call`): a group call to another group sends
+@@ -351,7 +353,7 @@ of a live control channel settles them.
+ | The TDMA identifier's channel types: slots per carrier (types 0-2 one, 3 two, 4 four, others two) | only type 1 counts as FDMA; every other type is refused as TDMA |
+ | The transmit offset's unit in the VHF/UHF and TDMA forms | taken as channel spacings; the `0x3D` form as 250 kHz. A programmed identifier's offset is used where given |
+ | The sense of the transmit offset's sign bit (1: above) | as stated |
+-| The inbound request layouts (2.1): field order and reserved bits of `0x2C`, `0x28`, `0x00` | as stated; a capture of another radio, or the site's answers, settles them |
++| The inbound request layouts (2.1): field order and reserved bits of `0x2C` and `0x00` | as stated; a capture of another radio, or the site's answers, settles them |
+ | The answer layouts (2): registration, affiliation, deny and queued responses | as stated; an answer that doesn't name our unit is ignored, so a wrong guess shows as no answer (`timeouts`) |
+ | A grant answering our request is `0x00` with our unit as the source | as stated; the explicit form or another source is not taken as ours |
+ | When a subscriber may send on the inbound channel: after an idle status symbol, how long after it, and the random wait | after a block heard since the tune, not while the last status symbol says busy; waits as in 5 |
+diff --git a/docs/spec/radio-features.md b/docs/spec/radio-features.md
+index da3a221..b23ad4d 100644
+--- a/docs/spec/radio-features.md
++++ b/docs/spec/radio-features.md
+@@ -70,8 +70,10 @@ tuned channel or frequency is the core view's as usual.
+ - **Priority** (zone scan): the start channel again after every 2 others.
+ - **Zone priority watch**: a saved member overrides the start-channel priority. Zone records keep their existing
+   format. The RFKV key at 0x1E00 plus the physical zone slot stores the two-byte little-endian member channel number.
+-  A held ordinary call is rechecked after a quiet priority visit. A matching priority call holds through carrier
+-  drop and the reply delay. Cancel returns to the starting channel.
++  A quiet priority visit preserves the ordinary call’s hold timer and does not replay its hold beep. Ordinary
++  channels follow the configured Resume mode. An active priority call holds through carrier drop and the reply
++  delay when Resume is Time or Carrier. Stop ends the scan on the first matching call. Cancel returns to the
++  starting channel.
+ 
+ 
+ Each stop: VFO, zone and dual-watch scans use a 25 ms settle to ignore readings from the previous frequency.
+diff --git a/docs/user/12-scan.md b/docs/user/12-scan.md
+index f0391d9..b674028 100644
+--- a/docs/user/12-scan.md
++++ b/docs/user/12-scan.md
+@@ -41,6 +41,8 @@ If dual watch is running, starting a scan stops it. The radio stays on the selec
+ - **Tools > Zone scan speed > Resume after call** sets how long a zone or VFO scan stays after a call ends.
+   Choose 0 to 10 s. The default is 2 s. The delay starts again each time a reply ends on the same channel.
+   Dual watch has its own delay.
++- A priority channel interrupts an ordinary call when it has traffic. A quiet priority check preserves your
++  **Resume** setting and the hold time on the ordinary channel. With **Stop**, the first matching call ends the scan.
+ - Holding **Monitor** pauses the scan.
+ 
+ ## While scanning
+diff --git a/platform/hrc7000/platform.toml b/platform/hrc7000/platform.toml
+index 2d77cb5..271528d 100644
+--- a/platform/hrc7000/platform.toml
++++ b/platform/hrc7000/platform.toml
+@@ -11,7 +11,7 @@ cpu = "HR_C7000"
+ stubs = []
+ # Its boards may carry a [flash.stub] profile of the universal HR_C7000 stub (stub/stubtool.py): whether the stub holds
+ # the power latch and the program flash size; a stock debug console and the read rate if known
+-board_stub = { tool = "stubtool", keys = ["hold_power", "progmem", "calibration"], optional = ["stock_console", "read_rate", "rom_entry", "write_test"] }
++board_stub = { tool = "stubtool", keys = ["hold_power", "progmem", "calibration"], optional = ["stock_console", "read_rate", "rom_entry", "write_test", "write_test_size"] }
+ # Linker symbols every board's scripts must define: the codec slot in program flash, the codec's RAM window and the
+ # modem table window (platform/hrc7000/vocoder.c, tools/hrc7000_codec.py)
+ codec_symbols = ["__codec_slot", "__codec_slot_end", "__codec_run_lo", "__codec_run_hi", "__codec_tab_lo", "__codec_tab_hi"]
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 96b51dd..2153506 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -785,8 +785,8 @@ endif
+ UI      := $(CORE)/ui/gfx.c $(CORE)/ui/fonts.c $(CORE)/ui/fmt.c $(CORE)/ui/i18n.c $(CORE)/ui/ui_screens.c $(CORE)/ui/ui_svc_stub.c
+ TESTS   += gfxTest
+ 
+-gfxTest: gfxTest.c $(UI) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/fonts/*.inc)
+-	$(CC) $(CFLAGS) -I$(ROOT)/hal -Iout/gen -Wshadow -DGFX_INDEXED=1 -DCONFIG_NET_WEBCTL=1 -o $@ gfxTest.c $(UI)
++gfxTest: gfxTest.c $(UI) $(CORE)/radio/radio_am.c $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/fonts/*.inc)
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -Iout/gen -Wshadow -DGFX_INDEXED=1 -DCONFIG_NET_WEBCTL=1 -o $@ gfxTest.c $(UI) $(CORE)/radio/radio_am.c
+ 
+ TESTS += gfxSplashTest
+ gfxSplashTest: gfxTest.c $(UI) $(CORE)/radio/radio_am.c $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/fonts/*.inc)
+@@ -796,8 +796,8 @@ gfxSplashTest: gfxTest.c $(UI) $(CORE)/radio/radio_am.c $(LANG_H) $(wildcard $(C
+ # add up in pixels, and a cut keeps whole characters (core/ui/cjk_font.h, docs/spec/ui.md 2.5)
+ CJK     := $(CORE)/ui/cjk_font.c $(CORE)/ui/cjk_font_data.c
+ TESTS   += gfxTestZh
+-gfxTestZh: gfxTest.c $(UI) $(CJK) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/fonts/*.inc)
+-	$(CC) $(CFLAGS) -I$(ROOT)/hal -Iout/gen -Wshadow -DGFX_INDEXED=1 -DCONFIG_NET_WEBCTL=1 -DCONFIG_LANG_ZH=1 -o $@ gfxTest.c $(UI) $(CJK)
++gfxTestZh: gfxTest.c $(UI) $(CJK) $(CORE)/radio/radio_am.c $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/fonts/*.inc)
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -Iout/gen -Wshadow -DGFX_INDEXED=1 -DCONFIG_NET_WEBCTL=1 -DCONFIG_LANG_ZH=1 -o $@ gfxTest.c $(UI) $(CJK) $(CORE)/radio/radio_am.c
+ 
+ # The language lookup and the fonts' Latin-1 glyphs, with Spanish, without, and with Spanish the default (core/ui/i18n.c,
+ # docs/spec/ui.md 2.5)
+@@ -1998,6 +1998,30 @@ check-run:
+ 			{ echo "tests/host: no run group runs $$t (add it to one, or to HELPERS)"; exit 1; }; done
+ .PHONY: check-run
+ 
++# The added modes use the portable providers and do not need a radio.
++run: run-digital-extras
++run-digital-extras: p25EngineTestDes ambeVoiceReplayTest gfxSplashTest radioCoreTestAirInterop \
++                    radioCoreTestMonitor radioCoreTestCw radioCoreTestMonitorCw radioFeaturesReplayTest uiFlowTestReplay
++	./p25EngineTestDes
++	./ambeVoiceReplayTest
++	./gfxSplashTest
++	./radioCoreTestAirInterop
++	./radioCoreTestMonitor
++	./radioCoreTestCw
++	./radioCoreTestMonitorCw
++	./radioFeaturesReplayTest
++	./uiFlowTestReplay
++.PHONY: run-digital-extras
++
++ifneq ($(wildcard $(CORE)/dstar/radio_dstar.c),)
++run: run-dstar
++run-dstar: radioCoreTestDstar codeplugEditTestDstar uiFlowTestDstar
++	./radioCoreTestDstar
++	./codeplugEditTestDstar
++	./uiFlowTestDstar
++.PHONY: run-dstar
++endif
++
+ # The web control page's set (CONFIG_NET_WEBCTL) in its own table: its index.html replaces the plain one, so the two
+ # can't share a table. A radio with a drawing, and a hand mic's if one has it, gives it its keys.json, radio.svg and
+ # mic.svg
+diff --git a/tests/host/nxdnEngineTest.c b/tests/host/nxdnEngineTest.c
+index 499ee32..5c28500 100644
+--- a/tests/host/nxdnEngineTest.c
++++ b/tests/host/nxdnEngineTest.c
+@@ -407,6 +407,28 @@ static void send_encrypted(void)
+ 	steps(20);
+ }
+ 
++static void testRetunedEndsCall(void)
++{
++	nxdn_engine_cfg_t cfg = base_cfg(false);
++	nxdn_engine_view_t v;
++	begin(0, &cfg, &hooks);
++	cfg.unit_id = 2002;
++	begin(1, &cfg, &hooks);
++	CHECK(nxdn_engine_tx_prepare(&r[0].e), "retune test prepares a call");
++	prov[0].keyed = true;
++	CHECK(nxdn_engine_tx_go(&r[0].e), "retune test starts a call");
++	steps(20);
++	nxdn_engine_view(&r[1].e, &v);
++	CHECK(v.rx_active && v.rx_played && r[1].ends == 0, "the receiving radio is playing");
++	nxdn_engine_retuned(&r[1].e);
++	nxdn_engine_view(&r[1].e, &v);
++	CHECK(!v.rx_active && !v.rx_played && r[1].ends == 1, "retune ends the active call");
++	nxdn_engine_retuned(&r[1].e);
++	CHECK(r[1].ends == 1, "retune does not report the end twice");
++	nxdn_engine_end(&r[0].e);
++	nxdn_engine_end(&r[1].e);
++}
++
+ static void testSquelch(void)
+ {
+ 	nxdn_engine_cfg_t cfg = base_cfg(false);
+@@ -903,6 +925,7 @@ int main(void)
+ 	testScramble(false);
+ 	testScramble(true);
+ #endif
++	testRetunedEndsCall();
+ 	testSquelch();
+ 	testAllCall();
+ 	testSoftModem();
+diff --git a/tests/host/p25TrunkTest.c b/tests/host/p25TrunkTest.c
+index b88c396..5ca4130 100644
+--- a/tests/host/p25TrunkTest.c
++++ b/tests/host/p25TrunkTest.c
+@@ -439,9 +439,11 @@ static void testInbound(void)
+ 	      b[6] == 0x34 && b[7] == 0xAB && b[8] == 0xCD && b[9] == 0xEF && p25_tsbk_crc(b) == (uint16_t)(b[10] << 8 | b[11]),
+ 	      "voice request layout");
+ 	CHECK(p25_isp_parse(b, &g) && g.known && g.svc == 0x04 && g.tg == 0x1234 && g.src == 0xABCDEF, "voice request back");
+-	m = (p25_isp_t){ .opcode = P25_ISP_GRP_AFF_REQ, .emergency = true, .sysid = SYSID, .tg = 201, .src = OUR_UNIT };
++	m = (p25_isp_t){ .opcode = P25_ISP_GRP_AFF_REQ, .sysid = 0xBCD, .tg = 0x2345, .src = 0x6789AB };
+ 	p25_isp_make(&m, b);
+-	CHECK(p25_isp_parse(b, &g) && g.emergency && g.sysid == SYSID && g.tg == 201 && g.src == OUR_UNIT, "affiliation request");
++	static const uint8_t affiliation[] = { 0xA8, 0, 0, 0x0B, 0xCD, 0x23, 0x45, 0x67, 0x89, 0xAB };
++	CHECK(memcmp(b, affiliation, sizeof affiliation) == 0, "group affiliation request layout");
++	CHECK(p25_isp_parse(b, &g) && g.sysid == 0xBCD && g.tg == 0x2345 && g.src == 0x6789AB, "affiliation request");
+ 	m = (p25_isp_t){ .opcode = P25_ISP_U_REG_REQ, .wacn = WACN, .sysid = SYSID, .src = OUR_UNIT };
+ 	p25_isp_make(&m, b);
+ 	CHECK(p25_isp_parse(b, &g) && g.wacn == WACN && g.sysid == SYSID && g.src == OUR_UNIT && g.opcode == 0x2C,
+@@ -481,6 +483,58 @@ static void testInbound(void)
+ 	CHECK(p25_tsbk_parse(b, &q) && q.kind == P25_TSBK_QUEUED && q.opcode == 0x21 && q.u.rsp.reason == 0x59, "queued response");
+ }
+ 
++static void testGrantRecovery(void)
++{
++	static const p25_follow_cc_t cc[] = { { .hz = HZ_CC1 } };
++	static p25_follow_t f;
++	const p25_follow_cfg_t cfg = {
++		.wacn = WACN, .sysid = SYSID, .nac = NAC, .unit_id = OUR_UNIT,
++		.flags = P25_FOLLOW_SKIP_ENC | P25_FOLLOW_ALL_GROUPS,
++		.ncc = 1, .cc = cc, .hold_ms = 12000, .voice_lost_ms = 300,
++	};
++	uint8_t b[P25_TSBK_BYTES];
++	ntunes = nfallback = 0;
++	now_ms = 1000;
++	cc_alive = false;
++	p25_follow_begin(&f, &cfg, &fhooks, NULL, now_ms);
++	retune(&f);
++	mk_net(b, WACN, SYSID);
++	p25_follow_tsbk(&f, b, NAC, now_ms);
++	mk_iden(b, P25_OP_IDEN_UP, 1, 0, 851006250, 50);
++	p25_follow_tsbk(&f, b, NAC, now_ms);
++
++	mk_grant(b, P25_OP_GRP_V_GRANT, P25_SVC_PROTECTED, 0x100A, 100, 999);
++	p25_follow_tsbk(&f, b, NAC, now_ms);
++	CHECK(view(&f).enc_skip == 1 && view(&f).follows == 0, "encrypted grant skipped");
++	mk_grant(b, P25_OP_GRP_V_GRANT, 0, 0x100A, 100, 999);
++	p25_follow_tsbk(&f, b, NAC, ++now_ms);
++	CHECK(view(&f).follows == 1, "a clear full grant supersedes encrypted service options");
++	retune(&f);
++	run_ms(&f, 400);
++	retune(&f);
++
++	mk_grant(b, P25_OP_GRP_V_GRANT, 0, 0x100B, 200, 999);
++	p25_follow_tsbk(&f, b, NAC, ++now_ms);
++	CHECK(view(&f).follows == 2 && view(&f).tg == 200, "an unheard call does not lock out another group");
++	retune(&f);
++	run_ms(&f, 400);
++	retune(&f);
++
++	for (unsigned i = 0; i < 8; i++) {
++		mk_grant(b, P25_OP_GRP_V_GRANT, 0, i & 1 ? 0x100A : 0x100B, i & 1 ? 100 : 200, 999);
++		p25_follow_tsbk(&f, b, NAC, now_ms += 300);
++	}
++	CHECK(view(&f).state == P25_FOLLOW_CONTROL && view(&f).follows == 2, "both failed channels cool down");
++	p25_follow_tsbk(&f, b, NAC, now_ms += 5000);
++	CHECK(view(&f).follows == 3, "the cooldown expires, even with repeated grants");
++	retune(&f);
++	const p25_call_t encrypted = { .nac = NAC, .have_alg = true, .algid = 0x84 };
++	p25_follow_call(&f, &encrypted, ++now_ms);
++	retune(&f);
++	p25_follow_tsbk(&f, b, NAC, ++now_ms);
++	CHECK(view(&f).follows == 3, "clear metadata cannot override encryption decoded on the voice channel");
++}
++
+ static void testFollowHand(void)
+ {
+ 	static const uint16_t groups[] = { 200 };
+@@ -1834,6 +1888,7 @@ int main(void)
+ 	testBlocks();
+ 	testChannels();
+ 	testFollowHand();
++	testGrantRecovery();
+ 	testFollowZeroAny();
+ 	testFollowOptions();
+ 	testAccess();
+diff --git a/tests/host/radioFeaturesTest.c b/tests/host/radioFeaturesTest.c
+index a71931d..a12fe8f 100644
+--- a/tests/host/radioFeaturesTest.c
++++ b/tests/host/radioFeaturesTest.c
+@@ -1524,11 +1524,14 @@ static void test_zone_priority_watch(void)
+ 	CHECK(sm.view.zone_pos == 1);
+ 	run(500);
+ 	CHECK(sm.view.zone_pos == 4 && sm.scan.phase == SCAN_PH_HOLD);
++	uint32_t holds = sm.scan.holds;
++	uint32_t held_since = sm.scan.phase_ms;
+ 	for (int i = 0; i < 100 && !sm.scan.peeking; i++)
+ 		run(25);
+ 	CHECK(sm.scan.peeking && sm.view.zone_pos == 1);
+ 	run(150);
+ 	CHECK(sm.view.zone_pos == 4 && sm.scan.phase == SCAN_PH_HOLD);
++	CHECK(sm.scan.holds == holds && sm.scan.phase_ms == held_since);
+ 	signal_on(1, 146940000, 30, (subtone_t){ TONE_CTCSS, 1000 });
+ 	run(3000);
+ 	CHECK(sm.view.zone_pos == 1 && sm.scan.phase == SCAN_PH_HOLD);
+@@ -1539,6 +1542,38 @@ static void test_zone_priority_watch(void)
+ 	CHECK(sm.view.zone_pos == 0 && sm.scan.kind == SCAN_OFF);
+ }
+ 
++static void test_zone_priority_resume_modes(void)
++{
++	start();
++	sm.zone.priority = 2;
++	radio_settings_t prefs = sm.set;
++	prefs.scan_resume = SCAN_RESUME_TIME;
++	prefs.scan_hold_s = 3;
++	radio_sm_set_settings(&sm, &prefs, now);
++	signal_on(0, 145500000, 30, no_tone);
++	req(RREQ_SCAN, RSCAN_ZONE);
++	run(500);
++	CHECK(sm.view.zone_pos == 4 && sm.scan.phase == SCAN_PH_HOLD);
++	uint32_t started = sm.scan.phase_ms;
++	bool resumed = false;
++	while (now - started < 3200) {
++		run(25);
++		if (now - started >= 3000 && sm.view.zone_pos != 4) {
++			resumed = true;
++			break;
++		}
++	}
++	CHECK(resumed);
++
++	start();
++	sm.zone.priority = 2;
++	settings(set_resume_stop);
++	signal_on(0, 145500000, 30, no_tone);
++	req(RREQ_SCAN, RSCAN_ZONE);
++	run(500);
++	CHECK(sm.view.zone_pos == 4 && sm.scan.kind == SCAN_OFF);
++}
++
+ static void test_zone_scan_timing_options(void)
+ {
+ 	static const uint16_t options[] = { 25, 50, 75, 100, 150, 250, 500 };
+@@ -5111,6 +5146,7 @@ int main(void)
+ 	test_scan_ptt_and_modes();
+ 	test_zone_scan_dwell_setting();
+ 	test_zone_priority_watch();
++	test_zone_priority_resume_modes();
+ 	test_zone_scan_timing_options();
+ 	test_fast_dmr_scan();
+ #if CONFIG_TONE_SCAN
+diff --git a/tests/host/roamTest.c b/tests/host/roamTest.c
+index 27fdb0a..d9d388b 100644
+--- a/tests/host/roamTest.c
++++ b/tests/host/roamTest.c
+@@ -1146,8 +1146,9 @@ static void test_block_list(void)
+ 	req(RREQ_PTT, 0);
+ 	run(1000);
+ 	CHECK(RV->searches == 0);
+-	// Free: the latched weak trigger runs
+-	until_search(ROAM_QUIET_MS + 3000);
++	CHECK(RV->blocked == RROAM_BLOCK_REPLY);
++	// The weak trigger stays pending until the configured group reply window closes.
++	until_search((uint32_t)sm.win_group_s * 1000u + ROAM_QUIET_MS);
+ 	CHECK(RV->searches == 1);
+ 	until_watch(15000);
+ 	CHECK(on_ch() == 2);
+@@ -1171,9 +1172,9 @@ static void test_ptt_aborts_search(void)
+ 	run(ROAM_QUIET_MS + 2000);
+ 	CHECK(RV->searches == 1 && on_ch() == 1);	// roam now is not kept
+ 
+-	// A channel change during a search: the user's channel wins
++	// A channel change during a search: the user's channel wins.
+ 	req(RREQ_ROAM, RROAM_NOW);
+-	run(ROAM_SETTLE_MS + 200);
++	until_search((uint32_t)sm.win_group_s * 1000u + ROAM_QUIET_MS);
+ 	CHECK(sm.roam.state == ROAM_SEARCH);
+ 	req(RREQ_ZONE_POS, C);
+ 	run(200);
+diff --git a/tools/bench/p25/p25tool.c b/tools/bench/p25/p25tool.c
+index ee9bbbd..e62d25b 100644
+--- a/tools/bench/p25/p25tool.c
++++ b/tools/bench/p25/p25tool.c
+@@ -723,8 +723,8 @@ static void isp_json(FILE *f, const uint8_t blk[P25_TSBK_BYTES])
+ 		fprintf(f, ",\"kind\":\"grp_v_req\",\"svc\":%u,\"tg\":%u,\"src\":%u", m.svc, m.tg, m.src);
+ 		break;
+ 	case P25_ISP_GRP_AFF_REQ:
+-		fprintf(f, ",\"kind\":\"grp_aff_req\",\"emergency\":%s,\"sysid\":%u,\"tg\":%u,\"src\":%u",
+-			m.emergency ? "true" : "false", m.sysid, m.tg, m.src);
++		fprintf(f, ",\"kind\":\"grp_aff_req\",\"emergency\":false,\"sysid\":%u,\"tg\":%u,\"src\":%u",
++			m.sysid, m.tg, m.src);
+ 		break;
+ 	default:
+ 		fprintf(f, ",\"kind\":\"u_reg_req\",\"wacn\":%u,\"sysid\":%u,\"src\":%u", m.wacn, m.sysid, m.src);
+diff --git a/tools/boards.py b/tools/boards.py
+index f93b94f..f354105 100644
+--- a/tools/boards.py
++++ b/tools/boards.py
+@@ -83,7 +83,8 @@ RFOUNDRY_JSON = "tools/rfoundry/rfoundry/registry.json"	# the flashing tools' vi
+ # keep a stub write test out of them. The open-firmware flash image follows the EEPROM image at a fixed offset
+ # (docs/spec/cps-fast.md)
+ FLASH_MAP_FIELDS = ("settings_addr", "settings_size", "journal_addr", "openfw_eeprom", "openfw_flash", "openfw_end",
+-                    "calibration_addr", "calibration_size", "native_addr", "native_size", "staging_addr", "staging_size")
++                    "calibration_addr", "calibration_size", "native_addr", "native_size", "staging_addr", "staging_size",
++                    "satellite_addr", "satellite_size")
+ OPENFW_FLASH_OFFSET = 0x20000
+ APP_SLOT = "app+slot"		# [flash] sectors: one sector for the application, one for the codec slot (no geometry)
+ NAND_DRIVER = "drivers/flash/spi_nand"	# in BOARD_DIRS: the board's data memory is SPI NAND (the stub's nand flag)
+@@ -232,6 +233,7 @@ BOARD_SCHEMA = {
+                       # the data flash offset of STUB_WRITE_TEST bytes no area of the flash map, no protected region
+                       # and no other firmware's known data uses: stubtool --write-test erases and programs only there
+                       "write_test": _opt(int),
++                      "write_test_size": _opt(int),
+                       # where the factory calibration is, for a backup: in a data flash, the 4 KB page of the stock
+                       # codeplug area [0, area) whose last byte is page_id; on a radio whose data memory is a NAND,
+                       # the 4 KB sectors of the program flash (progmem) and the NAND (nand) that each hold a copy
+@@ -745,8 +747,8 @@ class Board:
+                        led={"red": self.pins.get("PIN_LED_RED", NO_PIN), "green": self.pins.get("PIN_LED_GREEN", NO_PIN)})
+             if "calibration" in s:
+                 out["calibration"] = s["calibration"]
+-            if "write_test" in s:		# start and end: the length is the registry's alone
+-                out["write_test"] = [s["write_test"], s["write_test"] + STUB_WRITE_TEST]
++            if "write_test" in s:
++                out["write_test"] = [s["write_test"], s["write_test"] + s.get("write_test_size", STUB_WRITE_TEST)]
+         return out
+ 
+     def map_areas(self):
+@@ -759,6 +761,7 @@ class Board:
+         fl = m.get("openfw_flash", m["openfw_eeprom"] + OPENFW_FLASH_OFFSET)
+         for name, lo, n in (("settings", m.get("settings_addr", 0), m.get("settings_size", 0)),
+                             ("journal", m.get("journal_addr", 0), 2 * DATA_SECTOR),
++                            ("satellite snapshots", m.get("satellite_addr", 0), m.get("satellite_size", 0)),
+                             ("open-firmware EEPROM image", m["openfw_eeprom"], 0x10000),
+                             ("open-firmware flash image", fl, m.get("openfw_end", 0) - fl),
+                             ("calibration", m.get("calibration_addr", 0), m.get("calibration_size", 0)),
+@@ -1030,12 +1033,12 @@ def hardware_problems(bid, unsupported, unconfirmed, built, hw):
+     return out
+ 
+ 
+-def write_test_problems(start, nand, spi_size, areas, protect, floor=0):
+-    """Why [flash.stub] write_test can't be the stub's data flash test region [start, start + STUB_WRITE_TEST): a NAND
++def write_test_problems(start, nand, spi_size, areas, protect, floor=0, size=STUB_WRITE_TEST):
++    """Why [flash.stub] write_test can't be the stub's data flash test region [start, start + size): a NAND
+     (never written by the stub tool), a negative offset, below the board's write floor (the radio's own data), off the
+     sector boundaries, past the chip (an address past it wraps to a low one), or over an area of the flash map or a
+     protected region. areas: Board.map_areas(); protect: the data entries; floor: write_floor()."""
+-    end = start + STUB_WRITE_TEST
++    end = start + size
+     if nand:
+         return ["the data memory is a NAND, which the stub tool never writes"]
+     out = []
+@@ -1043,6 +1046,8 @@ def write_test_problems(start, nand, spi_size, areas, protect, floor=0):
+         out.append("a negative offset")
+     elif start < floor:
+         out.append("below the write floor 0x%X (the radio's own data)" % floor)
++    if size <= 0 or size % DATA_SECTOR:
++        out.append("size must be a positive multiple of 0x%X" % DATA_SECTOR)
+     if start % DATA_SECTOR:
+         out.append("not on a 0x%X sector boundary" % DATA_SECTOR)
+     if end > spi_size:
+@@ -1312,9 +1317,12 @@ def check(root=ROOT):
+                 for k in set(stub) - {"id", "tested"} - set(bs["keys"]) - set(bs["optional"]):
+                     bad("flash.stub %s is not a key of the %s stub (platform.toml board_stub)" % (k, bs["tool"]))
+                 wt = stub.get("write_test")
++                if wt is None and "write_test_size" in stub:
++                    bad("flash.stub write_test_size requires write_test")
+                 if wt is not None:
+                     for why in write_test_problems(wt, b.nand, b.data["flash"]["backup"]["spi_size"], b.map_areas(),
+-                                                   [p for p in b.protect if p["mem"] == "data"], b.write_floor):
++                                                   [p for p in b.protect if p["mem"] == "data"], b.write_floor,
++                                                   stub.get("write_test_size", STUB_WRITE_TEST)):
+                         bad("flash.stub write_test 0x%X: %s" % (wt, why))
+                 cal = stub.get("calibration")
+                 if cal is not None and set(cal) not in ({"area", "page_id"}, {"data"}, {"progmem", "nand", "magic"}):
+@@ -1742,6 +1750,13 @@ def self_test():
+              (0x720000, 0xF00000, "flash image")]
+     prot = [{"start": 0x1000, "end": 0xC9000, "what": "cal"}]
+     ok(write_test_problems(0x71C000, False, 0x1000000, areas, prot) == [], "write_test: a free gap of the map")
++    sat_areas = areas + [(0x71B000, 0x71E000, "satellite snapshots")]
++    ok(any("overlaps satellite snapshots" in w for w in write_test_problems(0x71C000, False, 0x1000000, sat_areas, prot)),
++       "write_test: refuses the old test address when satellite data is reserved")
++    ok(write_test_problems(0x71E000, False, 0x1000000, sat_areas, prot, size=0x2000) == [],
++       "write_test: the two test sectors are past satellite data")
++    ok(write_test_problems(0x71E000, False, 0x1000000, sat_areas, prot, size=0x1800) ==
++       ["size must be a positive multiple of 0x1000"], "write_test: the length must be sector-aligned")
+     ok(len(write_test_problems(0xC00000, False, 0x1000000, areas, prot)) == 1, "write_test: inside the flash image")
+     ok(len(write_test_problems(0x71A000, False, 0x1000000, areas, prot)) == 1, "write_test: over the journal's end")
+     ok(len(write_test_problems(0x2000, False, 0x1000000, areas, prot)) == 1, "write_test: over a protected region")
+diff --git a/tools/rfoundry/rfoundry/registry.json b/tools/rfoundry/rfoundry/registry.json
+index 581d23a..919f9c9 100644
+--- a/tools/rfoundry/rfoundry/registry.json
++++ b/tools/rfoundry/rfoundry/registry.json
+@@ -564,7 +564,7 @@
+      "page_id": 2
+     },
+     "write_test": [
+-     7454720,
++     7462912,
+      7471104
+     ]
+    },

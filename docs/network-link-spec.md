@@ -597,7 +597,7 @@ in `link-dstar.patch` (`radio_task.c`: `post_pair`).
 
 Cost of 11.4 and 11.5 together: 3,212 bytes of flash (816,064 to 819,276), 96 bytes of main RAM (9,084 free).
 
-Known limit of the whole series: `tools/build_current.py --no-dstar` stops at `ysf-wiresx.patch`. This branch's
+Known limit of the whole series: `tools/build_current.py --no-dstar` stops at `link-wiresx.patch`. This branch's
 patches were made on the D-STAR tree and have not been fitted to the one without it.
 
 ## 12. What was checked in the code (2026-11-25)

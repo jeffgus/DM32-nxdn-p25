@@ -9,14 +9,16 @@
 #include "radio/radio_air.h"
 
 typedef struct {
-	char source[9];
+	char source[9], destination[9];
 	bool rx, played;
 } radio_dstar_view_t;
 
 void radio_dstar_init(const hal_audio_t *audio);
 bool radio_dstar_fits(void);
 bool radio_dstar_running(void);
-void radio_dstar_begin(const channel_t *channel, uint16_t number);
+bool radio_dstar_streaming(void);
+void radio_dstar_begin(void);
+bool radio_dstar_set_tx_route(const channel_t *channel, uint16_t number);
 void radio_dstar_end(void);
 bool radio_dstar_poll(radio_dstar_view_t *view);
 // The last 20-character message received in a call's slow data (dv_slow.h), trailing spaces off; out has room for

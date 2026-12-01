@@ -137,18 +137,20 @@ diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
 index 013daa0..3584f69 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
-@@ -1837,6 +1837,10 @@ static void dmr_configure(radio_sm_t *sm)
+@@ -1837,6 +1837,12 @@ static void dmr_configure(radio_sm_t *sm)
  	if (sm->t3_on) {
  		cfg.own_id = t3s.cfg.own_id;	// the system's ID: calls to it, and the source of ours
  		cfg.both_slots = sm->t3_both;
-+		cfg.recheck_headers = sm->t3_recheck && (t3s.cfg.opts & T3_OPT_LISTEN_ONLY);
++		// Always let the Tier III parser independently validate hardware-flagged control blocks in listen-only mode.
++		// The saved accept_bad_crc flag still controls optional single-bit recovery in t3_tap, not CRC validation.
++		cfg.recheck_headers = (t3s.cfg.opts & T3_OPT_LISTEN_ONLY) != 0;
 +		// Digital monitor follows every grant (t3_monitor), not every burst: the call plays on its own slot and the
 +		// system's color code, while the other slot carries another call
 +		cfg.listen.any_cc = cfg.listen.both_ts = false;
  		if (t3m.state == T3_FOLLOW) {
  			const t3_call_t *c = &t3m.call;
  			cfg.listen.hear_all = true;
-@@ -3376,10 +3380,18 @@ static bool t3_tap(const dmr_burst_t *b, uint32_t now_ms, void *ctx)
+@@ -3376,10 +3382,18 @@ static bool t3_tap(const dmr_burst_t *b, uint32_t now_ms, void *ctx)
  #else
  		t3m.data_nack = T3_RC_MS_NOT_SUPPORTED;
  #endif
@@ -169,7 +171,7 @@ index 013daa0..3584f69 100644
  			radio_t3v.last_rx_slot = slot;
  			radio_t3v.last_rx_ms = now_ms != 0 ? now_ms : 1;
  		}
-@@ -3705,6 +3717,19 @@ static void t3_keep_kill(radio_sm_t *sm, uint32_t now_ms)
+@@ -3705,6 +3719,19 @@ static void t3_keep_kill(radio_sm_t *sm, uint32_t now_ms)
  	changed(sm);
  }
  
@@ -189,7 +191,7 @@ index 013daa0..3584f69 100644
  // Start the engine on t3s
  static void t3_begin(radio_sm_t *sm, uint32_t now_ms)
  {
-@@ -3715,7 +3740,7 @@ static void t3_begin(radio_sm_t *sm, uint32_t now_ms)
+@@ -3715,7 +3742,7 @@ static void t3_begin(radio_sm_t *sm, uint32_t now_ms)
  	if (t3s.cfg.own_id == 0) {
  		t3s.cfg.own_id = sm->own_id;
  	}
@@ -198,7 +200,7 @@ index 013daa0..3584f69 100644
  		radio_t3v.unavail = true;	// nothing to hunt on, or no ID: shown, not silently idle
  		t3_publish(sm);
  		return;
-@@ -3755,6 +3780,7 @@ static void t3_begin(radio_sm_t *sm, uint32_t now_ms)
+@@ -3755,6 +3782,7 @@ static void t3_begin(radio_sm_t *sm, uint32_t now_ms)
  	sm->t3_hunt_ms = now_ms | 1u;	// hunting from now (the fallback's clock)
  	memset(sm->t3_at, 0, sizeof(sm->t3_at));
  	sm->t3_cc = t3s.cc;
@@ -206,7 +208,7 @@ index 013daa0..3584f69 100644
  	dmr_call_set_rx_tap(t3_tap, sm);
  	// A stun outlasts leaving the system and coming back (6.4.9): it is the network's, so another network's
  	// doesn't carry over
-@@ -3800,8 +3826,10 @@ void radio_sm_t3_brief(radio_sm_t *sm)
+@@ -3800,8 +3828,10 @@ void radio_sm_t3_brief(radio_sm_t *sm)
  static void t3_start(radio_sm_t *sm, uint32_t now_ms)
  {
  	t3_off(sm);
@@ -217,7 +219,7 @@ index 013daa0..3584f69 100644
  	t3_begin(sm, now_ms);
  }
  
-@@ -3855,6 +3883,7 @@ static bool t3_channel(radio_sm_t *sm, uint16_t number, const channel_t *ch)
+@@ -3855,6 +3885,7 @@ static bool t3_channel(radio_sm_t *sm, uint16_t number, const channel_t *ch)
  	radio_t3v.fallback = 0;
  	radio_t3v.unavail = false;
  	sm->t3_tagged = true;
@@ -225,7 +227,7 @@ index 013daa0..3584f69 100644
  	if (sm->t3_on && t3s.sys == ch->system && sm->t3_ch_rx == ch->rx_only && sm->t3_kv == codeplug_kv_serial()) {
  		// Another channel of the system running: the same TSCC, the new channel's talkgroups
  		uint8_t ntg = t3s.cfg.ntg;
-@@ -3876,7 +3905,7 @@ static bool t3_channel(radio_sm_t *sm, uint16_t number, const channel_t *ch)
+@@ -3876,7 +3907,7 @@ static bool t3_channel(radio_sm_t *sm, uint16_t number, const channel_t *ch)
  		sm->t3_fb_number = 0;
  		return false;
  	}
@@ -234,7 +236,7 @@ index 013daa0..3584f69 100644
  		radio_t3v.unavail = true;	// no ID to register with: the system's record nor the radio's
  		sm->t3_fb_number = 0;
  		return false;
-@@ -3887,6 +3916,12 @@ static bool t3_channel(radio_sm_t *sm, uint16_t number, const channel_t *ch)
+@@ -3887,6 +3918,12 @@ static bool t3_channel(radio_sm_t *sm, uint16_t number, const channel_t *ch)
  		// A receive-only channel never transmits (channel-modes.md 2.1): no registration from it either
  		t3s.cfg.opts |= T3_OPT_LISTEN_ONLY;
  	}
@@ -247,7 +249,7 @@ index 013daa0..3584f69 100644
  	radio_t3_talk(ch, &t3s);
  	sm->t3_fb_number = radio_t3_fallback(number, &t3s, &sm->t3_fb_ch);
  	sm->t3_pending = true;		// started by t3_tick, which has the clock
-@@ -4113,6 +4148,7 @@ static void t3_tick(radio_sm_t *sm, uint32_t now_ms)
+@@ -4113,6 +4150,7 @@ static void t3_tick(radio_sm_t *sm, uint32_t now_ms)
  	if (!sm->t3_on) {
  		return;
  	}
@@ -356,16 +358,17 @@ diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
 index c1bf745..184a5c4 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -9868,6 +9868,8 @@ static void t3_quiet(void)
+@@ -9868,6 +9868,9 @@ static void t3_quiet(void)
  	}
  }
  
 +static bool t3_noisy_control;
++static bool t3_flagged_control;	// valid over-the-air CRC, pessimistic hardware verdict
 +
  static void t3_csbk_rx(const t3_csbk_t *p, int8_t ts)
  {
  	t3_quiet();
-@@ -9881,11 +9883,20 @@ static void t3_csbk_rx(const t3_csbk_t *p, int8_t ts)
+@@ -9881,11 +9884,22 @@ static void t3_csbk_rx(const t3_csbk_t *p, int8_t ts)
  	b.in_step = true;
  	b.len = T3_CSBK_BYTES;
  	CHECK(t3_csbk_build(p, T3_CRC_MASK_CSBK, b.payload));
@@ -373,6 +376,8 @@ index c1bf745..184a5c4 100644
 +		b.payload[3] ^= 0x08;
 +		b.crc_ok = false;
 +	}
++	if (t3_flagged_control)
++		b.crc_ok = false;
  	sim_rx(&b);
  }
  
@@ -386,7 +391,7 @@ index c1bf745..184a5c4 100644
  	t3_syscode_t c = { T3_MODEL_SMALL, 5, 1, T3_PAR_A };
  	return t3_syscode_join(&c);
  }
-@@ -10702,6 +10713,11 @@ static void test_t3_no_id(void)
+@@ -10702,6 +10716,11 @@ static void test_t3_no_id(void)
  	req(RREQ_ZONE, 2);
  	t3_site_run(600);
  	CHECK(radio_t3v.sys == 1 && radio_t3v.unavail && !radio_t3v.on && sm.view.ch.rx_only && sim.air_count == air);
@@ -398,7 +403,7 @@ index c1bf745..184a5c4 100644
  	own_dmr_id = 9996543;
  	t3_cp_done();
  }
-@@ -10796,6 +10812,109 @@ static void test_t3_channels(void)
+@@ -10796,6 +10815,124 @@ static void test_t3_channels(void)
  	t3_cp_done();
  }
  
@@ -493,14 +498,29 @@ index c1bf745..184a5c4 100644
 +	t3_noisy_control = false;
 +	req(RREQ_ZONE_POS, 1);
 +	t3_site_run(120);
-+	CHECK(radio_t3v.state == T3_CAMPED && !sim.cfg.recheck_headers);
++	CHECK(radio_t3v.state == T3_CAMPED && sim.cfg.recheck_headers);
++	t3_cp_done();
++
++	// Listen-only must independently verify flagged control blocks even with optional bit recovery OFF.
++	t3_cp_zone(T3_OPT_PRIVATE | T3_OPT_LEARN_SYSCODE | T3_OPT_LISTEN_ONLY, 0, 0, NULL);
++	chans[7].accept_bad_crc = false;
++	t3_noisy_control = true;
++	req(RREQ_ZONE, 2);
++	t3_site_run(600);
++	CHECK(sim.cfg.recheck_headers && radio_t3v.state == T3_HUNT && radio_t3v.crc_bad > 0);
++	t3_noisy_control = false;
++	t3_flagged_control = true;
++	unsigned air = sim.air_count;
++	t3_site_run(600);
++	CHECK(radio_t3v.state == T3_CAMPED && radio_t3v.syscode == t3_site_code && sim.air_count == air);
++	t3_flagged_control = false;
 +	t3_cp_done();
 +
 +	// The same system with a transmit side and channels allowed to transmit: the option is dropped
 +	t3_cp_zone(T3_OPT_PRIVATE | T3_OPT_LEARN_SYSCODE, 0, 0, NULL);
 +	req(RREQ_ZONE, 2);
 +	t3_site_run(1500);
-+	CHECK(radio_t3v.state == T3_HUNT && radio_t3v.foreign > 0);
++	CHECK(radio_t3v.state == T3_HUNT && radio_t3v.foreign > 0 && !sim.cfg.recheck_headers);
 +	t3_cp_done();
 +	t3_site_code = 0;
 +}
@@ -508,7 +528,7 @@ index c1bf745..184a5c4 100644
  // A trunked channel transmits only when its tag allows it and its system is one the radio runs with a transmit side
  // (channel-modes.md 3 and 4): a receive-only channel and a system without the transmit flag camp and listen, send
  // nothing on the control channel and refuse PTT; a channel that names no system, or one with no record, is unavailable
-@@ -11860,6 +11979,8 @@ int main(int argc, char **argv)
+@@ -11860,6 +11997,8 @@ int main(int argc, char **argv)
  	test_t3_never_keys();
  	test_t3_no_id();
  	test_t3_fallback();

@@ -1,0 +1,410 @@
+diff --git a/config/features.mk b/config/features.mk
+index 7443566..ca2d5cb 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -333,5 +333,4 @@ CONFIG_YSF ?= $(CONFIG_DMR)
+ # interface, the M17 channel mode (core/radio/radio_m17.c), and its voice codec, Codec 2 at 3200 bit/s (core/codec2,
+-# LGPL-2.1: about 31 KB of state and 20 KB of stack, in the vocoder's lent code window where it has one). Off unless
+-# asked for (CONFIG_M17=y): Codec 2 is floating point, and whether it runs in real time on a core without an FPU is
+-# not measured. Needs an air-framed mode (P25, NXDN or YSF), whose air interface it runs on
++# LGPL-2.1, fixed-point encode and decode). The codec and stack use the lent vocoder window where present.
++# Needs an air-framed mode (P25, NXDN or YSF), whose air interface it runs on
+ CONFIG_M17 ?= n
+@@ -340,8 +339,8 @@ CONFIG_DSTAR ?= n
+ # Derived, never set by hand (a command line or a board's config.mk that sets one stops the build): AIR the air
+-# interface, on with any air-framed mode (P25, NXDN, YSF); IMBE the full-rate voice decoder and MBE the MBE core, with P25
++# interface, on with an air-framed mode (P25, NXDN, YSF); IMBE is the P25 voice decoder and MBE also provides M17 DSP.
+ $(foreach f,AIR IMBE MBE,$(if $(filter-out undefined,$(origin CONFIG_$(f))),$(error CONFIG_$(f) is derived from CONFIG_P25, \
+-	CONFIG_NXDN and CONFIG_YSF ($(origin CONFIG_$(f))): set those instead)))
++	CONFIG_NXDN, CONFIG_YSF and CONFIG_M17 ($(origin CONFIG_$(f))): set those instead)))
+ CONFIG_AIR := $(if $(filter y,$(CONFIG_P25) $(CONFIG_NXDN) $(CONFIG_YSF)),y,n)
+ CONFIG_IMBE := $(CONFIG_P25)
+-CONFIG_MBE := $(CONFIG_IMBE)
++CONFIG_MBE := $(if $(filter y,$(CONFIG_IMBE) $(CONFIG_M17)),y,n)
+ # AES-256 voice encryption of the air modes: a P25 or NXDN channel names a key of the radio's keyring, sends encrypted
+diff --git a/core/codec2/codec2.c b/core/codec2/codec2.c
+index 0a945b9..9666db7 100644
+--- a/core/codec2/codec2.c
++++ b/core/codec2/codec2.c
+@@ -130,7 +130,15 @@ struct CODEC2 *codec2_create(int mode) {
+ 
+   c2->mode = mode;
+ #ifdef CODEC2_FIXED_3200
+-  codec2_fixed_3200_init(c2);
++  if (CODEC2_MODE_ACTIVE(CODEC2_MODE_3200, mode)) {
++    memset(c2, 0, sizeof(*c2));
++    c2->mode = mode;
++    c2->gray = 1;
++    c2->encode = codec2_fixed_3200_encode;
++    c2->decode = codec2_fixed_3200_decode;
++    codec2_fixed_3200_init(c2);
++    return c2;
++  }
+ #endif
+ 
+   /* store constants in a few places for convenience */
+@@ -288,6 +296,12 @@ struct CODEC2 *codec2_create(int mode) {
+ 
+ void codec2_destroy(struct CODEC2 *c2) {
+   assert(c2 != NULL);
++#ifdef CODEC2_FIXED_3200
++  if (CODEC2_MODE_ACTIVE(CODEC2_MODE_3200, c2->mode)) {
++    FREE(c2);
++    return;
++  }
++#endif
+   FREE(c2->bpf_buf);
+   nlp_destroy(c2->nlp);
+   codec2_fft_free(c2->fft_fwd_cfg);
+diff --git a/core/codec2/codec2_fixed_3200.c b/core/codec2/codec2_fixed_3200.c
+index 5253bb4..227b2e4 100644
+--- a/core/codec2/codec2_fixed_3200.c
++++ b/core/codec2/codec2_fixed_3200.c
+@@ -1,5 +1,5 @@
+ // SPDX-License-Identifier: LGPL-2.1-only
+-// Fixed-point Codec 2 3200 encoder for MCUs without an FPU.
++// Fixed-point Codec 2 3200 encoder and decoder for MCUs without an FPU.
+ // Derived from the Codec 2 analysis, LPC/LSP conversion and scalar quantizers.
+ // The bitstream is standard Codec 2 3200; the analysis is intentionally not bit-exact.
+ #include "codec2_fixed_3200.h"
+@@ -7,6 +7,13 @@
+ #include <string.h>
+ 
+ #include "quantise.h"
++#include "dsp/fxp.h"
++#include "mbe/mbe_dsp.h"
++
++#define RX_SAMPLES 80
++#define RX_PITCH_MIN 26843546u  // 2^32 / 160 (50 Hz at 8 kHz)
++#define RX_PITCH_STEP 1468006u  // (2^32 / 20 - 2^32 / 160) / 128
++#define RX_HZ_PHASE 536871u    // 2^32 / 8000
+ 
+ #define Q 20
+ #define ONE (1 << Q)
+@@ -379,6 +386,10 @@ void codec2_fixed_3200_init(struct CODEC2 *c2)
+ 	for (int i = 0; i < N; i++)
+ 		c2->fixed_sn[i] = 1;
+ 	c2->fixed_pitch = 80;
++	c2->fixed_rx_pitch = RX_PITCH_MIN;
++	c2->fixed_rx_rng = 1;
++	for (int i = 0; i < LPC; i++)
++		c2->fixed_rx_lsp[i] = (uint16_t)((i + 1) * 4000 / (LPC + 1));
+ }
+ 
+ void codec2_fixed_3200_encode(struct CODEC2 *c2, unsigned char *bits, short speech[])
+@@ -424,3 +435,93 @@ void codec2_fixed_3200_encode(struct CODEC2 *c2, unsigned char *bits, short spee
+ 		previous += fixed_lsp_cb[i][lo];
+ 	}
+ }
++
++// Evaluate the two interlaced LSP polynomials at one harmonic. After removal of their common linear phase
++// the even product is real and the odd product is imaginary. Keeping the factors separate avoids expanding
++// a possibly ill-conditioned LPC polynomial or running a forward transform on each subframe.
++static void response(uint32_t phase, const int16_t *lsp_cos, int32_t *re, int32_t *im)
++{
++	int32_t c = mbe_cos_i(phase);
++	int32_t p = ONE, q = ONE;
++
++	for (int i = 0; i < LPC; i += 2) {
++		p = fxp_mulshr(p, c - lsp_cos[i], 14);
++		q = fxp_mulshr(q, c - lsp_cos[i + 1], 14);
++	}
++	*re = fxp_mulshr(p, mbe_cos_i(phase / 2), 15);
++	*im = fxp_mulshr(q, mbe_cos_i(phase / 2 - 0x40000000u), 15);
++}
++
++static void synthesize_rx(struct CODEC2 *c2, int16_t *speech, const uint16_t *lsp,
++			  uint32_t pitch, int32_t energy, bool voiced)
++{
++	int32_t spectrum[2 * MBE_FFT_N] = { 0 };
++	int16_t lsp_cos[LPC];
++
++	for (int i = 0; i < LPC; i++)
++		lsp_cos[i] = (int16_t)mbe_cos_i(lsp[i] * RX_HZ_PHASE);
++	c2->fixed_rx_phase += pitch * RX_SAMPLES;
++	// The spectral power per harmonic is approximately its band width times the LPC power at its center.
++	int32_t gain = energy + mbe_log2_q11((pitch + (1u << 22)) >> 23) / 2;
++	for (uint32_t harmonic = 1, phase = pitch; phase < 0x80000000u; harmonic++, phase += pitch) {
++		unsigned bin = (phase + (1u << 22)) >> 23;
++		if (bin >= MBE_FFT_N)
++			break;
++		int32_t re, im;
++		response(phase, lsp_cos, &re, &im);
++		// 2^-10 floor on the magnitude prevents narrow peaks from overdriving the speaker.
++		uint64_t power = (uint64_t)fxp_mul64(re, re) + (uint64_t)fxp_mul64(im, im) + (1u << 20);
++		int32_t norm_log = mbe_log2_q11_64(power) / 2;
++		int32_t amp = mbe_exp2_q11(gain + 20 * 2048 - norm_log);
++		if (amp == 0)
++			continue;
++		amp = fxp_clamp(amp, 0, 8191);
++		uint32_t excitation = voiced ? c2->fixed_rx_phase * harmonic : mbe_rand(&c2->fixed_rx_rng);
++		excitation += phase / 2 * (LPC + 1); // recover the inverse filter's linear phase
++		int32_t norm = mbe_exp2_q11(40 * 2048 - norm_log);
++		int32_t r = fxp_mulshr(re, norm, 25), i = fxp_mulshr(im, norm, 25);
++		int32_t cos_phase = mbe_cos(excitation), sin_phase = mbe_cos(excitation - 0x40000000u);
++		spectrum[2 * bin] = amp * ((r * cos_phase + i * sin_phase) >> 15) >> 15;
++		spectrum[2 * bin + 1] = amp * ((r * sin_phase - i * cos_phase) >> 15) >> 15;
++	}
++	mbe_irfft(spectrum);
++	for (int n = 0; n < RX_SAMPLES; n++) {
++		int32_t sample = spectrum[2 * MBE_FFT_N - RX_SAMPLES + n] * n / RX_SAMPLES;
++		speech[n] = fxp_sat16(c2->fixed_rx_tail[n] + sample);
++		c2->fixed_rx_tail[n] = spectrum[n] * (RX_SAMPLES - n) / RX_SAMPLES;
++	}
++}
++
++void codec2_fixed_3200_decode(struct CODEC2 *c2, short speech[], const unsigned char *bits)
++{
++	unsigned bit = 0;
++	bool first = unpack(bits, &bit, 1) != 0;
++	bool second = unpack(bits, &bit, 1) != 0;
++	uint32_t pitch = RX_PITCH_MIN + (uint32_t)unpack(bits, &bit, 7) * RX_PITCH_STEP;
++	// Codec 2's -10 to +40 dB energy quantizer, expressed as log2 of amplitude in Q11.
++	int32_t energy = -3402 + 532 * unpack(bits, &bit, 5);
++	uint16_t lsp[LPC], mid[LPC];
++	unsigned hz = 0;
++	for (int n = 0; n < LPC; n++) {
++		hz += fixed_lsp_cb[n][unpack(bits, &bit, 5)];
++		// Keep even malformed codewords ordered and below Nyquist.
++		unsigned limit = 3950u - (unsigned)(LPC - 1 - n) * 25u;
++		lsp[n] = (uint16_t)(hz < limit ? hz : limit);
++		mid[n] = (uint16_t)((c2->fixed_rx_lsp[n] + lsp[n]) / 2);
++	}
++	uint32_t mid_pitch = RX_PITCH_MIN;
++	if (first && (c2->fixed_rx_voiced || second)) {
++		if (c2->fixed_rx_voiced && second)
++			mid_pitch = (c2->fixed_rx_pitch + pitch) / 2;
++		else
++			mid_pitch = second ? pitch : c2->fixed_rx_pitch;
++	} else {
++		first = false;
++	}
++	synthesize_rx(c2, speech, mid, mid_pitch, (c2->fixed_rx_energy + energy) / 2, first);
++	synthesize_rx(c2, speech + RX_SAMPLES, lsp, pitch, energy, second);
++	memcpy(c2->fixed_rx_lsp, lsp, sizeof(lsp));
++	c2->fixed_rx_pitch = pitch;
++	c2->fixed_rx_voiced = second;
++	c2->fixed_rx_energy = (int16_t)energy;
++}
+diff --git a/core/codec2/codec2_fixed_3200.h b/core/codec2/codec2_fixed_3200.h
+index c8022ac..e647b0b 100644
+--- a/core/codec2/codec2_fixed_3200.h
++++ b/core/codec2/codec2_fixed_3200.h
+@@ -4,4 +4,5 @@
+ #include "codec2_internal.h"
+ void codec2_fixed_3200_init(struct CODEC2 *c2);
+ void codec2_fixed_3200_encode(struct CODEC2 *c2, unsigned char *bits, short speech[]);
++void codec2_fixed_3200_decode(struct CODEC2 *c2, short speech[], const unsigned char *bits);
+ #endif
+diff --git a/core/codec2/codec2_internal.h b/core/codec2/codec2_internal.h
+index e9e0acd..3661e35 100644
+--- a/core/codec2/codec2_internal.h
++++ b/core/codec2/codec2_internal.h
+@@ -53,6 +53,11 @@ struct CODEC2 {
+ #ifdef CODEC2_FIXED_3200
+   int16_t fixed_sn[320];        /* 40 ms input history for the integer-only 3200 encoder */
+   int16_t fixed_pitch;          /* previous voiced pitch, in samples */
++  uint16_t fixed_rx_lsp[LPC_ORD];
++  int16_t fixed_rx_energy;
++  uint32_t fixed_rx_pitch, fixed_rx_phase, fixed_rx_rng;
++  int32_t fixed_rx_tail[80];
++  bool fixed_rx_voiced;
+ #endif
+ 
+   codec2_fftr_cfg fftr_inv_cfg; /* inverse FFT config                        */
+diff --git a/core/config.h b/core/config.h
+index 848ba51..2ea2a4e 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -388,7 +388,7 @@
+ #define CONFIG_IMBE			CONFIG_P25
+ #endif
+ #ifndef CONFIG_MBE
+-#define CONFIG_MBE			CONFIG_IMBE
++#define CONFIG_MBE			(CONFIG_IMBE || CONFIG_M17)
+ #endif
+ // Derived: zone sharing carries channels of a kind and their systems (docs/spec/zone-share.md 4.2) in a build with a
+ // mode's codec. Without it a share leaves channels of a kind out and refuses a record that has them
+diff --git a/docs/spec/m17.md b/docs/spec/m17.md
+index 189990c..89a204b 100644
+--- a/docs/spec/m17.md
++++ b/docs/spec/m17.md
+@@ -110,9 +110,9 @@ frame; playback starts with four frames queued. With no encoder frame ready the
+ 
+ | Resource | Value |
+ |---|---|
+-| Memory | none of its own where the vocoder lends its code window (`hal_vocoder_t.lend_window`, `HAL_VOCODER_WINDOW`: the HR_C7000 platform, 83,456 B, idle while no DMR voice runs). While M17 runs the window holds the engine (about 1.8 KB), Codec 2's state and FFT tables (31,392 B on a 64-bit host, in a 31,744 B arena, `M17_VOICE_ARENA`) and the codec's stack. The vocoder's calls give silence meanwhile; leaving M17 copies its code back from the slot. Without a lending vocoder (the host tests) a static block holds the engine and the arena |
+-| Stack | Codec 2 runs on its own 24 KB (`M17_VOICE_STACK`) at the top of the window, through `hal_vocoder_t.call_on_stack` (`platform/hrc7000/call_on_stack.S`), not on the audio task's: 17,832 B used on a 64-bit host (m17VoiceTest runs it on such a stack). The audio task's stack and the FreeRTOS heap are unchanged |
+-| CPU | `CODEC2_FIXED_3200` replaces the floating-point 3200 encoder with an integer TX analysis path (Q20 LPC/LSP, integer pitch, energy and LSPD quantization). It emits standard 64-bit Codec 2 3200 frames and has no floating-point/libm dependency in its host object; it is not bit-exact with upstream, especially in pitch and voicing. The reference floating-point decoder remains for RX and interoperability. The original encoder/decoder cost counted on CK803S code was 19.2/20.1 million instructions per 20 ms (114/120 ms at 168 MHz even at one instruction per cycle), and codec creation was 22.9 million; those counts do not measure the new fixed TX path. Host `m17VoiceTest` measured at most 12 us inside fixed encode and 34 us inside reference decode on the test machine; these are not CK803S timings |
++| Memory | The engine and Codec 2 state use the vocoder's lent window where available. The fixed 3200 codec initializes without the floating-point analysis tables or FFT plans and uses 4,920 B of arena on a 64-bit host. The host uses a static block where there is no lending vocoder. |
++| Stack | Codec 2 runs on its own 24 KB reserve. Synthesis uses the shared fixed-point real FFT on a scratch spectrum per 10 ms subframe. |
++| CPU | The fixed TX encoder emits the standard 64-bit Codec 2 3200 frame. RX unpacks both voicing flags, pitch, energy and differential LSPs, interpolates the first subframe, and reconstructs PCM with fixed-point LPC spectral synthesis and overlap-add. It has no software-floating-point math in the decode loop. PCM is not bit-exact with the reference synthesis. |
+ | Too slow | Codec 2 blocks budget 18 ms against the 20 ms PCM cadence. Faster blocks repay accumulated lag. At 20 ms of lag, RX mutes the current call and TX cuts and unkeys with `TXDENY_CPU` ("CPU too slow for voice"). The next call can retry. The chips and TX screens show the maximum encode and decode times. |
+ 
+ ## 7. Tests
+@@ -120,7 +120,7 @@ frame; playback starts with four frames queued. With no encoder frame ready the
+ | Test | Covers |
+ |---|---|
+ | `tests/host/m17Test.c` | the specification's CRC vectors and address example; LSF and stream frames through the FEC with symbol errors, hard and soft; LICH late entry; EoT; noise; two engines on made-up providers (a call, late entry, CAN squelch, digital monitor, a slow encoder, an abort); a call through the soft modem at RRC 0.5 and 0.2 with noise |
+-| `tests/host/m17VoiceTest.c` | Codec 2 in its arena and alternate stack; synthetic voice encoded to stream frames and decoded at about the same level; 120 Hz pitch/voicing fields; silence; no floating-point/libm dependency in the fixed TX object; the unchanged slow-codec cutoff |
++| `tests/host/m17VoiceTest.c` | Codec 2 in its arena and alternate stack; synthetic voice encoded to stream frames and decoded at about the same level; 120 Hz pitch/voicing fields; silence; reference Codec 2 payloads, no floating-point/libm dependency in the fixed codec object; the unchanged slow-codec cutoff |
+ | `tests/host/radioCoreTest.c` (`radioCoreTestM17`) | a stored M17 channel through the radio core: PTT heard by a far engine with the channel's fields, the far radio heard, another CAN silent |
+ | `site/tests/modes.test.mjs` | the editor's kind 7 module |
+ 
+@@ -129,9 +129,8 @@ frame; playback starts with four frames queued. With no encoder frame ready the
+ - On air: interoperability with any other M17 equipment (radios, MMDVM hotspots, M17 modems). Only this firmware's
+   own frames have been decoded, by this firmware's own decoder, on the host.
+ - The transmit pulse (RRC 0.2 instead of 0.5, section 2) at another M17 receiver.
+-- CK803S execution time of the fixed TX encoder and its 15 ms budget. Only host tests have run; the radio's screen
+-  remains the measurement to confirm or reject real-time TX. The reference floating-point RX decoder is not shown to
+-  run in real time on the CK803S.
++- On-device codec execution time. Use the reported encode and decode times to check both fixed-point paths against
++  the playback budget.
+ - Codec 2 voice quality on the radio's microphone and speaker paths (the microphone level into the encoder), and an
+   audible comparison with the reference encoder. Real speech samples have been checked on the host, but the integer
+   encoder is not bit-exact and no formal listening test has been done.
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index b4661f9..06643c8 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -164,17 +164,18 @@ ysfEngineTest: ysfEngineTest.c $(CORE)/ysf/ysf_engine.c $(YSF) $(wildcard $(CORE
+ # since its other modes' code is referenced but not built; core/codec2/README.md)
+ M17     := $(CORE)/m17/m17_frame.c $(CORE)/m17/m17_engine.c
+ CODEC2  := $(wildcard $(CORE)/codec2/*.c)
++C2DSP   := $(CORE)/mbe/mbe_dsp.c $(CORE)/mbe/mbe_tab.c
+ C2FLAGS := -O2 -w $(SANFLAGS) -ffunction-sections -fdata-sections -D__EMBEDDED__ -DNDEBUG -DCODEC2_FIXED_3200=1 -DCODEC2_MODE_EN_DEFAULT=0 \
+            -DCODEC2_MODE_3200_EN=1 -Dmalloc=codec2_malloc -Dcalloc=codec2_calloc -Dfree=codec2_free
+ TESTS   += m17Test m17VoiceTest
+ m17Test: m17Test.c $(M17) $(wildcard $(CORE)/m17/*.h) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC)
+ 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_AIR=1 -DCONFIG_M17=1 -o $@ m17Test.c $(M17) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC) -lm
+-m17VoiceTest: m17VoiceTest.c $(CORE)/m17/m17_voice.c $(wildcard $(CORE)/m17/*.h) $(CODEC2)
++m17VoiceTest: m17VoiceTest.c $(CORE)/m17/m17_voice.c $(wildcard $(CORE)/m17/*.h) $(CODEC2) $(C2DSP)
+ 	mkdir -p out/codec2 && cd out/codec2 && $(CC) -I$(abspath $(CORE)) -I$(abspath $(CORE))/codec2 $(C2FLAGS) -c $(abspath $(CODEC2))
+ 	@if nm -u out/codec2/codec2_fixed_3200.o | awk '{print $$NF}' | grep -E '^(acosf?|cosf?|sinf?|expf?|floorf?|log10f?|logf?|powf?|sqrtf?|__.*(sf|df).*)$$'; then \
+-		echo 'fixed 3200 TX acquired a floating-point dependency' >&2; exit 1; \
++		echo 'fixed 3200 codec acquired a floating-point dependency' >&2; exit 1; \
+ 	fi
+-	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_AIR=1 -DCONFIG_M17=1 -o $@ m17VoiceTest.c $(CORE)/m17/m17_voice.c out/codec2/*.o -Wl,--gc-sections -lm
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_AIR=1 -DCONFIG_M17=1 -o $@ m17VoiceTest.c $(CORE)/m17/m17_voice.c $(C2DSP) out/codec2/*.o -Wl,--gc-sections -lm
+ 
+ # The MBE synthesis core and the full-rate voice decoder on it (core/mbe), against golden vectors
+ MBE     := $(wildcard $(CORE)/mbe/*.c)
+@@ -445,7 +446,7 @@ radioCoreTestYsf: $(RCYSF) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/
+ # The same with M17 beside YSF (CONFIG_M17): the far end is an M17 engine on the fake board.air; the voice goes
+ # through Codec 2 (core/codec2, built as m17VoiceTest builds it)
+ TESTS   += radioCoreTestM17
+-RCM17   := $(sort $(RCYSF) $(CORE)/radio/radio_m17.c $(M17) $(CORE)/m17/m17_codeplug.c $(CORE)/m17/m17_voice.c)
++RCM17   := $(sort $(RCYSF) $(CORE)/radio/radio_m17.c $(M17) $(CORE)/m17/m17_codeplug.c $(CORE)/m17/m17_voice.c $(C2DSP))
+ radioCoreTestM17: $(RCM17) m17VoiceTest $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/m17/*.h) $(CORE)/ui/ui_svc.h
+ 	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
+ 		-DCONFIG_YSF=1 -DCONFIG_M17=1 -DCONFIG_AIR_RAW=1 -o $@ $(RCM17) out/codec2/*.o -Wl,--gc-sections -lm
+diff --git a/tests/host/m17VoiceTest.c b/tests/host/m17VoiceTest.c
+index 47dba32..01f515a 100644
+--- a/tests/host/m17VoiceTest.c
++++ b/tests/host/m17VoiceTest.c
+@@ -184,7 +184,7 @@ int main(void)
+ 		CHECK(z / 20 < 0.05 * in_rms / 120);
+ 	}
+ 
+-	// Host speed, for scale only: the radio's core has no FPU and runs this as software floating point
++	// Host speed, for scale only: measure these fixed-point paths on the radio before claiming RF timing.
+ 	{
+ 		clock_t t0 = clock();
+ 
+@@ -214,6 +214,28 @@ int main(void)
+ 	CHECK(st.enc_us_max > 0 && st.dec_us_max > 0 && st.enc_us_max < M17_VOICE_BUDGET_US && !m17VoiceSlow());
+ 	m17VoiceEnd();
+ 
++	// Reference libcodec2 1.2 frames, encoded independently from the firmware (voiced tone and unvoiced noise).
++	static const uint8_t reference[][M17_STREAM_BYTES] = {
++		{ 0xd0, 0xe7, 0x81, 0x39, 0x96, 0x60, 0xc3, 0xbf, 0xd0, 0xff, 0x81, 0x29, 0x52, 0x0d, 0xf3, 0x39 },
++		{ 0xd0, 0xeb, 0x81, 0x39, 0xd0, 0x06, 0xcb, 0x7a, 0xd0, 0xee, 0x80, 0x29, 0x90, 0x02, 0x4b, 0x7e },
++		{ 0x90, 0xcf, 0x82, 0x6a, 0x88, 0xfa, 0xad, 0x99, 0x02, 0xc5, 0x09, 0x5b, 0xda, 0xa4, 0xa5, 0x4b },
++		{ 0x2c, 0x45, 0x78, 0x5b, 0x5c, 0xf4, 0xa1, 0x0e, 0x18, 0x45, 0x69, 0x43, 0xdc, 0xf4, 0x2d, 0xc8 },
++	};
++	m17VoiceBegin(arena_mem, sizeof(arena_mem), run_on_alt, alt_stack + sizeof(alt_stack), test_us);
++	test_step = 10000;
++	h->rx_start(&call, NULL);
++	unsigned audible = 0;
++	for (unsigned b = 0; b < 48; b++) {
++		if (b % 2 == 0)
++			h->rx_voice(reference[(b / 2) % 4], NULL);
++		m17VoiceAudioBlock(mic, spk, NULL);
++		double level = rms(spk, AUDIO_BLOCK_SAMPLES);
++		audible += level > 100;
++		CHECK(level < 14000);
++	}
++	CHECK(audible >= 40 && !m17VoiceSlow());
++	m17VoiceEnd();
++
+ 	m17VoiceBegin(arena_mem, sizeof(arena_mem), run_on_alt, alt_stack + sizeof(alt_stack), test_us);
+ 	m17VoiceTx(true);
+ 	// An occasional 24 ms encode is absorbed by the next 10 ms encode, with a full outgoing voice frame.
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index 85c856c..9b85375 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -190,6 +190,9 @@ static struct {
+ 	bool pcm;
+ 	bool feed;		// run() hands the callback a 20 ms microphone block, as a driver does (off: no blocks)
+ 	bool feed_signal;
++#if CONFIG_M17
++	unsigned spk_peak;
++#endif
+ 	audio_block_cb_t cb;
+ 	void *ctx;
+ } aud;
+@@ -1842,11 +1845,20 @@ static void run(uint32_t ms)
+ 		}
+ 		if (aud.feed && aud.started && aud.cb != NULL && now % 20 == 0) {
+ 			int16_t mic[AUDIO_BLOCK_SAMPLES] = { 0 };
+-			int16_t spk[AUDIO_BLOCK_SAMPLES];
++			int16_t spk[AUDIO_BLOCK_SAMPLES] = { 0 };
+ 			if (aud.feed_signal)
+ 				for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
+ 					mic[i] = (int16_t)((int)((now * 8u + i) % 64u) * 140 - 4480);
+ 			aud.cb(mic, spk, aud.ctx);
++#if CONFIG_M17
++			if (aud.pcm)
++				for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
++					int sample = spk[i];
++					unsigned level = (unsigned)(sample < 0 ? -sample : sample);
++					if (level > aud.spk_peak)
++						aud.spk_peak = level;
++				}
++#endif
+ 		}
+ 		if (now % RADIO_TICK_MS == 0) {
+ 			radio_sm_tick(&sm, now);
+@@ -12514,10 +12526,13 @@ static void m17_far_voice(const uint8_t d[M17_STREAM_BYTES], void *ctx) { (void)
+ static void m17_far_end(void *ctx) { (void)ctx; m17_far.ends++; }
+ static bool m17_far_tx(uint8_t d[M17_STREAM_BYTES], void *ctx)
+ {
+-	static const uint8_t quiet[M17_STREAM_BYTES] = M17_C2_SILENCE;
++	// Codec 2 3200 voice from the independent libcodec2 encoder.
++	static const uint8_t voice[M17_STREAM_BYTES] = {
++		0xd0, 0xeb, 0x81, 0x39, 0xd0, 0x06, 0xcb, 0x7a, 0xd0, 0xee, 0x80, 0x29, 0x90, 0x02, 0x4b, 0x7e,
++	};
+ 
+ 	(void)ctx;
+-	memcpy(d, quiet, sizeof(quiet));
++	memcpy(d, voice, sizeof(voice));
+ 	return true;
+ }
+ static const m17_engine_hooks_t m17_far_hooks = { m17_far_start, m17_far_voice, m17_far_end, m17_far_tx };
+@@ -12561,12 +12576,13 @@ static void test_m17(void)
+ 	CHECK(strcmp(m17_far.call.src, "XE1ABC") == 0 && strcmp(m17_far.call.dst, "M17-M17 C") == 0 &&
+ 	      M17_TYPE_CAN(m17_far.call.type) == 5 && M17_TYPE_DT(m17_far.call.type) == M17_DT_VOICE);
+ 
+-	// The far radio calls: heard here, its source in the view, its voice decoded
++	// The far radio calls: source in the view and audible PCM on the speaker.
++	aud.spk_peak = 0;
+ 	CHECK(m17_engine_tx_prepare(&m17_far_eng) && m17_engine_tx_go(&m17_far_eng));
+ 	run(600);
+ 	CHECK((sm.view.m17.flags & (RADIO_M17_RX | RADIO_M17_PLAYED)) == (RADIO_M17_RX | RADIO_M17_PLAYED));
+ 	CHECK(strcmp(sm.view.m17.src, "N0CALL") == 0 && sm.view.m17.can == 5 && sm.view.state == RS_RX);
+-	CHECK(aud.started && aud.cb == m17VoiceAudioBlock);
++	CHECK(aud.started && aud.cb == m17VoiceAudioBlock && aud.pcm && aud.spk_peak > 256);
+ 	int starts = aud.starts;
+ 	sm.set.key_beep = true;
+ 	req(RREQ_BEEP, BEEP_KEY);

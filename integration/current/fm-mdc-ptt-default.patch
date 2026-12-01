@@ -1,0 +1,350 @@
+diff --git a/core/radio/radio.h b/core/radio/radio.h
+index 7c039d0..0f7a39c 100644
+--- a/core/radio/radio.h
++++ b/core/radio/radio.h
+@@ -97,7 +97,8 @@ typedef struct {
+ 	uint8_t bcl;		// radio_bcl_t
+ 	bool dmr_roger;		// local DMR voice end tone
+ 	uint8_t roger_beep;	// RADIO_FM_ROGER_*: off, transmit a tone pair, or send an MDC-1200 end ID
+-	uint16_t fm_roger_mdc_id;	// fallback unit ID for the FM roger, 0 = unset
++	uint16_t fm_roger_mdc_id;	// default FM MDC-1200 ID, also used by the MDC roger; 0 = unset
++	uint8_t fm_mdc_when;	// CODEPLUG_ANI_PRE / POST for FM without a channel ID
+ 	bool tx_inhibit;	// refuse every transmission
+ 	// Scan (CONFIG_SCAN)
+ 	uint8_t scan_resume;	// scan_resume_t (radio/scan.h): 0 time, 1 carrier, 2 stop
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 8861ae0..6f3d98a 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -6686,7 +6686,7 @@ static uint8_t *mdc_tone_buf(void)
+ #endif
+ }
+ 
+-// A channel's configured identity takes precedence over the radio-wide FM roger ID.
++// A channel with its own identity controls both its ID and when to send it.
+ static uint16_t mdc_tx_id(const radio_sm_t *sm, uint8_t when)
+ {
+ 	const channel_t *ch = &sm->view.ch;
+@@ -6695,9 +6695,9 @@ static uint16_t mdc_tx_id(const radio_sm_t *sm, uint8_t when)
+ 		return 0;
+ 	bool roger = when == CODEPLUG_ANI_POST && sig_out(sm, SIG_EV_END) == SIG_OUT_DEFAULT &&
+ 		     sm->set.roger_beep == RADIO_FM_ROGER_MDC;
+-	if (ch->ani_type == CODEPLUG_ANI_MDC1200 && ch->ani_id != 0 && ((ch->ani_opts & when) != 0 || roger))
+-		return ch->ani_id;
+-	return roger ? sm->set.fm_roger_mdc_id : 0;
++	if (ch->ani_type == CODEPLUG_ANI_MDC1200 && ch->ani_id != 0)
++		return ((ch->ani_opts & when) != 0 || roger) ? ch->ani_id : 0;
++	return ((sm->set.fm_mdc_when & when) != 0 || roger) ? sm->set.fm_roger_mdc_id : 0;
+ }
+ 
+ static bool mdc_send(radio_sm_t *sm, uint8_t when, uint8_t phase, uint32_t now_ms)
+@@ -8955,6 +8955,7 @@ static void settings_to_radio(const settings_t *st, radio_settings_t *s)
+ 	s->roger_beep = st->rs_fm_roger_mdc == 1 ? RADIO_FM_ROGER_MDC :
+ 		(st->rs_flags & SETTINGS_RS_ROGER_BEEP) != 0 ? RADIO_FM_ROGER_CLASSIC : RADIO_FM_ROGER_OFF;
+ 	s->fm_roger_mdc_id = st->rs_fm_roger_mdc_id;
++	s->fm_mdc_when = st->rs_fm_mdc_when <= (CODEPLUG_ANI_PRE | CODEPLUG_ANI_POST) ? st->rs_fm_mdc_when : 0;
+ 	s->dmr_roger = (st->rs_flags & SETTINGS_RS_DMR_ROGER) != 0;
+ 	s->tx_inhibit = (st->rs_flags & SETTINGS_RS_TX_INHIBIT) != 0;
+ 	s->scan_priority = (st->rs_flags & SETTINGS_RS_SCAN_PRIORITY) != 0;
+@@ -9004,6 +9005,7 @@ static void radio_to_settings(const radio_settings_t *s, uint32_t now_ms)
+ 	st->rs_permit_style = s->permit_style;
+ 	st->rs_fm_roger_mdc = s->roger_beep == RADIO_FM_ROGER_MDC;
+ 	st->rs_fm_roger_mdc_id = s->fm_roger_mdc_id;
++	st->rs_fm_mdc_when = s->fm_mdc_when;
+ 	st->rs_vox = s->vox;
+ 	st->rs_vox_level = s->vox_level;
+ 	st->rs_vox_tail_ms = s->vox_tail_ms;
+diff --git a/core/settings/settings.c b/core/settings/settings.c
+index 7fde994..4e6f8ec 100644
+--- a/core/settings/settings.c
++++ b/core/settings/settings.c
+@@ -29,7 +29,7 @@ _Static_assert(SETTINGS_PAGES <= SETTINGS_PAGES_MAX, "settings_t outgrew its pag
+ _Static_assert(sizeof(settings_t) % 4 == 0, "settings_t has tail padding");
+ _Static_assert(offsetof(settings_t, dual_b) == SETTINGS_PAGE_BYTES, "page 1 starts at its first field");
+ _Static_assert(offsetof(settings_t, ref_trim_ppb) % 2 == 0, "ref_trim_ppb is aligned");
+-_Static_assert(sizeof(settings_t) == 460, "settings_t changed size: update docs/spec/settings-store.md 3 and this");
++_Static_assert(sizeof(settings_t) == 464, "settings_t changed size: update docs/spec/settings-store.md 3 and this");
+ 
+ static settings_t live;			// under the quick lock
+ static settings_t saved;		// what the newest record holds (or the defaults)
+diff --git a/core/settings/settings.h b/core/settings/settings.h
+index f3f3179..2381bc0 100644
+--- a/core/settings/settings.h
++++ b/core/settings/settings.h
+@@ -271,6 +271,8 @@ typedef struct {
+ 	uint16_t rs_fm_roger_mdc_id;	// fallback MDC-1200 unit ID, zero when unset
+ 	uint8_t rs_fm_roger_mdc;	// one selects the MDC roger instead of the legacy tone pair
+ 	uint8_t satellite_index;	// saved TLE selection; was reserved_fm_roger
++	uint8_t rs_fm_mdc_when;	// default FM MDC-1200 PTT timing, zero when off
++	uint8_t reserved_fm_mdc[3];
+ } settings_t;
+ 
+ // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index 468b5c6..46d1f75 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -4447,10 +4447,15 @@ msgctxt "SET_LABEL_ROGER_BEEP"
+ msgid "FM roger beep"
+ msgstr "Pitido final FM"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_LABEL_FM_MDC_PTT_ID"
++msgid "FM MDC PTT ID"
++msgstr "ID MDC por PTT en FM"
++
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_FM_ROGER_MDC_ID"
+-msgid "MDC roger ID"
+-msgstr "ID MDC del Roger"
++msgid "FM MDC unit ID"
++msgstr "ID de unidad MDC en FM"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_DMR_ROGER"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index 7d9a128..3e52cdf 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -4447,10 +4447,15 @@ msgctxt "SET_LABEL_ROGER_BEEP"
+ msgid "FM roger beep"
+ msgstr "Bip de fin FM"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_LABEL_FM_MDC_PTT_ID"
++msgid "FM MDC PTT ID"
++msgstr "ID MDC en émission FM"
++
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_FM_ROGER_MDC_ID"
+-msgid "MDC roger ID"
+-msgstr "ID MDC du roger"
++msgid "FM MDC unit ID"
++msgstr "ID radio MDC en FM"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_DMR_ROGER"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index e6746e2..43ecc22 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -4447,10 +4447,15 @@ msgctxt "SET_LABEL_ROGER_BEEP"
+ msgid "FM roger beep"
+ msgstr "Bip finale FM"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_LABEL_FM_MDC_PTT_ID"
++msgid "FM MDC PTT ID"
++msgstr "ID MDC al PTT in FM"
++
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_FM_ROGER_MDC_ID"
+-msgid "MDC roger ID"
+-msgstr "ID MDC del roger"
++msgid "FM MDC unit ID"
++msgstr "ID unità MDC in FM"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_DMR_ROGER"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index 4e22aec..d52ee3c 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -4449,10 +4449,15 @@ msgctxt "SET_LABEL_ROGER_BEEP"
+ msgid "FM roger beep"
+ msgstr "FM 结束提示音"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_LABEL_FM_MDC_PTT_ID"
++msgid "FM MDC PTT ID"
++msgstr "FM MDC 发射识别"
++
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_FM_ROGER_MDC_ID"
+-msgid "MDC roger ID"
+-msgstr "MDC 结束提示 ID"
++msgid "FM MDC unit ID"
++msgstr "FM MDC 电台 ID"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_DMR_ROGER"
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 988fcb5..20de343 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -8744,6 +8744,9 @@ static const tr_id_t n_digital_rx_level[] = {
+ static const int16_t v_fm_roger[] = { RADIO_FM_ROGER_OFF, RADIO_FM_ROGER_CLASSIC, RADIO_FM_ROGER_MDC };
+ static const tr_id_t n_fm_roger[] = { TRN(VALUE_OFF, "Off"), TRN(SET_VALUE_FM_ROGER_CLASSIC, "Classic"),
+ 	TRX(SET_VALUE_FM_ROGER_XTS3000, "XTS 3000") };
++static const int16_t v_fm_mdc_when[] = { 0, CODEPLUG_ANI_PRE, CODEPLUG_ANI_POST, CODEPLUG_ANI_PRE | CODEPLUG_ANI_POST };
++static const tr_id_t n_fm_mdc_when[] = { TRN(VALUE_OFF, "Off"), TRN(VALUE_AT_START, "At start"),
++	TRN(VALUE_AT_END, "At end"), TRN(VALUE_START_AND_END, "Start and end") };
+ #endif
+ static const set_item_t s_sound[] = {
+ 	NUMBER(TRN(TITLE_VOLUME, "Volume"), "speaker loudness", UI_SET_VOLUME, 0, RADIO_VOLUME_MAX, 1, NULL),
+@@ -8765,7 +8768,9 @@ static const set_item_t s_sound[] = {
+ #if CONFIG_MDC1200
+ 	LIST(TRN(SET_LABEL_ROGER_BEEP, "FM roger beep"), "transmit end tone MDC Motorola",
+ 	     UI_SET_ROGER_BEEP, v_fm_roger, n_fm_roger),
+-	NUMBER(TRN(SET_LABEL_FM_ROGER_MDC_ID, "MDC roger ID"), "FM roger unit ID decimal",
++	LIST(TRN(SET_LABEL_FM_MDC_PTT_ID, "FM MDC PTT ID"), "analog signaling ANI", UI_SET_FM_MDC_WHEN,
++	     v_fm_mdc_when, n_fm_mdc_when),
++	NUMBER(TRN(SET_LABEL_FM_ROGER_MDC_ID, "FM MDC unit ID"), "FM roger unit ID decimal",
+ 	       UI_SET_FM_ROGER_MDC_ID, 0, INT16_MAX, 1, NULL),
+ #else
+ 	TOGGLE(TRN(SET_LABEL_ROGER_BEEP, "FM roger beep"), "transmit end tone", UI_SET_ROGER_BEEP),
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index ccb0008..1207077 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -503,6 +503,7 @@ typedef enum {
+ 	UI_SET_DMR_ROGER,	// local Motorola-style PTT release tone
+ 	UI_SET_FM_ROGER_MDC_ID,
+ 	UI_SET_SCAN_CHANNEL_NUMBER,
++	UI_SET_FM_MDC_WHEN,
+ 	UI_SET_COUNT
+ } ui_setting_t;
+ 
+diff --git a/core/ui/ui_svc_radio.c b/core/ui/ui_svc_radio.c
+index 3b05ec0..f9d226a 100644
+--- a/core/ui/ui_svc_radio.c
++++ b/core/ui/ui_svc_radio.c
+@@ -684,6 +684,10 @@ void ui_svc_apply(uint8_t id, int32_t value)
+ 	case UI_SET_FM_ROGER_MDC_ID:
+ 		rs.fm_roger_mdc_id = v16;
+ 		break;
++	case UI_SET_FM_MDC_WHEN:
++		if (v16 <= (CODEPLUG_ANI_PRE | CODEPLUG_ANI_POST))
++			rs.fm_mdc_when = (uint8_t)v16;
++		break;
+ 	case UI_SET_DMR_ROGER:
+ 		rs.dmr_roger = value != 0;
+ 		break;
+diff --git a/core/ui/ui_svc_storage.c b/core/ui/ui_svc_storage.c
+index 4d43aaf..0580a52 100644
+--- a/core/ui/ui_svc_storage.c
++++ b/core/ui/ui_svc_storage.c
+@@ -340,6 +340,9 @@ int32_t ui_svc_setting_get(uint8_t id)
+ 	case UI_SET_FM_ROGER_MDC_ID:
+ 		radio_get_settings(&rs);
+ 		return rs.fm_roger_mdc_id;
++	case UI_SET_FM_MDC_WHEN:
++		radio_get_settings(&rs);
++		return rs.fm_mdc_when;
+ 	case UI_SET_VFO_SCAN_LOW:
+ 	case UI_SET_VFO_SCAN_HIGH:
+ 		radio_get_settings(&rs);
+@@ -488,6 +491,7 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
+ 	case UI_SET_PERMIT_STYLE:
+ 	case UI_SET_ROGER_BEEP:
+ 	case UI_SET_FM_ROGER_MDC_ID:
++	case UI_SET_FM_MDC_WHEN:
+ 	case UI_SET_VFO_SCAN_LOW:
+ 	case UI_SET_VFO_SCAN_HIGH:
+ 	case UI_SET_ZONE_SCAN_DWELL:
+diff --git a/docs/spec/radio-features.md b/docs/spec/radio-features.md
+index b23ad4d..be2bc9c 100644
+--- a/docs/spec/radio-features.md
++++ b/docs/spec/radio-features.md
+@@ -421,8 +421,9 @@ None of them needs a correction in the driver. The HIL test (`test_fm_tx_dtmf`)
+ An FM channel can identify itself with an MDC-1200 data burst when a transmission starts, when PTT is released, or
+ both, and can decode the bursts it receives to show who is calling. The channel holds the settings
+ (`open-firmware-cps.md` 7.3.3.2): the ID type (none, MDC-1200), when it is sent, the 16-bit unit ID, and whether
+-received IDs are decoded. There is no radio-wide ID: a channel with no ID sends nothing. Sending and decoding are
+-separate: a channel can do either, both or neither.
++received IDs are decoded. The radio-wide ID and timing apply to FM channels without an ID and to the FM VFO.
++A channel with an MDC ID uses its own ID and timing. The XTS 3000 roger can also send the ID at PTT release.
++Sending and decoding are separate: a channel can do either, both or neither.
+ 
+ The burst (`core/mdc/mdc1200.c`):
+ 
+diff --git a/docs/spec/settings-store.md b/docs/spec/settings-store.md
+index b933d16..099eab5 100644
+--- a/docs/spec/settings-store.md
++++ b/docs/spec/settings-store.md
+@@ -76,7 +76,7 @@ so with two pages a sector is erased once every 64 saves.
+ ### 2.1 Pages
+ 
+ `settings_t` is longer than one slot's payload, so it is stored as pages: page k holds bytes `236 * k` on.
+-`SETTINGS_PAGES` is the number its size needs (2 now, 460 bytes); the page field allows 16 (3776 bytes). Each page is
++`SETTINGS_PAGES` is the number its size needs (2 now, 464 bytes); the page field allows 16 (3776 bytes). Each page is
+ a record with its own length, so `settings_t` grows by appending fields, and a short page fills the fields it has.
+ 
+ | Rule | Why |
+@@ -169,6 +169,7 @@ callsign. The own DMR ID is always the codeplug's.
+ | power level count | Page 1, after `vfo2_sfr` (was `reserved9`): `power_levels`, the board's power level count (`board_t.power_count`) that `vfo_power`, `vfo2_power`, `master_power` and `aprs_power` count against. A level is an index into the board's levels, so when a board's levels change the same index names another power, possibly a higher one. A record whose count isn't the board's, an older record's 0 included, loads with those four back to their defaults (not set, and `aprs_power` 0, the current level) and the board's count; the next save stores it |
+ | Tier III stun | Page 1, appended after `power_levels`: `t3_stun`, a stun kept across a restart ([dmr-trunking.md](dmr-trunking.md) 7.9). Bit 7 (`SETTINGS_T3_STUN`) set: stunned on the codeplug system in slot bits 4-6, whose network ID and model hash to bits 0-3. Written by the radio core when a stun is taken or revived. 0 (an older record) = not stunned. Cleared by a factory reset |
+ | VFO digital | Page 1, appended after `air_epoch`. Each VFO stores its NXDN rate, YSF deviation and AES key selection per protocol. Older records keep the existing mode and the default digital settings. |
++| FM MDC-1200 PTT ID | Page 1: `rs_fm_roger_mdc_id` is the radio-wide unit ID. `rs_fm_mdc_when` at the end of the record selects the start (bit 0), end (bit 1) or both. Older records keep their roger ID with the new timing option off. |
+ | Tier III kill | Page 1, appended after `t3_stun`: `t3_kill`, bit 0 (`SETTINGS_T3_KILLED`) a kill taken ([dmr-trunking.md](dmr-trunking.md) 7.9): no DMR at all, in any build, until a factory reset clears it; bits 1-7 reserved (0). Then `air_epoch` (16 bits, was `reserved10[2]`): the start's number for the air modes' encryption ([air-encryption.md](air-encryption.md) 1), raised by one at every boot. 0 (an older record) = not killed |
+ | crash report | packed into spare bits, so an older record reads as off with no target: the mode (0 off, 1 ask, 2 send at once) in `accent` bits 4-5; the target's codeplug contact number (0 none, else 1..1024, 11 bits) bits 0-5 in `theme` bits 2-7 and bits 6-10 in `updown_home` bits 2-6. `theme` and `updown_home` keep their value in bits 0-1; read and write them through `settings_theme` / `settings_updown_home` and `settings_crash_*` (`settings.h`). Firmware from before reads a `theme` or `updown_home` with these bits as out of range: the dark theme and Up/Down = channel ([crash-log.md](crash-log.md) 5.2) |
+ | scan limits and LEDs | Page 1 appends `rs_led_mode` (default, scan amber, off) and both optional VFO limits in Hz. Zero keeps the original indicators and scans the entire current band. |
+diff --git a/docs/user/17-settings.md b/docs/user/17-settings.md
+index b1c520c..e4d4b61 100644
+--- a/docs/user/17-settings.md
++++ b/docs/user/17-settings.md
+@@ -43,7 +43,8 @@ Some settings are on the menu before the feature behind them exists, or don't ap
+ | Talk permit sound | Default, Chirp, Triple beep | Default | Pick a local sound for all supported modes. Chirp or Triple beep also enables a tone before the radio keys on FM. | Works |
+ | DMR Motorola roger | On, Off | Off | Plays a local three-note chirp after your DMR voice transmission ends | Works |
+ | FM roger beep | Off, Classic, XTS 3000 | Off | Classic sends two tones when PTT is released on FM. XTS 3000 sends an MDC-1200 end ID. | XTS 3000 requires MDC-1200 support |
+-| MDC roger ID | 0 to 65535 (decimal) | 0 | Fallback unit ID for the XTS 3000 roger. A channel MDC ID takes precedence. With neither ID set, the radio sends no MDC roger. | Requires MDC-1200 support |
++| FM MDC PTT ID | Off, At start, At end, Start and end | Off | Sets when the FM VFO and FM channels without their own MDC unit ID send the radio-wide ID. | Requires MDC-1200 support |
++| FM MDC unit ID | 0 to 65535 (decimal) | 0 | Radio-wide ID for FM PTT and the XTS 3000 roger. Zero leaves the ID unset. An FM channel with its own ID uses that ID and its own timing. | Requires MDC-1200 support |
+ | Call end tone | On, Off | On | The two-note beep when a DMR call you heard ends | Works |
+ | TOT warning tone | On, Off | On | The beep a few seconds before the transmit time-out cuts a transmission | Works |
+ | Battery tone | On, Off | On | The beeps for a low and a critical battery | Works |
+diff --git a/tests/host/aprsRadioTest.c b/tests/host/aprsRadioTest.c
+index 1a9a521..82b9aaf 100644
+--- a/tests/host/aprsRadioTest.c
++++ b/tests/host/aprsRadioTest.c
+@@ -2238,6 +2238,42 @@ static void test_fm_mdc_roger(void)
+ 	CHECK(hw.starts == 0 && sm.view.state == RS_IDLE && !hw.keyed);
+ }
+ 
++static void test_default_mdc_ptt_id(void)
++{
++	reset();
++	radio_settings_t s = sm.set;
++	s.fm_mdc_when = CODEPLUG_ANI_PRE | CODEPLUG_ANI_POST;
++	s.fm_roger_mdc_id = 0xBEEF;
++	radio_sm_set_settings(&sm, &s, now);
++	radio_sm_init(&sm, now);
++	CHECK(sm.set.fm_mdc_when == (CODEPLUG_ANI_PRE | CODEPLUG_ANI_POST));
++	req(RREQ_VFO_SET, CH_HZ);
++	req(RREQ_PTT, 1);
++	run(400);
++	CHECK(hw.starts == 1 && mdc_sent(MDC1200_ARG_PTT_PRE, 0xBEEF));
++	req(RREQ_PTT, 0);
++	CHECK(hw.starts == 2 && mdc_sent(MDC1200_ARG_PTT_POST, 0xBEEF));
++	run(300);
++	CHECK(!hw.keyed && sm.view.state == RS_IDLE && hw.starts == 2);
++
++	mdc_channel(CODEPLUG_ANI_POST, 0x1A2B);
++	radio_sm_set_settings(&sm, &s, now);
++	req(RREQ_PTT, 1);
++	run(400);
++	CHECK(hw.starts == 0);
++	req(RREQ_PTT, 0);
++	CHECK(hw.starts == 1 && mdc_sent(MDC1200_ARG_PTT_POST, 0x1A2B));
++	run(300);
++
++	reset();
++	s.fm_roger_mdc_id = 0;
++	radio_sm_set_settings(&sm, &s, now);
++	req(RREQ_PTT, 1);
++	run(400);
++	req(RREQ_PTT, 0);
++	CHECK(hw.starts == 0);
++}
++
+ static void test_mdc_ptt_id(void)
+ {
+ 	// A channel without an ID type: PTT sends nothing
+@@ -2522,6 +2558,7 @@ int main(void)
+ #if CONFIG_MDC1200
+ 	test_mdc_ptt_id();
+ 	test_fm_mdc_roger();
++	test_default_mdc_ptt_id();
+ #if CONFIG_APRS_RX
+ 	test_mdc_decode();
+ #endif

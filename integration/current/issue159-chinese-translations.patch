@@ -1,0 +1,22 @@
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -679,3 +679,3 @@
+ msgid "No recording"
+-msgstr "没有录音"
++msgstr "无录音"
+ 
+@@ -4009,3 +4009,3 @@
+ msgid "Need idle FM; check TX permissions"
+-msgstr "FM 空闲并允许发射"
++msgstr "FM 须空闲，允许发射"
+ 
+@@ -5409,3 +5409,3 @@
+ msgid "Tracking not stopped"
+-msgstr "跟踪未停止"
++msgstr "未停止"
+ 
+@@ -5414,3 +5414,3 @@
+ msgid "Tracking stopped"
+-msgstr "跟踪已停止"
++msgstr "已停止"
+ 

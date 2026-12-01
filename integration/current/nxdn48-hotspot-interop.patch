@@ -1,0 +1,306 @@
+diff --git a/core/nxdn/nxdn_engine.c b/core/nxdn/nxdn_engine.c
+index ae4b099..d35ab0f 100644
+--- a/core/nxdn/nxdn_engine.c
++++ b/core/nxdn/nxdn_engine.c
+@@ -140,7 +140,11 @@ static void tx_fill(void *ctx)
+ {
+ 	nxdn_engine_t *e = ctx;
+ 	const hal_air_t *air = e->session.air;
+-	uint16_t lead = (uint16_t)(((uint32_t)air->tx_lead_ms * e->mode->profile.sym_rate) / 1000 + air->tx_chunk_syms);
++	// The queue counts provider symbols. The HR_C7000 sends each NXDN48 symbol twice at 4800 symbols/s.
++	uint32_t rate = e->mode->profile.sym_rate;
++	if (e->session.fit & AIR_FIT_RATE_DOUBLED)
++		rate *= 2;
++	uint16_t lead = (uint16_t)(air->tx_lead_ms * rate / 1000 + air->tx_chunk_syms);
+ 
+ 	for (;;) {
+ 		uint16_t first, n = nxdn_call_tx_ready(&e->tx, &first), space;
+@@ -183,7 +187,7 @@ static void tx_fill(void *ctx)
+ 	}
+ }
+ 
+-static const air_session_ops_t ops = { tx_fill, NULL };
++static const air_session_ops_t ops = { .tx_fill = tx_fill };
+ 
+ // A TX destination of 0 is no destination: the layer-3 admission rule passes a VCALL with dst 0 nowhere, so
+ // Kenwood and Icom radios ignore the call (issues #21, #23; legacy 333739d). A channel with no talkgroup — the
+diff --git a/core/radio/radio_nxdn.c b/core/radio/radio_nxdn.c
+index 32e2ab9..4d56e30 100644
+--- a/core/radio/radio_nxdn.c
++++ b/core/radio/radio_nxdn.c
+@@ -250,7 +250,7 @@ static void params(const channel_t *ch, uint16_t number, nxdn_engine_cfg_t *c)
+ 	}
+ }
+ 
+-static void params_quick(nxdn_engine_cfg_t *c)
++static void params_quick(nxdn_engine_cfg_t *c, bool follow_group)
+ {
+ 	if (quick_mask & RADIO_NXDN_QUICK_RAN) {
+ 		c->rx_ran = quick.rx_ran;
+@@ -259,6 +259,8 @@ static void params_quick(nxdn_engine_cfg_t *c)
+ 	if (!trunked && (quick_mask & RADIO_NXDN_QUICK_TG)) {
+ 		c->tx_call_type = NXDN_CALL_GROUP;
+ 		c->tx_dst = quick.tx_dst;
++		if (follow_group)
++			c->rx_gid = quick.tx_dst;
+ 	}
+ }
+ 
+@@ -291,7 +293,8 @@ static void params_channel(const channel_t *ch, uint16_t number, nxdn_engine_cfg
+ 		c->unit_id = cc.unit_id;
+ 		c->tx_call_type = cc.target_unit ? NXDN_CALL_INDIVIDUAL : NXDN_CALL_GROUP;
+ 		c->tx_dst = cc.target;
+-		params_quick(c);
++		// Selective NXDN48 uses the active contact's group, including a temporary group selected for a reply.
++		params_quick(c, !cc.conv.trunk && !c->rate9600 && cc.conv.squelch == NXDN_SQUELCH_SELECTIVE);
+ 		return;
+ 	}
+ 	uint8_t variant = ch->vfo_digital & VFO_DIG_NXDN_MASK;
+@@ -307,7 +310,7 @@ static void params_channel(const channel_t *ch, uint16_t number, nxdn_engine_cfg
+ 	c->tx_call_type = set.unit_call ? NXDN_CALL_INDIVIDUAL : NXDN_CALL_GROUP;
+ 	c->tx_dst = set.tx_dst;
+ 	c->emergency = set.emergency;
+-	params_quick(c);
++	params_quick(c, false);
+ }
+ 
+ // ── Voice: the DMR side's voice path (ambeVoice.h), its sink on receive and its source on transmit. The hooks run in
+diff --git a/docs/spec/nxdn-codeplug.md b/docs/spec/nxdn-codeplug.md
+index 16177d5..58fb241 100644
+--- a/docs/spec/nxdn-codeplug.md
++++ b/docs/spec/nxdn-codeplug.md
+@@ -69,6 +69,9 @@ Of the calls on the RX RAN, selective plays:
+ On a channel whose contact is a private one or the all-call contact, or that has no contact, selective plays calls to
+ all and unit calls to this radio. RAN squelch plays every call of the RAN.
+ 
++On a stored conventional NXDN48 channel with selective squelch, Quick > TG also selects the receive group for the
++temporary call. Clearing the temporary change restores the stored filter.
++
+ ### 2.2 Writing from the radio
+ 
+ An NXDN channel the radio saves (the VFO in NXDN stored as a channel, a mode changed for now made permanent) is
+diff --git a/tests/host/nxdnEngineTest.c b/tests/host/nxdnEngineTest.c
+index 5c28500..227ac57 100644
+--- a/tests/host/nxdnEngineTest.c
++++ b/tests/host/nxdnEngineTest.c
+@@ -277,6 +277,33 @@ static nxdn_engine_cfg_t base_cfg(bool rate9600)
+ 	return cfg;
+ }
+ 
++static uint32_t doubled_fit(const air_profile_t *profile)
++{
++	return p_fit(profile) | AIR_FIT_RATE_DOUBLED;
++}
++
++static void testDoubledTxLead(void)
++{
++	hal_air_t air = air0;
++	nxdn_engine_cfg_t cfg = base_cfg(false);
++
++	air.fit = doubled_fit;
++	air.tx_chunk_syms = 144;	// HR_C7000: 30 ms of 4800-symbol/s provider data
++	memset(&r[0], 0, sizeof r[0]);
++	CHECK(nxdn_engine_begin(&r[0].e, &air, &cfg, &hooks, &r[0]), "open rate-doubled provider");
++	CHECK(nxdn_engine_tx_prepare(&r[0].e) && prov[0].qn == 3, "prime 90 ms of preamble and header");
++	prov[0].keyed = true;
++	CHECK(nxdn_engine_tx_go(&r[0].e), "start rate-doubled provider");
++	step(0);
++	CHECK(r[0].e.view.tx_filler > 0 && prov[0].qn >= 3, "fill when only 60 ms remain in the provider queue");
++	nxdn_engine_tx_stop(&r[0].e);
++	for (unsigned i = 0; i < 12 && prov[0].on; i++)
++		step(0);
++	CHECK(prov[0].qn == 0 && prov[0].underruns == 0 && nxdn_engine_tx_state(&r[0].e) == AIR_TX_DONE,
++	      "drain the release before TX done");
++	nxdn_engine_end(&r[0].e);
++}
++
+ static void testCall(bool rate9600)
+ {
+ 	nxdn_engine_cfg_t cfg = base_cfg(rate9600);
+@@ -913,10 +940,52 @@ static void testScramble(bool rate9600)
+ }
+ #endif
+ 
+-int main(void)
++static void testMmdvmEcho(const char *path)
+ {
++	static const struct { uint8_t ran; uint16_t group; bool play; } cases[] = {
++		{ 1, 10, true }, { 2, 10, false }, { 1, 11, false },
++	};
++
++	for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++) {
++		FILE *stream = fopen(path, "rb");
++		CHECK(stream != NULL, "open MMDVMHost echo fixture");
++		if (!stream)
++			return;
++		nxdn_engine_cfg_t cfg = base_cfg(false);
++		cfg.rx_ran = cases[i].ran;
++		cfg.rx_gid = cases[i].group;
++		cfg.unit_id = 17559;	// Parrot can return our own source ID.
++		begin(1, &cfg, &hooks);
++		uint8_t packed[72 / 4];
++		size_t n;
++		while ((n = fread(packed, 1, sizeof packed, stream)) != 0) {
++			prov[1].now_us += 30000;
++			deliver(&prov[1], packed, (uint16_t)(4 * n));
++		}
++		CHECK(!ferror(stream), "read MMDVMHost echo fixture");
++		fclose(stream);
++		if (cases[i].play) {
++			CHECK(r[1].starts == 1 && r[1].ends == 1 && r[1].nvoice > 0 && !r[1].call.late,
++			      "independent VCALL opens AMBE and TX_REL stops it");
++			CHECK(r[1].call.vcall.call_type == NXDN_CALL_GROUP && r[1].call.vcall.src == 17559 &&
++			      r[1].call.vcall.dst == 10 && r[1].call.ran == 1, "Parrot identity and RAN");
++		} else {
++			CHECK(r[1].starts == 0 && r[1].nvoice == 0, "wrong RAN or TG does not reach AMBE");
++		}
++		nxdn_engine_end(&r[1].e);
++	}
++}
++
++int main(int argc, char **argv)
++{
++	if (argc == 2) {
++		testMmdvmEcho(argv[1]);
++		printf("nxdnEngineTest (MMDVMHost echo): %d checks, %d failed\n", checks, failures);
++		return failures ? 1 : 0;
++	}
+ 	testCall(false);
+ 	testCall(true);
++	testDoubledTxLead();
+ #if CONFIG_AIR_AES
+ 	testAes(false);
+ 	testAes(true);
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index 9b85375..a38c0b2 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -9915,9 +9915,9 @@ static void test_nxdn_quick_stored(void)
+ 	chans[3].tx_hz = 451100000;
+ 	chans[3].kind = CODEPLUG_KIND_NXDN;
+ 	chans[3].system = 0xFF;
+-	stored_nxdn[3] = (nxdn_conv_cfg_t){ .conv = { .rate9600 = true, .rx_ran = 7, .tx_ran = 8,
++	stored_nxdn[3] = (nxdn_conv_cfg_t){ .conv = { .rate9600 = false, .rx_ran = 7, .tx_ran = 8,
+ 					      .squelch = NXDN_SQUELCH_SELECTIVE },
+-				    .unit_id = 4321, .target = 20, .target_unit = false };
++				    .unit_id = 4321, .target = 20, .target_unit = true };
+ 	start();
+ 	nxdn_defaults();
+ 	aud.feed = true;
+@@ -9935,17 +9935,17 @@ static void test_nxdn_quick_stored(void)
+ 	run(50);
+ 	nxdn_view_text(buf, sizeof buf);
+ 	CHECK(strstr(buf, "nxdn.run.rx_ran=0\n") != NULL && strstr(buf, "nxdn.run.tx_ran=42\n") != NULL);
+-	// A talk group for now: what PTT calls; the receive filter stays the channel's
++	// A temporary group overrides both the private TX target and the selective RX group.
+ 	CHECK(ui_svc_air_target(9));
+ 	run(50);
+ 	CHECK(v->talk == 9 && !(v->flags & RADIO_NXDN_TALK_UNIT));
+ 	nxdn_view_text(buf, sizeof buf);
+-	CHECK(strstr(buf, "nxdn.run.tx_dst=9\n") != NULL && strstr(buf, "nxdn.run.rx_gid=20\n") != NULL &&
++	CHECK(strstr(buf, "nxdn.run.tx_dst=9\n") != NULL && strstr(buf, "nxdn.run.rx_gid=9\n") != NULL &&
+ 	      strstr(buf, "nxdn.run.unit_call=0\n") != NULL);
+ 	CHECK(!ui_svc_air_target(0) && !ui_svc_air_target(0x10000));
+ 
+ 	// PTT calls the Quick RAN and group, our unit ID the channel's
+-	nfar_begin(true, 42, 2001, false, 9);
++	nfar_begin(false, 42, 2001, false, 9);
+ 	run(100);
+ 	req(RREQ_PTT, 1);
+ 	CHECK(sm.view.state == RS_TX);
+@@ -9954,6 +9954,17 @@ static void test_nxdn_quick_stored(void)
+ 	      nfar_heard.call.vcall.dst == 9 && nfar_heard.call.vcall.call_type == NXDN_CALL_GROUP);
+ 	req(RREQ_PTT, 0);
+ 	run(500);
++	CHECK(!hw.keyed && nfar_heard.ends == 1);
++	ambe_voice_stats_t before, after;
++	ambeVoiceGetStats(&before);
++	CHECK(nxdn_engine_tx_prepare(&nfar) && nxdn_engine_tx_go(&nfar));
++	nfar_tx = true;
++	run(350);
++	ambeVoiceGetStats(&after);
++	CHECK((v->flags & RADIO_NXDN_PLAYED) != 0 && after.rx_frames > before.rx_frames);
++	nxdn_engine_tx_stop(&nfar);
++	run(400);
++	CHECK(!nfar_tx && !(v->flags & RADIO_NXDN_RX));
+ 
+ 	// Cleared: the channel's own RAN and group run again, nothing was written
+ 	radio_req_clear_temporary();
+@@ -9970,12 +9981,13 @@ static void test_nxdn_quick_stored(void)
+ 	CHECK(ui_svc_save_channel());
+ 	storage_job_poll();
+ 	CHECK(cp_writes > w && nxdn_saved.number == 3);
+-	CHECK(nxdn_saved.conv.rx_ran == 42 && nxdn_saved.conv.tx_ran == 42 && nxdn_saved.conv.rate9600);
++	CHECK(nxdn_saved.conv.rx_ran == 42 && nxdn_saved.conv.tx_ran == 42 && !nxdn_saved.conv.rate9600);
+ 	CHECK(nxdn_saved.conv.squelch == NXDN_SQUELCH_SELECTIVE && nxdn_saved.ch.kind == CODEPLUG_KIND_NXDN);
+ 	CHECK(nxdn_saved.ch.contact == 3);	// Local, the stored contact of TG 9
+ 	// (the harness's nxdn_conv_save records instead of rewriting the tag: what a reload would read)
+ 	stored_nxdn[3].conv.rx_ran = stored_nxdn[3].conv.tx_ran = 42;
+ 	stored_nxdn[3].target = 9;
++	stored_nxdn[3].target_unit = false;
+ 	run(100);
+ 	CHECK(!sm.view.temporary && v->rx_ran == 42 && v->talk == 9);
+ 
+@@ -12440,7 +12452,8 @@ static void test_air_interop(void)
+ 		{ RADIO_MODE_YSF, YSF_DT_VD_MODE1, "vd1" }, { RADIO_MODE_YSF, YSF_DT_VD_MODE2, "dn" },
+ 		{ RADIO_MODE_YSF, YSF_DT_VOICE_FR, "vw" },
+ 	};
+-	static const uint8_t nxdn_unit[] = { 0xD7, 0x11 };	// 4567, the CPS unit ID
++	static const uint8_t nxdn48_unit[] = { 0x97, 0x44 };	// 17559, the CPS unit ID
++	static const uint8_t nxdn96_unit[] = { 0xD7, 0x11 };	// 4567, the CPS unit ID
+ 
+ 	for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+ 		uint8_t mode = cases[i].mode;
+@@ -12448,15 +12461,18 @@ static void test_air_interop(void)
+ 		dmr_start(true);
+ 		sm.set.talk_permit = false;
+ 		cp_radio_name = "xe1abc";
+-		kv_t3_set(CODEPLUG_KEY_MODE_SET + CODEPLUG_KIND_NXDN, nxdn_unit, sizeof nxdn_unit);
++		bool parrot = mode == RADIO_MODE_NXDN && cases[i].profile == 0;
++		const uint8_t *nxdn_unit = parrot ? nxdn48_unit : nxdn96_unit;
++		kv_t3_set(CODEPLUG_KEY_MODE_SET + CODEPLUG_KIND_NXDN, nxdn_unit, sizeof nxdn48_unit);
+ 		req(RREQ_VFO, 1);
+ 		if (mode == RADIO_MODE_NXDN) {
+ 			radio_nxdn_settings_t n;
+ 			radio_nxdn_settings(&n);
+-			CHECK(n.unit_id == 4567);
++			CHECK(n.unit_id == (parrot ? 17559 : 4567));
+ 			n.rate9600 = cases[i].profile != 0;
+ 			n.unit_id = 0;	// no override, so transmit uses the ID from the CPS record
+ 			n.tx_dst = 123;
++			n.unit_call = parrot;	// Quick TG must replace this private destination with a group.
+ 			radio_req_nxdn_settings(&n);
+ 		} else if (mode == RADIO_MODE_P25) {
+ 			radio_p25_settings_t p;
+@@ -12466,6 +12482,13 @@ static void test_air_interop(void)
+ 			radio_req_p25_settings(&p);
+ 		}
+ 		req(RREQ_MODE, mode);
++		if (parrot) {
++			req(RREQ_VFO_SET, 430000000);
++			req(RREQ_VFO_TX, 432000000);
++			CHECK(ui_svc_air_code(1) && ui_svc_air_target(10));
++			run(50);
++			CHECK(hw.rx_hz == 430000000);
++		}
+ 		if (mode == RADIO_MODE_YSF) {
+ 			radio_ysf_settings_t y;
+ 			CHECK(ui_svc_ysf_dt(cases[i].profile));
+@@ -12479,6 +12502,8 @@ static void test_air_interop(void)
+ 		ambeVoiceResetStats();
+ 		req(RREQ_PTT, 1);
+ 		CHECK(fair[0].qn > 0 && fair[0].q[0].syms[0] == (mode == RADIO_MODE_NXDN ? 0x5F : 0x77));
++		if (parrot)
++			CHECK(hw.tx_hz == 432000000);
+ 		run(mode == RADIO_MODE_P25 ? 2450 : 1450);
+ 		CHECK(sm.view.state == RS_TX && aud.started);
+ 		if (imbe) {
+@@ -12493,6 +12518,8 @@ static void test_air_interop(void)
+ 		req(RREQ_PTT, 0);
+ 		run(750);
+ 		CHECK(!hw.keyed && fair[0].underruns == 0);
++		if (parrot)
++			CHECK(hw.rx_hz == 430000000);
+ 		capture_end();
+ 		air_audio_start_fail = true;
+ 		req(RREQ_PTT, 1);

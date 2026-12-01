@@ -1,0 +1,26 @@
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index 248bd7e..673f513 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -12672,11 +12672,20 @@ static void test_dstar_memory(void)
+ 	CHECK(dstar_engine_prime(&far, &reply) && air_session_tx_go(&far.session));
+ 	run(600);
+ 	CHECK(sm.view.dstar.rx && sm.view.dstar.played && !strcmp(sm.view.dstar.source, "N0CALL"));
+-	// An overloaded receive call is muted, but it still tracks the incoming transmission.
++	// A beep shares the PCM stream and does not take it from D-STAR.
++#if CONFIG_BEEP
++	int starts = aud.starts, stops = aud.stops;
++	req(RREQ_BEEP, BEEP_KEY);
++	run(300);
++	CHECK(aud.starts == starts && aud.stops == stops && sm.view.dstar.played);
++#endif
++	// An overloaded decoder mutes, then recovers during the same call.
+ 	air_clock_step = 30000;
+ 	run(600);
+ 	CHECK(sm.view.dstar.rx && !sm.view.dstar.played && !aud.pcm);
+ 	air_clock_step = 0;
++	run(300);
++	CHECK(sm.view.dstar.rx && sm.view.dstar.played && aud.pcm);
+ 	dstar_engine_stop(&far);
+ 	run(500);
+ 	CHECK(!sm.view.dstar.rx);

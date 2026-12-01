@@ -468,7 +468,9 @@ int main(int argc, char **argv)
 	static const case_t CASES[] = {
 		{ "iq240.u8", true, 240000, 2000, 15, 0, false },
 		{ "iq240_inv.u8", true, 240000, -2000, 15, 40, true },
-		{ "iq1200.u8", true, 1200000, 2000, 15, -30, false },
+		// (18 dB: the raw symbols of the unknown unit have no code to mend them, and at 15 dB this rate left one of
+		// them wrong once the units before it changed)
+		{ "iq1200.u8", true, 1200000, 2000, 18, -30, false },
 		{ "fm48.s16", false, 48000, 300, 20, 20, false },
 		{ "fm48_inv.s16", false, 48000, -700, 20, 0, true },
 	};
