@@ -85,7 +85,7 @@ bool dstar_channel_route(uint16_t number, const channel_t *channel, dstar_header
 {
 	uint8_t b[CODEPLUG_TAG_HEAD_MAX + ROUTE_LEN];
 	int n = codeplug_tag_params(number, channel, b, ROUTE_LEN);
-	if (n > 0 && n < ROUTE_LEN)
+	if ((n < 0 && number && channel->kind == CODEPLUG_KIND_DSTAR) || (n > 0 && n < ROUTE_LEN))
 		return false;
 	if (n <= 0)
 		memset(b, ' ', ROUTE_LEN);

@@ -1,0 +1,652 @@
+diff --git a/core/nxdn/nxdn_codeplug.c b/core/nxdn/nxdn_codeplug.c
+index 823ae9a..48ed886 100644
+--- a/core/nxdn/nxdn_codeplug.c
++++ b/core/nxdn/nxdn_codeplug.c
+@@ -77,8 +77,11 @@ uint16_t nxdn_radio_unit_id(void)
+ 	return nxdn_unit_id_decode(b, codeplug_mode_settings(CODEPLUG_KIND_NXDN, b, sizeof b), codeplug_dmr_id());
+ }
+ 
+-// The talk target from the record's contact (2): a group, a unit, all call; none or an ID out of range = group 1
+-static void talk_target(const channel_t *ch, uint16_t *target, bool *unit)
++// The talk target from the record's contact (2): a group, a unit, all call; an ID out of range = group 1. No contact
++// is no talk group: a conventional channel then calls all (65535), which every radio on the RAN admits and none
++// shows as a group of its own; group 1 would select talk group 1 on the far radio. A trunked channel keeps
++// group 1 (trunked): its group is what the follower affiliates to and asks the site for
++static void talk_target(const channel_t *ch, bool trunked, uint16_t *target, bool *unit)
+ {
+ 	contact_t c;
+ #if CONFIG_DMR
+@@ -89,8 +92,11 @@ static void talk_target(const channel_t *ch, uint16_t *target, bool *unit)
+ 
+ 	*target = NXDN_CP_GROUP_DEFAULT;
+ 	*unit = false;
+-	if (idx == 0u || !codeplug_contact(idx, &c))
++	if (idx == 0u || !codeplug_contact(idx, &c)) {
++		if (!trunked)
++			*target = NXDN_CP_ID_ALL;
+ 		return;
++	}
+ 	if (c.type == CONTACT_ALL_CALL) {
+ 		*target = NXDN_CP_ID_ALL;
+ 	} else if (c.type == CONTACT_PRIVATE) {
+@@ -124,7 +130,7 @@ bool nxdn_conv_load(uint16_t number, const channel_t *ch, nxdn_conv_cfg_t *out)
+ 		out->conv.trunk = out->conv.trunk_all = false;
+ 	}
+ 	out->unit_id = unit_ok(ch->dmr_id) ? (uint16_t)ch->dmr_id : nxdn_radio_unit_id();
+-	talk_target(ch, &out->target, &out->target_unit);
++	talk_target(ch, out->conv.trunk, &out->target, &out->target_unit);
+ 	return true;
+ }
+ 
+diff --git a/core/nxdn/nxdn_codeplug.h b/core/nxdn/nxdn_codeplug.h
+index 734ed04..bafc8d3 100644
+--- a/core/nxdn/nxdn_codeplug.h
++++ b/core/nxdn/nxdn_codeplug.h
+@@ -14,7 +14,7 @@
+ #define NXDN_CP_RAN_MAX		63u
+ #define NXDN_CP_TX_RAN_SET	0x80u	// a stored TX RAN holds a value (clear: the default)
+ #define NXDN_CP_TX_RAN_DEFAULT	1u	// the TX RAN where the RX RAN is "every RAN"
+-#define NXDN_CP_GROUP_DEFAULT	1u	// the group of a channel with no contact
++#define NXDN_CP_GROUP_DEFAULT	1u	// the group of a trunked channel with no contact, or of a contact ID out of range
+ #define NXDN_CP_ID_ALL		0xFFFFu	// the all-call contact's group (every group, every unit)
+ #define NXDN_CP_UNIT_MAX	65519u	// the IDs above are special (TS 1-B)
+ 
+diff --git a/core/radio/radio.h b/core/radio/radio.h
+index 8d9bd1a..49f9462 100644
+--- a/core/radio/radio.h
++++ b/core/radio/radio.h
+@@ -566,6 +566,7 @@ typedef struct {
+ #endif
+ #if CONFIG_P25 || CONFIG_NXDN
+ 	char air_src_name[CODEPLUG_NAME_LEN + 1];
++	char air_dst_name[CODEPLUG_NAME_LEN + 1];	// the called group's or unit's contact name ("": none stored)
+ #endif
+ #if CONFIG_P25
+ 	radio_p25_view_t p25;	// P25 conventional (docs/spec/p25.md 7): the call heard, the engine's transmit state
+diff --git a/core/radio/radio_p25.c b/core/radio/radio_p25.c
+index 59a0f8c..e796b4f 100644
+--- a/core/radio/radio_p25.c
++++ b/core/radio/radio_p25.c
+@@ -888,8 +888,10 @@ bool radio_p25_poll(radio_p25_view_t *v)
+ 		n.treg = tview.v.reg;
+ 		n.treq = tview.v.req;
+ 		n.twhy = twhy;
+-		// On the voice channel before the call's fields are in: the grant's
+-		if (n.trunk == RADIO_P25_TRUNK_VOICE && !ev.rx_active) {
++		// On the voice channel before the call's fields are in: the grant's. That includes a call entered late
++		// (the header missed, as is usual after a grant): its voice is in before its first link control, and
++		// the screen showed talk group 0 until then
++		if (n.trunk == RADIO_P25_TRUNK_VOICE && !(ev.rx_active && ev.rx.have_lc)) {
+ 			n.dst = tview.v.unit_call ? tview.v.dst : tview.v.tg;
+ 			if (tview.v.unit_call)
+ 				n.flags |= RADIO_P25_UNIT;
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 7df25ff..2903dd5 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -7233,15 +7233,21 @@ static bool air_poll(radio_sm_t *sm)
+ #if CONFIG_NXDN
+ 	if (nxdn_now(sm)) {
+ 		bool updated = radio_nxdn_poll(&sm->view.nxdn);
+-		if (updated)
++		if (updated) {
+ 			find_name(sm, sm->view.nxdn.src, false, sm->view.air_src_name);
++			find_name(sm, sm->view.nxdn.dst, (sm->view.nxdn.flags & RADIO_NXDN_UNIT) == 0,
++				  sm->view.air_dst_name);
++		}
+ 		return updated;
+ 	}
+ #endif
+ #if CONFIG_P25
+ 	bool updated = radio_p25_poll(&sm->view.p25);
+-	if (updated)
++	if (updated) {
+ 		find_name(sm, sm->view.p25.src, false, sm->view.air_src_name);
++		// The called group's contact, as DMR names its target; on a trunked channel the grant's group at first
++		find_name(sm, sm->view.p25.dst, (sm->view.p25.flags & RADIO_P25_UNIT) == 0, sm->view.air_dst_name);
++	}
+ 	return updated;
+ #else
+ 	return false;
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index a931e07..85f36bf 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -1399,6 +1399,10 @@ static int call_line(const font_t *f, int y, const char *text, color_t c)
+ #if CONFIG_DMR
+ static void draw_talk_dmr(const radio_view_t *v, bool label_first);
+ static void draw_chips_dmr(const radio_view_t *v, const ui_state_t *s);
++#if CONFIG_P25_TRUNK
++static void sb_talk_alts(sbuf_t *b, uint32_t id, bool private_call, const char *name, const char *tail, size_t room,
++			 bool label_first);
++#endif
+ #endif
+ 
+ static void draw_place(const radio_view_t *v, const ui_state_t *s)
+@@ -1555,6 +1559,21 @@ static void draw_place(const radio_view_t *v, const ui_state_t *s)
+ 		gfx_text(L->medium, x, base - L->medium->ascent, GLYPH_DOT, ui_col.warn);
+ }
+ 
++#if CONFIG_NXDN
++// What PTT calls on NXDN: "TG 20", "ID 2001", or "All call" for group 65535 (nxdn-codeplug.md 2: no contact)
++static void sb_nxdn_talk(sbuf_t *b, const radio_view_t *v)
++{
++	bool unit = (v->nxdn.flags & RADIO_NXDN_TALK_UNIT) != 0;
++
++	if (!unit && v->nxdn.talk == 0xFFFFu) {
++		sb_str(b, TR(VALUE_ALL_CALL, "All call"));
++		return;
++	}
++	sb_str(b, unit ? "ID " : "TG ");
++	sb_u32(b, v->nxdn.talk, 1);
++}
++#endif
++
+ static void draw_talk(const radio_view_t *v, bool label_first)
+ {
+ #if CONFIG_DMR
+@@ -1567,7 +1586,7 @@ static void draw_talk(const radio_view_t *v, bool label_first)
+ #endif
+ 	const ui_layout_t *L = &ui_layout;
+ 	const font_t *f = L->medium;
+-	char buf[40];
++	char buf[80];	// (a followed call's text alternates: its name and number)
+ 	sbuf_t b;
+ 	sb_init(&b, buf, sizeof buf);
+ 	color_t c = ui_col.fg;
+@@ -1606,9 +1625,32 @@ static void draw_talk(const radio_view_t *v, bool label_first)
+ 			sb_str(&b, "TG ");
+ 			sb_u32(&b, v->p25.talk, 1);
+ 		} else {
+-			sb_str(&b, TR(HOME_STATE_P25T_FOLLOW, "Following"));
+-			sb_str(&b, (v->p25.flags & RADIO_P25_UNIT) != 0 ? " ID " : " TG ");
+-			sb_u32(&b, v->p25.dst, 1);
++			// Keep a known contact on screen even when the name and TG number cannot both fit (#174).
++			// Without a contact, the usual Following TG number remains.
++			bool unit = (v->p25.flags & RADIO_P25_UNIT) != 0;
++			if (v->air_dst_name[0] != '\0' && !ui_name_is_id(v->air_dst_name, v->p25.dst, unit)) {
++				int cells = (gfx_width() - gfx_text_width(f, GLYPH_ARROW)) / f->w;
++				if (unit || label_first) {
++					sb_talk_alts(&b, v->p25.dst, unit, v->air_dst_name, "", cells > 0 ? (size_t)cells : 0, label_first);
++				} else {
++					sb_str(&b, TEXT_ALT_OPEN "TG ");
++					sb_u32(&b, v->p25.dst, 1);
++					sb_chr(&b, ' ');
++					sb_str(&b, v->air_dst_name);
++					sb_str(&b, TEXT_ALT_NEXT);
++					sb_str(&b, v->air_dst_name);
++					sb_str(&b, TEXT_ALT_CLOSE);
++				}
++			} else {
++				sb_str(&b, TEXT_ALT_OPEN);
++				sb_str(&b, TR(HOME_STATE_P25T_FOLLOW, "Following"));
++				sb_str(&b, unit ? " ID " : " TG ");
++				sb_u32(&b, v->p25.dst, 1);
++				sb_str(&b, TEXT_ALT_NEXT);
++				sb_str(&b, unit ? "ID " : "TG ");
++				sb_u32(&b, v->p25.dst, 1);
++				sb_str(&b, TEXT_ALT_CLOSE);
++			}
+ 		}
+ #endif
+ 	} else if (v->ch.rx_only) {
+@@ -1626,10 +1668,9 @@ static void draw_talk(const radio_view_t *v, bool label_first)
+ #endif
+ #if CONFIG_NXDN
+ 	} else if (v->ch.mode == RADIO_MODE_NXDN) {
+-		// The same for NXDN: the group, or the unit's ID
+-		if ((v->nxdn.flags & RADIO_NXDN_TALK_UNIT) == 0)
+-			sb_str(&b, "TG ");
+-		sb_u32(&b, v->nxdn.talk, 1);
++		// The same for NXDN: the group, or the unit's ID. Group 65535 is every radio on the RAN: what a channel
++		// with no talk group calls
++		sb_nxdn_talk(&b, v);
+ #endif
+ #if CONFIG_YSF
+ 	} else if (v->ch.mode == RADIO_MODE_YSF) {
+@@ -1650,7 +1691,7 @@ static void draw_talk(const radio_view_t *v, bool label_first)
+ 	}
+ 	// Too wide: shorter text, never a smaller font
+ 	int icon_w = gfx_text_width(f, GLYPH_ARROW);
+-	char fit[40];
++	char fit[48];
+ 	gfx_text_fit(f, buf, gfx_width() - icon_w, fit, sizeof fit);
+ #if CONFIG_UI_KAWAII
+ 	if (kawaii()) {
+@@ -2652,7 +2693,7 @@ static void draw_dmr_call(const radio_view_t *v, const ui_state_t *s)
+ #if CONFIG_AIR
+ // A P25 or NXDN call coming in (air_call): whether one is heard now, and its fields
+ typedef struct {
+-	const char *name;
++	const char *name, *dst_name;
+ 	bool played, enc, unit, des;
+ 	uint32_t src, dst;
+ } air_call_t;
+@@ -2667,6 +2708,7 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
+ 		c->des = p->enc_alg == P25_ALGID_DES_OFB;
+ 		c->unit = (p->flags & RADIO_P25_UNIT) != 0;
+ 		c->name = v->air_src_name;
++		c->dst_name = v->air_dst_name;
+ 		c->src = p->src;
+ 		c->dst = p->dst;
+ 		return true;
+@@ -2680,6 +2722,7 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
+ 		c->des = false;
+ 		c->unit = (n->flags & RADIO_NXDN_UNIT) != 0;
+ 		c->name = v->air_src_name;
++		c->dst_name = v->air_dst_name;
+ 		c->src = n->src;
+ 		c->dst = n->dst;
+ 		return true;
+@@ -2690,12 +2733,38 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
+ 	return false;
+ }
+ 
++// Where an air call goes: "TG 1", with a stored contact "TG 1 Ops" (the name alone where Settings > Display puts the
++// talkgroup's name first), "Private to 5678" or "Private to Joe"
++static void sb_air_dst(sbuf_t *b, const air_call_t *c, bool name_first)
++{
++	bool named = c->dst_name[0] != '\0' && !ui_name_is_id(c->dst_name, c->dst, c->unit);
++
++	if (c->unit) {
++		sb_str(b, TR(CALL_VALUE_PRIVATE_TO, "Private to "));
++		if (named)
++			sb_str(b, c->dst_name);
++		else
++			sb_u32(b, c->dst, 1);
++		return;
++	}
++	if (!named || !name_first) {
++		sb_str(b, "TG ");
++		sb_u32(b, c->dst, 1);
++	}
++	if (named) {
++		if (!name_first)
++			sb_chr(b, ' ');
++		sb_str(b, c->dst_name);
++	}
++}
++
+ // Why the call isn't played, else who calls and where ("ID 1234 > TG 1", "ID 1234 > Private to 5678"; the ID is
+ // missing until the call's link control is read)
+-static void air_call_line(const air_call_t *c, const font_t *f, int y)
++static void air_call_line(const air_call_t *c, const font_t *f, int y, bool name_first)
+ {
+-	char buf[64], fit[48];
++	char buf[80], fit[48];
+ 	sbuf_t b;
++	bool dst_named = c->dst_name[0] != '\0' && !ui_name_is_id(c->dst_name, c->dst, c->unit);
+ 
+ 	if (!c->played) {
+ 		gfx_text_fit(f, c->enc ? TR(CALL_WHY_ENCRYPTED, "Encrypted: not played") :
+@@ -2718,16 +2787,17 @@ static void air_call_line(const air_call_t *c, const font_t *f, int y)
+ 			}
+ 			sb_str(&b, " " GLYPH_ARROW " ");
+ 		}
+-		if (c->unit) {
+-			sb_str(&b, TR(CALL_VALUE_PRIVATE_TO, "Private to "));
+-		} else {
+-			sb_str(&b, "TG ");
+-		}
+-		sb_u32(&b, c->dst, 1);
+-		if (with_id && c->name[0] && gfx_text_width(f, buf) > room) {
++		sb_air_dst(&b, c, name_first);
++		// A real stored target name stays; a numeric-only alias must not hide a named caller (#174).
++		if (with_id && c->name[0] && !dst_named && gfx_text_width(f, buf) > room) {
+ 			sb_init(&b, buf, sizeof buf);
+ 			sb_str(&b, c->name);
+ 			break;
++		}
++		if (!with_id && dst_named && gfx_text_width(f, buf) > room) {
++			sb_init(&b, buf, sizeof buf);
++			sb_str(&b, c->dst_name);
++			break;
+ 		}
+ 		if (gfx_text_width(f, buf) <= room)
+ 			break;
+@@ -2790,7 +2860,7 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
+ 		air_call_t ac;
+ 		bool air_rx = air_call(v, &ac);
+ 		if (!two && air_rx) {
+-			air_call_line(&ac, sm, y);	// one line: who calls says more than the meter
++			air_call_line(&ac, sm, y, s->label_first);	// one line: who calls says more than the meter
+ 			break;
+ 		}
+ #endif
+@@ -2807,7 +2877,7 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
+ #endif
+ #if CONFIG_AIR
+ 		if (air_rx) {
+-			air_call_line(&ac, sm, y2);
++			air_call_line(&ac, sm, y2, s->label_first);
+ 			break;
+ 		}
+ #endif
+@@ -2970,6 +3040,42 @@ static const font_t *large_font(const char *text, int room, char *out, size_t ca
+ 	return L->medium;	// out: the shortest form, shortened when drawn
+ }
+ 
++#if CONFIG_AIR
++// Large-text Home's second line during a P25 or NXDN call (#156): where the call goes, as the talk and activity lines
++// of the normal Home say it ("TG 8501 Law 1", or "Law 1" when both cannot fit). A trunked
++// call followed shows before its own link control is read: the grant named its talk group.
++static bool large_air_dst(sbuf_t *b, const radio_view_t *v, bool name_first)
++{
++	air_call_t c;
++
++	if (!air_call(v, &c)) {
++#if CONFIG_P25_TRUNK
++		if (v->ch.mode != RADIO_MODE_P25 || v->ch.kind != CODEPLUG_KIND_P25_TRUNK ||
++		    v->p25.trunk != RADIO_P25_TRUNK_VOICE || v->p25.treq == P25_REQ_TALK)
++			return false;
++		c.unit = (v->p25.flags & RADIO_P25_UNIT) != 0;
++		c.dst_name = v->air_dst_name;
++		c.dst = v->p25.dst;
++#else
++		return false;
++#endif
++	}
++	if (c.dst == 0)
++		return false;
++	bool named = c.dst_name[0] != '\0' && !ui_name_is_id(c.dst_name, c.dst, c.unit);
++	if (named && !name_first && !c.unit) {
++		sb_str(b, TEXT_ALT_OPEN);
++		sb_air_dst(b, &c, false);
++		sb_str(b, TEXT_ALT_NEXT);
++		sb_str(b, c.dst_name);
++		sb_str(b, TEXT_ALT_CLOSE);
++	} else {
++		sb_air_dst(b, &c, name_first);
++	}
++	return true;
++}
++#endif
++
+ // Large-text Home (accessibility): the status strip, the channel and the talk target, each as large as fits
+ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
+ {
+@@ -3017,6 +3123,11 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
+ 			sb_str(&b, TEXT_ALT_CLOSE);
+ 		}
+ 	} else
++#endif
++#if CONFIG_AIR
++	if (large_air_dst(&b, v, s->label_first)) {
++		// (the P25 or NXDN call heard takes the line, as a DMR call does)
++	} else
+ #endif
+ 	{
+ 		sb_str(&b, mode_word(v));
+@@ -3281,8 +3392,7 @@ static void draw_tx(const radio_view_t *v, const ui_state_t *s)
+ #endif
+ #if CONFIG_NXDN
+ 	case RADIO_MODE_NXDN:
+-		sb_str(&b, (v->nxdn.flags & RADIO_NXDN_TALK_UNIT) ? "ID " : "TG ");
+-		sb_u32(&b, v->nxdn.talk, 1);
++		sb_nxdn_talk(&b, v);
+ 		break;
+ #endif
+ #if CONFIG_YSF
+diff --git a/core/ui/ui_svc_storage.c b/core/ui/ui_svc_storage.c
+index 3357adf..4d43aaf 100644
+--- a/core/ui/ui_svc_storage.c
++++ b/core/ui/ui_svc_storage.c
+@@ -1133,7 +1133,7 @@ static bool p25_save_now(uint16_t number, const channel_t *ch, const p25_conv_t
+ 
+ #if CONFIG_NXDN
+ // A plain channel in NXDN (the VFO, a mode changed for now) made a stored NXDN channel from the radio's NXDN settings
+-// (nxdn-codeplug.md 2.2): the rate, the RANs, the squelch, the talk target's stored contact (none: group 1); the
++// (nxdn-codeplug.md 2.2): the rate, the RANs, the squelch, the talk target's stored contact (none: calls all); the
+ // block from conv instead when given (the channel editor's). Uses job_ch
+ static bool nxdn_save_now(uint16_t number, const channel_t *ch, const nxdn_conv_t *given, bool own)
+ {
+diff --git a/docs/spec/nxdn-codeplug.md b/docs/spec/nxdn-codeplug.md
+index 017fcf9..16177d5 100644
+--- a/docs/spec/nxdn-codeplug.md
++++ b/docs/spec/nxdn-codeplug.md
+@@ -47,7 +47,7 @@ The base record carries:
+ | Record field | Use |
+ |---|---|
+ | Name, RX and TX frequency, power, TX time-out, scan skip | As any channel |
+-| Contact | The talk target: a group contact = group (1-65535; 65535 calls all), a private contact = a unit call (1-65519), the all-call contact = group 65535, none or an ID out of range = group 1 |
++| Contact | The talk target: a group contact = group (1-65535; 65535 calls all), a private contact = a unit call (1-65519), the all-call contact = group 65535, an ID out of range = group 1. None = no talk group: a conventional channel calls all (65535), a trunked one group 1 |
+ | Per-channel DMR ID | This radio's unit ID on the channel where 1 to 65519; else the radio-wide one (1) |
+ | RX group list | Kept, not read |
+ | Mode, receive only | DMR, receive only, always (the safe stand-in) |
+@@ -66,8 +66,8 @@ Of the calls on the RX RAN, selective plays:
+ | A unit call to this radio's unit ID | yes |
+ | Anything else | no: shown as another group, not played |
+ 
+-On a channel whose contact is a private one or the all-call contact, selective plays calls to all and unit calls to
+-this radio. RAN squelch plays every call of the RAN.
++On a channel whose contact is a private one or the all-call contact, or that has no contact, selective plays calls to
++all and unit calls to this radio. RAN squelch plays every call of the RAN.
+ 
+ ### 2.2 Writing from the radio
+ 
+@@ -75,7 +75,7 @@ An NXDN channel the radio saves (the VFO in NXDN stored as a channel, a mode cha
+ written as [channel-modes.md](channel-modes.md) 2.4 gives: the base record as the safe stand-in, then a new tag of
+ kind 4 with no system, transmit allowed from the channel and a full parameter block from the NXDN settings: the rate,
+ the RX and TX RAN, and the squelch selective where the settings name a group to hear, else RAN. Its contact is the
+-stored contact of the talk target, if any (else none: group 1). The settings' unit ID and emergency bit are not
++stored contact of the talk target, if any (else none: the channel calls all). The settings' unit ID and emergency bit are not
+ stored. Editing a channel that is NXDN already rewrites its record and lets the tag follow, the block kept byte for
+ byte; a copy at another number takes the source's tag. When the channel editor changed the RAN or the rate
+ ([ui.md](ui.md) 2.1), the record is written as the safe stand-in and the tag follows it, then the edited block (its
+diff --git a/docs/spec/ui.md b/docs/spec/ui.md
+index 3a6dd33..3867ea9 100644
+--- a/docs/spec/ui.md
++++ b/docs/spec/ui.md
+@@ -74,7 +74,9 @@ Text is shortened with a middle ellipsis only as a last resort (P5 allows it for
+   short form; a frequency is never shortened. Large-text Home picks the largest font each line fits in, and takes the
+   short form before it would go below the medium font. The short form of a talkgroup is its number ("TG 91 World"
+   becomes "TG 91"); of a private contact, its name ("Joe Smith 9991234" becomes "Joe Smith"). A contact's ID alone
+-  says nothing at a glance, so it is what goes. An ID without a contact is shown as the ID.
++  says nothing at a glance, so it is what goes. An ID without a contact is shown as the ID. Large-text Home's second
++  line is the mode and power on a P25 or NXDN channel until a call is heard or a P25 trunked call is followed; then it
++  is the call's target in the same forms ("TG 8501 Law 1", "TG 8501").
+ - While a VFO frequency is being typed in dual watch, its selected pane shows the digits and blanks for the remaining
+   places in place of the old frequency, including on Large text Home. The other pane keeps its frequency. Back removes
+   a digit; OK or # tunes the selected pane.
+diff --git a/docs/user/06-home-screen.md b/docs/user/06-home-screen.md
+index 7fb8a49..55768e8 100644
+--- a/docs/user/06-home-screen.md
++++ b/docs/user/06-home-screen.md
+@@ -122,6 +122,10 @@ bigger than its frequency. The radio saves the setting and continues to show the
+ **Settings > Display > Large text** shows only the status line, the channel name and the talk target, each as large as
+ it fits. The radio keeps this setting across power off. It keeps **Settings > Display > Hint row** too.
+ 
++On a P25 or NXDN channel the second line shows the mode and power until a call comes in. During a call, and while a
++P25 trunked channel follows one, it shows the call's talk group ("TG 8501"), with the contact's name when the talk
++group is in Contacts ("TG 8501 Law 1", or "Law 1" with **Talkgroup name first** on).
++
+ <img src="../ux/screens/160x120i5/home_large_text.png" width="200" alt="Home in large text">
+ 
+ 
+diff --git a/tests/host/nxdnCodeplugTest.c b/tests/host/nxdnCodeplugTest.c
+index c6e14b3..f6f460d 100644
+--- a/tests/host/nxdnCodeplugTest.c
++++ b/tests/host/nxdnCodeplugTest.c
+@@ -172,7 +172,8 @@ static void test_conv_load(void)
+ 	CHECK(nxdn_conv_load(10, &c, &cfg));
+ 	CHECK(!cfg.conv.rate9600 && cfg.conv.rx_ran == 9 && cfg.conv.tx_ran == 5 &&
+ 	      cfg.conv.squelch == NXDN_SQUELCH_SELECTIVE);
+-	CHECK(cfg.unit_id == 1000 && cfg.target == NXDN_CP_GROUP_DEFAULT && !cfg.target_unit);
++	// No contact is no talk group: the channel calls all, not group 1 (which a far radio shows as talk group 1)
++	CHECK(cfg.unit_id == 1000 && cfg.target == NXDN_CP_ID_ALL && !cfg.target_unit);
+ 	// A DMR ID too long for NXDN: unit 1; the radio-wide unit ID, then the channel's own where it fits
+ 	CHECK(codeplug_set_dmr_id(3101276));
+ 	CHECK(nxdn_conv_load(10, &c, &cfg) && cfg.unit_id == 1);
+@@ -184,6 +185,13 @@ static void test_conv_load(void)
+ 	c.dmr_id = 4321;
+ 	CHECK(nxdn_conv_load(10, &c, &cfg) && cfg.unit_id == 4321);
+ 
++	// A trunked channel without a contact keeps group 1: the group it affiliates to and asks the site for
++	nc.trunk = true;
++	CHECK(nxdn_conv_save(10, &c, &nc));
++	CHECK(nxdn_conv_load(10, &c, &cfg) && cfg.conv.trunk && cfg.target == NXDN_CP_GROUP_DEFAULT && !cfg.target_unit);
++	nc.trunk = false;
++	CHECK(nxdn_conv_save(10, &c, &nc));
++	CHECK(nxdn_conv_load(10, &c, &cfg) && !cfg.conv.trunk && cfg.target == NXDN_CP_ID_ALL);
+ 	// The talk target from the contact: a group, a unit, all call; a unit ID out of range calls group 1
+ 	add_contact(1, "Group 20", 20, CONTACT_GROUP);
+ 	add_contact(2, "Unit 2001", 2001, CONTACT_PRIVATE);
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index 0a12489..248bd7e 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -7049,6 +7049,7 @@ static void test_p25_rx(void)
+ 	CHECK(sm.view.state == RS_IDLE && !hw.led[LED_GREEN] && !aud.started);
+ 
+ 	// A group call on our NAC: received and played (rx_tgid 0: every call of the NAC)
++	added_contact = (contact_t){ "P25 Ops", 77, CONTACT_GROUP, 0 };	// the talk group's stored contact
+ 	far_begin(P25_NAC_DEFAULT, 1001, false, 77);
+ 	CHECK(p25_engine_tx_prepare(&far_eng) && p25_engine_tx_go(&far_eng));
+ 	far_tx = true;
+@@ -7056,6 +7057,8 @@ static void test_p25_rx(void)
+ 	CHECK(sm.view.state == RS_RX && (v->flags & (RADIO_P25_RX | RADIO_P25_PLAYED)) == (RADIO_P25_RX | RADIO_P25_PLAYED));
+ 	CHECK(!(v->flags & (RADIO_P25_ENC | RADIO_P25_UNIT | RADIO_P25_LATE)));
+ 	CHECK(strcmp(sm.view.air_src_name, "WX1P25") == 0);
++	CHECK(strcmp(sm.view.air_dst_name, "P25 Ops") == 0);	// the called group by its contact's name (#156)
++	added_contact.id = 0;
+ 	CHECK(v->nac == P25_NAC_DEFAULT && v->src == 1001 && v->dst == 77);
+ 	CHECK(hw.led[LED_GREEN] && !hw.audio && radio_view_wakes(&sm.view));	// voice is PCM, not the FM speaker path
+ 	CHECK(aud.started);			// the voice stream plays it
+@@ -8412,7 +8415,18 @@ static void test_p25_trunk(void)
+ 	site.grant_ch = 0x100A;
+ 	CHECK(p25_engine_tx_prepare(&far_eng) && p25_engine_tx_go(&far_eng));
+ 	far_tx = true;
+-	run(800);
++	// The call is entered late (its header went out during the retune): the view keeps the grant's talk group
++	// until the call's own link control is in, never talk group 0 (#156)
++	bool tg_kept = true;
++	for (int i = 0; i < 80; i++) {
++		run(10);
++		if (v->trunk == RADIO_P25_TRUNK_VOICE && v->dst != 201)
++			tg_kept = false;
++		if (v->trunk == RADIO_P25_TRUNK_VOICE && v->dst == 201)
++			CHECK(strcmp(sm.view.air_dst_name, "Main Ops") == 0);
++	}
++	CHECK(tg_kept);
+ 	CHECK(hw.rx_hz == TS_VOICE && v->trunk == RADIO_P25_TRUNK_VOICE && sm.view.state == RS_RX);
+ 	CHECK((v->flags & RADIO_P25_PLAYED) && v->dst == 201 && v->src == 1001 && hw.led[LED_GREEN]);
++	CHECK(strcmp(sm.view.air_dst_name, "Main Ops") == 0);
+ 	run(600);
+@@ -8893,6 +8907,7 @@ static void test_nxdn_rx(void)
+ 	dec_in_order = 0;
+ 	v_decode_hook = dec_hook;
+ 	nfar_next = 0;
++	added_contact = (contact_t){ "NX Ops", 20, CONTACT_GROUP, 0 };	// the group's stored contact
+ 	nfar_begin(true, 1, 2001, false, 20);
+ 	CHECK(nxdn_engine_tx_prepare(&nfar) && nxdn_engine_tx_go(&nfar));
+ 	nfar_tx = true;
+@@ -8900,6 +8915,8 @@ static void test_nxdn_rx(void)
+ 	CHECK(sm.view.state == RS_RX && hw.led[LED_GREEN]);
+ 	CHECK((v->flags & (RADIO_NXDN_RX | RADIO_NXDN_PLAYED)) == (RADIO_NXDN_RX | RADIO_NXDN_PLAYED));
+ 	CHECK(strcmp(sm.view.air_src_name, "WX2NX") == 0);
++	CHECK(strcmp(sm.view.air_dst_name, "NX Ops") == 0);
++	added_contact.id = 0;
+ 	CHECK(v->src == 2001 && v->dst == 20 && v->ran == 1 && !(v->flags & (RADIO_NXDN_UNIT | RADIO_NXDN_ENC)));
+ 	CHECK(dec_in_order >= 30);
+ 	nxdn_engine_tx_stop(&nfar);
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 2fc258a..b166e01 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -30,6 +30,8 @@
+ //   fmrx / fmrxend      an FM signal opens / closes the squelch
+ //   p25rx:<src>,<dst>[,u|e|o]   a P25 call (CONFIG_P25 builds): u a unit call, e encrypted, o another talk group
+ //                       (both not played); p25rxend ends it
++//   airdst:<name>       the contact name the radio found for the P25 or NXDN call's talk group or unit (_ = space;
++//                       no name: none stored)
+ //   ysfrx:<call> / ysfrxend   start / end a YSF reception with a decoded source call sign
+ //   ysfdt:<dt>         configure the TX data type of the simulated YSF view
+ //   chkind:<n>,p25|nxdn|ysf|dstar|m17 sets the kind of stored channel n (as enabled in the build)
+@@ -3781,6 +3783,17 @@ static bool run_token(char *t, char *err, size_t len)
+ 		return true;
+ 	}
+ #endif
++#if CONFIG_P25 || CONFIG_NXDN
++	if (strcmp(t, "airdst") == 0) {		// the called group's or unit's stored contact name
++		snprintf(view.air_dst_name, sizeof view.air_dst_name, "%s", arg != NULL ? arg : "");
++		for (char *p = view.air_dst_name; *p; p++)
++			if (*p == '_')
++				*p = ' ';
++		changed();
++		advance(100);
++		return true;
++	}
++#endif
+ #if CONFIG_P25
+ 	if (strcmp(t, "p25rx") == 0) {		// a P25 call: src,dst[,u|e|o] (unit call, encrypted, other talk group)
+ 		unsigned src = 0, dst = 0;
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index 20bdb89..c33fbb7 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -119,6 +119,19 @@ static const flow_t flows[] = {
+ 	{ "P25 home: talk group and NAC", "dlmode:p25", "", "screen=home shows=TG_1 shows=NAC_293", 0, false },
+ 	{ "P25 home: the caller", "dlmode:p25", "p25rx:3101234,7", "screen=home shows=ID_3101234 shows=TG_7", 0, false },
+ 	{ "P25 home: a unit call", "dlmode:p25", "p25rx:3101234,3105555,u", "shows=Private_to_3105555", 0, false },
++	// The called talk group's stored contact (#156): its name after the number, or in its place with the name first
++	{ "P25 home: the talk group's name", "dlmode:p25", "p25rx:3101234,7 airdst:Law_1", "screen=home shows=TG_7_Law_1",
++	  0, false },
++	{ "P25 home: the talk group's name first", "dlmode:p25 labelkey", "p25rx:3101234,7 airdst:Law_1",
++	  "screen=home shows=Law_1 hides=TG_7", 0, false },
++	{ "P25 home: the number first again", "dlmode:p25 labelkey", "p25rx:3101234,7 airdst:Law_1",
++	  "screen=home shows=TG_7_Law_1", 0, false },
++	{ "P25 home: a contact named as its number says nothing more", "dlmode:p25", "p25rx:3101234,7 airdst:7",
++	  "screen=home shows=TG_7 hides=TG_7_7", 0, false },
++	{ "P25 home: long named talkgroup", "dlmode:p25", "p25rx:3101234,65001 airdst:County_Fire_Main",
++	  "screen=home shows=County", 0, false },
++	{ "P25 home: a unit call to a stored contact", "dlmode:p25", "p25rx:3101234,3105555,u airdst:Joe",
++	  "shows=Private_to_Joe hides=3105555", 0, false },
+ 	{ "P25 home: encrypted", "dlmode:p25", "p25rx:3101234,7,e", "shows=Encrypted:_not_played hides=ID_3101234", 0,
+ 	  false },
+ 	{ "P25 home: lock with decrypted voice", "dlmode:p25", "p25rx:3101234,7,a", "markbefore=AES hides=Encrypted:", 0, false },
+@@ -136,6 +149,17 @@ static const flow_t flows[] = {
+ 	  0, false },
+ 	{ "P25 trunked home: following a call", "dlmode:p25", "p25t:3,201", "screen=home shows=Following_TG_201", 0,
+ 	  false },
++	// The followed group's stored contact (#156): number and name, the name first with Talkgroup name first
++	{ "P25 trunked home: the followed group's name", "dlmode:p25", "p25t:3,8501 airdst:Law_1",
++	  "screen=home shows=TG_8501_Law_1 hides=Following", 0, false },
++	{ "P25 trunked home: the followed group's name first", "dlmode:p25 labelkey", "p25t:3,8501 airdst:Law_1",
++	  "screen=home shows=Law_1_TG_8501", 0, false },
++	{ "P25 trunked home: the number first again", "dlmode:p25 labelkey", "p25t:3,8501 airdst:Law_1",
++	  "screen=home shows=TG_8501_Law_1", 0, false },
++	{ "P25 trunked home: a long contact is not replaced by its number", "dlmode:p25", "p25t:3,65001 airdst:County_Fire_Main",
++	  "screen=home shows=County", 0, false },
++	{ "P25 trunked home: a contact named as its number", "dlmode:p25", "p25t:3,8501 airdst:8501",
++	  "screen=home shows=Following_TG_8501", 0, false },
+ #endif
+ #if CONFIG_CHANNEL_EDIT
+ 	// A channel saved from P25 (New from current): P25 and its NAC, no FM or DMR-only rows, talkaround automatic
+@@ -479,6 +503,27 @@ static const flow_t flows[] = {
+ #if CONFIG_YSF
+ 	{ "YSF caller on Large text Home", "ok 7 2 down down down down down ok long:back dlmode:ysf ysfrx:K1ABC", "",
+ 	  "screen=home shows=K1ABC", 0, false },
++#endif
++#if CONFIG_P25
++	// Large text Home names the P25 call's talk group where the mode and power stand (#156)
++	{ "P25 call on Large text Home", "ok 7 2 down down down down down ok long:back dlmode:p25", "p25rx:3101234,7",
++	  "screen=home shows=TG_7", 0, false },
++	{ "P25 call on Large text Home: the group's name", "ok 7 2 down down down down down ok long:back dlmode:p25",
++	  "p25rx:3101234,7 airdst:Law_1", "screen=home shows=Law_1", 0, false },
++	{ "P25 Large text Home: no call, no talk group", "ok 7 2 down down down down down ok long:back dlmode:p25", "",
++	  "screen=home hides=TG_", 0, false },
++#if CONFIG_P25_TRUNK
++	{ "P25 trunked Large text Home: the followed group", "ok 7 2 down down down down down ok long:back dlmode:p25",
++	  "p25t:3,8501", "screen=home shows=TG_8501", 0, false },
++	{ "P25 trunked Large text Home: the followed group's name",
++	  "ok 7 2 down down down down down ok long:back dlmode:p25", "p25t:3,8501 airdst:Law_1",
++	  "screen=home shows=Law_1", 0, false },
++	{ "P25 trunked Large text Home: long contact remains visible",
++	  "ok 7 2 down down down down down ok long:back dlmode:p25", "p25t:3,65001 airdst:County_Fire_Main",
++	  "screen=home shows=County", 0, false },
++	{ "P25 trunked Large text Home: control channel", "ok 7 2 down down down down down ok long:back dlmode:p25",
++	  "p25t:2,8501", "screen=home hides=8501", 0, false },
++#endif
+ #endif
+ 	{ "11 dual watch: Large text shows typed B VFO frequency", "ok 7 2 down down down down down ok long:back quick 7 ctx 1 vfokey",
+ 	  "1 4 6 5", "dual=1 sel=B entry=1465 showsraw=146.5__", 4, false },

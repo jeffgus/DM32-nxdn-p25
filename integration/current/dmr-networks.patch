@@ -1,8 +1,8 @@
 diff --git a/config/features.mk b/config/features.mk
-index 23e2e5c8..bf78ae7a 100644
+index 3fa5c70f..929c4011 100644
 --- a/config/features.mk
 +++ b/config/features.mk
-@@ -106,6 +106,10 @@ CONFIG_TFTP_IDDB ?= $(CONFIG_TFTP)
+@@ -108,6 +108,10 @@ CONFIG_TFTP_IDDB ?= $(CONFIG_TFTP)
  # the compact DMR ID database (format C): dictionary-coded names, IDs as gaps, pages with room to grow, read beside
  # format N (needs DMR; core/codeplug/dmr_iddb.c, docs/spec/iddb-compact.md)
  CONFIG_IDDB_COMPACT ?= $(CONFIG_DMR)
@@ -13,21 +13,21 @@ index 23e2e5c8..bf78ae7a 100644
  # control station mode for PC dispatch software on the USB network link: the PC as the endpoint of the radio's own
  # data ports (passthrough) and a fixed private link address pair (needs DMR_IP_GATEWAY; docs/spec/usb-network.md 5)
  CONFIG_DMR_CONTROL_STATION ?= $(CONFIG_DMR_IP_GATEWAY)
-@@ -363,7 +367,7 @@ CONFIG_GPS_SKY ?= $(CONFIG_GPS)
+@@ -369,7 +373,7 @@ CONFIG_GPS_SKY ?= $(CONFIG_GPS)
  CONFIG_GPS_UTM ?= $(CONFIG_GPS_SKY)
  
  
--FEATURES := USB_SERIAL_REQUEST FM SUBTONE TONE_SCAN DMR DMR_PRIVACY DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_TMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_TRUNK_TX DMR_TRUNK_SUPL DMR_TRUNK_GW VOICE_CAPTURE DMR_REPLAY DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_WEBCTL NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP TFTP_IDDB IDDB_COMPACT DMR_CONTROL_STATION SNMP SFR SFR_DUALPATH_RX SFR_CWID TASK_STACKS \
-+FEATURES := USB_SERIAL_REQUEST FM SUBTONE TONE_SCAN DMR DMR_NETWORKS DMR_PRIVACY DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_TMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_TRUNK_TX DMR_TRUNK_SUPL DMR_TRUNK_GW VOICE_CAPTURE DMR_REPLAY DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_WEBCTL NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP TFTP_IDDB IDDB_COMPACT DMR_CONTROL_STATION SNMP SFR SFR_DUALPATH_RX SFR_CWID TASK_STACKS \
+-FEATURES := USB_SERIAL_REQUEST FM SUBTONE TONE_SCAN DMR DMR_CRC_DIAG DMR_PRIVACY DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_TMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_TRUNK_TX DMR_TRUNK_SUPL DMR_TRUNK_GW VOICE_CAPTURE DMR_REPLAY DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_WEBCTL NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP TFTP_IDDB IDDB_COMPACT DMR_CONTROL_STATION SNMP SFR SFR_DUALPATH_RX SFR_CWID TASK_STACKS \
++FEATURES := USB_SERIAL_REQUEST FM SUBTONE TONE_SCAN DMR DMR_NETWORKS DMR_CRC_DIAG DMR_PRIVACY DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_TMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_TRUNK_TX DMR_TRUNK_SUPL DMR_TRUNK_GW VOICE_CAPTURE DMR_REPLAY DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_WEBCTL NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP TFTP_IDDB IDDB_COMPACT DMR_CONTROL_STATION SNMP SFR SFR_DUALPATH_RX SFR_CWID TASK_STACKS \
  	USB HOSTLINK USB_NETWORK NET_PPP HOTSPOT HOTSPOT_SPLIT DEBUGLINK CPS_OPENFW CPS_FAST VFO VFO_FM VFO_DMR DIAG BACKLIGHT_TEST FONT_XL FONT_AA FONT_BIG LANG_ES LANG_IT LANG_FR LANG_ZH LANG_DEFAULT_ES LANG_DEFAULT_IT LANG_DEFAULT_FR LANG_DEFAULT_ZH UI_COLOR UI_SETTINGS STARTUP_PIN SCAN DUAL_WATCH BEEP DIGITAL_RX_TRIM FM_TX_TONES DTMF \
  	RX_EXT RX_EXT_ON AIR_AES VOX REF_TRIM BATTERY_SAVE VIBRATE GPS AUDIO_PROBE STUB_ENTRY NAND_STORAGE CRASH_LOG CRASH_SCREEN CRASH_REPORT WATCHDOG FAULT_TRACE AM_RX BCAST_FM SPLASH_IMAGE APRS APRS_AFSK APRS_DMR APRS_RX APRS_IGATE GPS_SKY GPS_UTM KEY_ASSIGN CHANNEL_LIST CHANNEL_EDIT ZONE_EDIT CONTACT_EDIT VOLUME_BAR P25 P25_TRUNK P25_DES NXDN NXDN_SCRAMBLER YSF YSF_WIRESX M17 DSTAR AIR_RAW UI_KAWAII MDC1200
  
-@@ -399,7 +403,7 @@ ifneq ($(call feature_on,SUBTONE),)
+@@ -429,7 +433,7 @@ ifneq ($(call feature_on,SUBTONE),)
      $(error CONFIG_SUBTONE=y needs CONFIG_FM=y)
    endif
  endif
--$(foreach f,IDDB_COMPACT VOICE_CAPTURE DMR_REPLAY DMR_PRIVACY DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP SFR HOTSPOT APRS_DMR,$(if $(and $(call feature_on,$(f)),$(if $(call feature_on,DMR),,x)),$(error CONFIG_$(f)=y needs CONFIG_DMR=y)))
-+$(foreach f,IDDB_COMPACT DMR_NETWORKS VOICE_CAPTURE DMR_REPLAY DMR_PRIVACY DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP SFR HOTSPOT APRS_DMR,$(if $(and $(call feature_on,$(f)),$(if $(call feature_on,DMR),,x)),$(error CONFIG_$(f)=y needs CONFIG_DMR=y)))
+-$(foreach f,IDDB_COMPACT VOICE_CAPTURE DMR_REPLAY DMR_CRC_DIAG DMR_PRIVACY DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP SFR HOTSPOT APRS_DMR,$(if $(and $(call feature_on,$(f)),$(if $(call feature_on,DMR),,x)),$(error CONFIG_$(f)=y needs CONFIG_DMR=y)))
++$(foreach f,IDDB_COMPACT DMR_NETWORKS VOICE_CAPTURE DMR_REPLAY DMR_CRC_DIAG DMR_PRIVACY DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP SFR HOTSPOT APRS_DMR,$(if $(and $(call feature_on,$(f)),$(if $(call feature_on,DMR),,x)),$(error CONFIG_$(f)=y needs CONFIG_DMR=y)))
  $(if $(and $(call feature_on,LANG_DEFAULT_ES),$(if $(call feature_on,LANG_ES),,x)),$(error CONFIG_LANG_DEFAULT_ES=y needs CONFIG_LANG_ES=y))
  $(if $(and $(call feature_on,LANG_DEFAULT_IT),$(if $(call feature_on,LANG_IT),,x)),$(error CONFIG_LANG_DEFAULT_IT=y needs CONFIG_LANG_IT=y))
  $(if $(and $(call feature_on,LANG_DEFAULT_FR),$(if $(call feature_on,LANG_FR),,x)),$(error CONFIG_LANG_DEFAULT_FR=y needs CONFIG_LANG_FR=y))
@@ -902,10 +902,10 @@ index 00000000..e9deb238
 +
 +#endif
 diff --git a/core/config.h b/core/config.h
-index d3814bbd..0026b6a6 100644
+index 35a424e2..6ded7943 100644
 --- a/core/config.h
 +++ b/core/config.h
-@@ -106,6 +106,9 @@
+@@ -109,6 +109,9 @@
  #ifndef CONFIG_IDDB_COMPACT
  #define CONFIG_IDDB_COMPACT		CONFIG_DMR
  #endif
@@ -915,7 +915,7 @@ index d3814bbd..0026b6a6 100644
  #ifndef CONFIG_DMR_CONTROL_STATION
  #define CONFIG_DMR_CONTROL_STATION	CONFIG_DMR_IP_GATEWAY
  #endif
-@@ -543,6 +546,9 @@
+@@ -561,6 +564,9 @@
  #if CONFIG_IDDB_COMPACT && !CONFIG_DMR
  #error "CONFIG_IDDB_COMPACT needs CONFIG_DMR"
  #endif
@@ -964,7 +964,7 @@ index f67f85b2..7285e7fc 100644
  } keyfn_t;
  
 diff --git a/core/radio/radio.h b/core/radio/radio.h
-index 50eae16a..738d507f 100644
+index fa8a4fa6..ad8a18f6 100644
 --- a/core/radio/radio.h
 +++ b/core/radio/radio.h
 @@ -8,6 +8,7 @@
@@ -973,9 +973,9 @@ index 50eae16a..738d507f 100644
  #include "codeplug/codeplug.h"
 +#include "codeplug/net_cfg.h"	// NET_LINK_*, NET_NONE: a repeater on a network (CONFIG_DMR_NETWORKS)
  #include "config.h"
- #include "radio/radio_p25.h"
- #include "radio/radio_nxdn.h"
-@@ -34,6 +35,12 @@ typedef enum {
+ #if CONFIG_SATELLITE_TLE
+ #include "satellite/path.h"
+@@ -64,6 +65,12 @@ typedef enum {
  // otherwise REFUSED. BENCH: the debug link's air interface bench holds the modem (CONFIG_AIR_RAW). TRUNK: a trunked P25
  // channel gave no voice channel (radio_p25_view_t.twhy says why). AIR_NO_TX: the board's air interface receives this
  // mode's profile but can't transmit it (NXDN at a rate the provider only receives)
@@ -988,7 +988,7 @@ index 50eae16a..738d507f 100644
  typedef enum {
  	TXDENY_NONE, TXDENY_RX_ONLY, TXDENY_BAND, TXDENY_TIMEOUT, TXDENY_NO_FREQ, TXDENY_MODE,
  	TXDENY_NO_CODEC, TXDENY_NO_DMR, TXDENY_BUSY, TXDENY_NO_REPEATER, TXDENY_REJECTED, TXDENY_HOTSPOT, TXDENY_NO_ID,
-@@ -203,6 +210,13 @@ typedef struct {
+@@ -236,6 +243,13 @@ typedef struct {
  	uint16_t sfr_cwid_sent, sfr_cwid_cut;	// its IDs keyed to the end, and cut or skipped (no callsign, retuned)
  	bool focus_private;
  	bool one_shot;		// PTT went to the focused target: it stays the talk target for the reply window
@@ -1002,7 +1002,7 @@ index 50eae16a..738d507f 100644
  	// The current call (RX or TX); valid while state != RDMR_IDLE
  	radio_dmr_call_t call;
  	bool late_entry;
-@@ -683,6 +697,10 @@ void radio_req_dmr_color_code(uint8_t cc);	// 0..15
+@@ -793,6 +807,10 @@ void radio_req_dmr_color_code(uint8_t cc);	// 0..15
  void radio_req_vfo_sfr(uint8_t a);
  // Hear all latched on (every talkgroup on our slot, as while MONITOR is held) until off or the channel changes
  void radio_req_dmr_hear_all(bool on);
@@ -1014,10 +1014,10 @@ index 50eae16a..738d507f 100644
  // focused transmits to it once (one-shot) and keeps it as the talk target for the reply window, then the channel's
  // (or the chosen) target is back. BACK on Home (radio_req_reply_cancel) ends it at once
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index b4637a6d..6b4c2690 100644
+index f4646549..9c5d92fe 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
-@@ -1667,6 +1667,18 @@ static void find_name(radio_sm_t *sm, uint32_t id, bool group, char *out)
+@@ -1974,6 +1974,17 @@ static const char *find_name_text(radio_sm_t *sm, uint32_t id, bool group)
  	n->group = group;
  	n->name[0] = '\0';
  	contact_t c;
@@ -1028,16 +1028,15 @@ index b4637a6d..6b4c2690 100644
 +	if (group && sm->net_on && net_number_in(&sm->net_bind, id, &num) &&
 +	    net_dir_name(&sm->net_dir, num, dir_name, sizeof(dir_name))) {
 +		dir_name[CODEPLUG_NAME_LEN] = '\0';
-+		memcpy(n->name, dir_name, strlen(dir_name) + 1u);
-+		memcpy(out, n->name, CODEPLUG_NAME_LEN + 1);
-+		return;
++		copy_name_sized(n->name, sizeof n->name, dir_name);
++		return n->name;
 +	}
 +#endif
  	if (codeplug_contact_find(id, group, &c)) {
- 		memcpy(n->name, c.name, sizeof(n->name));
- 	} else if (!group) {
-@@ -1679,6 +1691,66 @@ static void find_name(radio_sm_t *sm, uint32_t id, bool group, char *out)
- 	memcpy(out, n->name, CODEPLUG_NAME_LEN + 1);
+ 		copy_name_sized(n->name, sizeof n->name, c.name);
+ 	} else if (!group && !dmr_iddb_lookup(id, n->name, sizeof n->name)) {
+@@ -1988,6 +1999,66 @@ static void find_name(radio_sm_t *sm, uint32_t id, bool group, char *out)
+ 	copy_name_sized(out, CODEPLUG_NAME_LEN + 1, find_name_text(sm, id, group));
  }
  
 +#if CONFIG_DMR_NETWORKS
@@ -1103,7 +1102,7 @@ index b4637a6d..6b4c2690 100644
  // The channel's talk target and listen list from the codeplug contacts, with their names for the screens
  static void dmr_load_channel(radio_sm_t *sm)
  {
-@@ -1723,6 +1795,9 @@ static void dmr_load_channel(radio_sm_t *sm)
+@@ -2032,6 +2103,9 @@ static void dmr_load_channel(radio_sm_t *sm)
  			add_name(sm, &c);
  		}
  	}
@@ -1113,7 +1112,7 @@ index b4637a6d..6b4c2690 100644
  }
  
  #if CONFIG_DMR_PRIVACY
-@@ -1796,6 +1871,17 @@ static void dmr_configure(radio_sm_t *sm)
+@@ -2138,6 +2212,17 @@ static void dmr_configure(radio_sm_t *sm)
  	cfg.listen.hear_all = sm->view.monitor || hear_all_on(sm);
  	// Digital monitor hears everything on the frequency: any color code, either timeslot (dmr-voice.md 1)
  	cfg.listen.any_cc = cfg.listen.both_ts = cfg.listen.hear_all;
@@ -1131,7 +1130,7 @@ index b4637a6d..6b4c2690 100644
  	cfg.listen.groups = sm->listen;
  	cfg.listen.group_count = sm->listen_count;
  	// The channel's TX time-out when it has one, else the radio's
-@@ -1922,6 +2008,18 @@ static void dmr_configure(radio_sm_t *sm)
+@@ -2273,6 +2358,18 @@ static void dmr_configure(radio_sm_t *sm)
  	sm->view.dmr.ts = cfg.ts;
  	sm->view.dmr.rmo = cfg.rmo;
  	sm->view.dmr.hear_all = cfg.listen.hear_all;
@@ -1150,7 +1149,7 @@ index b4637a6d..6b4c2690 100644
  	sm->view.dmr.hear_all_latch = hear_all_on(sm);
  	sm->view.dmr.one_shot = sm->one_shot;
  	sm->view.dmr.target_manual = sm->manual;
-@@ -2028,6 +2126,11 @@ static void dmr_set_timeslot(radio_sm_t *sm, int32_t ts, bool busy)
+@@ -2387,6 +2484,11 @@ static void dmr_set_timeslot(radio_sm_t *sm, int32_t ts, bool busy)
  		return;
  	}
  	sm->ts_pending = 0;
@@ -1162,7 +1161,7 @@ index b4637a6d..6b4c2690 100644
  	if (sm->view.vfo) {
  		// The VFO's own slot, not a temporary change
  		if (ts != sm->view.ch.timeslot) {
-@@ -2545,6 +2648,72 @@ static void one_shot_end(radio_sm_t *sm)
+@@ -2933,6 +3035,72 @@ static void one_shot_end(radio_sm_t *sm)
  	changed(sm);
  }
  
@@ -1235,7 +1234,7 @@ index b4637a6d..6b4c2690 100644
  // Every tick: the window runs from the end of our call (or of the target's answer), then the target goes back
  static void one_shot_follow(radio_sm_t *sm, uint32_t now_ms)
  {
-@@ -2601,6 +2770,12 @@ static void dmr_ptt_down(radio_sm_t *sm, uint32_t now_ms)
+@@ -3017,6 +3185,12 @@ static void dmr_ptt_down(radio_sm_t *sm, uint32_t now_ms)
  		deny(sm, TXDENY_NO_ID);
  		return;
  	}
@@ -1247,8 +1246,8 @@ index b4637a6d..6b4c2690 100644
 +#endif
  	if (!sm->dmr_keyed) {
  		static const subtone_t none = { TONE_NONE, 0 };
- 		if (!key_tx(ch->tx_hz, (radio_bw_t)ch->bw, sm->view.power, &none)) {
-@@ -9109,6 +9284,12 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+ 		if (!key_tx(sm, radio_tx_frequency(&sm->view), (radio_bw_t)ch->bw, sm->view.power, &none)) {
+@@ -10853,6 +11027,12 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
  			break;
  		}
  #endif
@@ -1261,7 +1260,7 @@ index b4637a6d..6b4c2690 100644
  #if CONFIG_VOX
  		if (sm->vox_keyed) {
  			if (req->arg != 0) {
-@@ -9288,6 +9469,28 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+@@ -11066,6 +11246,28 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
  	case RREQ_DMR_TS:
  		dmr_set_timeslot(sm, req->arg, busy);
  		break;
@@ -1290,7 +1289,7 @@ index b4637a6d..6b4c2690 100644
  	case RREQ_DMR_CC:
  		if (busy || sm->view.ch.mode != RADIO_MODE_DMR || req->arg < 0 || req->arg > 15 ||
  				req->arg == sm->view.ch.color_code) {
-@@ -10357,6 +10560,9 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
+@@ -12226,6 +12428,9 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
  	if (sm->dmr_running) {
  		dmr_call_poll(now_ms);
  		dmr_follow(sm, now_ms);
@@ -1298,30 +1297,30 @@ index b4637a6d..6b4c2690 100644
 +		net_cmd_follow(sm, now_ms);
 +#endif
  		one_shot_follow(sm, now_ms);
- 	}
- #if CONFIG_SFR
+ #if CONFIG_SCAN
+ 		scan_dmr_early_sample(sm, now_ms);
 diff --git a/core/radio/radio_sm.h b/core/radio/radio_sm.h
-index de4c7949..f4b04a48 100644
+index a3c42c0b..0b4b6ee4 100644
 --- a/core/radio/radio_sm.h
 +++ b/core/radio/radio_sm.h
-@@ -8,6 +8,7 @@
- #include <stdint.h>
- #include <stdbool.h>
- #include "radio/radio.h"
+@@ -14,6 +14,7 @@
+ #include "radio/cw_rx.h"
+ #endif
+ #endif
 +#include "codeplug/net_cfg.h"
  #include "radio/scan.h"
  #include "radio/battery.h"
  #include "radio/morse.h"
-@@ -196,6 +197,8 @@ typedef enum {
- 	RREQ_M17_CMD,		// radio_task.c: an M17 gateway command was staged (radio_m17_cmd_stage); keyed here
- 	RREQ_STANDBY,		// soft off: arg 1 receiver asleep, speaker quiet, no transmission; 0 awake again
- 	RREQ_DMR_REPLAY,	// arg: radio_dmr_replay_cmd_t
+@@ -221,6 +222,8 @@ typedef enum {
+ 	RREQ_MONITOR_SCAN_START,	// radio task copies the queued configuration
+ 	RREQ_MONITOR_SCAN,	// arg: RADIO_MONITOR_*
+ #endif
 +	RREQ_DMR_NET_TG,	// a repeater on a network (CONFIG_DMR_NETWORKS): arg = the number, arg2 = net_link_t
 +	RREQ_DMR_NET_CMD,	// ... a command call: arg = ID (bits 23:0) | private (bit 24), arg2 = its time in ms
  } radio_req_type_t;
  
  // RREQ_TONE's argument: which (RADIO_TONE_*) in bits 25:24, the tone type in 23:16, the value in 15:0
-@@ -487,6 +490,23 @@ typedef struct {
+@@ -554,6 +557,23 @@ typedef struct {
  	// one_shot_until (0 = while the call goes on), on channel one_shot_ch
  	uint32_t focus_id;
  	bool focus_private;
@@ -1346,10 +1345,10 @@ index de4c7949..f4b04a48 100644
  	uint32_t one_shot_id;
  	bool one_shot_private;
 diff --git a/core/radio/radio_task.c b/core/radio/radio_task.c
-index b1fea2e7..0ed14b65 100644
+index 683df5ca..b258ce8d 100644
 --- a/core/radio/radio_task.c
 +++ b/core/radio/radio_task.c
-@@ -482,6 +482,11 @@ void radio_req_dmr_timeslot(uint8_t ts) { post(RREQ_DMR_TS, ts, 0); }
+@@ -893,6 +893,11 @@ void radio_req_dmr_timeslot(uint8_t ts) { post(RREQ_DMR_TS, ts, 0); }
  void radio_req_dmr_color_code(uint8_t cc) { post(RREQ_DMR_CC, cc, 0); }
  void radio_req_vfo_sfr(uint8_t a) { post(RREQ_VFO_SFR, a, 0); }
  void radio_req_dmr_hear_all(bool on) { post(RREQ_DMR_HEAR_ALL, on, 0); }
@@ -1361,703 +1360,11 @@ index b1fea2e7..0ed14b65 100644
  // A lost focus change would send the next PTT to the wrong target: wait a little for room in the queue
  void radio_req_dmr_focus(uint32_t id, bool private_call)
  {
-diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index 735f050e..40b049b8 100644
---- a/core/ui/lang/es.po
-+++ b/core/ui/lang/es.po
-@@ -5887,3 +5887,168 @@ msgstr "Añadida a favoritas"
- msgctxt "WX_TOAST_FAVORITE_REMOVED"
- msgid "Removed from favorites"
- msgstr "Quitada de favoritas"
-+
-+#: core/ui/ui_app.c
-+msgctxt "NET_WHY_SLOT_FIXED"
-+msgid "Slot fixed on this network"
-+msgstr "Ranura fija en esta red"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_WHY_NOT_A_NETWORK"
-+msgid "This channel is not on a network"
-+msgstr "Este canal no está en una red"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_WHY_NUMBER"
-+msgid "Not a number of this network"
-+msgstr "No es un número de esta red"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HOME_NOT_LINKED"
-+msgid "Not linked"
-+msgstr "Sin enlace"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HOME_NO_LINK_KNOWN"
-+msgid "No link asked"
-+msgstr "Ningún enlace pedido"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HOME_MARK_ELSEWHERE"
-+msgid " (asked elsewhere)"
-+msgstr " (pedido en otro)"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HOME_MARK_ASKED"
-+msgid " (asked)"
-+msgstr " (pedido)"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_TALKGROUP_SET"
-+msgid "Talkgroup set"
-+msgstr "Grupo elegido"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_ROW_SEARCH"
-+msgid "Search by name"
-+msgstr "Buscar por nombre"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_WHY_FAVORITES_FULL"
-+msgid "Favorites are full: 8"
-+msgstr "Favoritos llenos: 8"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_FAVORITE_REMOVED"
-+msgid "Removed from favorites"
-+msgstr "Quitado de favoritos"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_FAVORITE_ADDED"
-+msgid "Added to favorites"
-+msgstr "Añadido a favoritos"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_OK_USES_IT"
-+msgid ": OK uses it"
-+msgstr ": OK lo usa"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TITLE_DIRECTORY"
-+msgid "Directory"
-+msgstr "Directorio"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HINT_DIRECTORY"
-+msgid "OK pick  0-9 number  Hold: fav"
-+msgstr "OK elegir  0-9 número  Mant.: fav"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_SEARCHING"
-+msgid "Searching..."
-+msgstr "Buscando..."
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_NONE_FOUND"
-+msgid "No name has that text."
-+msgstr "Ningún nombre tiene ese texto."
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_FIRST_FOUND"
-+msgid "The first 24. Type more to narrow it."
-+msgstr "Los primeros 24. Escribe más para acotar."
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TITLE_FOUND"
-+msgid "Found"
-+msgstr "Encontrados"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HINT_FOUND"
-+msgid "OK pick  Hold: favorite  Back"
-+msgstr "OK elegir  Mant.: favorito  Atrás"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_SAY_SENT"
-+msgid "Sent. The node answers by voice."
-+msgstr "Enviado. El nodo responde por voz."
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_DIALED"
-+msgid "The radio calls the node itself. PTT only talks."
-+msgstr "La radio llama al nodo por sí sola. PTT solo habla."
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_DIRECT"
-+msgid "Pick a talkgroup, then PTT."
-+msgstr "Elige un grupo y pulsa PTT."
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_ROW_STATUS"
-+msgid "Status"
-+msgstr "Estado"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_ROW_DIAL"
-+msgid "Dial a number"
-+msgstr "Marcar un número"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_ROW_DISCONNECT"
-+msgid "Disconnect"
-+msgstr "Desconectar"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_TYPE_NUMBER"
-+msgid "Type the number, then OK"
-+msgstr "Escribe el número y pulsa OK"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TITLE_LINK"
-+msgid "Link"
-+msgstr "Enlace"
-+
-+#: core/ui/ui_screens.c
-+msgctxt "QUICK_LABEL_LINK"
-+msgid "Link"
-+msgstr "Enlace"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_ROW_KEEP"
-+msgid "Keep talkgroup"
-+msgstr "Mantener grupo"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_KEEP_ON"
-+msgid "Talkgroup kept between repeaters"
-+msgstr "El grupo se mantiene entre repetidores"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_KEEP_OFF"
-+msgid "Each repeater's default"
-+msgstr "El predeterminado de cada repetidor"
-+
-+#: core/ui/ui_menus.c
-+msgctxt "KEYFN_VALUE_TIMESLOT"
-+msgid "Timeslot"
-+msgstr "Ranura"
-diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index 89aae6f2..829d7ba9 100644
---- a/core/ui/lang/fr.po
-+++ b/core/ui/lang/fr.po
-@@ -5859,3 +5859,168 @@ msgstr "Ajouté aux favoris"
- msgctxt "WX_TOAST_FAVORITE_REMOVED"
- msgid "Removed from favorites"
- msgstr "Retiré des favoris"
-+
-+#: core/ui/ui_app.c
-+msgctxt "NET_WHY_SLOT_FIXED"
-+msgid "Slot fixed on this network"
-+msgstr "Intervalle fixe sur ce réseau"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_WHY_NOT_A_NETWORK"
-+msgid "This channel is not on a network"
-+msgstr "Ce canal n'est pas sur un réseau"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_WHY_NUMBER"
-+msgid "Not a number of this network"
-+msgstr "Pas un numéro de ce réseau"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HOME_NOT_LINKED"
-+msgid "Not linked"
-+msgstr "Non relié"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HOME_NO_LINK_KNOWN"
-+msgid "No link asked"
-+msgstr "Aucun lien demandé"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HOME_MARK_ELSEWHERE"
-+msgid " (asked elsewhere)"
-+msgstr " (demandé ailleurs)"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HOME_MARK_ASKED"
-+msgid " (asked)"
-+msgstr " (demandé)"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_TALKGROUP_SET"
-+msgid "Talkgroup set"
-+msgstr "Groupe choisi"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_ROW_SEARCH"
-+msgid "Search by name"
-+msgstr "Chercher par nom"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_WHY_FAVORITES_FULL"
-+msgid "Favorites are full: 8"
-+msgstr "Favoris pleins : 8"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_FAVORITE_REMOVED"
-+msgid "Removed from favorites"
-+msgstr "Retiré des favoris"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_FAVORITE_ADDED"
-+msgid "Added to favorites"
-+msgstr "Ajouté aux favoris"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_OK_USES_IT"
-+msgid ": OK uses it"
-+msgstr ": OK l'utilise"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TITLE_DIRECTORY"
-+msgid "Directory"
-+msgstr "Annuaire"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HINT_DIRECTORY"
-+msgid "OK pick  0-9 number  Hold: fav"
-+msgstr "OK choisir  0-9 numéro  Long : fav"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_SEARCHING"
-+msgid "Searching..."
-+msgstr "Recherche..."
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_NONE_FOUND"
-+msgid "No name has that text."
-+msgstr "Aucun nom ne contient ce texte."
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_FIRST_FOUND"
-+msgid "The first 24. Type more to narrow it."
-+msgstr "Les 24 premiers. Tapez plus pour affiner."
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TITLE_FOUND"
-+msgid "Found"
-+msgstr "Trouvés"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HINT_FOUND"
-+msgid "OK pick  Hold: favorite  Back"
-+msgstr "OK choisir  Long : favori  Retour"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_SAY_SENT"
-+msgid "Sent. The node answers by voice."
-+msgstr "Envoyé. Le nœud répond par la voix."
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_DIALED"
-+msgid "The radio calls the node itself. PTT only talks."
-+msgstr "La radio appelle le nœud elle-même. PTT ne fait que parler."
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_DIRECT"
-+msgid "Pick a talkgroup, then PTT."
-+msgstr "Choisissez un groupe, puis PTT."
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_ROW_STATUS"
-+msgid "Status"
-+msgstr "État"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_ROW_DIAL"
-+msgid "Dial a number"
-+msgstr "Composer un numéro"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_ROW_DISCONNECT"
-+msgid "Disconnect"
-+msgstr "Déconnecter"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_TYPE_NUMBER"
-+msgid "Type the number, then OK"
-+msgstr "Tapez le numéro, puis OK"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TITLE_LINK"
-+msgid "Link"
-+msgstr "Lien"
-+
-+#: core/ui/ui_screens.c
-+msgctxt "QUICK_LABEL_LINK"
-+msgid "Link"
-+msgstr "Lien"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_ROW_KEEP"
-+msgid "Keep talkgroup"
-+msgstr "Garder le groupe"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_KEEP_ON"
-+msgid "Talkgroup kept between repeaters"
-+msgstr "Groupe gardé entre relais"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_KEEP_OFF"
-+msgid "Each repeater's default"
-+msgstr "Celui par défaut de chaque relais"
-+
-+#: core/ui/ui_menus.c
-+msgctxt "KEYFN_VALUE_TIMESLOT"
-+msgid "Timeslot"
-+msgstr "Intervalle"
-diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index 6f723e10..d2154cfe 100644
---- a/core/ui/lang/it.po
-+++ b/core/ui/lang/it.po
-@@ -5859,3 +5859,168 @@ msgstr "Aggiunta alle preferite"
- msgctxt "WX_TOAST_FAVORITE_REMOVED"
- msgid "Removed from favorites"
- msgstr "Tolta dalle preferite"
-+
-+#: core/ui/ui_app.c
-+msgctxt "NET_WHY_SLOT_FIXED"
-+msgid "Slot fixed on this network"
-+msgstr "Slot fisso su questa rete"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_WHY_NOT_A_NETWORK"
-+msgid "This channel is not on a network"
-+msgstr "Questo canale non è su una rete"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_WHY_NUMBER"
-+msgid "Not a number of this network"
-+msgstr "Non è un numero di questa rete"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HOME_NOT_LINKED"
-+msgid "Not linked"
-+msgstr "Non collegato"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HOME_NO_LINK_KNOWN"
-+msgid "No link asked"
-+msgstr "Nessun link richiesto"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HOME_MARK_ELSEWHERE"
-+msgid " (asked elsewhere)"
-+msgstr " (richiesto altrove)"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HOME_MARK_ASKED"
-+msgid " (asked)"
-+msgstr " (richiesto)"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_TALKGROUP_SET"
-+msgid "Talkgroup set"
-+msgstr "Gruppo scelto"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_ROW_SEARCH"
-+msgid "Search by name"
-+msgstr "Cerca per nome"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_WHY_FAVORITES_FULL"
-+msgid "Favorites are full: 8"
-+msgstr "Preferiti pieni: 8"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_FAVORITE_REMOVED"
-+msgid "Removed from favorites"
-+msgstr "Tolto dai preferiti"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_FAVORITE_ADDED"
-+msgid "Added to favorites"
-+msgstr "Aggiunto ai preferiti"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_OK_USES_IT"
-+msgid ": OK uses it"
-+msgstr ": OK lo usa"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TITLE_DIRECTORY"
-+msgid "Directory"
-+msgstr "Elenco"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HINT_DIRECTORY"
-+msgid "OK pick  0-9 number  Hold: fav"
-+msgstr "OK scegli  0-9 numero  Tieni: pref"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_SEARCHING"
-+msgid "Searching..."
-+msgstr "Ricerca..."
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_NONE_FOUND"
-+msgid "No name has that text."
-+msgstr "Nessun nome contiene quel testo."
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_FIRST_FOUND"
-+msgid "The first 24. Type more to narrow it."
-+msgstr "I primi 24. Scrivi di più per restringere."
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TITLE_FOUND"
-+msgid "Found"
-+msgstr "Trovati"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HINT_FOUND"
-+msgid "OK pick  Hold: favorite  Back"
-+msgstr "OK scegli  Tieni: preferito  Indietro"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_SAY_SENT"
-+msgid "Sent. The node answers by voice."
-+msgstr "Inviato. Il nodo risponde a voce."
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_DIALED"
-+msgid "The radio calls the node itself. PTT only talks."
-+msgstr "La radio chiama il nodo da sola. PTT parla soltanto."
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_DIRECT"
-+msgid "Pick a talkgroup, then PTT."
-+msgstr "Scegli un gruppo, poi PTT."
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_ROW_STATUS"
-+msgid "Status"
-+msgstr "Stato"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_ROW_DIAL"
-+msgid "Dial a number"
-+msgstr "Componi un numero"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_ROW_DISCONNECT"
-+msgid "Disconnect"
-+msgstr "Disconnetti"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_TYPE_NUMBER"
-+msgid "Type the number, then OK"
-+msgstr "Scrivi il numero, poi OK"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TITLE_LINK"
-+msgid "Link"
-+msgstr "Link"
-+
-+#: core/ui/ui_screens.c
-+msgctxt "QUICK_LABEL_LINK"
-+msgid "Link"
-+msgstr "Link"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_ROW_KEEP"
-+msgid "Keep talkgroup"
-+msgstr "Mantieni gruppo"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_KEEP_ON"
-+msgid "Talkgroup kept between repeaters"
-+msgstr "Gruppo mantenuto tra i ripetitori"
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_KEEP_OFF"
-+msgid "Each repeater's default"
-+msgstr "Quello predefinito di ogni ripetitore"
-+
-+#: core/ui/ui_menus.c
-+msgctxt "KEYFN_VALUE_TIMESLOT"
-+msgid "Timeslot"
-+msgstr "Slot"
-diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index 4bd47b90..b07fa1c6 100644
---- a/core/ui/lang/zh.po
-+++ b/core/ui/lang/zh.po
-@@ -5861,3 +5861,168 @@ msgstr ""
- msgctxt "WX_TOAST_FAVORITE_REMOVED"
- msgid "Removed from favorites"
- msgstr ""
-+
-+#: core/ui/ui_app.c
-+msgctxt "NET_WHY_SLOT_FIXED"
-+msgid "Slot fixed on this network"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_WHY_NOT_A_NETWORK"
-+msgid "This channel is not on a network"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_WHY_NUMBER"
-+msgid "Not a number of this network"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HOME_NOT_LINKED"
-+msgid "Not linked"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HOME_NO_LINK_KNOWN"
-+msgid "No link asked"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HOME_MARK_ELSEWHERE"
-+msgid " (asked elsewhere)"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HOME_MARK_ASKED"
-+msgid " (asked)"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_TALKGROUP_SET"
-+msgid "Talkgroup set"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_ROW_SEARCH"
-+msgid "Search by name"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_WHY_FAVORITES_FULL"
-+msgid "Favorites are full: 8"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_FAVORITE_REMOVED"
-+msgid "Removed from favorites"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_FAVORITE_ADDED"
-+msgid "Added to favorites"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_OK_USES_IT"
-+msgid ": OK uses it"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TITLE_DIRECTORY"
-+msgid "Directory"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HINT_DIRECTORY"
-+msgid "OK pick  0-9 number  Hold: fav"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_SEARCHING"
-+msgid "Searching..."
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_NONE_FOUND"
-+msgid "No name has that text."
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_FIRST_FOUND"
-+msgid "The first 24. Type more to narrow it."
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TITLE_FOUND"
-+msgid "Found"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_HINT_FOUND"
-+msgid "OK pick  Hold: favorite  Back"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_SAY_SENT"
-+msgid "Sent. The node answers by voice."
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_DIALED"
-+msgid "The radio calls the node itself. PTT only talks."
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_BODY_DIRECT"
-+msgid "Pick a talkgroup, then PTT."
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_ROW_STATUS"
-+msgid "Status"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_ROW_DIAL"
-+msgid "Dial a number"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_ROW_DISCONNECT"
-+msgid "Disconnect"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_TYPE_NUMBER"
-+msgid "Type the number, then OK"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TITLE_LINK"
-+msgid "Link"
-+msgstr ""
-+
-+#: core/ui/ui_screens.c
-+msgctxt "QUICK_LABEL_LINK"
-+msgid "Link"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_ROW_KEEP"
-+msgid "Keep talkgroup"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_KEEP_ON"
-+msgid "Talkgroup kept between repeaters"
-+msgstr ""
-+
-+#: core/ui/ui_net.c
-+msgctxt "NET_TOAST_KEEP_OFF"
-+msgid "Each repeater's default"
-+msgstr ""
-+
-+#: core/ui/ui_menus.c
-+msgctxt "KEYFN_VALUE_TIMESLOT"
-+msgid "Timeslot"
-+msgstr ""
 diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
-index bb5f4d1b..af4cbfbf 100644
+index 8aca20b8..7a1fd27f 100644
 --- a/core/ui/ui_app.c
 +++ b/core/ui/ui_app.c
-@@ -1517,6 +1517,25 @@ static void quick_change(uint8_t kind, int8_t dir)
+@@ -1557,6 +1557,25 @@ static void quick_change(uint8_t kind, int8_t dir)
  	dirty = true;
  }
  
@@ -2083,7 +1390,7 @@ index bb5f4d1b..af4cbfbf 100644
  static void quick_unavailable(uint8_t kind);
  
  static void quick_close_editor(void)
-@@ -1697,6 +1716,12 @@ static void quick_activate(int tile)
+@@ -1761,6 +1780,12 @@ static void quick_activate(int tile)
  #if CONFIG_DMR
  	case QT_TIMESLOT: {
  		uint8_t ts = view->dmr.ts ? view->dmr.ts : view->ch.timeslot;
@@ -2096,7 +1403,7 @@ index bb5f4d1b..af4cbfbf 100644
  		if (ui_svc_dmr_timeslot(ts == 2 ? 1 : 2))
  			ui_toast(view->vfo ? (ts == 2 ? TR(QUICK_TOAST_TIMESLOT_1, "Timeslot 1") :
  				TR(QUICK_TOAST_TIMESLOT_2, "Timeslot 2")) :
-@@ -1728,8 +1753,13 @@ static void quick_activate(int tile)
+@@ -1792,8 +1817,13 @@ static void quick_activate(int tile)
  		}
  		break;
  	case QT_TALK_TO:
@@ -2111,7 +1418,7 @@ index bb5f4d1b..af4cbfbf 100644
  #endif
  #if CONFIG_YSF_WIRESX
  	case QT_WIRESX:
-@@ -2199,6 +2229,9 @@ void ui_app_init(void)
+@@ -2269,6 +2299,9 @@ void ui_app_init(void)
  #if CONFIG_M17
  	ui_m17_reset();
  #endif
@@ -2121,7 +1428,7 @@ index bb5f4d1b..af4cbfbf 100644
  #if CONFIG_YSF_WIRESX
  	ui_wiresx_reset();
  #endif
-@@ -2531,13 +2564,13 @@ void ui_app_key(const input_event_t *ev)
+@@ -2609,13 +2642,13 @@ void ui_app_key(const input_event_t *ev)
  	if (ev->action == ACT_CONTEXT && ev->gesture == GESTURE_LONG) {
  		if (!CONFIG_DMR || view->ch.mode != RADIO_MODE_DMR)
  			ui_toast(TR(TALK_WHY_DMR_CHANNELS_ONLY, "Talk target: DMR channels only"));
@@ -2138,7 +1445,7 @@ index bb5f4d1b..af4cbfbf 100644
  		else
  			ui_toast(TR(TALK_WHY_DMR_CHANNELS_ONLY, "Talk target: DMR channels only"));
  		return;
-@@ -2578,6 +2611,35 @@ void ui_app_key(const input_event_t *ev)
+@@ -2661,6 +2694,35 @@ void ui_app_key(const input_event_t *ev)
  		case ACT_CALL_BACK:
  			call_back_key();
  			return;
@@ -2174,7 +1481,7 @@ index bb5f4d1b..af4cbfbf 100644
  #if CONFIG_DMR
  		case ACT_TALK_LABEL:
  			// Saved like Settings > Display > Talkgroup name first, so the choice survives a power cycle
-@@ -2958,6 +3020,10 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
+@@ -3058,6 +3120,10 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
  	if (ui_m17_tick(now_ms))
  		dirty = true;
  #endif
@@ -2186,10 +1493,10 @@ index bb5f4d1b..af4cbfbf 100644
  	if (ui_wiresx_tick(now_ms))
  		dirty = true;
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 3cd2bbfd..1ae2fe38 100644
+index b2d597f4..ae2ac5e2 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -7463,6 +7463,9 @@ static const int16_t v_keyfn_press[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_MONITO
+@@ -8596,6 +8596,9 @@ static const int16_t v_keyfn_press[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_MONITO
  #if CONFIG_DMR_REPLAY
  					 KEYFN_DMR_REPLAY,
  #endif
@@ -2199,9 +1506,9 @@ index 3cd2bbfd..1ae2fe38 100644
  };
  static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN_VALUE_NOTHING, "Nothing"),
  	TRN(KEYFN_VALUE_MONITOR, "Monitor"), TRN(KEYFN_VALUE_TALK_TARGET, "Talk target"),
-@@ -7487,6 +7490,9 @@ static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYF
+@@ -8620,6 +8623,9 @@ static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYF
  #if CONFIG_DMR_REPLAY
- 					     TRN(KEYFN_VALUE_DMR_REPLAY, "Replay DMR"),
+ 					     TRN(KEYFN_VALUE_DMR_REPLAY, "Replay call"),
  #endif
 +#if CONFIG_DMR_NETWORKS
 +					     TRN(QUICK_LABEL_LINK, "Link"), TRN(KEYFN_VALUE_TIMESLOT, "Timeslot"),
@@ -2209,7 +1516,7 @@ index 3cd2bbfd..1ae2fe38 100644
  };
  static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TARGET, KEYFN_POWER, KEYFN_ZONE_UP,
  					KEYFN_ZONE_DOWN, KEYFN_SCAN,
-@@ -7506,6 +7512,9 @@ static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TA
+@@ -8639,6 +8645,9 @@ static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TA
  #if CONFIG_DMR_REPLAY
  					KEYFN_DMR_REPLAY,
  #endif
@@ -2219,9 +1526,9 @@ index 3cd2bbfd..1ae2fe38 100644
  };
  static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN_VALUE_NOTHING, "Nothing"),
  	TRN(KEYFN_VALUE_TALK_TARGET, "Talk target"), TRN(KEYFN_VALUE_POWER_LEVEL, "Power level"),
-@@ -7529,6 +7538,9 @@ static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN
+@@ -8662,6 +8671,9 @@ static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN
  #if CONFIG_DMR_REPLAY
- 					    TRN(KEYFN_VALUE_DMR_REPLAY, "Replay DMR"),
+ 					    TRN(KEYFN_VALUE_DMR_REPLAY, "Replay call"),
  #endif
 +#if CONFIG_DMR_NETWORKS
 +					    TRN(QUICK_LABEL_LINK, "Link"), TRN(KEYFN_VALUE_TIMESLOT, "Timeslot"),
@@ -2229,7 +1536,7 @@ index 3cd2bbfd..1ae2fe38 100644
  };
  #endif
  static const int16_t v_updown[] = { 0, 1, 2 };
-@@ -8945,6 +8957,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+@@ -10148,6 +10160,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
  #if CONFIG_M17
  	[SCR_M17] = &ui_m17_screen,
  #endif
@@ -2240,10 +1547,10 @@ index 3cd2bbfd..1ae2fe38 100644
  	[SCR_WIRESX] = &ui_wiresx_screen, [SCR_WIRESX_ROOMS] = &ui_wiresx_rooms_screen,
  #endif
 diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
-index c09d4add..f8266541 100644
+index 5d0fd000..53abc9cd 100644
 --- a/core/ui/ui_nav.h
 +++ b/core/ui/ui_nav.h
-@@ -59,6 +59,10 @@ typedef enum {
+@@ -72,6 +72,10 @@ typedef enum {
  #if CONFIG_M17
  	SCR_M17,	// M17 on a channel (ui_m17.c): the destination and the gateway's commands
  #endif
@@ -2254,7 +1561,7 @@ index c09d4add..f8266541 100644
  #if CONFIG_YSF_WIRESX
  	SCR_WIRESX, SCR_WIRESX_ROOMS,	// Wires-X on a YSF channel (ui_wiresx.c): the node and what to ask it; a page of its rooms
  #endif
-@@ -202,6 +206,14 @@ void ui_m17_reset(void);			// at ui_app_init
+@@ -220,6 +224,14 @@ void ui_m17_reset(void);			// at ui_app_init
  void ui_m17_open(void);				// the screen, or a toast when this is no M17 channel
  bool ui_m17_tick(uint32_t now);			// what became of a command; true: redraw
  #endif
@@ -2814,10 +2121,10 @@ index 00000000..ebe8a052
 +}
 +#endif
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index b89ef155..687c490c 100644
+index fd081f28..8a302880 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
-@@ -2022,6 +2022,25 @@ bool ui_name_is_id(const char *name, uint32_t id, bool private_call)
+@@ -2156,6 +2156,25 @@ bool ui_name_is_id(const char *name, uint32_t id, bool private_call)
  	return *p == '\0' && v == id;
  }
  
@@ -2843,7 +2150,7 @@ index b89ef155..687c490c 100644
  static void sb_target(sbuf_t *b, uint32_t id, bool private_call, const char *name)
  {
  	if (ui_name_is_id(name, id, private_call))
-@@ -2151,10 +2170,11 @@ static void sb_caller(sbuf_t *b, const radio_dmr_call_t *c)
+@@ -2285,10 +2304,11 @@ static void sb_caller(sbuf_t *b, const radio_dmr_call_t *c)
  }
  
  // Where the call went: "TG 123 Main Ops", "Private to you", "Private to 9991234"
@@ -2857,7 +2164,7 @@ index b89ef155..687c490c 100644
  	} else if (c->to_us) {
  		sb_str(b, TR(CALL_VALUE_PRIVATE_TO_YOU, "Private to you"));
  	} else {
-@@ -2213,7 +2233,16 @@ static void draw_talk_dmr(const radio_view_t *v, bool label_first)
+@@ -2347,7 +2367,16 @@ static void draw_talk_dmr(const radio_view_t *v, bool label_first)
  			c = ui_col.warn;
  		}
  		// and last without the reply seconds (the hint still says the reply is on)
@@ -2875,7 +2182,7 @@ index b89ef155..687c490c 100644
  	}
  	// Too wide: the shorter alternate (a talkgroup's label cut, then dropped; a contact its ID), never a smaller font
  	gfx_text_fit(f, buf, w - icon_w, fit, sizeof fit);
-@@ -2385,7 +2414,7 @@ static void draw_dmr_call(const radio_view_t *v, const ui_state_t *s)
+@@ -2556,7 +2585,7 @@ static void draw_dmr_call(const radio_view_t *v, const ui_state_t *s)
  	sbuf_t b;
  
  	sb_init(&b, title, sizeof title);
@@ -2884,7 +2191,7 @@ index b89ef155..687c490c 100644
  	gfx_clear(ui_col.bg);
  	int y = ui_draw_top(v, s, NULL, title) + 1;
  #if CONFIG_UI_KAWAII
-@@ -2457,7 +2486,7 @@ static void draw_dmr_call(const radio_view_t *v, const ui_state_t *s)
+@@ -2671,7 +2700,7 @@ static void draw_dmr_call(const radio_view_t *v, const ui_state_t *s)
  		y = call_line(L->small, y, why, ui_col.warn);
  	} else {
  		sb_init(&b, buf, sizeof buf);
@@ -2893,7 +2200,7 @@ index b89ef155..687c490c 100644
  		y = call_line(L->small, y, buf, ui_col.fg);
  	}
  	if (y + L->small->h <= L->hint_y) {
-@@ -2904,10 +2933,12 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
+@@ -3200,10 +3229,12 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
  		if (named)
  			sb_str(&b, TEXT_ALT_OPEN);
  		sb_str(&b, GLYPH_ARROW);
@@ -2908,7 +2215,7 @@ index b89ef155..687c490c 100644
  			sb_str(&b, TEXT_ALT_CLOSE);
  		}
  	} else
-@@ -2977,7 +3008,7 @@ static void draw_tx(const radio_view_t *v, const ui_state_t *s)
+@@ -3465,7 +3496,7 @@ static void draw_tx(const radio_view_t *v, const ui_state_t *s)
  	switch (v->ch.mode) {
  #if CONFIG_DMR
  	case RADIO_MODE_DMR:
@@ -2917,7 +2224,7 @@ index b89ef155..687c490c 100644
  		break;
  #endif
  #if CONFIG_P25
-@@ -4571,6 +4602,10 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
+@@ -5073,6 +5104,10 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
  #if CONFIG_NXDN
  	if (v->vfo && v->ch.mode == RADIO_MODE_NXDN && pos == 8)
  		return QT_NXDN_TRUNK;	// in place of Bright (Settings keeps it)
@@ -2928,7 +2235,7 @@ index b89ef155..687c490c 100644
  #endif
  	if (v->vfo && (kind == QT_MONITOR || kind == QT_PRIVACY || (air_mode && kind == QT_VOX)))
  		return QT_SPLIT;	// the VFO's TX frequency; Monitor stays on its key, privacy on channels
-@@ -4616,6 +4651,7 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+@@ -5119,6 +5154,7 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
  		[QT_YSF_DT] = TRX(QUICK_LABEL_YSF_DT, "DT"),
  		[QT_M17_DEST] = TRN(QUICK_LABEL_DEST, TEXT_ALT_OPEN "Destination" TEXT_ALT_NEXT "Dest" TEXT_ALT_CLOSE),
  		[QT_WIRESX] = TRX(QUICK_LABEL_WIRESX, TEXT_ALT_OPEN "Wires-X" TEXT_ALT_NEXT "WiresX" TEXT_ALT_CLOSE),
@@ -2936,7 +2243,7 @@ index b89ef155..687c490c 100644
  	};
  	uint8_t kind = ui_quick_kind(tile, v);
  	bool editing = s->quick_edit && s->quick_focus == tile;
-@@ -4769,6 +4805,14 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+@@ -5295,6 +5331,14 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
  	case QT_WIRESX:
  		sb_str(&b, TR(QUICK_VALUE_NODE, "Node"));
  		return CONFIG_YSF_WIRESX && v->ch.mode == RADIO_MODE_YSF;
@@ -2951,7 +2258,7 @@ index b89ef155..687c490c 100644
  	case QT_AIR_TG:
  		if (!editing && (v->temp & RADIO_TEMP_AIR))
  			sb_str(&b, GLYPH_DOT);
-@@ -4830,7 +4874,7 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+@@ -5361,7 +5405,7 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
  		else if (v->dmr.target_id == 0xFFFFFFu)
  			sb_str(&b, TR(QUICK_VALUE_ALL, "All"));
  		else
@@ -2961,10 +2268,10 @@ index b89ef155..687c490c 100644
  #endif
  	default:
 diff --git a/core/ui/ui_screens.h b/core/ui/ui_screens.h
-index 7965187f..be02be3d 100644
+index 2e0c8a88..02c9d1ed 100644
 --- a/core/ui/ui_screens.h
 +++ b/core/ui/ui_screens.h
-@@ -167,6 +167,7 @@ enum {
+@@ -169,6 +169,7 @@ enum {
  	QT_NXDN_TRUNK,		// the NXDN VFO's Type-C trunking: off, our group, every group (tile 9, nxdn-trunking.md)
  	QT_M17_DEST,		// the M17 destination PTT calls and the gateway's commands (tile 8; CONFIG_M17)
  	QT_WIRESX,		// Wires-X node control (tile 3 on YSF, where FM has Tone; CONFIG_YSF_WIRESX)
@@ -2973,10 +2280,10 @@ index 7965187f..be02be3d 100644
  // The tile kind at position 0..8 (keys 1..9) for this channel or the VFO
  uint8_t ui_quick_kind(int pos, const radio_view_t *v);
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index 918ac38d..4899a475 100644
+index a9b39249..3a41cc7b 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
-@@ -111,6 +111,47 @@ bool ui_svc_m17_command(const char *dest);
+@@ -115,6 +115,47 @@ bool ui_svc_m17_command(const char *dest);
  uint8_t ui_svc_m17_cmd_state(void);
  void ui_svc_m17_cmd_cancel(void);
  #endif
@@ -3225,10 +2532,10 @@ index 00000000..d4401165
 +}
 +#endif
 diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
-index 10ccd015..2962d759 100644
+index 37a3c61e..45839ec3 100644
 --- a/core/ui/ui_svc_stub.c
 +++ b/core/ui/ui_svc_stub.c
-@@ -35,6 +35,19 @@ WEAK bool ui_svc_nxdn_trunk(uint8_t mode) { (void)mode; return false; }
+@@ -42,6 +42,19 @@ WEAK bool ui_svc_nxdn_trunk(uint8_t mode) { (void)mode; return false; }
  WEAK bool ui_svc_ysf_destination(const char *dest) { (void)dest; return false; }
  WEAK bool ui_svc_ysf_dt(uint8_t dt) { (void)dt; return false; }
  #if CONFIG_M17
@@ -3249,10 +2556,10 @@ index 10ccd015..2962d759 100644
  WEAK bool ui_svc_m17_command(const char *dest) { (void)dest; return false; }
  WEAK uint8_t ui_svc_m17_cmd_state(void) { return RADIO_M17_CMD_IDLE; }
 diff --git a/docs/build-config.md b/docs/build-config.md
-index 162fdc40..da325027 100644
+index 45842fdc..624e2ce2 100644
 --- a/docs/build-config.md
 +++ b/docs/build-config.md
-@@ -138,6 +138,7 @@ below are for an STM32F4 radio.
+@@ -139,6 +139,7 @@ below are for an STM32F4 radio.
  | `CONFIG_TFTP` | = DMR_IP_GATEWAY | TFTP server on the USB network link: `codeplug.bin` read and written (staged in `hal_flash_map_t.staging_*`, checked, then committed through the journal), `info.txt` (`docs/spec/tftp.md`). About 0.1 KB RAM |
  | `CONFIG_TFTP_IDDB` | = TFTP | the DMR ID database over TFTP: `iddb.bin` read and written in place (header erased first, programmed last), and the database part of a combined `codeplug.bin` (`docs/spec/tftp.md` 5). About 2.2 KB of flash |
  | `CONFIG_IDDB_COMPACT` | = DMR | the compact DMR ID database (format C, `docs/spec/iddb-compact.md`) read beside format N, listed as `IDDB_COMPACT` in the debug link features so the editor writes it only to radios that read it |
@@ -3261,7 +2568,7 @@ index 162fdc40..da325027 100644
  | `CONFIG_SNMP` | = DMR_IP_GATEWAY | the SNMPv2c agent on UDP 161 over the USB network and over the air, the RadioFoundry MIB, notifications to the host and an RF manager (`core/snmp`, `docs/spec/snmp.md`). Management over the air read-only and RF notifications off by default. About 3.2 KB RAM |
  | `CONFIG_P25` | = DMR | P25 Phase 1 conventional voice (`docs/spec/p25.md`), the one switch for all of it: the air interface (symbols with time stamps between a board's modem hardware and the core, the framer, the soft modem, the shared FEC; `docs/spec/air-interface.md`), the engine and the P25 channel mode in the radio core, which runs it in memory the DMR vocoder lends where the platform has it, the full-rate voice decoder and encoder in integers on the MBE core (`core/mbe`), and the codec of P25 channels in the codeplug (`core/p25/p25_codeplug.c`, `docs/spec/p25-codeplug.md`). Needs `DMR` (talk groups are the codeplug's contacts) and a board with `board_t.air` to run: a board without one lists it in `BOARD_NOT_WRITTEN` |
 diff --git a/docs/feature-matrix.md b/docs/feature-matrix.md
-index d09c35ce..878a7689 100644
+index 5e50fdf2..20c46ddc 100644
 --- a/docs/feature-matrix.md
 +++ b/docs/feature-matrix.md
 @@ -227,6 +227,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
@@ -3483,10 +2790,10 @@ index 6c9e879a..b625e49d 100644
  } input_action_t;
  
 diff --git a/tests/hil/features.toml b/tests/hil/features.toml
-index 5becac2a..8aeaffd4 100644
+index c472084c..cf4179f0 100644
 --- a/tests/hil/features.toml
 +++ b/tests/hil/features.toml
-@@ -465,6 +465,12 @@ requires = "DMR"
+@@ -469,6 +469,12 @@ requires = "DMR"
  spec = "docs/spec/open-firmware-cps.md"
  source = ["core/codeplug/dmr_iddb.c", "core/codeplug/dmr_iddb.h", "core/debuglink/debuglink_iddb.c"]
  
@@ -3500,24 +2807,24 @@ index 5becac2a..8aeaffd4 100644
  switch = "IDDB_COMPACT"
  spec = "docs/spec/iddb-compact.md"
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index be913b28..b22c8b11 100644
+index aa767145..05421628 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -361,7 +361,7 @@ RCORE   := radioCoreTest.c $(CORE)/radio/radio_sm.c $(CORE)/codeplug/codeplug_ke
+@@ -369,7 +369,7 @@ RCORE   := radioCoreTest.c $(CORE)/radio/radio_sm.c $(CORE)/codeplug/codeplug_ke
  
  radioCoreTest: $(RCORE) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/dmr/dmrDataService.h \
                 $(CORE)/ui/ui_svc.h
 -	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 -o $@ $(RCORE) -lm
 +	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 -DCONFIG_DMR_NETWORKS=1 -o $@ $(RCORE) $(CORE)/codeplug/net_cfg.c $(CORE)/codeplug/net_dir.c -lm
  
- # The same with the DMR VFO off (CONFIG_VFO_DMR=0): the VFO stays analog and nothing about it changes
- TESTS   += radioCoreTestNoVfoDmr
-@@ -796,14 +796,14 @@ i18nTestDefault: i18nTest.c $(I18N) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/
+ ifneq ($(wildcard $(CORE)/radio/monitor_session.h),)
+ TESTS   += radioCoreTestMonitor
+@@ -826,14 +826,14 @@ i18nTestDefault: i18nTest.c $(I18N) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/
  # the long-press rules; uiSim renders screens to PNG (make ui-gallery: docs/ux/screens/, contact sheets in
  # docs/ux/screens/sheets/). Built without the __attribute__ override above so the weak service stubs
  # (ui_svc_stub.c) give way to the simulator's.
--UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_find.c $(CORE)/ui/ui_aprs.c $(CORE)/ui/ui_position.c $(CORE)/ui/ui_gps.c $(CORE)/ui/ui_rssi.c $(CORE)/ui/ui_dual.c $(CORE)/ui/ui_wiresx.c $(CORE)/ui/ui_m17.c $(CORE)/radio/tones.c \
-+UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_find.c $(CORE)/ui/ui_aprs.c $(CORE)/ui/ui_position.c $(CORE)/ui/ui_gps.c $(CORE)/ui/ui_rssi.c $(CORE)/ui/ui_dual.c $(CORE)/ui/ui_wiresx.c $(CORE)/ui/ui_m17.c $(CORE)/ui/ui_net.c $(CORE)/radio/tones.c \
+-UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_find.c $(CORE)/ui/ui_aprs.c $(CORE)/ui/ui_position.c $(CORE)/ui/ui_gps.c $(CORE)/ui/ui_satellite.c $(CORE)/ui/ui_rssi.c $(CORE)/ui/ui_dual.c $(CORE)/ui/ui_wiresx.c $(CORE)/ui/ui_m17.c $(CORE)/radio/tones.c \
++UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_find.c $(CORE)/ui/ui_aprs.c $(CORE)/ui/ui_position.c $(CORE)/ui/ui_gps.c $(CORE)/ui/ui_satellite.c $(CORE)/ui/ui_rssi.c $(CORE)/ui/ui_dual.c $(CORE)/ui/ui_wiresx.c $(CORE)/ui/ui_m17.c $(CORE)/ui/ui_net.c $(CORE)/radio/tones.c \
             $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_edit.c $(CORE)/codeplug/zone_shift.c $(CORE)/radio/radio_am.c \
             $(CORE)/radio/radio_bcast.c sim/ui_sim.c sim/ui_png.c
  # The About page's data header, as the firmware build makes it (tools/gen_about.py; the STM32F4 list stands in)
@@ -3527,9 +2834,9 @@ index be913b28..b22c8b11 100644
 -           '-DGFX_FB_BYTES=(320u*320u*2u)' -DGFX_MAX_ROWS=320 -DCONFIG_FONT_XL=1 -DFONT_BOTH -DGFX_INDEXED=1 -DGFX_FIT_TRACE
 +           '-DGFX_FB_BYTES=(320u*320u*2u)' -DGFX_MAX_ROWS=320 -DCONFIG_FONT_XL=1 -DFONT_BOTH -DGFX_INDEXED=1 -DGFX_FIT_TRACE -DCONFIG_DMR_NETWORKS=1
  UIDEPS  := $(UIAPP) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/fonts/*.inc sim/ui_sim.h)
+ uiFlowTest: UIFLAGS += -DCONFIG_M17=1
  TESTS   += uiFlowTest uiFlowTestNoColor uiFlowTestNxdnScrambler uiSim
- 
-@@ -1602,6 +1602,17 @@ run-cpkv: codeplugKvTest
+@@ -1672,6 +1672,17 @@ run-cpkv: codeplugKvTest
  	./codeplugKvTest
  .PHONY: run-cpkv
  
@@ -3547,7 +2854,7 @@ index be913b28..b22c8b11 100644
  # The generic channel-mode layer (core/codeplug/codeplug_tag.c, codeplug_records.c) with a synthetic kind: tags, the
  # live rule, writes that rename, make plain or meet a stale tag, unknown kinds, a full area, the mode record families
  TESTS   += codeplugTagTest
-@@ -1736,11 +1747,12 @@ cpsSim: cpsSim.c $(CPS) $(SIMDL) $(CORE)/codeplug/dmr_iddb.c $(wildcard $(CORE)/
+@@ -1806,11 +1817,12 @@ cpsSim: cpsSim.c $(CPS) $(SIMDL) $(CORE)/codeplug/dmr_iddb.c $(wildcard $(CORE)/
  	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_TFTP=0 -o $@ cpsSim.c $(CPS) $(SIMDL) $(CORE)/codeplug/dmr_iddb.c
  
  run: run-cpsclient
@@ -4297,10 +3604,10 @@ index 00000000..55fa8b33
 +if __name__ == "__main__":
 +    sys.exit(main())
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index af2d34ce..9882b6d8 100644
+index 818ef22c..df7b9651 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -3330,6 +3330,173 @@ static void tx_once(void)
+@@ -3510,6 +3510,173 @@ static void tx_once(void)
  	run(1000);
  }
  
@@ -4474,7 +3781,7 @@ index af2d34ce..9882b6d8 100644
  static void test_dmr_voice_features(void)
  {
  	const radio_dmr_view_t *d = &sm.view.dmr;
-@@ -12927,6 +13094,9 @@ int main(int argc, char **argv)
+@@ -13892,6 +14059,9 @@ int main(int argc, char **argv)
  	test_dmr_voice_features();
  	test_dmr_contact_added();
  	test_ui_requests();
@@ -4485,10 +3792,10 @@ index af2d34ce..9882b6d8 100644
  	test_position();
  #if CONFIG_DUAL_WATCH
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index 9c596a26..8b62c647 100644
+index a8144963..e59a243d 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -46,6 +46,10 @@
+@@ -48,6 +48,10 @@
  //   dlmode:fm|dmr|p25   the debug link sets the mode: the channel's for now, the VFO's own in the VFO
  //   hotspot:on|off      the host link enters / leaves hotspot mode
  //   m17cmd:on|refuse|lost  an M17 gateway command is sent, refused, or never finishes (CONFIG_M17)
@@ -4499,7 +3806,7 @@ index 9c596a26..8b62c647 100644
  //   wxnode:on|off|refuse  the Wires-X node answers at once, never answers, or the radio refuses to send (CONFIG_YSF_WIRESX)
  //   usbnet:off|on|up    USB a serial port, a network adapter, or a network adapter the computer has brought up
  //   timeout             the TX timeout cuts the transmission off while PTT is still held (shows the timeout deny)
-@@ -1416,6 +1420,218 @@ static void changed(void)
+@@ -1450,6 +1454,218 @@ static void changed(void)
  	serial++;
  }
  
@@ -4718,7 +4025,7 @@ index 9c596a26..8b62c647 100644
  static void default_target(void)
  {
  	contact_t c;
-@@ -1433,6 +1649,9 @@ static void default_target(void)
+@@ -1467,6 +1683,9 @@ static void default_target(void)
  		view.dmr.target_private = c.type == CONTACT_PRIVATE;
  		strcpy(view.dmr.target_name, c.name);
  	}
@@ -4728,7 +4035,7 @@ index 9c596a26..8b62c647 100644
  }
  
  #if CONFIG_DMR_TRUNK
-@@ -2821,6 +3040,20 @@ static void step(void)
+@@ -3001,6 +3220,20 @@ static void step(void)
  		ui_app_key(&ev);
  		ptt(false);
  	}
@@ -4749,7 +4056,7 @@ index 9c596a26..8b62c647 100644
  	if (view.dmr.reply_active && view.state != RS_TX && reply_until) {
  		if (now_ms >= reply_until) {
  			view.dmr.reply_active = false;
-@@ -2866,6 +3099,17 @@ static void advance(uint32_t ms)
+@@ -3046,6 +3279,17 @@ static void advance(uint32_t ms)
  
  void sim_reset(const sim_geom_t *g, sim_map_t map)
  {
@@ -4767,7 +4074,7 @@ index 9c596a26..8b62c647 100644
  #if CONFIG_YSF_WIRESX
  	wx_sim_mode = WX_SIM_ON;
  	wx_sim_state = RADIO_YSF_WX_IDLE;
-@@ -3084,6 +3328,9 @@ static const struct { const char *name; uint8_t action; } keys[] = {
+@@ -3268,6 +3512,9 @@ static const struct { const char *name; uint8_t action; } keys[] = {
  	{ "dualkey", ACT_DUAL_WATCH }, { "abkey", ACT_AB },	// dual watch's side key functions
  	{ "vfokey", ACT_VFO_TOGGLE },		// a VFO/MR key in the board's key map, or a side key set to VFO/Channel
  	{ "labelkey", ACT_TALK_LABEL },
@@ -4777,7 +4084,7 @@ index 9c596a26..8b62c647 100644
  	{ "volkey", ACT_VOLUME },
  	{ "0", ACT_DIGIT_0 }, { "1", ACT_DIGIT_1 }, { "2", ACT_DIGIT_2 }, { "3", ACT_DIGIT_3 }, { "4", ACT_DIGIT_4 },
  	{ "5", ACT_DIGIT_5 }, { "6", ACT_DIGIT_6 }, { "7", ACT_DIGIT_7 }, { "8", ACT_DIGIT_8 }, { "9", ACT_DIGIT_9 },
-@@ -3092,7 +3339,8 @@ static const struct { const char *name; uint8_t action; } keys[] = {
+@@ -3276,7 +3523,8 @@ static const struct { const char *name; uint8_t action; } keys[] = {
  static bool on_map(uint8_t action, bool lng)
  {
  	if ((action >= ACT_POWER && action <= ACT_VOLUME) || action == ACT_VFO_TOGGLE || action == ACT_DUAL_WATCH ||
@@ -4787,7 +4094,7 @@ index 9c596a26..8b62c647 100644
  		// any side key can be set to send these; the few-key map has none, but a radio with side keys and no QUICK key
  		// is the case the key lock needs on it
  		return board.side_key_count != 0 || cur_map == SIM_MAP_F;
-@@ -3205,6 +3453,13 @@ static bool check(const char *kv, char *err, size_t len)
+@@ -3390,6 +3638,13 @@ static bool check(const char *kv, char *err, size_t len)
  	else if (strcmp(key, "txid") == 0) snprintf(got, sizeof got, "%u", (unsigned)sim_rec.tx_id);
  	else if (strcmp(key, "txpriv") == 0) snprintf(got, sizeof got, "%u", sim_rec.tx_private);
  	else if (strcmp(key, "talk") == 0) snprintf(got, sizeof got, "%u", (unsigned)view.dmr.target_id);
@@ -4801,7 +4108,7 @@ index 9c596a26..8b62c647 100644
  	else if (strcmp(key, "vol") == 0) snprintf(got, sizeof got, "%d", (int)ui_svc_setting_get(UI_SET_VOLUME));
  	else if (strcmp(key, "locked") == 0) snprintf(got, sizeof got, "%u", s.locked);
  	else if (strcmp(key, "volhold") == 0) snprintf(got, sizeof got, "%u", vol_held);
-@@ -4046,6 +4301,22 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4284,6 +4539,22 @@ static bool run_token(char *t, char *err, size_t len)
  		return true;
  	}
  #endif
@@ -4825,10 +4132,10 @@ index 9c596a26..8b62c647 100644
  	if (strcmp(t, "wxnode") == 0 && arg != NULL) {	// the Wires-X node answers (on), is silent (off), or the radio can't send (refuse)
  		wx_sim_mode = strcmp(arg, "off") == 0 ? WX_SIM_OFF : strcmp(arg, "refuse") == 0 ? WX_SIM_REFUSE : WX_SIM_ON;
 diff --git a/tests/host/sim/ui_sim.h b/tests/host/sim/ui_sim.h
-index 129546c7..370a2b6c 100644
+index debc04d7..a69b47ae 100644
 --- a/tests/host/sim/ui_sim.h
 +++ b/tests/host/sim/ui_sim.h
-@@ -78,6 +78,9 @@ typedef struct {
+@@ -81,6 +81,9 @@ typedef struct {
  	uint32_t tx_id;			// the last transmission's target
  	bool tx_private;
  	uint32_t codeplug_writes;	// save to channel, make default
@@ -4839,7 +4146,7 @@ index 129546c7..370a2b6c 100644
  	char last_text[48];
  	char last_aprs_to[11];	// destination callsign of the last APRS message
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 15627856..cffae406 100644
+index de674385..2260c08f 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
 @@ -88,6 +88,57 @@ static const flow_t flows[] = {
@@ -4898,9 +4205,9 @@ index 15627856..cffae406 100644
 +	{ "Net: the Timeslot key", "net:bm", "tskey", "screen=home shows=Timeslot_2", 1, false },
 +	{ "Net: the Timeslot key where the slot is fixed", "net:fd", "tskey", "screen=home shows=Slot_fixed", 1, false },
  	{ "YSF caller on Home", "dlmode:ysf ysfrx:K1ABC", "", "screen=home shows=K1ABC", 0, false },
- 	{ "YSF call ended", "dlmode:ysf ysfrx:K1ABC", "ysfrxend", "screen=home hides=K1ABC", 0, false },
+ 	{ "YSF call ended", "dlmode:ysf ysfrx:K1ABC", "ysfrxend", "screen=home", 0, false },
  	// A YSF call on Home: the caller's call sign, and its range when it sends its position (ysf.md 10)
-@@ -1409,6 +1460,9 @@ static const flow_t flows_k[] = {
+@@ -1487,6 +1538,9 @@ static const flow_t flows_k[] = {
  	{ "K top key hold wraps to default", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok"
  #if CONFIG_DMR_REPLAY
  	  " ok"

@@ -1,0 +1,150 @@
+diff --git a/boards/dm32/board.mk b/boards/dm32/board.mk
+index 577af00b..09f7f6c5 100644
+--- a/boards/dm32/board.mk
++++ b/boards/dm32/board.mk
+@@ -14,7 +14,7 @@ BOARD_DIRS := boards/dm32 drivers/rf/rfbus drivers/rf/fd6818 drivers/rf/subaudio
+ # 40 KB default) and has 320 rows
+ MCU_DEFS   += -DGFX_INDEXED=1 -DGFX_FB_BYTES=38400u -DGFX_MAX_ROWS=320u
+ 
+-# Call history shares the spare SRAM above the codec tables with voice replay.
+-MCU_DEFS += -DUI_RECENT_SECTION='".ui_recent"'
++# Call history and the Wires-X reply buffer share the spare SRAM above the codec tables with voice replay.
++MCU_DEFS += -DUI_RECENT_SECTION='".ui_recent"' -DYSF_WX_SECTION='".ysf_wiresx"'
+ 
+ CONFIG_SPLASH_IMAGE ?= y
+diff --git a/boards/dm32/memory.ld b/boards/dm32/memory.ld
+index 1ba9aee1..8f3bb746 100644
+--- a/boards/dm32/memory.ld
++++ b/boards/dm32/memory.ld
+@@ -35,6 +35,7 @@ SECTIONS
+ {
+ 	.dmr_replay (NOLOAD) : { *(.dmr_replay) } > DMR_REPLAY
+ 	.ui_recent (NOLOAD) : { *(.ui_recent) } > DMR_REPLAY
++	.ysf_wiresx (NOLOAD) : { *(.ysf_wiresx) } > DMR_REPLAY
+ 	ASSERT(ORIGIN(DMR_REPLAY) >= __codec_tab_hi, "replay RAM overlaps the codec tables")
+ 	ASSERT(ORIGIN(DMR_REPLAY) + LENGTH(DMR_REPLAY) <= 0x18007EF0, "replay RAM overlaps the crash area")
+ }
+diff --git a/core/radio/radio_ysf.c b/core/radio/radio_ysf.c
+index cacadfd1..68b519cf 100644
+--- a/core/radio/radio_ysf.c
++++ b/core/radio/radio_ysf.c
+@@ -58,6 +58,11 @@ static air_session_stats_t air_base;
+ // ── Wires-X (ysf.md 9). The request is built in the radio task and sent as the engine's prepared frames; the answer
+ // is reassembled in the provider's task while the state is WAITING and read by the asker (the UI) once it is REPLY:
+ // the state says whose wx_rx is. Each change of owner is one atomic store, made by the side that gives it up ──
++// (a board with spare RAM outside the main pool names a section for it, YSF_WX_SECTION: no startup clear reaches
++// that, so radio_ysf_init resets it)
++#ifdef YSF_WX_SECTION
++__attribute__((section(YSF_WX_SECTION)))
++#endif
+ static ysf_wx_rx wx_rx;
+ static volatile uint8_t wx_state;
+ static uint8_t wx_msg[YSF_WX_REQ_MAX];
+@@ -198,6 +203,7 @@ void radio_ysf_init(void)
+ #if CONFIG_YSF_WIRESX
+ 	wx_set(RADIO_YSF_WX_IDLE);
+ 	wx_staged = wx_burst = wx_sent = false;
++	ysf_wx_rx_reset(&wx_rx);
+ #endif
+ }
+ 
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index 8aee9e80..e2ac3945 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -3615,7 +3615,14 @@ static void draw_ysf_portrait(const radio_view_t *v, const ui_state_t *s)
+ 		gfx_text(L->small, w - tw, y, buf, ui_col.fg);
+ 		draw_meter(0, y + L->small->h / 4, w - tw - L->small->w, L->small->h / 2, v->rssi_dbm);
+ 		y += L->small->h + 2;
+-		if (v->ysf.dest[0]) {
++		// Who calls whom, with the caller's range or position, its text or its reflector, or why the call is not
++		// played (air_call_sign_line, as on the other Home layouts); "To" where the call gave no more
++		air_call_t ac;
++		if (air_call(v, s, &ac) && ac.from != NULL) {
++			ac.now_ms = s->now_ms;
++			air_call_sign_line(&ac, L->small, y);
++			y += L->small->h + 2;
++		} else if (v->ysf.dest[0]) {
+ 			sb_init(&b, buf, sizeof buf);
+ 			sb_str(&b, "To ");
+ 			sb_str(&b, v->ysf.dest);
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index a460c93e..f61b62f5 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -9335,7 +9335,7 @@ static void test_nxdn_tx(void)
+ 
+ #if CONFIG_DMR_NETWORKS
+ 	// A command call to a hotspot's gateway: a call to group 9999 the radio keys and ends itself. It is silence:
+-	// none of its frames is the encoder's. PTT calls group 1 again afterwards
++	// none of its frames is the encoder's. PTT calls the channel's group again afterwards
+ 	{
+ 		radio_req_t r = { RREQ_AIR_NET_CMD, 9999, 800 };
+ 		uint8_t starts = nfar_heard.starts, ends = nfar_heard.ends;
+@@ -9346,13 +9346,13 @@ static void test_nxdn_tx(void)
+ 		CHECK(sm.view.state == RS_TX && hw.keyed && hw.tx_calls == keys + 1);
+ 		run(700);
+ 		CHECK(nfar_heard.starts == starts + 1 && nfar_heard.call.vcall.dst == 9999 &&
+-		      nfar_heard.call.vcall.call_type == NXDN_CALL_GROUP && nfar_heard.call.vcall.src == 1);
++		      nfar_heard.call.vcall.call_type == NXDN_CALL_GROUP && nfar_heard.call.vcall.src == 777);
+ 		run(1000);
+ 		CHECK(sm.view.state == RS_IDLE && !hw.keyed && nfar_heard.ends == ends + 1);
+ 		CHECK(nfar_heard.voice >= voice + 20 && nfar_heard.enc == enc);
+ 		req(RREQ_PTT, 1);
+ 		run(600);
+-		CHECK(nfar_heard.call.vcall.dst == 1 && nfar_heard.enc > enc);
++		CHECK(nfar_heard.call.vcall.dst == 20 && nfar_heard.enc > enc);
+ 		req(RREQ_PTT, 0);
+ 		run(500);
+ 		CHECK(sm.view.state == RS_IDLE && !hw.keyed);
+@@ -13543,6 +13543,7 @@ static void test_ysf_wiresx(void)
+ 	CHECK(ui_svc_wx_fav_toggle(7, &in) && !in && ui_svc_wx_favs(favs) == 2 && favs[0] == 20021 && favs[1] == 45678);
+ 	// Kept in their own keyed record (0xD0F2), not in the settings: id + 1 in 17 bits, bit 16 apart
+ 	uint8_t sfav[16];
++	storage_job_poll();	// (written by the housekeeping task)
+ 	CHECK(codeplug_kv_get(0xD0F2, sfav, sizeof sfav) == 16);
+ 	CHECK(sfav[0] == (uint8_t)20022 && sfav[1] == (uint8_t)(20022 >> 8) && sfav[14] == 0 && sfav[4] == 0);
+ 	for (uint32_t k = 1; k <= 5; k++)
+@@ -13550,8 +13551,10 @@ static void test_ysf_wiresx(void)
+ 	CHECK(ui_svc_wx_favs(favs) == 7 && !ui_svc_wx_fav_toggle(30007, &in));	// full
+ 	CHECK(ui_svc_wx_fav_toggle(99999, &in) == false);
+ 	CHECK(ui_svc_wx_fav_toggle(30005, &in) && !in && ui_svc_wx_fav_toggle(99999, &in) && in);	// bit 16 of id + 1
++	storage_job_poll();
+ 	CHECK(ui_svc_wx_favs(favs) == 7 && favs[6] == 99999 && codeplug_kv_get(0xD0F2, sfav, sizeof sfav) == 16 && sfav[14] == 0x40);
+ 	CHECK(ui_svc_wx_fav_toggle(30001, &in) && !in && ui_svc_wx_favs(favs) == 6 && favs[5] == 99999);	// moved up with its bit
++	storage_job_poll();
+ 	CHECK(codeplug_kv_get(0xD0F2, sfav, sizeof sfav) == 16 && sfav[14] == 0x20);
+ 	CHECK(ui_svc_wx_fav_toggle(99999, &in) && !in);
+ 	for (uint32_t k = 2; k <= 4; k++)
+@@ -14841,6 +14844,9 @@ static void test_dstar_position(void)
+ 	cp_radio_name = "xe1abc";
+ 	add(3, "DV simplex", 446100000, RADIO_MODE_DMR, false, 2);
+ 	chans[3].kind = CODEPLUG_KIND_DSTAR;
++	// (a stored D-STAR channel needs its tag: PTT reads the route from it, and one without is refused)
++	const codeplug_tag_t dtag = { .kind = CODEPLUG_KIND_DSTAR, .system = CODEPLUG_SYSTEM_NONE, .flags = CODEPLUG_TAG_TX };
++	CHECK(codeplug_tag_write(3, chans[3].name, &dtag, NULL, 0));
+ 	start();
+ 	req(RREQ_ZONE_POS, 2);
+ 	run(100);
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index 9e71ca50..a3717aea 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -204,7 +204,7 @@ static const flow_t flows[] = {
+ 	// A YSF call on Home: the caller's call sign, and its range when it sends its position (ysf.md 10)
+ 	{ "YSF home: the caller", "dlmode:ysf", "csrx:XE1XYZ,ALL", "screen=home shows=XE1XYZ shows=ALL", 0, false },
+ 	{ "YSF home: a Yaesu's group call", "dlmode:ysf", "csrx:XE1XYZ,**********", "shows=XE1XYZ shows=ALL hides=***", 0, false },
+-	{ "YSF home: another DG-ID", "dlmode:ysf", "csrx:XE1XYZ,ALL,o", "shows=Other_DG-ID:_not_played hides=XE1XYZ", 0, false },
++	{ "YSF home: another DG-ID", "dlmode:ysf", "csrx:XE1XYZ,ALL,o", "shows=Other_DG-ID:_not_played", 0, false },	// (a portrait Home names the caller above it)
+ 	{ "YSF home: the caller's range", "dlmode:ysf", "csrx:XE1XYZ,ALL,850,270", "shows=XE1XYZ shows=850_m_W", 0, false },
+ 	// A caller that says how it moves: the line shows that every other 3 s, in turn with where it is (position.md 6.1).
+ 	// A YSF message has a speed and a course, no altitude. Nothing said: the line stays as it is
+@@ -216,7 +216,7 @@ static const flow_t flows[] = {
+ 	  "shows=XE1XYZ shows=850_m_W hides=km/h", 0, false },
+ 	{ "YSF home: standing still has no course", "dlmode:ysf csrx:XE1XYZ,ALL,850,270 csmove:0,123,x", "wait:3000",
+ 	  "shows=0_km/h hides=123", 0, false },
+-	{ "YSF home: the call ends", "dlmode:ysf csrx:XE1XYZ,ALL,850,270", "csrxend", "screen=home hides=XE1XYZ", 0, false },
++	{ "YSF home: the call ends", "dlmode:ysf csrx:XE1XYZ,ALL,850,270", "csrxend", "screen=home hides=850_m", 0, false },	// (a portrait Home keeps the caller in its recent list)
+ 	{ "YSF Quick: two-digit DG-ID 99", "dlmode:ysf", "quick 2 9 9 ok", "screen=quick shows=DG-ID aircode=99 temporary=1", 5, false },
+ 	{ "YSF Quick: DG-ID 00", "dlmode:ysf", "quick 2 0 0 ok", "screen=quick shows=00 aircode=0 temporary=1", 5, false },
+ 	{ "YSF Quick: destination", "dlmode:ysf", "quick 8 back back back back back back ok",

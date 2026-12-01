@@ -1,0 +1,291 @@
+diff --git a/core/radio/radio.h b/core/radio/radio.h
+index 0e2be20..8d9bd1a 100644
+--- a/core/radio/radio.h
++++ b/core/radio/radio.h
+@@ -443,6 +443,7 @@ typedef struct {
+ #if CONFIG_MONITOR_SCAN
+ #include "radio/monitor_cw.h"
+ 
++enum { MONITOR_DMR_NO_CONTROL, MONITOR_DMR_CONTROL, MONITOR_DMR_TSCC };
+ enum { RADIO_MONITOR_STOP, RADIO_MONITOR_PAUSE, RADIO_MONITOR_RESUME, RADIO_MONITOR_SKIP };
+ typedef struct {
+ 	uint32_t hz, tg;		// tg = UINT32_MAX when unavailable; private IDs are omitted
+@@ -451,6 +452,7 @@ typedef struct {
+ 	uint8_t state, mode;	// MC_* scan state and evidence
+ 	uint8_t cc, ts;		// CC = UINT8_MAX, TS = 0 when unavailable
+ 	bool restore_fault;
++	uint8_t dmr_control;	// CRC-verified control block or Tier III control-channel signalling
+ 	bool narrow;		// verified narrow profile on a YSF hit
+ 	char source[11];
+ } radio_monitor_view_t;
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 63abd53..7df25ff 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -37,6 +37,9 @@
+ #include "radio/tx_limit.h"	// the test TX limit (radio-features.md 3.1)
+ #if CONFIG_MONITOR_SCAN
+ #include "hal_time.h"
++#if CONFIG_DMR
++#include "dmr/trunk/t3_pdu.h"
++#endif
+ #endif
+ #if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF
+ #include "air/air_session.h"	// air_tx_state_t
+@@ -2099,8 +2102,10 @@ static void dmr_configure(radio_sm_t *sm)
+ 	cfg.rmo = ch->tx_hz != 0 && ch->rx_hz != ch->tx_hz && !ch->dmo;
+ #if CONFIG_MONITOR_SCAN
+ 	// A monitor channel is RX only. Probe base-station and direct sync separately.
+-	if (ch->vfo_digital & CODEPLUG_MONITOR_PROBE)
++	if (ch->vfo_digital & CODEPLUG_MONITOR_PROBE) {
+ 		cfg.rmo = (ch->vfo_digital & 3u) == VFO_VARIANT_FIRST;
++		cfg.recheck_headers = sm->monitor_session.owns_rx; // pass flagged headers to the RX-only probe
++	}
+ #endif
+ #if CONFIG_SFR
+ 	// A user of a single frequency repeater: the inbound slot and its sync, the copies heard (sfr.md 4)
+@@ -9589,7 +9594,7 @@ typedef struct {
+ 
+ static const monitor_probe_t monitor_probes[] = {
+ #if CONFIG_DMR
+-	{ MC_DMR, RADIO_MODE_DMR, VFO_VARIANT_FIRST, 660 },
++	{ MC_DMR, RADIO_MODE_DMR, VFO_VARIANT_FIRST, 1200 },
+ 	{ MC_DMR, RADIO_MODE_DMR, VFO_VARIANT_SECOND, 660 },
+ #endif
+ #if CONFIG_P25
+@@ -9700,6 +9705,7 @@ static void monitor_metadata_clear(radio_monitor_view_t *v)
+ 	v->ts = 0;
+ 	v->tg = UINT32_MAX;
+ 	v->narrow = false;
++	v->dmr_control = MONITOR_DMR_NO_CONTROL;
+ 	v->source[0] = '\0';
+ }
+ 
+@@ -9790,6 +9796,9 @@ static bool monitor_acquire(void *ctx)
+ static bool monitor_restore(void *ctx)
+ {
+ 	radio_sm_t *sm = ctx;
++#if CONFIG_DMR
++	dmr_call_set_rx_tap(NULL, NULL);
++#endif
+ 	dmr_end(sm);
+ 	sm->view.ch = sm->monitor_saved_ch;
+ 	sm->view.channel_number = sm->monitor_saved_number;
+@@ -9810,6 +9819,36 @@ static void monitor_release(void *ctx)
+ 	activity(sm, sm->monitor_clock);
+ }
+ 
++#if CONFIG_DMR
++// RX-only monitor tap. Ordinary voice still goes through the call receiver.
++static bool monitor_control_burst(const dmr_burst_t *b, uint32_t now_ms, void *ctx)
++{
++	(void)now_ms;
++	if (b->kind != DMR_BURST_CSBK && b->kind != DMR_BURST_MBC_HEADER)
++		return false;
++	if (b->len != T3_CSBK_BYTES)
++		return true;
++	uint16_t mask = b->kind == DMR_BURST_CSBK ? T3_CRC_MASK_CSBK : T3_CRC_MASK_MBC_HDR;
++	uint16_t received = (uint16_t)((b->payload[10] << 8) | b->payload[11]);
++	if ((dmr_crc_ccitt(b->payload, 10) ^ mask) != received)
++		return true;
++	radio_sm_t *sm = ctx;
++	radio_monitor_view_t *out = &sm->view.monitor_scan;
++	uint8_t op = b->payload[0] & 0x3fu;
++	if (b->sync == DMR_SYNC_BS && b->payload[1] == 0 && !(b->payload[0] & 0x40u) &&
++	    (op == T3_OP_C_ALOHA || op == T3_OP_C_BCAST))
++		out->dmr_control = MONITOR_DMR_TSCC;
++	else if (!out->dmr_control)
++		out->dmr_control = MONITOR_DMR_CONTROL;
++	if (b->crc_ok && b->cc < 16u)
++		out->cc = b->cc;
++	if ((b->ts == 1 || b->ts == 2) && b->sync != DMR_SYNC_MS && b->sync != DMR_SYNC_NONE)
++		out->ts = (uint8_t)b->ts;
++	sm->monitor_hold_clear_ms = 0;
++	return true;
++}
++#endif
++
+ static bool monitor_tune_profile(radio_sm_t *sm, uint32_t hz, const monitor_probe_t *profile)
+ {
+ 	dmr_end(sm); // each probe starts with a new receiver, never the preceding decoder's view
+@@ -9820,6 +9859,13 @@ static bool monitor_tune_profile(radio_sm_t *sm, uint32_t hz, const monitor_prob
+ 	sm->view.monitor = profile && profile->mode == MC_DMR;
+ #if CONFIG_DMR
+ 	sm->hear_all_latch = profile && profile->channel_mode != RADIO_MODE_FM;
++	bool dmr = profile && profile->mode == MC_DMR;
++	sm->view.monitor_scan.dmr_control = MONITOR_DMR_NO_CONTROL;
++	dmr_call_set_rx_tap(dmr ? monitor_control_burst : NULL, dmr ? sm : NULL);
++	if (dmr) {
++		uint32_t slc, bad;
++		sm->monitor_slc_count = dmr_call_short_lc(&slc, &bad);
++	}
+ #endif
+ 	sm->monitor_fm_polls = 0;
+ 	if (!tune(sm, sm->monitor_clock))
+@@ -9944,9 +9990,18 @@ static uint8_t monitor_evidence(radio_sm_t *sm, const radio_status_t *st, uint32
+ 	switch (monitor_probes[sm->monitor_probe].mode) {
+ #if CONFIG_DMR
+ 	case MC_DMR: {
++		uint32_t slc, bad;
++		uint32_t count = dmr_call_short_lc(&slc, &bad);
++		if (count != sm->monitor_slc_count) {
++			sm->monitor_slc_count = count;
++			if ((slc >> 24) == T3_SLCO_C_SYS_PARMS) {
++				out->dmr_control = MONITOR_DMR_TSCC;
++				sm->monitor_hold_clear_ms = 0;
++			}
++		}
+ 		const dmr_call_view_t *v = dmr_call_view();
+ 		if ((v->phase != DMR_CALL_PHASE_RX_VOICE && v->phase != DMR_CALL_PHASE_RX_BUSY) || !v->caller.src)
+-			break;
++			return out->dmr_control ? MC_DMR : MC_UNKNOWN;
+ 		if (dmr_call_rx_cc_known())
+ 			out->cc = v->rx_cc;
+ 		out->ts = v->rx_ts;
+diff --git a/core/radio/radio_sm.h b/core/radio/radio_sm.h
+index e321153..6985e74 100644
+--- a/core/radio/radio_sm.h
++++ b/core/radio/radio_sm.h
+@@ -310,6 +310,7 @@ typedef struct {
+ 	uint8_t monitor_probe, monitor_fm_polls;
+ 	bool monitor_saved_vfo, monitor_saved_open;
+ #if CONFIG_DMR
++	uint32_t monitor_slc_count;	// valid CACH short LCs seen before this DMR probe
+ 	bool monitor_saved_hear_all, monitor_saved_manual, monitor_saved_one_shot;
+ #endif
+ #if CONFIG_CW
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 2229598..7e4c3c4 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -7765,11 +7765,14 @@ static bool monitor_active(void)
+ 	return m->state != MC_OFF || m->restore_fault;
+ }
+ 
+-static const char *monitor_mode(uint8_t mode)
++static const char *monitor_mode(const radio_monitor_view_t *m)
+ {
+-	switch (mode) {
++	switch (m->mode) {
+ 	case MC_FM: return "FM?";
+-	case MC_DMR: return "DMR";
++	case MC_DMR:
++		if (m->dmr_control == MONITOR_DMR_TSCC) return "DMR Tier III";
++		if (m->dmr_control == MONITOR_DMR_CONTROL) return "DMR Ctrl";
++		return "DMR";
+ 	case MC_P25: return "P25 P1";
+ 	case MC_NXDN48: return "NXDN48";
+ 	case MC_NXDN96: return "NXDN96";
+@@ -7899,7 +7902,7 @@ static void monitor_item(uint16_t i, ui_item_t *it)
+ 		break;
+ 	case MS_MODE:
+ 		label = TR(LABEL_MODE, "Mode");
+-		sb_str(&b, monitor_mode(m->mode));
++		sb_str(&b, monitor_mode(m));
+ 		break;
+ 	case MS_CC:
+ 		label = "CC";
+@@ -8148,7 +8151,7 @@ static const char *monitor_title(void)
+ 	sb_freq(&b, m->hz);
+ 	if (m->state == MC_HELD && m->mode != MC_UNKNOWN) {
+ 		sb_chr(&b, ' ');
+-		sb_str(&b, monitor_mode(m->mode));
++		sb_str(&b, monitor_mode(m));
+ 	}
+ 	return title;
+ }
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index 980441f..0a12489 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -18,6 +18,9 @@
+ #include "dmr/call/dmr_call.h"
+ #include "dmr/call/dmr_lc.h"
+ #include "dmr/fec/dmrFec.h"
++#if CONFIG_MONITOR_SCAN
++#include "dmr/fec/dmrCach.h"
++#endif
+ #include "hotspot/dmrDataFrame.h"
+ #include "dmr/ambe/ambeVoice.h"
+ #include "sim/dmr_sim_modem.h"
+@@ -12710,6 +12713,72 @@ static void test_dstar_memory(void)
+ #endif
+ 
+ #if CONFIG_MONITOR_SCAN
++static void test_monitor_control(void)
++{
++	const struct mc_cfg cfg = { .lo = 415665000, .hi = 415677500, .step = 12500,
++		.threshold = -90, .filter = MC_DIGITAL, .probe_mask = 1u << MC_DMR, .auto_resume = true };
++	// Independent C_ALOHA vector from tests/host/data/t3_vectors.jsonl.
++	dmr_burst_t burst = { .kind = DMR_BURST_CSBK, .sync = DMR_SYNC_BS, .cc = 7, .ts = 2,
++		.in_step = true, .crc_ok = true, .len = 12,
++		.payload = { 0x99,0x00,0x6b,0x06,0x25,0xa9,0xb8,0x4e,0xff,0x5f,0xdb,0x8e } };
++	const uint32_t sysparms = 0x02012345;
++	setup_codeplug();
++	start();
++	hw.st.rssi_dbm = -54;
++	CHECK(radio_sm_monitor_start(&sm, &cfg, now));
++	run(100);
++	burst.payload[10] ^= 1;
++	sim_rx(&burst);
++	sim_short_lc(sysparms, dmrShortLcCrc8(sysparms) ^ 1u);
++	run(40);
++	CHECK(sm.view.monitor_scan.state == MC_VERIFY && sm.view.monitor_scan.mode == MC_UNKNOWN);
++	run(680); // beyond the previous BS probe window
++	CHECK(sim.cfg.repeater && sm.view.monitor_scan.state == MC_VERIFY);
++	burst.payload[10] ^= 1;
++	sim_rx(&burst);
++	run(40);
++	CHECK(sm.view.monitor_scan.state == MC_HELD && sm.view.monitor_scan.mode == MC_DMR);
++	CHECK(sm.view.monitor_scan.cc == 7 && sm.view.monitor_scan.ts == 2 && sm.view.monitor_scan.tg == UINT32_MAX);
++	CHECK(sm.view.monitor_scan.dmr_control == MONITOR_DMR_TSCC);
++	hw.st.rssi_dbm = -120; // valid control PDUs between weak RSSI samples keep list scanning parked
++	for (unsigned i = 0; i < 5; ++i) {
++		sim_rx(&burst);
++		run(500);
++	}
++	CHECK(sm.view.monitor_scan.state == MC_HELD && hw.rx_hz == cfg.lo);
++	run(1550);
++	CHECK(hw.rx_hz != cfg.lo || sm.view.monitor_scan.state != MC_HELD);
++	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_STOP);
++
++	// A new C_SYS_Parms alone can identify a site. The prior tune's short LC must not count after Skip.
++	hw.st.rssi_dbm = -54;
++	CHECK(radio_sm_monitor_start(&sm, &cfg, now));
++	run(100);
++	sim_short_lc(sysparms, dmrShortLcCrc8(sysparms));
++	run(40);
++	CHECK(sm.view.monitor_scan.state == MC_HELD && sm.view.monitor_scan.mode == MC_DMR);
++	CHECK(sm.view.monitor_scan.dmr_control == MONITOR_DMR_TSCC && sm.view.monitor_scan.cc == UINT8_MAX &&
++	      sm.view.monitor_scan.ts == 0);
++	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_SKIP);
++	run(120);
++	CHECK(sm.view.monitor_scan.state == MC_VERIFY && sm.view.monitor_scan.mode == MC_UNKNOWN && hw.rx_hz == cfg.hi);
++	// An MBC header with the wrong mask must not lock. Generic control on TS1 proves DMR only.
++	burst.kind = DMR_BURST_MBC_HEADER;
++	burst.ts = 1;
++	burst.payload[1] = 0x10;
++	dmr_crc16_append(burst.payload, DMR_CRC_MASK_CSBK);
++	sim_rx(&burst);
++	run(40);
++	CHECK(sm.view.monitor_scan.state == MC_VERIFY);
++	dmr_crc16_append(burst.payload, 0xAAAA);
++	sim_rx(&burst);
++	run(40);
++	CHECK(sm.view.monitor_scan.mode == MC_DMR && sm.view.monitor_scan.dmr_control == MONITOR_DMR_CONTROL &&
++	      sm.view.monitor_scan.ts == 1 && sm.view.monitor_scan.state == MC_HELD);
++	CHECK(hw.tx_calls == 0 && sim.tx_begins == 0 && scan_hw_rx_only);
++	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_STOP);
++}
++
+ static void test_monitor_scan(void)
+ {
+ 	setup_codeplug();
+@@ -13058,6 +13127,7 @@ int main(int argc, char **argv)
+ 	test_startup();
+ #if CONFIG_MONITOR_SCAN
+ 	test_monitor_scan();
++	test_monitor_control();
+ #if CONFIG_P25 || CONFIG_NXDN || CONFIG_M17 || CONFIG_DSTAR
+ 	test_monitor_air();
+ #endif

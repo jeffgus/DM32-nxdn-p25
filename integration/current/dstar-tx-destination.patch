@@ -1,0 +1,94 @@
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 0563afb..3f0344a 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -7150,7 +7150,7 @@ static void air_begin(radio_sm_t *sm)
+ 	sm->view.dmr.hear_all = hear_all;
+ #if CONFIG_DSTAR
+ 	if (sm->view.ch.mode == RADIO_MODE_DSTAR) {
+-		radio_dstar_begin(&sm->view.ch, air_number(sm));
++		radio_dstar_begin();
+ 		radio_dstar_poll(&sm->view.dstar);
+ 		return;
+ 	}
+@@ -7286,6 +7286,13 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
+ 		deny(sm, fault);		// the mode knows it can't (M17: its codec is too slow for this core)
+ 		return;
+ 	}
++#if CONFIG_DSTAR
++	// Read the active memory at PTT: a CPS or menu edit can change URCALL without a retune.
++	if (o == &radio_dstar_air && !radio_dstar_set_tx_route(&sm->view.ch, air_number(sm))) {
++		deny(sm, TXDENY_REFUSED);
++		return;
++	}
++#endif
+ 	bool primed = o->tx_prepare();
+ 	sm->air_tx = o->tx_state() != AIR_TX_IDLE;
+ 	if (!primed) {
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index e9da147..2ac0972 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -3003,7 +3003,7 @@ static void draw_tx(const radio_view_t *v, const ui_state_t *s)
+ #endif
+ #if CONFIG_DSTAR
+ 	case RADIO_MODE_DSTAR:
+-		sb_str(&b, "CQCQCQ");
++		sb_str(&b, v->dstar.destination);
+ 		break;
+ #endif
+ #if CONFIG_M17
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index 2abc7cd..020ae15 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -12528,11 +12528,12 @@ static void test_dstar_memory(void)
+ 	static const dstar_engine_hooks_t hooks = { .rx = { dstar_far_start, dstar_far_voice, dstar_far_end } };
+ 	static dstar_engine_t far;
+ 	const codeplug_tag_t tag = { .kind = CODEPLUG_KIND_DSTAR, .system = CODEPLUG_SYSTEM_NONE, .flags = CODEPLUG_TAG_TX };
+-	static const uint8_t route[] = "CQCQCQ  N0CALL BN0CALL G";
++	static const uint8_t route[] = "REF030CLZL2CWA BZL2CWA G";
+ 	setup_codeplug();
+ 	cp_radio_name = "xe1abc";
+ 	add(3, "DV simplex", 446100000, RADIO_MODE_DMR, false, 2);
+ 	chans[3].kind = CODEPLUG_KIND_DSTAR;
++	CHECK(codeplug_tag_write(3, chans[3].name, &tag, NULL, 0));
+ 	start();
+ 	CHECK(strstr(build_modes_now(), "DSTAR,") != NULL);
+ 	req(RREQ_ZONE_POS, 2);
+@@ -12553,6 +12554,7 @@ static void test_dstar_memory(void)
+ 	air_clock_step = 18000;
+ 	run(1800);
+ 	CHECK(hw.keyed && sm.view.state == RS_TX && sm.view.tx_deny == TXDENY_NONE);
++	CHECK(!strcmp(sm.view.dstar.destination, "CQCQCQ"));
+ 	air_clock_step = 0;
+ 	req(RREQ_PTT, 0);
+ 	run(500);
+@@ -12563,12 +12565,10 @@ static void test_dstar_memory(void)
+ 
+ 	// Same RX and TX frequencies, with the repeater flag and node gateway from the tag.
+ 	CHECK(codeplug_tag_write(3, chans[3].name, &tag, route, sizeof route - 1u));
+-	req(RREQ_ZONE_POS, 0);
+-	req(RREQ_ZONE_POS, 2);
+-	run(100);
+ 	req(RREQ_PTT, 1);
+ 	run(600);
+ 	CHECK(hw.keyed && hw.rx_hz == chans[3].rx_hz && hw.tx_hz == chans[3].tx_hz);
++	CHECK(!strcmp(sm.view.dstar.destination, "REF030CL"));
+ 	req(RREQ_PTT, 0);
+ 	run(500);
+ 	CHECK(dstar_far.headers == 2 && dstar_far.ends == 2 && !hw.keyed);
+@@ -12671,9 +12671,10 @@ static void test_dstar_memory(void)
+ 
+ 	// A partial routing block refuses PTT before the board keys.
+ 	CHECK(codeplug_tag_write(3, chans[3].name, &tag, route, 16));
+-	req(RREQ_ZONE_POS, 0);
+-	req(RREQ_ZONE_POS, 2);
+-	run(100);
++	req(RREQ_PTT, 1);
++	CHECK(!hw.keyed && sm.view.tx_deny == TXDENY_REFUSED);
++	req(RREQ_PTT, 0);
++	CHECK(codeplug_tag_remove(3));
+ 	req(RREQ_PTT, 1);
+ 	CHECK(!hw.keyed && sm.view.tx_deny == TXDENY_REFUSED);
+ 	req(RREQ_PTT, 0);

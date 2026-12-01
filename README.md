@@ -152,7 +152,7 @@ Unete a mi grupo de telegram <https://t.me/+fGNVb8mR-eliYmMx>
 Firmware abierto para el **Baofeng DM-32UV** con **DMR, P25, NXDN48, NXDN96, M17, YSF y D-STAR**.
 El VFO recibe **FM comercial** por encima de 88 MHz y por debajo de 108 MHz. Para escuchar **105.7 MHz**,
 teclea **1 0 5 7** y pulsa **OK**. Funciona con **RX past bands** desactivado. A 108 MHz comienza la recepción AM.
-De **66 a 88 MHz** inclusive se mantiene la FM estrecha de 12.5 kHz, solo recepción. Su sensibilidad requiere pruebas en el DM-32UV. Desde el 17 de noviembre de 2026 se compila sobre
+De **66 a 88 MHz** inclusive se puede recibir FM analógica con ancho de 12.5 o 25 kHz en VFO y canales guardados. Su sensibilidad requiere pruebas en el DM-32UV. Desde el 17 de noviembre de 2026 se compila sobre
 [RadioFoundry](https://github.com/RadioFoundry/RadioFoundry) actual (commit `e89121e9`), que ya trae P25 y NXDN, más
 los cambios de esta rama en [`integration/current/base.patch`](integration/current/base.patch). Deriva de
 [Open25-DM32](https://github.com/tylerwatt12/Open25-DM32) (tylerwatt12). La mantiene **lyra XE1POC**.
@@ -227,12 +227,46 @@ long press. The two dialed DMR networks and the Fusion rooms still use the simul
 | YSF | System Fusion V/D-1, DN y VW |
 | D-STAR | DV simplex en el VFO y en memorias. Guardado verificado en software, con pruebas de RF pendientes |
 
+## Programación con CHIRP
+
+La comunidad comparte un controlador beta para [PocketCHIRP](https://pocketchirp.com)
+y [CHIRP de escritorio](https://chirpmyradio.com).
+
+- **Driver más reciente (29 de noviembre de 2026):** [`pc_dm32uv_multimode.py`](https://github.com/user-attachments/files/35578823/pc_dm32uv_multimode.py), publicado por @mjwgeek en el [issue #152](https://github.com/donttellmeimcute/DM32-nxdn-p25/issues/152). La actualización de PocketCHIRP está pendiente de publicación por su autor.
+- **Versión anterior:** [driver con la corrección de nombres](https://github.com/donttellmeimcute/DM32-nxdn-p25/issues/116#issuecomment-7207860534), preparado con el firmware `8ec4a85d`.
+
+En CHIRP de escritorio, habilita el modo de desarrollador (Help → Developer Mode) y carga el archivo Python con File → Load Module. Busca el modelo **PC-DM-32UV Multimode**. El driver actualizado es una contribución externa y todavía no se ha validado en este repositorio con el firmware actual. Conserva una copia del codeplug y prueba primero la lectura, antes de escribir en la radio.
+
+## Seguimiento de satélites
+
+Elige el firmware **P25 + NXDN + YSF + Satellite** (`modes-p25-nxdn-ysf-satellite`). Incluye predicción de
+pasadas y ajuste Doppler en FM. Esta variante libera RAM omitiendo M17 y D-STAR. Instala los TLE con el
+[cliente de RadioFoundry](https://github.com/RadioFoundry/RadioFoundry/blob/e51c5e81cdfc8af8c03f47c6c974d6fe14153e40/docs/user/18-satellite.md)
+y abre **Herramientas → Satélite**. El cálculo usa la posición y la hora UTC del GPS o una posición fija y una
+referencia de hora válida.
+
 ## Gráfica RSSI
 
 Abre **Menú → Herramientas → Gráfica RSSI** para ver la intensidad en dBm de la frecuencia sintonizada,
 incluso con el squelch cerrado. **Arriba/Abajo** cambia la ventana entre 2, 5, 10, 20 y 30 segundos.
 **OK** alterna entre escala fija (−150 a −30 dBm) y automática. La escala fija conserva la referencia
 al girar una antena direccional. Los huecos indican que faltó una lectura del receptor.
+
+## Monitor Scan y Morse experimental
+
+Monitor Scan recorre una cuadrícula VHF/UHF, usa el RSSI para decidir
+cuándo probar los decodificadores y mantiene la radio en solo recepción.
+Puedes detenerte en un resultado, escucharlo y guardar la frecuencia
+como canal RX Only. Desde el VFO, abre el menú rápido y pulsa **#** para
+abrir **Señales → Escaneo cercano**. Selecciona **Digital** para buscar DMR,
+NXDN, YSF y los demás modos digitales habilitados en la compilación.
+
+La herramienta Morse decodifica pulsos de la envolvente RF y permite
+practicar en el altavoz con texto, CQ, el indicativo y 73. En **Custom
+Modes** del flasher puedes habilitar Monitor Scan, Morse o ambos con los
+modos digitales de Full, Multimode o DMR + FM. Los tres perfiles estándar
+arrancan con ambas opciones apagadas. Las pruebas en placa siguen pendientes.
+Consulta [configuración, validación y límites de RF](docs/monitor-scan-cw.md).
 
 ## Estado (24 de noviembre de 2026)
 
@@ -264,7 +298,7 @@ La release instalable más reciente está en [Releases](../../releases); el flas
 | DMR Tier III | Estación móvil, activada por defecto (`CONFIG_DMR_TRUNK`, `CONFIG_DMR_TRUNK_TX`): canal de control, registro, llamadas de grupo y privadas, datos cortos (RadioFoundry). Sin probar en un sistema real |
 | P25 troncal | Fase 1, activado por defecto (`CONFIG_P25_TRUNK`): canal de control, seguimiento de llamadas y **TX troncal** (registro, afiliación, petición de canal de voz con PTT) cuando el canal permite TX, tiene ID de unidad y TG y el sistema no es *solo escucha* (RadioFoundry). Sin probar en un sistema real |
 | Tonos de permiso estilo Motorola | DMR: el chirp de MOTOTRBO (cuatro notas rápidas). P25 y NXDN: el permiso de ASTRO 25 (tres bips de 910 Hz) antes de transmitir. Se apagan en Ajustes › Sonido › Tono de permiso. El primer PTT DMR tras NXDN, FM o P25 ya no sale sin voz: la voz retoma en su primer bloque la ruta del altavoz que el tono de permiso dejaba encendida (el fix 0043 se había perdido al cambiar de base; `3f1c173`, cubierto por `ambeVoiceTest` en host). **Pendiente confirmación en el aire** de ese primer PTT |
-| APRS, GPS, hotspot | Los de RadioFoundry; sin probar en el aire con esta imagen |
+| APRS, GPS, hotspot | KISS TNC usa el cable de programación a 115200 baudios con **Herramientas → APRS → KISS por USB** (en inglés, **KISS on USB**). Para recibir AX.25, sintoniza en FM la frecuencia APRS configurada. El TX AFSK separa el micrófono analógico de los tonos y RX libera el audio antes de salir del canal APRS. Validado en software. Falta la prueba física de esta compilación. |
 
 ## Cambio de base: qué se pierde y qué hacer
 
@@ -287,6 +321,18 @@ El NAC/RAN de **TX** debe coincidir con el del otro equipo; Pi-Star usa NAC 293 
 (6,25 kHz). Si el hotspot necesita un offset de cientos de Hz, corrige la radio en **Ajustes › Avanzado › Ajuste frec**.
 
 Para cambiar el grupo sin editar el codeplug, abre **Menú rápido › TG** en el canal P25 o NXDN e introduce el ID con el teclado o las flechas; en YSF, **Menú rápido › Dest** edita el callsign de destino. **Menú rápido › Code** cambia NAC, RAN o DG-ID según el modo. Estos valores son temporales; usa **Guardar canal** si quieres conservarlos.
+
+### WIRES-X desde el DM-32UV
+
+En un canal o VFO YSF, abre **Menú rápido › 9 WX**. **Buscar nodo** consulta qué nodo responde y muestra la sala
+enlazada. Para cambiarla, selecciona **Conectar por ID**, teclea los cinco dígitos y pulsa **OK**. **Desconectar**
+solicita cerrar el enlace. Espera el estado que confirma el nodo antes de hablar con PTT.
+
+Para un hotspot WPSD o Pi-Star con YSFGateway, usa las frecuencias del hotspot, el indicativo YSF del radio y
+la configuración de desviación y DG-ID que espera el hotspot. Para un gateway convencional, prueba **YSF Wide**
+y **DG-ID 00**. Para enlazar un repetidor de la red Yaesu, el nodo local tiene que ofrecer WIRES-X por radio.
+Consulta el ID de cinco dígitos en la lista del gateway o de la red que estés usando. Esta implementación cubre
+detección, conexión directa y desconexión. La interoperabilidad por RF queda pendiente de prueba con radio físico.
 
 ### DMR AES-256 con el firmware de fábrica
 
@@ -348,10 +394,17 @@ Instala la imagen con **Usar mi propia compilación del firmware** en el flasher
 
 La compilación predeterminada del DM-32UV desactiva el servidor de estado HTTP y el repetidor DMR SFR para recuperar RAM.
 
+Las versiones que ofrece el flasher incluyen TX de banco de 220 a 230 MHz mediante PTT manual en FM estrecha.
+El firmware limita la excitación y comprueba el enganche del PLL. Usa una carga ficticia de 50 Ω para medir la
+salida RF. La opción local `--bench-tx-1p25m` genera una imagen con nombre de banco en
+`build/current/build/dm32-bench-1p25m/rfoundry_dm32.bin`.
+El PA está fuera de su rango calibrado de fábrica en esta banda. En México, el CNAF atribuye 220 a 225 MHz
+al servicio de aficionados y, desde 225 MHz, al fijo y móvil. [Cuadro Nacional de Atribución de Frecuencias](https://www.ift.org.mx/sites/default/files/c-erro-06-cnaf_06-22_version_accesible.pdf)
+
 Si usas `--tree`, elige un directorio dedicado y vacío la primera vez. Al volver a compilar en ese directorio,
 la herramienta restablece el commit base y elimina los archivos sin seguimiento fuera de `build/`.
 
-**Compilación y release automáticas:** cada commit a `main` pasa las pruebas host y publica las tres imágenes sin
+**Compilación y release automáticas:** cada commit a `main` pasa las pruebas host y publica las variantes sin
 códec, sus manifiestos y `SHA256SUMS` en la misma release. Después solicita la sincronización del flasher si
 `FLASHER_TOKEN` está configurado. El workflow usa código fuente y la toolchain C-SKY.
 

@@ -105,6 +105,18 @@ python3 -m unittest tests.test_nxdn_validation -v
 The frame layer is also checked against MMDVMHost's classes, in both directions and under bit errors
 (`python3 tools/test_nxdn.py`, `docs/nxdn-modem.md`).
 
+For the active RadioFoundry build, `python3 tools/test_mmdvm_interop.py` captures a simulated NXDN48 PTT on a
+430 MHz RX / 432 MHz TX VFO. The CPS provides unit 17559. Quick > TG replaces a private destination with TG 10 and
+Quick > Code sets RAN 1. MMDVM's receiver passes the captured frames to MMDVMHost, which checks RDCH, direction,
+SACCH and both FACCH1 copies of VCALL and TX_REL. It compares the header with `01 00 20 44 97 00 0A 00 00 00`
+and checks the same call identity in each complete SACCH superframe.
+
+MMDVMHost then re-encodes the control fields as an outbound echo. The NXDN engine test checks that the echo
+delivers AMBE frames even when the source is our own unit ID, closes on TX_REL and stays muted with the wrong
+RAN or TG. The simulated radio also checks the return to receive and playback after PTT. These tests exercise
+framing and state transitions. RF measurements are required to assess the HR_C7000's doubled-symbol waveform
+and deviation around the nominal inner ±350 Hz and outer ±1050 Hz.
+
 ## P25 trunking signalling
 
 `tools/p25t_validate.py`:

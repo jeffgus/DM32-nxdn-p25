@@ -4,7 +4,7 @@ What each build switch costs in main RAM and flash, measured by building the ima
 time. Made to decide which features can be on together.
 
 **As of:** 2026-11-25. Fork `main` at `fc02ae9` (RadioFoundry `e89121e9` plus the fork's patch series), with
-`ysf-wiresx.patch` and `m17-ysf-interactive.patch` on top (branch `research/ysf-wiresx`).
+`ysf-wiresx.patch` (now `link-wiresx.patch`) and `m17-ysf-interactive.patch` on top (branch `research/ysf-wiresx`).
 
 **How:** `tools/ram_matrix.sh` after `python3 tools/build_current.py`. Raw results: `logs/ram-matrix/results.txt`
 (not in the repository). Figures are the linker's, in bytes.

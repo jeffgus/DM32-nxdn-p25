@@ -1,0 +1,750 @@
+diff --git a/config/features.mk b/config/features.mk
+index aff8b20..7443566 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -24,6 +24,8 @@ CONFIG_TONE_SCAN ?= n
+ CONFIG_DMR ?= y
+ # basic privacy (Motorola / Anytone BP) on the voice path (needs DMR)
+ CONFIG_DMR_PRIVACY ?= $(CONFIG_DMR)
++# Optional per-channel count of rejected DMR checksums on modems that report it.
++CONFIG_DMR_CRC_DIAG ?= $(CONFIG_DMR)
+ # talker alias decode and TX of our radio name (needs DMR)
+ CONFIG_DMR_TALKER_ALIAS ?= $(CONFIG_DMR)
+ # ETSI GPS Info in the embedded LC (FLCO 8): the caller's position decoded and shown, ours sent from the position
+@@ -362,7 +364,7 @@ CONFIG_GPS_SKY ?= $(CONFIG_GPS)
+ CONFIG_GPS_UTM ?= $(CONFIG_GPS_SKY)
+ 
+ 
+-FEATURES := USB_SERIAL_REQUEST FM SUBTONE TONE_SCAN DMR DMR_PRIVACY DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_TMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_TRUNK_TX DMR_TRUNK_SUPL DMR_TRUNK_GW VOICE_CAPTURE DMR_REPLAY DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_WEBCTL NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP TFTP_IDDB IDDB_COMPACT DMR_CONTROL_STATION SNMP SFR SFR_DUALPATH_RX SFR_CWID TASK_STACKS \
++FEATURES := USB_SERIAL_REQUEST FM SUBTONE TONE_SCAN DMR DMR_CRC_DIAG DMR_PRIVACY DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_TMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_TRUNK_TX DMR_TRUNK_SUPL DMR_TRUNK_GW VOICE_CAPTURE DMR_REPLAY DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_WEBCTL NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP TFTP_IDDB IDDB_COMPACT DMR_CONTROL_STATION SNMP SFR SFR_DUALPATH_RX SFR_CWID TASK_STACKS \
+ 	USB HOSTLINK USB_NETWORK NET_PPP HOTSPOT HOTSPOT_SPLIT DEBUGLINK CPS_OPENFW CPS_FAST VFO VFO_FM VFO_DMR DIAG BACKLIGHT_TEST FONT_XL FONT_AA FONT_BIG LANG_ES LANG_IT LANG_FR LANG_ZH LANG_DEFAULT_ES LANG_DEFAULT_IT LANG_DEFAULT_FR LANG_DEFAULT_ZH UI_COLOR UI_SETTINGS STARTUP_PIN SCAN DUAL_WATCH BEEP DIGITAL_RX_TRIM FM_TX_TONES DTMF \
+ 	RX_EXT RX_EXT_ON AIR_AES VOX REF_TRIM BATTERY_SAVE VIBRATE GPS AUDIO_PROBE STUB_ENTRY NAND_STORAGE CRASH_LOG CRASH_SCREEN CRASH_REPORT WATCHDOG FAULT_TRACE AM_RX BCAST_FM SPLASH_IMAGE APRS APRS_AFSK APRS_DMR APRS_RX APRS_IGATE GPS_SKY GPS_UTM KEY_ASSIGN CHANNEL_LIST CHANNEL_EDIT ZONE_EDIT CONTACT_EDIT VOLUME_BAR P25 P25_TRUNK P25_DES NXDN NXDN_SCRAMBLER YSF M17 DSTAR AIR_RAW UI_KAWAII MDC1200
+ 
+@@ -422,7 +424,7 @@ ifneq ($(call feature_on,SUBTONE),)
+     $(error CONFIG_SUBTONE=y needs CONFIG_FM=y)
+   endif
+ endif
+-$(foreach f,IDDB_COMPACT VOICE_CAPTURE DMR_REPLAY DMR_PRIVACY DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP SFR HOTSPOT APRS_DMR,$(if $(and $(call feature_on,$(f)),$(if $(call feature_on,DMR),,x)),$(error CONFIG_$(f)=y needs CONFIG_DMR=y)))
++$(foreach f,IDDB_COMPACT VOICE_CAPTURE DMR_REPLAY DMR_CRC_DIAG DMR_PRIVACY DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP SFR HOTSPOT APRS_DMR,$(if $(and $(call feature_on,$(f)),$(if $(call feature_on,DMR),,x)),$(error CONFIG_$(f)=y needs CONFIG_DMR=y)))
+ $(if $(and $(call feature_on,LANG_DEFAULT_ES),$(if $(call feature_on,LANG_ES),,x)),$(error CONFIG_LANG_DEFAULT_ES=y needs CONFIG_LANG_ES=y))
+ $(if $(and $(call feature_on,LANG_DEFAULT_IT),$(if $(call feature_on,LANG_IT),,x)),$(error CONFIG_LANG_DEFAULT_IT=y needs CONFIG_LANG_IT=y))
+ $(if $(and $(call feature_on,LANG_DEFAULT_FR),$(if $(call feature_on,LANG_FR),,x)),$(error CONFIG_LANG_DEFAULT_FR=y needs CONFIG_LANG_FR=y))
+diff --git a/core/codeplug/codeplug.c b/core/codeplug/codeplug.c
+index e240d66..a855a70 100644
+--- a/core/codeplug/codeplug.c
++++ b/core/codeplug/codeplug.c
+@@ -63,6 +63,9 @@ static uint32_t fl_base = DEFAULT_FLASH_BASE;
+ #define CH_CONTACT	0x2Eu
+ #define CH_FLAG1	0x30u	// bits 0-1 talker alias on TS1, 2-3 on TS2: 0 off, 1 APRS, 2 text, 3 both
+ #define CH_FLAG2	0x31u
++#define CH_FLAG3	0x32u
++#define FLAG3_CRC_DIAG_MASK	0x18u
++#define FLAG3_CRC_DIAG_ON	0x08u	// both blank 0xFF and cleared 0x00 leave it off
+ #define CH_FLAG4	0x33u
+ #define CH_SQUELCH	0x37u
+ // Named DMR memory only. AES retains its original marker; adjacent markers
+@@ -818,6 +821,8 @@ static bool openfw_channel(uint16_t number, channel_t *out)
+ 		ch_errors++;
+ 		return false;
+ 	}
++	out->dmr_crc_diag = out->mode == RADIO_MODE_DMR &&
++			    (r[CH_FLAG3] & FLAG3_CRC_DIAG_MASK) == FLAG3_CRC_DIAG_ON;
+ 	uint16_t privacy = le16(&r[CH_DMR_PRIV]);
+ 	if (out->mode == RADIO_MODE_DMR && privacy > CH_DMR_PRIV_BASE && privacy <= CH_DMR_AES128_TX) {
+ 		out->dmr_privacy = privacy == CH_DMR_AES128_TX ? CP_DMR_PRIV_AES128 : (uint8_t)(privacy - CH_DMR_PRIV_BASE);
+@@ -1161,6 +1166,11 @@ bool codeplug_set_channel(uint16_t number, const channel_t *ch)
+ 		}
+ 		uint8_t base_mode = r[CH_MODE], base_flag4 = r[CH_FLAG4];
+ 		codeplug_openfw_encode(ch, r);
++		if (ch->mode == RADIO_MODE_DMR && ch->kind == CODEPLUG_KIND_NONE && ch->dmr_crc_diag) {
++			r[CH_FLAG3] = (uint8_t)((r[CH_FLAG3] & ~FLAG3_CRC_DIAG_MASK) | FLAG3_CRC_DIAG_ON);
++		} else if ((r[CH_FLAG3] & FLAG3_CRC_DIAG_MASK) == FLAG3_CRC_DIAG_ON) {
++			r[CH_FLAG3] &= (uint8_t)~FLAG3_CRC_DIAG_MASK;
++		}
+ 		uint16_t stored_privacy = le16(&r[CH_DMR_PRIV]);
+ 		if (ch->mode == RADIO_MODE_DMR && ch->kind == CODEPLUG_KIND_NONE &&
+ 		    ch->dmr_privacy > CP_DMR_PRIV_DEFAULT && ch->dmr_privacy <= CP_DMR_PRIV_AES128) {
+diff --git a/core/codeplug/codeplug.h b/core/codeplug/codeplug.h
+index f15d69a..84461c5 100644
+--- a/core/codeplug/codeplug.h
++++ b/core/codeplug/codeplug.h
+@@ -44,6 +44,7 @@ typedef struct {
+ 	bool no_eco;		// no receiver battery saving on this channel
+ 	bool roam;		// a roaming site (the open-firmware Roaming flag; docs/spec/dmr-roaming.md 5.2), read only
+ 	bool accept_bad_crc;
++	bool dmr_crc_diag;	// count RX checksum rejects on this saved DMR channel
+ 	bool tone_burst;	// FM: the 1750 Hz access burst at each PTT key-up (repeaters that need it)
+ 	// SFR (docs/spec/sfr.md 4): flag 1 bit 1 and the two SFR bytes as stored, for sfrChannelDecode(); read only
+ 	// (the encoder keeps them as read), all 0 when the channel has none
+diff --git a/core/config.h b/core/config.h
+index d7a14bd..848ba51 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -18,6 +18,9 @@
+ #ifndef CONFIG_DMR
+ #define CONFIG_DMR			1
+ #endif
++#ifndef CONFIG_DMR_CRC_DIAG
++#define CONFIG_DMR_CRC_DIAG		CONFIG_DMR
++#endif
+ #ifndef CONFIG_DMR_PRIVACY
+ #define CONFIG_DMR_PRIVACY		1
+ #endif
+diff --git a/core/debuglink/debuglink_view_dmr.c b/core/debuglink/debuglink_view_dmr.c
+index 01f87ea..2d0098c 100644
+--- a/core/debuglink/debuglink_view_dmr.c
++++ b/core/debuglink/debuglink_view_dmr.c
+@@ -146,6 +146,13 @@ void debuglink_view_dmr(uint8_t part, const radio_view_t *v, dl_text_t *t)
+ 			dl_text(t, "call.rc_good=%u\ncall.rc_bad=%u\ncall.rc_ceased=%u\ncall.rc_last=%u\n", (unsigned)c.rc_good,
+ 				(unsigned)c.rc_bad, (unsigned)c.rc_ceased, (unsigned)c.rc_last);
+ 		}
++#if CONFIG_DMR_CRC_DIAG
++		if (v->ch.dmr_crc_diag && d->active && !v->vfo && board.dmr && board.dmr->rx_crc_rejected) {
++			uint32_t count;
++			if (board.dmr->rx_crc_rejected(v->channel_number, &count))
++				dl_text(t, "call.rx_crc_rejected=%u\n", (unsigned)count);
++		}
++#endif
+ 		dl_text(t, "last.ms=%u\n", (unsigned)d->last_ms);
+ 		break;
+ 	case 2: {
+diff --git a/core/dmr/call/dmr_call.c b/core/dmr/call/dmr_call.c
+index 99c9efd..5145b0a 100644
+--- a/core/dmr/call/dmr_call.c
++++ b/core/dmr/call/dmr_call.c
+@@ -2301,6 +2301,10 @@ void dmr_call_configure(const dmr_call_config_t *cfg)
+ #endif
+ 		s.rpt_seen = s.rpt_bursts = false;
+ 	}
++#if CONFIG_DMR_CRC_DIAG
++	if (s.running && s.modem->set_rx_crc_diag && cfg->crc_diag_channel != s.cfg.crc_diag_channel)
++		s.modem->set_rx_crc_diag(cfg->crc_diag_channel);
++#endif
+ 	s.cfg = *cfg;
+ 	if (s.cfg.ts != 2)
+ 		s.cfg.ts = 1;
+@@ -2336,6 +2340,10 @@ bool dmr_call_start(void)
+ 	if (!s.modem->start(&mc, on_event, NULL))
+ 		return false;
+ 	s.running = true;
++#if CONFIG_DMR_CRC_DIAG
++	if (s.modem->set_rx_crc_diag)
++		s.modem->set_rx_crc_diag(s.cfg.crc_diag_channel);
++#endif
+ 	s.mc = mc;
+ 	s.mc_ok = true;
+ 	s.modem->set_cc_filter(modem_cc_filter());
+@@ -2356,6 +2364,10 @@ void dmr_call_stop(void)
+ 		source_end();
+ 	s.tx = TX_NONE;
+ 	rx_end(s.now);
++#if CONFIG_DMR_CRC_DIAG
++	if (s.modem->set_rx_crc_diag)
++		s.modem->set_rx_crc_diag(0);
++#endif
+ 	s.modem->stop();
+ 	s.running = false;
+ 	evq_reset();
+diff --git a/core/dmr/call/dmr_call.h b/core/dmr/call/dmr_call.h
+index 9c5c3d0..0716e67 100644
+--- a/core/dmr/call/dmr_call.h
++++ b/core/dmr/call/dmr_call.h
+@@ -145,6 +145,9 @@ typedef struct {
+ 	// takes calls on ts only; the other slot reaches the RX tap (dmr_call_set_rx_tap)
+ 	bool recheck_headers;
+ 	bool both_slots;
++#if CONFIG_DMR_CRC_DIAG
++	uint16_t crc_diag_channel;	// active saved channel number, or 0 when diagnostics are off
++#endif
+ } dmr_call_config_t;
+ 
+ // Caller info for the UI
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 83fbf48..8b9ff74 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -2093,6 +2093,10 @@ static void dmr_configure(radio_sm_t *sm)
+ 	const channel_t *ch = &sm->view.ch;
+ 	dmr_call_config_t cfg;
+ 	dmr_call_config_default(&cfg);
++#if CONFIG_DMR_CRC_DIAG
++	if (!sm->view.vfo && ch->kind == CODEPLUG_KIND_NONE && ch->dmr_crc_diag)
++		cfg.crc_diag_channel = sm->view.channel_number;
++#endif
+ 	cfg.own_id = ch->dmr_id != 0 ? ch->dmr_id : sm->own_id;
+ 	cfg.cc = ch->color_code & 0x0Fu;
+ 	// The talk target: a one-shot target (the focused row PTT went to), else one chosen for now, else the channel's.
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index 09562a2..3cf0d10 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -2427,6 +2427,11 @@ msgctxt "CHAN_LABEL_DIRECT_MODE"
+ msgid "Direct mode"
+ msgstr "Modo directo"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_CRC_DIAG"
++msgid "CRC rejects"
++msgstr "Descartes CRC"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_TALK_PERMIT_BEEPS"
+ msgid "Talk permit beeps"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index bd26073..4028fca 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -2427,6 +2427,11 @@ msgctxt "CHAN_LABEL_DIRECT_MODE"
+ msgid "Direct mode"
+ msgstr "Mode direct"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_CRC_DIAG"
++msgid "CRC rejects"
++msgstr "Rejets CRC"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_TALK_PERMIT_BEEPS"
+ msgid "Talk permit beeps"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index d771cb6..8d56a45 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -2427,6 +2427,11 @@ msgctxt "CHAN_LABEL_DIRECT_MODE"
+ msgid "Direct mode"
+ msgstr "Modo diretto"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_CRC_DIAG"
++msgid "CRC rejects"
++msgstr "Scarti CRC"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_TALK_PERMIT_BEEPS"
+ msgid "Talk permit beeps"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index 6fcada8..076b7a8 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -2429,6 +2429,11 @@ msgctxt "CHAN_LABEL_DIRECT_MODE"
+ msgid "Direct mode"
+ msgstr "直通模式"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_CRC_DIAG"
++msgid "CRC rejects"
++msgstr "CRC拒绝"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_TALK_PERMIT_BEEPS"
+ msgid "Talk permit beeps"
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 7e4c3c4..27d145b 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -2733,7 +2733,7 @@ enum { CE_NAME, CE_NUMBER, CE_MODE, CE_CODE, CE_RATE, CE_DEST, CE_TRUNK, CE_URCA
+        CE_RX, CE_TX, CE_POWER, CE_RX_ONLY, CE_BW, CE_RX_TONE, CE_TX_TONE, CE_VOX,
+        CE_BURST,
+        CE_ANI, CE_ANI_SEND, CE_ANI_ID, CE_ANI_DECODE,	// an FM channel's signaling ID (MDC-1200): its type, when it is sent, the ID, decode
+-       CE_CC, CE_TS, CE_CONTACT, CE_LIST, CE_ID, CE_DMO, CE_BEEP, CE_ALIAS1, CE_ALIAS2, CE_TOT, CE_SCAN, CE_ECO,
++       CE_CC, CE_TS, CE_CONTACT, CE_LIST, CE_ID, CE_DMO, CE_CRC_DIAG, CE_BEEP, CE_ALIAS1, CE_ALIAS2, CE_TOT, CE_SCAN, CE_ECO,
+        CE_DMR_PRIVACY, CE_DMR_KEY, CE_AES, CE_NXDN_SCRAMBLER,
+        CE_ZONES, CE_GO, CE_SHARE, CE_SAVE, CE_SAVE_NEW, CE_COUNT, CE_NONE = 0xFF };
+ 
+@@ -2858,6 +2858,7 @@ static const struct { uint8_t off, len, bit; } ced_fields[CE_ZONES] = {
+ 	[CE_DMR_PRIVACY] = CE_FIELD(dmr_privacy), [CE_DMR_KEY] = CE_FIELD(dmr_privacy_key),
+ 	[CE_CC] = CE_FIELD(color_code), [CE_TS] = CE_FIELD(timeslot), [CE_CONTACT] = CE_FIELD(contact),
+ 	[CE_LIST] = CE_FIELD(listen_list), [CE_ID] = CE_FIELD(dmr_id), [CE_DMO] = CE_FIELD(dmo),
++	[CE_CRC_DIAG] = CE_FIELD(dmr_crc_diag),
+ 	[CE_BEEP] = CE_FIELD(no_beep), [CE_ALIAS1] = { offsetof(channel_t, alias_tx), 1, CODEPLUG_ALIAS_TS1_TEXT },
+ 	[CE_ALIAS2] = { offsetof(channel_t, alias_tx), 1, CODEPLUG_ALIAS_TS2_TEXT }, [CE_TOT] = CE_FIELD(tot_s),
+ 	[CE_SCAN] = CE_FIELD(scan_skip), [CE_ECO] = CE_FIELD(no_eco),
+@@ -3338,6 +3339,9 @@ static void ced_build(void)
+ 		    (!CONFIG_DMR_PRIVACY || !dmr || ced_ch.kind != CODEPLUG_KIND_NONE || into ||
+ 		     (r == CE_DMR_KEY && (ced_ch.dmr_privacy == CP_DMR_PRIV_DEFAULT || ced_ch.dmr_privacy == CP_DMR_PRIV_OFF))))
+ 			continue;
++		if (r == CE_CRC_DIAG && (!CONFIG_DMR_CRC_DIAG || !dmr || ced_ch.kind != CODEPLUG_KIND_NONE ||
++					 !board.dmr || !board.dmr->rx_crc_rejected))
++			continue;
+ 		bool fm_only = r == CE_BW || r == CE_RX_TONE || r == CE_TX_TONE || r == CE_VOX || r == CE_BURST;
+ 		bool dmr_only = r >= CE_CC && r <= CE_ALIAS2;
+ 		bool tone = r == CE_RX_TONE || r == CE_TX_TONE;
+@@ -3590,7 +3594,8 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+ 		TRN(CHAN_LABEL_COLOR_CODE, "Color code"),
+ 		TRN(LABEL_TIMESLOT, "Timeslot"), TRN(CHAN_LABEL_TX_CONTACT, "TX contact"),
+ 		TRN(CHAN_LABEL_RX_GROUP_LIST, "RX group list"), TRN(CHAN_LABEL_OWN_ID, "Own ID"),
+-		TRN(CHAN_LABEL_DIRECT_MODE, "Direct mode"), TRN(CHAN_LABEL_TALK_PERMIT_BEEPS, "Talk permit beeps"),
++		TRN(CHAN_LABEL_DIRECT_MODE, "Direct mode"), TRN(CHAN_LABEL_CRC_DIAG, "CRC rejects"),
++		TRN(CHAN_LABEL_TALK_PERMIT_BEEPS, "Talk permit beeps"),
+ 		TRN(CHAN_LABEL_TALKER_ALIAS_TS1, "Talker alias TS1"),
+ 		TRN(CHAN_LABEL_TALKER_ALIAS_TS2, "Talker alias TS2"), TRN(CHAN_LABEL_TX_TIMEOUT, "TX time-out"),
+ 		TRN(WORD_SCAN, "Scan"), TRN(LABEL_BATTERY_SAVER, "Battery saver"),
+@@ -3891,6 +3896,17 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+ 		else
+ 			sb_onoff(&b, ch->dmo);
+ 		break;
++#if CONFIG_DMR_CRC_DIAG
++	case CE_CRC_DIAG: {
++		uint32_t count;
++		if (ch->dmr_crc_diag && !ui_view()->vfo && ui_view()->channel_number == ced_num &&
++		    board.dmr->rx_crc_rejected(ced_num, &count))
++			sb_u32(&b, count, 1);
++		else
++			sb_onoff(&b, ch->dmr_crc_diag);
++		break;
++	}
++#endif
+ 	case CE_BEEP:
+ 		sb_onoff(&b, !ch->no_beep);
+ 		break;
+@@ -4603,6 +4619,9 @@ static void chinfo_select(uint16_t i, bool hold)
+ 	case CE_LIST: ui_push(SCR_CHPICK, 1); break;
+ #endif
+ 	case CE_DMO: c->dmo = !c->dmo; break;
++#if CONFIG_DMR_CRC_DIAG
++	case CE_CRC_DIAG: c->dmr_crc_diag = !c->dmr_crc_diag; break;
++#endif
+ 	case CE_BEEP: c->no_beep = !c->no_beep; break;
+ 	case CE_ALIAS1: c->alias_tx ^= CODEPLUG_ALIAS_TS1_TEXT; break;
+ 	case CE_ALIAS2: c->alias_tx ^= CODEPLUG_ALIAS_TS2_TEXT; break;
+diff --git a/docs/build-config.md b/docs/build-config.md
+index 8b32506..83d1dd6 100644
+--- a/docs/build-config.md
++++ b/docs/build-config.md
+@@ -108,6 +108,7 @@ below are for an STM32F4 radio.
+ | `CONFIG_APRS_IGATE` | = APRS_RX and HOSTLINK (n where flash is short) | the iGate rules, RF to APRS-IS and messages back, with the host helper `tools/aprs_gate.py` holding the APRS-IS connection |
+ | `CONFIG_DMR` | y | DMR voice: modem driver, call stack, AMBE FEC, vocoder hosting, PCM audio |
+ | `CONFIG_DMR_PRIVACY` | = DMR | basic privacy (Motorola / Anytone BP) on the voice path, `core/dmr/dmrPrivacy.c` (`docs/spec/dmr-voice.md` 5) |
++| `CONFIG_DMR_CRC_DIAG` | = DMR | optional checksum reject counter per saved channel on modems that provide it ([dmr-modem.md](spec/dmr-modem.md)) |
+ | `CONFIG_DMR_TALKER_ALIAS` | = DMR | talker alias decode and our own alias TX (`docs/spec/dmr-voice.md` 3) |
+ | `CONFIG_DMR_GPS` | = DMR | ETSI GPS Info in the embedded LC (FLCO 8): the caller's position on the receive screen (with distance and bearing when ours is known), in Recent and on the debug link; ours sent in the alias superframes when Settings > Location > Send in DMR calls is on and there is a position (GPS, host, fixed: `docs/spec/position.md`; no APRS needed; `docs/spec/dmr-voice.md`) |
+ | `CONFIG_DMR_SMS` | = DMR | text messages: ETSI IP text (the default format) and ETSI defined short data, received (inbox, ETSI response) and sent (docs/spec/dmr-data.md 5) |
+diff --git a/docs/spec/dmr-modem.md b/docs/spec/dmr-modem.md
+index 79f0b01..d5db92c 100644
+--- a/docs/spec/dmr-modem.md
++++ b/docs/spec/dmr-modem.md
+@@ -156,6 +156,9 @@ This is a behavioral diagram, not a structure to copy. The states and what they
+   ticks), or loss of slot timing.
+ - **Data**: CSBK, MBC, data headers and blocks on our slot are passed to the data service. Blocks are taken even with
+   a CRC error (the packet CRC-32 decides); headers and CSBKs with a bad CRC are dropped.
++- Modems with `rx_crc_rejected` can count local RX drops due to CRC-16 or uncorrectable voice link-control parity
++  on an opted-in saved channel. The counter starts at zero when that channel is selected and is exposed as
++  `call.rx_crc_rejected` in the `dmr_call` debug view. CRC and parity checks still run in either setting.
+ 
+ ### 2.3 Repeater mode vs direct mode timing
+ 
+diff --git a/docs/spec/open-firmware-cps.md b/docs/spec/open-firmware-cps.md
+index 33b6f48..656c234 100644
+--- a/docs/spec/open-firmware-cps.md
++++ b/docs/spec/open-firmware-cps.md
+@@ -443,7 +443,7 @@ assuming 500 ms steps (`codeplug.c` `GEN_HANG_UNIT_MS`, `dmr-voice.md` 7); that
+ | 0x2E | 2 | TX contact index, LE, 1-based, 0 = none |
+ | 0x30 | 1 | flag1: bits 0-1 talker alias TX on TS1, bits 2-3 on TS2 (0 off, 1 APRS, 2 text, 3 both). RadioFoundry reads APRS as "our position in this channel's calls" (GPS Info, `dmr-voice.md` 3.1), in builds without APRS too |
+ | 0x31 | 1 | flag2: bit 6 = timeslot 2 (clear = TS1) |
+-| 0x32 | 1 | flag3: bits 6-7 = 0b11 STE, bit 5 non-STE.  |
++| 0x32 | 1 | flag3: bits 6-7 = 0b11 STE, bit 5 non-STE. Bits 4-3 = 0b01 enable the per-channel CRC reject counter on a named DMR memory. Other values leave it off. |
+ | 0x33 | 1 | flag4: bit 7 power (vendor; superseded by 0x19), bit 6 VOX, bit 5 zone scan skip, bit 4 all-channel scan skip, bit 3 talkaround (unused), bit 2 RX only, bit 1 bandwidth 25 kHz (clear = 12.5 kHz), bit 0 squelch (vendor) |
+ | 0x34 | 2 | VFO offset frequency (vendor; qdmr uses it as the VFO TX offset) |
+ | 0x36 | 1 | VFO flags: bits 4-7 step index (2.5, 5, 6.25, 10, 12.5, 25, 30, 50 kHz); bits 2-3 offset mode (qdmr) |
+diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
+index 7d1a81f..49213bd 100644
+--- a/docs/user/07-channels-zones-vfo.md
++++ b/docs/user/07-channels-zones-vfo.md
+@@ -144,6 +144,7 @@ Focus a row and press **OK**:
+ | RX CTCSS/DCS, TX CTCSS/DCS, typed | type a CTCSS tone with its tenths digit: **8 8 5** is 88.5, **1 3 1 8** is 131.8. Under 60 the digits are whole Hz: **6 7** is 67.0, **1 0 0** is 100.0. Start with **0** for a DCS code: **0 2 3** is D023N. **Back** takes the last digit back. For an inverted DCS code, turn the knob one step: each code's I follows its N (D023N, D023I, D025N) |
+ | Zones | opens every zone, marked "In" where the channel is. **OK** puts the channel in a zone or takes it out, saved at once. A new channel shows the row once saved |
+ | RX, TX, own ID | type the digits, **OK** keeps them, **Back** takes the last digit back. Digits outside the radio's bands are refused as you type; above 1 GHz that's nine digits, as in the VFO, with **Tools > RX past bands** On. A new RX moves TX with it, so a repeater keeps its offset. If the new RX is in another band (UHF to VHF), or TX would land outside the band, TX is set to the new RX. A frequency the radio only receives, GHz included, saves as an RX only channel in whatever mode you pick |
++| CRC rejects (DMR, where supported) | turns the checksum reject counter on or off for the channel. It starts at zero when you tune to the saved channel. The row shows the current count while that channel is selected |
+ | Name | opens text entry (below) |
+ | TX contact, RX group list | opens the list of contacts or group lists; type letters to find one |
+ 
+diff --git a/drivers/modem/hrc7000/hrc7000_dmr.c b/drivers/modem/hrc7000/hrc7000_dmr.c
+index 213be3d..f740063 100644
+--- a/drivers/modem/hrc7000/hrc7000_dmr.c
++++ b/drivers/modem/hrc7000/hrc7000_dmr.c
+@@ -864,18 +864,27 @@ static void rx_burst(hrc7000_dmr_t *e)
+ 		bool recheck = e->cfg.recheck_headers && (s.kind == DMR_BURST_CSBK || s.kind == DMR_BURST_MBC_HEADER ||
+ 				s.kind == DMR_BURST_VOICE_LC_HEADER || s.kind == DMR_BURST_TERMINATOR_LC);
+ 		if (header && e->tx_state == TXS_IDLE && !recheck) {
+-			if ((rti & RTI_GOLAY) != 0 ||
+-			    (s.kind != DMR_BURST_VOICE_LC_HEADER && s.kind != DMR_BURST_TERMINATOR_LC))
+-				return;
+-			// The chip supplies the complete RS codeword. Admit it only if standard parity can be recovered.
+-			uint8_t lc[DMR_LC_BYTES];
+-			uint8_t mask = s.kind == DMR_BURST_VOICE_LC_HEADER ? DMR_RS_MASK_VOICE_HEADER : DMR_RS_MASK_TERMINATOR;
+-			for (uint8_t i = 0; i < sizeof recovered; i++)
+-				recovered[i] = e->dev->buf[C7_RX_RAM + i];
+-			if (dmr_lc_decode_full(recovered, mask, lc) < 0)
++			bool voice_header = s.kind == DMR_BURST_VOICE_LC_HEADER;
++			bool voice_lc = voice_header || s.kind == DMR_BURST_TERMINATOR_LC;
++			if (voice_lc && !(rti & RTI_GOLAY)) {
++				// The chip supplies the complete RS codeword. Admit it only if standard parity can be recovered.
++				uint8_t lc[DMR_LC_BYTES];
++				uint8_t mask = voice_header ? DMR_RS_MASK_VOICE_HEADER : DMR_RS_MASK_TERMINATOR;
++				for (uint8_t i = 0; i < sizeof recovered; i++)
++					recovered[i] = e->dev->buf[C7_RX_RAM + i];
++				if (dmr_lc_decode_full(recovered, mask, lc) >= 0) {
++					dmr_lc_encode_full(lc, mask, recovered);
++					recovered_lc = s.crc_ok = true;
++				}
++			}
++			if (!recovered_lc) {
++#if CONFIG_DMR_CRC_DIAG
++				// A Golay-only failure of the slot type is separate from CRC-16 and voice LC parity.
++				if (e->crc_diag_channel && s.kind != DMR_BURST_IDLE && (rti & (voice_lc ? RTI_RS : RTI_CRC16)))
++					e->st.rx_crc_rejected++;
++#endif
+ 				return;
+-			dmr_lc_encode_full(lc, mask, recovered);
+-			recovered_lc = s.crc_ok = true;
++			}
+ 		}
+ 	}
+ 	hrc7000_dmr_evslot_t *slot = ev_alloc(e);
+@@ -1249,6 +1258,28 @@ void hrc7000_dmr_rx_lock_slot(hrc7000_dmr_t *e, int8_t ts)
+ 	e->lock_ts = ts;
+ }
+ 
++#if CONFIG_DMR_CRC_DIAG
++void hrc7000_dmr_set_rx_crc_diag(hrc7000_dmr_t *e, uint16_t channel)
++{
++	lock(e);
++	if (e->crc_diag_channel != channel) {
++		e->st.rx_crc_rejected = 0;
++		e->crc_diag_channel = channel;
++	}
++	unlock(e);
++}
++
++bool hrc7000_dmr_rx_crc_rejected(hrc7000_dmr_t *e, uint16_t channel, uint32_t *count)
++{
++	lock(e);
++	bool on = channel != 0 && channel == e->crc_diag_channel;
++	if (on)
++		*count = e->st.rx_crc_rejected;
++	unlock(e);
++	return on;
++}
++#endif
++
+ bool hrc7000_dmr_tx_begin(hrc7000_dmr_t *e, dmr_timing_t timing, int8_t ts, dmr_access_t access)
+ {
+ 	lock(e);
+diff --git a/drivers/modem/hrc7000/hrc7000_dmr.h b/drivers/modem/hrc7000/hrc7000_dmr.h
+index 5c0d489..aa40db2 100644
+--- a/drivers/modem/hrc7000/hrc7000_dmr.h
++++ b/drivers/modem/hrc7000/hrc7000_dmr.h
+@@ -32,6 +32,7 @@
+ 
+ #include <stdint.h>
+ #include <stdbool.h>
++#include "config.h"
+ #include "hrc7000.h"
+ #include "hal_dmr_modem.h"
+ 
+@@ -84,6 +85,9 @@ typedef struct {
+ 	uint32_t ts_tx_ints, ts_rx_ints, sys_ints, rftx_ints;
+ 	uint32_t rx_voice, rx_lc_header, rx_terminator, rx_csbk, rx_data, rx_idle;
+ 	uint32_t rx_crc_err;	// delivered with a bad flag (voice, blocks) or dropped (headers, CSBK)
++#if CONFIG_DMR_CRC_DIAG
++	uint32_t rx_crc_rejected;	// checksum rejects on the active saved channel
++#endif
+ 	uint32_t rx_unusable;	// RC or no type: dropped
+ 	uint32_t rx_voice_unlocked;	// unusable voice that gave its slot the voice-access flag (voice_no_lc)
+ 	uint32_t late_entry;	// system interrupt bit 2
+@@ -139,6 +143,9 @@ typedef struct {
+ 	dmr_config_t cfg;
+ 	int8_t cc_filter;	// -1 any (LOCAL_CC cc_opt 1)
+ 	int8_t lock_ts;
++#if CONFIG_DMR_CRC_DIAG
++	uint16_t crc_diag_channel;
++#endif
+ 
+ 	uint32_t tick;
+ 	uint32_t t_tick;
+@@ -246,6 +253,10 @@ bool hrc7000_dmr_short_lc(hrc7000_dmr_t *e, dmr_event_t *ev);
+ void hrc7000_dmr_configure(hrc7000_dmr_t *e, const dmr_config_t *cfg);
+ void hrc7000_dmr_rx_restart(hrc7000_dmr_t *e);
+ void hrc7000_dmr_rx_lock_slot(hrc7000_dmr_t *e, int8_t ts);
++#if CONFIG_DMR_CRC_DIAG
++void hrc7000_dmr_set_rx_crc_diag(hrc7000_dmr_t *e, uint16_t channel);
++bool hrc7000_dmr_rx_crc_rejected(hrc7000_dmr_t *e, uint16_t channel, uint32_t *count);
++#endif
+ bool hrc7000_dmr_tx_begin(hrc7000_dmr_t *e, dmr_timing_t timing, int8_t ts, dmr_access_t access);
+ // After tx_begin: receive the other slot between our bursts until the transmission ends
+ void hrc7000_dmr_tx_listen(hrc7000_dmr_t *e);
+diff --git a/hal/hal_dmr_modem.h b/hal/hal_dmr_modem.h
+index f2faa14..3ea0d6e 100644
+--- a/hal/hal_dmr_modem.h
++++ b/hal/hal_dmr_modem.h
+@@ -192,6 +192,9 @@ typedef struct {
+ 	int8_t (*tx_fill)(const dmr_tx_burst_t *b);
+ 	// Optional (NULL: not kept): lost modem interrupts found and recovered from since start
+ 	void (*health)(dmr_modem_health_t *h);
++	// Optional. A saved channel number starts diagnostics, 0 stops them. Read only if the requested channel is active.
++	void (*set_rx_crc_diag)(uint16_t channel);
++	bool (*rx_crc_rejected)(uint16_t channel, uint32_t *count);
+ #if defined(CONFIG_HOTSPOT_SPLIT) && CONFIG_HOTSPOT_SPLIT
+ 	// Split duplex (docs/spec/split-duplex.md), all optional (NULL: the driver can't; the role is not offered).
+ 	// The modem clock: free-running microseconds (wraps), the clock slot_clock is stamped in. RX half and TIME
+diff --git a/platform/hrc7000/common.ld b/platform/hrc7000/common.ld
+index 9bcbbce..44395de 100644
+--- a/platform/hrc7000/common.ld
++++ b/platform/hrc7000/common.ld
+@@ -27,7 +27,9 @@ SECTIONS
+ 		*(EXCLUDE_FILE(*hrc7000_dmr.o *hrc7000_bs.o *dmr_glue.o) .text EXCLUDE_FILE(*hrc7000_dmr.o *hrc7000_bs.o *dmr_glue.o) .text.*)
+ 		*(.flashfunc .flashfunc.*)	/* HRC_FLASHFUNC: task-side code in the files placed in RAM below */
+-		/* ... and the engine's set-up, start and stop: task-side, once per mode change; matched here before .ramfunc */
+-		*hrc7000_dmr.o(.text.hrc7000_dmr_init .text.hrc7000_dmr_run .text.hrc7000_dmr_halt)
++		/* Engine setup, channel configuration, and diagnostics run in task context. */
++		*hrc7000_dmr.o(.text.hrc7000_dmr_init .text.hrc7000_dmr_run .text.hrc7000_dmr_halt
++			       .text.hrc7000_dmr_configure .text.hrc7000_dmr_set_cc_filter
++			       .text.hrc7000_dmr_set_rx_crc_diag .text.hrc7000_dmr_rx_crc_rejected)
+ 		. = ALIGN(4);
+ 	} >FLASH
+ 
+diff --git a/platform/hrc7000/dmr_glue.c b/platform/hrc7000/dmr_glue.c
+index 7563d3c..487e38c 100644
+--- a/platform/hrc7000/dmr_glue.c
++++ b/platform/hrc7000/dmr_glue.c
+@@ -436,6 +436,18 @@ static void configure(const dmr_config_t *cfg) { if (!AIR_ON()) hrc7000_dmr_conf
+ static void rx_restart(void) { if (!AIR_ON()) hrc7000_dmr_rx_restart(&eng); }
+ static void rx_lock_slot(int8_t ts) { if (!AIR_ON()) hrc7000_dmr_rx_lock_slot(&eng, ts); }
+ 
++#if CONFIG_DMR_CRC_DIAG
++HRC_FLASHFUNC static void set_rx_crc_diag(uint16_t channel)
++{
++	hrc7000_dmr_set_rx_crc_diag(&eng, channel);
++}
++
++HRC_FLASHFUNC static bool rx_crc_rejected(uint16_t channel, uint32_t *count)
++{
++	return active && !AIR_ON() && stack_cb && hrc7000_dmr_rx_crc_rejected(&eng, channel, count);
++}
++#endif
++
+ // The prompt FIFO also feeds the modulator: its gate closes before the first burst can be armed, and audio_pcm.c opens
+ // it once the engine has stopped transmitting
+ static bool tx_begin(dmr_timing_t timing, int8_t ts, dmr_access_t access)
+@@ -533,6 +545,9 @@ const hal_dmr_modem_t hrc_dmr = {
+ 	.tx_abort = tx_abort, .set_embedded_lc = set_embedded_lc, .set_burst_f_emb = set_burst_f_emb,
+ 	.set_cc_filter = set_cc_filter,
+ 	.is_transmitting = is_transmitting, .tx_fill = tx_fill, .health = health,
++#if CONFIG_DMR_CRC_DIAG
++	.set_rx_crc_diag = set_rx_crc_diag, .rx_crc_rejected = rx_crc_rejected,
++#endif
+ 	.tx_rate34_bad = true,	// modem-hrc7000.md 6.4
+ 	.tx_listen_gaps = true,	// modem-hrc7000.md 5.4
+ 	SPLIT_OPS
+diff --git a/tests/hil/features.toml b/tests/hil/features.toml
+index 7b323b7..fa6c3e6 100644
+--- a/tests/hil/features.toml
++++ b/tests/hil/features.toml
+@@ -121,6 +121,10 @@ switch = "DMR"
+ spec = "docs/spec/dmr-voice.md"
+ source = ["core/dmr/call", "core/dmr/ambe", "core/dmr/fec", "drivers/modem", "hal/hal_dmr_modem.h", "hal/hal_vocoder.h"]
+ 
++[feature.dmr_crc_diag]
++switch = "DMR_CRC_DIAG"
++spec = "docs/spec/dmr-modem.md"
++
+ [feature.dmr_privacy]
+ switch = "DMR_PRIVACY"
+ spec = "docs/spec/dmr-voice.md"
+diff --git a/tests/host/codeplugEditTest.c b/tests/host/codeplugEditTest.c
+index ab97e30..63de75a 100644
+--- a/tests/host/codeplugEditTest.c
++++ b/tests/host/codeplugEditTest.c
+@@ -210,6 +210,33 @@ static void test_channel_dmr_aes(void)
+ 	CHECK(codeplug_channel(10, &back) && back.dmr_privacy_key == 0);
+ }
+ 
++static void test_dmr_crc_diag_channel(void)
++{
++	fresh();
++	channel_t ch = make("DMR diagnostics", 433000000, 433000000), back;
++	ch.mode = RADIO_MODE_DMR;
++	CHECK(codeplug_set_channel(10, &ch));
++	CHECK(codeplug_channel(10, &back) && !back.dmr_crc_diag);
++
++	ch.dmr_crc_diag = true;
++	CHECK(codeplug_set_channel(10, &ch));
++	CHECK(codeplug_init() == CODEPLUG_OPENFW);
++	CHECK(codeplug_channel(10, &back) && back.dmr_crc_diag && !back.accept_bad_crc);
++
++	ch.dmr_crc_diag = false;
++	CHECK(codeplug_set_channel(10, &ch));
++	CHECK(codeplug_channel(10, &back) && !back.dmr_crc_diag);
++
++	ch.dmr_crc_diag = true;
++	CHECK(codeplug_set_channel(10, &ch));
++	ch.mode = RADIO_MODE_FM;
++	CHECK(codeplug_set_channel(10, &ch));
++	CHECK(codeplug_channel(10, &back) && !back.dmr_crc_diag);
++	back.mode = RADIO_MODE_DMR;
++	CHECK(codeplug_set_channel(10, &back));
++	CHECK(codeplug_channel(10, &back) && !back.dmr_crc_diag);
++}
++
+ static void test_materialize(void)
+ {
+ 	fresh();
+@@ -902,6 +929,7 @@ int main(void)
+ 	test_encode();
+ 	test_materialize();
+ 	test_channel_dmr_aes();
++	test_dmr_crc_diag_channel();
+ 	test_unread();
+ 	test_zones();
+ #if CONFIG_DMR
+diff --git a/tests/host/hrc7000DmrTest.c b/tests/host/hrc7000DmrTest.c
+index 92f4345..3b073bd 100644
+--- a/tests/host/hrc7000DmrTest.c
++++ b/tests/host/hrc7000DmrTest.c
+@@ -161,6 +161,51 @@ static void test_pure(void)
+ 	CHECK(hrc7000_dmr_emb_checksum(lc2) == (9 * 255) % 31);
+ }
+ 
++#if CONFIG_DMR_CRC_DIAG
++static void test_crc_diagnostics(void)
++{
++	setup();
++	hrc7000_dmr_run(&eng);
++	uint32_t count;
++	uint32_t csbk = rti(0, DMR_BURST_CSBK, 3, 0, 0, 0);
++	deframe(csbk | (1u << 26));
++	CHECK(count_kind(DMR_EV_BURST_RX, NULL) == 0 && eng.st.rx_crc_rejected == 0);
++	CHECK(!hrc7000_dmr_rx_crc_rejected(&eng, 0, &count));
++
++	hrc7000_dmr_set_rx_crc_diag(&eng, 7);
++	CHECK(hrc7000_dmr_rx_crc_rejected(&eng, 7, &count) && count == 0);
++	CHECK(!hrc7000_dmr_rx_crc_rejected(&eng, 8, &count));
++	deframe(csbk);
++	CHECK(count_kind(DMR_EV_BURST_RX, NULL) == 1 && eng.st.rx_crc_rejected == 0);
++	deframe(csbk | (1u << 29));	// Slot type error alone.
++	CHECK(count_kind(DMR_EV_BURST_RX, NULL) == 0 && eng.st.rx_crc_rejected == 0);
++	uint32_t errors = eng.st.rx_crc_err;
++	deframe(csbk | (1u << 26));
++	CHECK(count_kind(DMR_EV_BURST_RX, NULL) == 0);
++	CHECK(hrc7000_dmr_rx_crc_rejected(&eng, 7, &count) && count > 0 && count == eng.st.rx_crc_err - errors);
++
++	const uint8_t lc[DMR_LC_BYTES] = { 0, 0, 0, 0, 0, 9, 1, 2, 3 };
++	uint8_t coded[DMR_LC_FULL_BYTES];
++	dmr_lc_encode_full(lc, DMR_RS_MASK_VOICE_HEADER, coded);
++	memcpy(buf + C7_RX_RAM, coded, sizeof coded);
++	uint32_t header = rti(0, DMR_BURST_VOICE_LC_HEADER, 3, 0, 0, 0) | (1u << 25);
++	buf[C7_RX_RAM + 5] ^= 1;
++	deframe(header);
++	CHECK(count_kind(DMR_EV_BURST_RX, NULL) == 1 && eng.st.rx_crc_rejected == count);
++	buf[C7_RX_RAM + 6] ^= 2;
++	deframe(header);
++	CHECK(count_kind(DMR_EV_BURST_RX, NULL) == 0 && eng.st.rx_crc_rejected > count);
++
++	hrc7000_dmr_set_rx_crc_diag(&eng, 8);
++	CHECK(!hrc7000_dmr_rx_crc_rejected(&eng, 7, &count));
++	CHECK(hrc7000_dmr_rx_crc_rejected(&eng, 8, &count) && count == 0);
++	hrc7000_dmr_set_rx_crc_diag(&eng, 0);
++	deframe(csbk | (1u << 26));
++	CHECK(count_kind(DMR_EV_BURST_RX, NULL) == 0 && eng.st.rx_crc_rejected == 0);
++	CHECK(!hrc7000_dmr_rx_crc_rejected(&eng, 8, &count));
++}
++#endif
++
+ static void test_rx(void)
+ {
+ 	setup();
+@@ -2016,6 +2061,9 @@ int main(void)
+ {
+ 	test_pure();
+ 	test_rx();
++#if CONFIG_DMR_CRC_DIAG
++	test_crc_diagnostics();
++#endif
+ 	test_rx_duplex_lc_isolation();
+ 	test_tx_repeater_sparse_lock();
+ 	test_rx_voice_no_lc();
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index b166e01..d0eaf64 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -466,6 +466,22 @@ board_t board = {
+ 	.power_default = 4, .display = &disp, .power = &power, .afsk = &afsk, .vocoder = &vocoder,
+ };
+ 
++#if CONFIG_DMR_CRC_DIAG
++static bool sim_crc_rejected(uint16_t channel, uint32_t *count)
++{
++	if (channel != 3)
++		return false;
++	*count = 7654;
++	return true;
++}
++
++void sim_enable_crc_diag(void)
++{
++	static const hal_dmr_modem_t modem = { .rx_crc_rejected = sim_crc_rejected };
++	board.dmr = &modem;
++}
++#endif
++
+ static uint32_t now_ms = 1000;
+ uint32_t hal_millis(void) { return now_ms; }
+ uint32_t sim_now(void) { return now_ms; }
+@@ -2860,6 +2876,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+ 	board.side_key_count = maps[map].side_n;
+ 	board.caps = maps[map].caps;
+ 	board.bcast = NULL;
++	board.dmr = NULL;
+ 	board.bands = bands;
+ 	board.band_count = sizeof bands / sizeof bands[0];
+ 	board.rx_ext_count = 0;
+diff --git a/tests/host/sim/ui_sim.h b/tests/host/sim/ui_sim.h
+index afb0c61..debc04d 100644
+--- a/tests/host/sim/ui_sim.h
++++ b/tests/host/sim/ui_sim.h
+@@ -32,6 +32,9 @@ const sim_geom_t *sim_geom_find(const char *name);
+ 
+ // Start over: the radio on zone 0 channel 1 (DMR), no calls heard, an empty inbox, Home
+ void sim_reset(const sim_geom_t *g, sim_map_t map);
++#if CONFIG_DMR_CRC_DIAG
++void sim_enable_crc_diag(void);
++#endif
+ // Run a script (tokens separated by spaces; see ui_sim.c). Returns false and fills err on the first failure
+ bool sim_run(const char *script, char *err, size_t err_len);
+ // Color themes (Settings > Display), as ui_theme_set numbers them: "dark", "light", "high_contrast"; theme: in a
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index c33fbb7..abd6ae1 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -2416,6 +2416,21 @@ static void centered_home_checks(void)
+ 
+ #endif
+ 
++#if CONFIG_CHANNEL_EDIT && CONFIG_DMR_CRC_DIAG
++static void dmr_crc_diag_checks(void)
++{
++	char err[300];
++	sim_reset(sim_geom_find("240x320"), SIM_MAP_K);
++	sim_enable_crc_diag();
++	if (!sim_run("ok 5 ok down down down down down down down down down down down down down "
++		     "expect:focus=CRC_rejects expect:hides=7654 ok long:ok expect:toast=Saved_channel_3 "
++		     "expect:shows=7654", err, sizeof err)) {
++		printf("FAIL DMR CRC diagnostics: %s\n", err);
++		fails++;
++	}
++}
++#endif
++
+ int main(void)
+ {
+ 	if (check_name_is_id() != 0)
+@@ -2470,6 +2485,9 @@ int main(void)
+ 	heard_checks();
+ 	station_checks();
+ 	vfo_split_dmr_checks();
++#if CONFIG_CHANNEL_EDIT && CONFIG_DMR_CRC_DIAG
++	dmr_crc_diag_checks();
++#endif
+ 	no_battery_checks();
+ #if CONFIG_GPS_SKY
+ 	gps_format_checks();

@@ -1,17 +1,17 @@
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index a7ff15e1..e22fff75 100644
+index 4302b830..49d97fcd 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
-@@ -22,7 +22,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
+@@ -27,7 +27,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
  msgid "Power-cycle to exit"
  msgstr "Reinicia para salir"
  
--#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
-+#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_screens.c
+-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
++#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_satellite.c core/ui/ui_screens.c
  msgctxt "VALUE_OFF"
  msgid "Off"
  msgstr "No"
-@@ -382,7 +382,7 @@ msgctxt "QUICK_TOAST_CANT_TX_THERE"
+@@ -387,7 +387,7 @@ msgctxt "QUICK_TOAST_CANT_TX_THERE"
  msgid "Can't transmit there"
  msgstr "No se puede transmitir ahí"
  
@@ -20,43 +20,19 @@ index a7ff15e1..e22fff75 100644
  msgctxt "WHY_NOT_IN_BUILD"
  msgid "Not in this build"
  msgstr "No incluido en esta versión"
-@@ -432,21 +432,31 @@ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
+@@ -442,6 +442,11 @@ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
  msgid "VOX: not on this radio yet"
  msgstr "VOX: aún no en esta radio"
  
--#: core/ui/ui_app.c
--msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
--msgid "Bandwidth 25 kHz"
--msgstr "Ancho de banda 25 kHz"
 +#: core/ui/ui_app.c core/ui/ui_net.c
 +msgctxt "NET_WHY_NOT_A_NETWORK"
 +msgid "This channel is not on a network"
 +msgstr "Este canal no está en una red"
- 
- #: core/ui/ui_app.c
- msgctxt "QUICK_TOAST_BANDWIDTH_12_5_KHZ"
- msgid "Bandwidth 12.5 kHz"
- msgstr "Ancho de banda 12.5 kHz"
- 
-+#: core/ui/ui_app.c
-+msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
-+msgid "Bandwidth 25 kHz"
-+msgstr "Ancho de banda 25 kHz"
 +
  #: core/ui/ui_app.c
- msgctxt "QUICK_TOAST_TONE_KEYS"
- msgid "Up/Dn tone  # TX/RX"
- msgstr "Arr/Ab tono  # TX/RX"
- 
-+#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_screens.c
-+msgctxt "DENY_WHY_RX_ONLY"
-+msgid "This channel is RX only"
-+msgstr "Este canal es solo RX"
-+
- #: core/ui/ui_app.c core/ui/ui_menus.c
- msgctxt "CHAN_TOAST_NO_AES_KEY"
- msgid "Load AES-256 keys with the CPS"
-@@ -487,6 +497,11 @@ msgctxt "QUICK_TOAST_VOX_ON"
+ msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
+ msgid "Bandwidth 25 kHz"
+@@ -507,6 +512,11 @@ msgctxt "QUICK_TOAST_VOX_ON"
  msgid "VOX on: speak to transmit"
  msgstr "VOX on: habla para transmitir"
  
@@ -68,25 +44,7 @@ index a7ff15e1..e22fff75 100644
  #: core/ui/ui_app.c
  msgctxt "QUICK_TOAST_TIMESLOT_1"
  msgid "Timeslot 1"
-@@ -762,7 +777,7 @@ msgctxt "APRS_VALUE_BOTH"
- msgid "Both"
- msgstr "Ambos"
- 
--#: core/ui/ui_aprs.c core/ui/ui_menus.c
-+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_rssi.c
- msgctxt "VALUE_AUTO"
- msgid "Auto"
- msgstr "Auto"
-@@ -772,7 +787,7 @@ msgctxt "POS_VALUE_COMPUTER"
- msgid "Computer"
- msgstr "PC"
- 
--#: core/ui/ui_aprs.c core/ui/ui_menus.c
-+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_rssi.c
- msgctxt "POS_VALUE_FIXED"
- msgid "Fixed"
- msgstr "Fija"
-@@ -927,7 +942,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
+@@ -947,7 +957,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
  msgid "NMEA on USB"
  msgstr "NMEA por USB"
  
@@ -95,7 +53,7 @@ index a7ff15e1..e22fff75 100644
  msgctxt "VALUE_ON"
  msgid "On"
  msgstr "Sí"
-@@ -1502,6 +1517,81 @@ msgctxt "GPS_HINT"
+@@ -1632,6 +1642,81 @@ msgctxt "GPS_HINT"
  msgid "Up Down page  Back"
  msgstr "Arr Ab página  Atrás"
  
@@ -169,7 +127,7 @@ index a7ff15e1..e22fff75 100644
 +msgid "PTT and talk: it plays back"
 +msgstr "PTT y habla: lo repite"
 +
-+#: core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_wiresx.c
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "HINT_1_6_PICK_BACK"
 +msgid "1-6 pick  Back"
 +msgstr "1-6 elegir  Atrás"
@@ -177,7 +135,7 @@ index a7ff15e1..e22fff75 100644
  #: core/ui/ui_menus.c
  msgctxt "HUB_ROW_LAST_CALLER"
  msgid "Last caller"
-@@ -2177,16 +2267,26 @@ msgctxt "LABEL_MODE"
+@@ -2342,16 +2427,26 @@ msgctxt "LABEL_MODE"
  msgid "Mode"
  msgstr "Modo"
  
@@ -209,7 +167,7 @@ index a7ff15e1..e22fff75 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_TRUNK"
  msgid "Trunk"
-@@ -2295,12 +2395,12 @@ msgstr "Ahorro batería"
+@@ -2465,12 +2560,12 @@ msgstr "Ahorro batería"
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_DMR_PRIVACY"
  msgid "Privacy"
@@ -224,7 +182,7 @@ index a7ff15e1..e22fff75 100644
  
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_AES_KEY"
-@@ -2342,6 +2442,11 @@ msgctxt "CHAN_LABEL_DATA_TYPE"
+@@ -2512,6 +2607,11 @@ msgctxt "CHAN_LABEL_DATA_TYPE"
  msgid "Data type"
  msgstr "Tipo de datos"
  
@@ -236,7 +194,7 @@ index a7ff15e1..e22fff75 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_VALUE_TRUNK_ALL"
  msgid "All groups"
-@@ -2442,6 +2547,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+@@ -2612,6 +2712,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
  msgid "DCS codes use digits 0-7"
  msgstr "Códigos DCS: dígitos 0-7"
  
@@ -248,19 +206,25 @@ index a7ff15e1..e22fff75 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_TOAST_NXDN_ID_MAX"
  msgid "NXDN IDs go up to 65519"
-@@ -2667,11 +2777,6 @@ msgctxt "ZONE_TOAST_REMOVED_FROM"
- msgid "Removed from "
- msgstr "Quitado de "
- 
--#: core/ui/ui_menus.c
--msgctxt "HINT_1_6_PICK_BACK"
--msgid "1-6 pick  Back"
--msgstr "1-6 elegir  Atrás"
--
+@@ -2990,7 +3095,7 @@ msgstr "Hotspot"
  #: core/ui/ui_menus.c
- msgctxt "ZONE_TOAST_ADDED_TO"
- msgid "Added to "
-@@ -3600,7 +3705,7 @@ msgstr "Zonas/Can recibidos"
+ msgctxt "TITLE_BATTERY"
+ msgid "Battery"
+-msgstr ""
++msgstr "Batería"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TITLE_ABOUT"
+@@ -3035,7 +3140,7 @@ msgstr "Repetidor (estilo ERDM)"
+ #: core/ui/ui_menus.c
+ msgctxt "TITLE_SUPPLY"
+ msgid "Supply"
+-msgstr ""
++msgstr "Fuente"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "POS_BODY_NO_GPS_OR_OFF"
+@@ -3825,7 +3930,7 @@ msgstr "Zonas/Can recibidos"
  #: core/ui/ui_menus.c
  msgctxt "TOOLS_ROW_ZONE_SCAN_SPEED"
  msgid "Zone scan speed"
@@ -269,9 +233,9 @@ index a7ff15e1..e22fff75 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_RX_PAST_BANDS"
-@@ -3847,6 +3952,16 @@ msgctxt "KEYFN_VALUE_DMR_REPLAY"
- msgid "Replay DMR"
- msgstr "Reproducir DMR"
+@@ -4317,6 +4422,16 @@ msgctxt "KEYFN_VALUE_DMR_REPLAY"
+ msgid "Replay call"
+ msgstr "Reproducir llamada"
  
 +#: core/ui/ui_menus.c core/ui/ui_screens.c
 +msgctxt "QUICK_LABEL_LINK"
@@ -286,173 +250,93 @@ index a7ff15e1..e22fff75 100644
  #: core/ui/ui_menus.c core/ui/ui_screens.c
  msgctxt "TITLE_EMERGENCY"
  msgid "Emergency"
-@@ -3880,7 +3995,12 @@ msgstr "RX doble vía"
+@@ -4350,7 +4465,7 @@ msgstr "RX doble vía"
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_EMPTY_CHANNEL_DWELL"
  msgid "Empty-channel dwell"
 -msgstr ""
 +msgstr "Espera en canal vacío"
-+
-+#: core/ui/ui_menus.c
-+msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
-+msgid "Resume after call"
-+msgstr "Reanudar tras llamada"
  
  #: core/ui/ui_menus.c
- msgctxt "SET_VALUE_PERMIT_CHIRP"
-@@ -3967,6 +4087,11 @@ msgctxt "SET_LABEL_ROGER_BEEP"
- msgid "FM roger beep"
- msgstr "Pitido final FM"
+ msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
+@@ -4684,7 +4799,7 @@ msgstr "Posición fija"
  
-+#: core/ui/ui_menus.c
-+msgctxt "SET_LABEL_DMR_ROGER"
-+msgid "DMR Motorola roger"
-+msgstr "Roger Motorola DMR"
-+
  #: core/ui/ui_menus.c
- msgctxt "SET_LABEL_DIGITAL_RX_LEVEL"
- msgid "Digital RX level"
-@@ -4277,6 +4402,16 @@ msgctxt "PIN_MENU_REMOVE"
- msgid "Remove startup PIN"
- msgstr "Quitar PIN de inicio"
+ msgctxt "SET_LABEL_SEND_IN_DMR_CALLS"
+-msgid "Send in DMR calls"
++msgid "Send in calls"
+ msgstr "Enviar en llam. DMR"
  
-+#: core/ui/ui_menus.c
-+msgctxt "PIN_READ_SET"
-+msgid "Set or change CPS read PIN"
-+msgstr "Configurar PIN de lectura CPS"
-+
-+#: core/ui/ui_menus.c
-+msgctxt "PIN_READ_REMOVE"
-+msgid "Remove CPS read PIN"
-+msgstr "Quitar PIN de lectura CPS"
-+
  #: core/ui/ui_menus.c
- msgctxt "PIN_MENU_CPS_SETUP"
- msgid "Set or remove programming lock"
-@@ -4612,74 +4747,254 @@ msgctxt "CPLUG_TITLE_OLD"
+@@ -5152,6 +5267,166 @@ msgctxt "CPLUG_TITLE_OLD"
  msgid "Old codeplug"
  msgstr "Codeplug anterior"
  
--#: core/ui/ui_pin.c
--msgctxt "PIN_ENTER_STARTUP"
--msgid "Enter startup PIN"
--msgstr "Introduce el PIN de inicio"
 +#: core/ui/ui_net.c
 +msgctxt "NET_WHY_NUMBER"
 +msgid "Not a number of this network"
 +msgstr "No es un número de esta red"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_RETRY_LATER"
--msgid "Wait before retrying"
--msgstr "Espera antes de reintentar"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HOME_NOT_LINKED"
 +msgid "Not linked"
 +msgstr "Sin enlace"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_WRONG"
--msgid "Incorrect PIN"
--msgstr "PIN incorrecto"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HOME_NO_LINK_KNOWN"
 +msgid "No link asked"
 +msgstr "Ningún enlace pedido"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_DIGIT_HINT"
--msgid "6 digits then OK"
--msgstr "6 dígitos y OK"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HOME_MARK_ELSEWHERE"
 +msgid " (asked elsewhere)"
 +msgstr " (pedido en otro)"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_UNAVAILABLE"
--msgid "PIN setup unavailable"
--msgstr "PIN no disponible"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HOME_MARK_ASKED"
 +msgid " (asked)"
 +msgstr " (pedido)"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_NOT_SET"
--msgid "Startup PIN is off"
--msgstr "PIN de inicio desactivado"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_TOAST_TALKGROUP_SET"
 +msgid "Talkgroup set"
 +msgstr "Grupo elegido"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_PROTECTION_OFF"
--msgid "Programming lock is off"
--msgstr "Bloqueo CPS desactivado"
++
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_ROW_SEARCH"
 +msgid "Search by name"
 +msgstr "Buscar por nombre"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_ENTER_NEW"
--msgid "Enter new startup PIN"
--msgstr "Nuevo PIN de inicio"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_WHY_FAVORITES_FULL"
 +msgid "Favorites are full: 8"
 +msgstr "Favoritos llenos: 8"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_ENTER_AGAIN"
--msgid "Repeat new PIN"
--msgstr "Repite el PIN nuevo"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_TOAST_FAVORITE_REMOVED"
 +msgid "Removed from favorites"
 +msgstr "Quitado de favoritos"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_RELOCK"
--msgid "PIN to relock programming"
--msgstr "PIN para volver a bloquear"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_TOAST_FAVORITE_ADDED"
 +msgid "Added to favorites"
 +msgstr "Añadido a favoritos"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_ENTER"
--msgid "PIN for programming"
--msgstr "PIN para programar"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_BODY_OK_USES_IT"
 +msgid ": OK uses it"
 +msgstr ": OK lo usa"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_DISABLE"
--msgid "PIN to remove lock"
--msgstr "PIN para quitar bloqueo"
++
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_TITLE_DIRECTORY"
 +msgid "Directory"
 +msgstr "Directorio"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_ENABLE"
--msgid "PIN to lock programming"
--msgstr "PIN para bloquear CPS"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HINT_DIRECTORY"
 +msgid "OK pick  0-9 number  Hold: fav"
 +msgstr "OK elegir  0-9 número  Mant.: fav"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_ENTER_CURRENT"
--msgid "Enter current PIN"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_BODY_SEARCHING"
 +msgid "Searching..."
@@ -548,122 +432,10 @@ index a7ff15e1..e22fff75 100644
 +msgid "Link"
 +msgstr "Enlace"
 +
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_FOUR_HINT"
-+msgid "4 digits then OK"
-+msgstr "4 dígitos y OK"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_DIGIT_HINT"
-+msgid "6 digits then OK"
-+msgstr "6 dígitos y OK"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_ENTER_STARTUP"
-+msgid "Enter startup PIN"
-+msgstr "Introduce el PIN de inicio"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_RETRY_LATER"
-+msgid "Wait before retrying"
-+msgstr "Espera antes de reintentar"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_WRONG"
-+msgid "Incorrect PIN"
-+msgstr "PIN incorrecto"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_UNAVAILABLE"
-+msgid "PIN setup unavailable"
-+msgstr "PIN no disponible"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_READ_OFF"
-+msgid "CPS read PIN is off"
-+msgstr "PIN de lectura CPS desactivado"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_NOT_SET"
-+msgid "Startup PIN is off"
-+msgstr "PIN de inicio desactivado"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_PROTECTION_OFF"
-+msgid "Programming lock is off"
-+msgstr "Bloqueo CPS desactivado"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_NEW_READ"
-+msgid "New CPS read PIN"
-+msgstr "Nuevo PIN de lectura CPS"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_ENTER_NEW"
-+msgid "Enter new startup PIN"
-+msgstr "Nuevo PIN de inicio"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_ENTER_AGAIN"
-+msgid "Repeat new PIN"
-+msgstr "Repite el PIN nuevo"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_READ_CURRENT"
-+msgid "Current CPS read PIN"
-+msgstr "PIN actual de lectura CPS"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_RELOCK"
-+msgid "PIN to relock programming"
-+msgstr "PIN para volver a bloquear"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_ENTER"
-+msgid "PIN for programming"
-+msgstr "PIN para programar"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_DISABLE"
-+msgid "PIN to remove lock"
-+msgstr "PIN para quitar bloqueo"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_ENABLE"
-+msgid "PIN to lock programming"
-+msgstr "PIN para bloquear CPS"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_ENTER_CURRENT"
-+msgid "Enter current PIN"
- msgstr "PIN actual"
- 
  #: core/ui/ui_pin.c
-@@ -4697,6 +5012,11 @@ msgctxt "PIN_MISMATCH"
- msgid "PINs do not match"
- msgstr "Los PIN no coinciden"
- 
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_READ_ON"
-+msgid "CPS read PIN is on"
-+msgstr "PIN de lectura CPS activado"
-+
- #: core/ui/ui_pin.c
- msgctxt "PIN_SET"
- msgid "Startup PIN is on"
-@@ -4837,11 +5157,6 @@ msgctxt "HW_FIX_SETTINGS_PATH"
- msgid "Settings>Advanced>Hardware"
- msgstr "Ajustes>Avanzado>Hardware"
- 
--#: core/ui/ui_screens.c
--msgctxt "DENY_WHY_RX_ONLY"
--msgid "This channel is RX only"
--msgstr "Este canal es solo RX"
--
- #: core/ui/ui_screens.c
- msgctxt "DENY_WHY_BANDS"
- msgid "Bands "
-@@ -5132,6 +5447,16 @@ msgctxt "CALL_HINT_MON_DMON"
+ msgctxt "PIN_FOUR_HINT"
+ msgid "4 digits then OK"
+@@ -5832,6 +6107,16 @@ msgctxt "CALL_HINT_MON_DMON"
  msgid "MON: digital monitor"
  msgstr "MON: monitor digital"
  
@@ -680,7 +452,7 @@ index a7ff15e1..e22fff75 100644
  #: core/ui/ui_screens.c
  msgctxt "ACTIVITY_STATE_SQUELCH_OPEN"
  msgid "Squelch open"
-@@ -5480,12 +5805,12 @@ msgstr "{Frec TX|FrecTX}"
+@@ -6180,12 +6465,12 @@ msgstr "{Frec TX|FrecTX}"
  #: core/ui/ui_screens.c
  msgctxt "QUICK_LABEL_CODE"
  msgid "Code"
@@ -694,10 +466,10 @@ index a7ff15e1..e22fff75 100644
 +msgstr "{Destino|Dest}"
  
  #: core/ui/ui_screens.c
- msgctxt "QUICK_LABEL_TRUNK"
-@@ -5507,6 +5832,11 @@ msgctxt "QUICK_VALUE_COPY"
- msgid "Copy"
- msgstr "Copiar"
+ msgctxt "QUICK_LABEL_TALKAROUND"
+@@ -6222,6 +6507,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
+ msgid "6.25k"
+ msgstr "6.25k"
  
 +#: core/ui/ui_screens.c core/ui/ui_wiresx.c
 +msgctxt "QUICK_VALUE_NODE"
@@ -707,80 +479,71 @@ index a7ff15e1..e22fff75 100644
  #: core/ui/ui_screens.c
  msgctxt "QUICK_VALUE_ALL"
  msgid "All"
-@@ -5637,47 +5967,6 @@ msgctxt "SHARE_ERR_OFFER_GONE"
+@@ -6356,3 +6646,133 @@ msgstr "Zona no legible por esta radio"
+ msgctxt "SHARE_ERR_OFFER_GONE"
  msgid "The offer is gone"
  msgstr "La oferta ya no existe"
- 
--msgctxt "PIN_NEW_READ"
--msgid "New CPS read PIN"
--msgstr "Nuevo PIN de lectura CPS"
--
--msgctxt "PIN_READ_CURRENT"
--msgid "Current CPS read PIN"
--msgstr "PIN actual de lectura CPS"
--
--msgctxt "PIN_FOUR_HINT"
--msgid "4 digits then OK"
--msgstr "4 dígitos y OK"
--
--msgctxt "PIN_READ_SET"
--msgid "Set or change CPS read PIN"
--msgstr "Configurar PIN de lectura CPS"
--
--msgctxt "PIN_READ_REMOVE"
--msgid "Remove CPS read PIN"
--msgstr "Quitar PIN de lectura CPS"
--
--msgctxt "PIN_READ_ON"
--msgid "CPS read PIN is on"
--msgstr "PIN de lectura CPS activado"
--
--msgctxt "PIN_READ_OFF"
--msgid "CPS read PIN is off"
--msgstr "PIN de lectura CPS desactivado"
--
--msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
--msgid "Resume after call"
--msgstr "Reanudar tras llamada"
--
--msgctxt "SET_LABEL_DMR_ROGER"
--msgid "DMR Motorola roger"
--msgstr "Roger Motorola DMR"
--
--#: core/ui/ui_screens.c
--msgctxt "QUICK_VALUE_NODE"
--msgid "Node"
--msgstr "Nodo"
--
- #: core/ui/ui_wiresx.c
- msgctxt "WX_TOAST_STILL_ASKING"
- msgid "Still asking the node"
-@@ -5708,11 +5997,6 @@ msgctxt "WX_SAY_NO_ANSWER_TEXT"
- msgid "No answer from the node"
- msgstr "El nodo no responde"
- 
--#: core/ui/ui_wiresx.c
--msgctxt "WX_SAY_CANT_SEND"
--msgid "Can't send now: channel in use, or no transmit here"
--msgstr "No se puede enviar: canal en uso o sin transmisión aquí"
--
- #: core/ui/ui_wiresx.c
- msgctxt "WX_SAY_NO_ROOM_FOUND"
- msgid "No room found"
-@@ -5738,16 +6022,41 @@ msgctxt "WX_STATE_NOT_CONNECTED"
- msgid "not connected"
- msgstr "sin conexión"
- 
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_ROOMS"
--msgid "Rooms"
--msgstr "Salas"
--
- #: core/ui/ui_wiresx.c
- msgctxt "WX_WHY_ID_FIVE"
- msgid "A room ID has 5 digits"
- msgstr "El ID de sala tiene 5 cifras"
- 
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_STILL_ASKING"
++msgid "Still asking the node"
++msgstr "Esperando al nodo"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_YSF_ONLY"
++msgid "Wires-X: on a YSF channel only"
++msgstr "Wires-X: solo en un canal YSF"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_CONNECTING"
++msgid "Connecting..."
++msgstr "Conectando..."
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_DISCONNECTING"
++msgid "Disconnecting..."
++msgstr "Desconectando..."
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_ASKING"
++msgid "Asking the node..."
++msgstr "Preguntando al nodo..."
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NO_ANSWER_TEXT"
++msgid "No answer from the node"
++msgstr "El nodo no responde"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NO_ROOM_FOUND"
++msgid "No room found"
++msgstr "Ninguna sala encontrada"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NODE_REFUSED_TEXT"
++msgid "The node couldn't connect"
++msgstr "El nodo no pudo conectar"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_NOT_ASKED"
++msgid "Status asks the node. Each row transmits briefly."
++msgstr "Estado pregunta al nodo. Cada fila transmite un momento."
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_STATE_BUSY"
++msgid "busy"
++msgstr "ocupado"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_STATE_NOT_CONNECTED"
++msgid "not connected"
++msgstr "sin conexión"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_ID_FIVE"
++msgid "A room ID has 5 digits"
++msgstr "El ID de sala tiene 5 cifras"
++
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_ROW_ALL_ROOMS"
 +msgid "All rooms"
@@ -811,335 +574,59 @@ index a7ff15e1..e22fff75 100644
 +msgid "OK connect  Hold: remove"
 +msgstr "OK conectar  Mant.: quitar"
 +
- #: core/ui/ui_wiresx.c
- msgctxt "WX_BODY_NO_ROOMS"
- msgid "The node has no rooms"
-@@ -5758,90 +6067,15 @@ msgctxt "WX_BODY_PARTIAL"
- msgid "Part of the list was lost"
- msgstr "Se perdió parte de la lista"
- 
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_NEXT_PAGE"
--msgid "Next page"
--msgstr "Página siguiente"
--
- #: core/ui/ui_wiresx.c
- msgctxt "WX_ROW_PREVIOUS_PAGE"
- msgid "Previous page"
- msgstr "Página anterior"
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_HINT_ROOMS"
--msgid "OK connect  Hold: fav"
--msgstr "OK conectar  Mant.: fav"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_TOAST_STILL_SENDING"
--msgid "Still sending"
--msgstr "Aún enviando"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_WHY_M17_ONLY"
--msgid "On an M17 channel only"
--msgstr "Solo en un canal M17"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_SAY_SENDING"
--msgid "Sending..."
--msgstr "Enviando..."
--
--#: core/ui/ui_m17.c
--msgctxt "M17_SAY_SENT"
--msgid "Sent. The gateway answers by voice."
--msgstr "Enviado. El gateway responde por voz."
--
--#: core/ui/ui_m17.c
--msgctxt "M17_BODY_HELP"
--msgid "Link, Info and Unlink transmit briefly."
--msgstr "Enlazar, Info y Desenlazar transmiten brevemente."
--
--#: core/ui/ui_m17.c
--msgctxt "M17_ROW_ALL"
--msgid "Call everyone"
--msgstr "Llamar a todos"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_ROW_ECHO"
--msgid "Echo test"
--msgstr "Prueba de eco"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_ROW_LINK"
--msgid "Link reflector"
--msgstr "Enlazar reflector"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_ROW_INFO"
--msgid "Gateway info"
--msgstr "Info del gateway"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_ROW_UNLINK"
--msgid "Unlink"
--msgstr "Desenlazar"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_WHY_REFLECTOR_NAME"
--msgid "Name and module: M17-USA A"
--msgstr "Nombre y módulo: M17-USA A"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_TOAST_ECHO"
--msgid "PTT and talk: it plays back"
--msgstr "PTT y habla: lo repite"
--
--#: core/ui/ui_screens.c
--msgctxt "CALL_WHY_OTHER_DGID"
--msgid "Other DG-ID: not played"
--msgstr "Otro DG-ID: no se oye"
--
--#: core/ui/ui_screens.c
--msgctxt "CALL_WHY_OTHER_CAN"
--msgid "Other CAN: not played"
--msgstr "Otro CAN: no se oye"
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_NO_ROOMS"
++msgid "The node has no rooms"
++msgstr "El nodo no tiene salas"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_PARTIAL"
++msgid "Part of the list was lost"
++msgstr "Se perdió parte de la lista"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_PREVIOUS_PAGE"
++msgid "Previous page"
++msgstr "Página anterior"
++
++#: core/ui/ui_wiresx.c
 +msgctxt "WX_ROW_NEXT_PAGE"
 +msgid "Next page"
 +msgstr "Página siguiente"
- 
- #: core/ui/ui_wiresx.c
- msgctxt "WX_WHY_FAVORITES_FULL"
-@@ -5854,211 +6088,11 @@ msgid "Added to favorites"
- msgstr "Añadida a favoritas"
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_TOAST_FAVORITE_REMOVED"
--msgid "Removed from favorites"
--msgstr "Quitada de favoritas"
--
--#: core/ui/ui_app.c
--msgctxt "NET_WHY_SLOT_FIXED"
--msgid "Slot fixed on this network"
--msgstr "Ranura fija en esta red"
--
--#: core/ui/ui_net.c
--msgctxt "NET_WHY_NOT_A_NETWORK"
--msgid "This channel is not on a network"
--msgstr "Este canal no está en una red"
--
--#: core/ui/ui_net.c
--msgctxt "NET_WHY_NUMBER"
--msgid "Not a number of this network"
--msgstr "No es un número de esta red"
--
--#: core/ui/ui_net.c
--msgctxt "NET_HOME_NOT_LINKED"
--msgid "Not linked"
--msgstr "Sin enlace"
--
--#: core/ui/ui_net.c
--msgctxt "NET_HOME_NO_LINK_KNOWN"
--msgid "No link asked"
--msgstr "Ningún enlace pedido"
--
--#: core/ui/ui_net.c
--msgctxt "NET_HOME_MARK_ELSEWHERE"
--msgid " (asked elsewhere)"
--msgstr " (pedido en otro)"
--
--#: core/ui/ui_net.c
--msgctxt "NET_HOME_MARK_ASKED"
--msgid " (asked)"
--msgstr " (pedido)"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_TALKGROUP_SET"
--msgid "Talkgroup set"
--msgstr "Grupo elegido"
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_SEARCH"
--msgid "Search by name"
--msgstr "Buscar por nombre"
--
--#: core/ui/ui_net.c
--msgctxt "NET_WHY_FAVORITES_FULL"
--msgid "Favorites are full: 8"
--msgstr "Favoritos llenos: 8"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_FAVORITE_REMOVED"
--msgid "Removed from favorites"
--msgstr "Quitado de favoritos"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_FAVORITE_ADDED"
--msgid "Added to favorites"
--msgstr "Añadido a favoritos"
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_OK_USES_IT"
--msgid ": OK uses it"
--msgstr ": OK lo usa"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TITLE_DIRECTORY"
--msgid "Directory"
--msgstr "Directorio"
--
--#: core/ui/ui_net.c
--msgctxt "NET_HINT_DIRECTORY"
--msgid "OK pick  0-9 number  Hold: fav"
--msgstr "OK elegir  0-9 número  Mant.: fav"
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_SEARCHING"
--msgid "Searching..."
--msgstr "Buscando..."
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_NONE_FOUND"
--msgid "No name has that text."
--msgstr "Ningún nombre tiene ese texto."
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_FIRST_FOUND"
--msgid "The first 24. Type more to narrow it."
--msgstr "Los primeros 24. Escribe más para acotar."
--
--#: core/ui/ui_net.c
--msgctxt "NET_TITLE_FOUND"
--msgid "Found"
--msgstr "Encontrados"
--
--#: core/ui/ui_net.c
--msgctxt "NET_HINT_FOUND"
--msgid "OK pick  Hold: favorite  Back"
--msgstr "OK elegir  Mant.: favorito  Atrás"
--
--#: core/ui/ui_net.c
--msgctxt "NET_SAY_SENT"
--msgid "Sent. The node answers by voice."
--msgstr "Enviado. El nodo responde por voz."
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_DIALED"
--msgid "The radio calls the node itself. PTT only talks."
--msgstr "La radio llama al nodo por sí sola. PTT solo habla."
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_DIRECT"
--msgid "Pick a talkgroup, then PTT."
--msgstr "Elige un grupo y pulsa PTT."
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_STATUS"
--msgid "Status"
--msgstr "Estado"
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_DIAL"
--msgid "Dial a number"
--msgstr "Marcar un número"
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_DISCONNECT"
--msgid "Disconnect"
--msgstr "Desconectar"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_TYPE_NUMBER"
--msgid "Type the number, then OK"
--msgstr "Escribe el número y pulsa OK"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TITLE_LINK"
--msgid "Link"
--msgstr "Enlace"
--
--#: core/ui/ui_screens.c
--msgctxt "QUICK_LABEL_LINK"
--msgid "Link"
--msgstr "Enlace"
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_KEEP"
--msgid "Keep talkgroup"
--msgstr "Mantener grupo"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_KEEP_ON"
--msgid "Talkgroup kept between repeaters"
--msgstr "El grupo se mantiene entre repetidores"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_KEEP_OFF"
--msgid "Each repeater's default"
--msgstr "El predeterminado de cada repetidor"
--
--#: core/ui/ui_menus.c
--msgctxt "KEYFN_VALUE_TIMESLOT"
--msgid "Timeslot"
--msgstr "Ranura"
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_ALL_ROOMS"
--msgid "All rooms"
--msgstr "Todas las salas"
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_ROOM"
--msgid "Room "
--msgstr "Sala "
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_WHO"
--msgid "Who is there"
--msgstr "Quién está"
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_BODY_NO_FAVORITES"
--msgid "No rooms kept yet. Hold OK on a room in a list."
--msgstr "Aún no hay salas guardadas. Mantén OK sobre una sala de una lista."
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_FAVORITES_FULL"
++msgid "Favorites are full"
++msgstr "Favoritas llenas"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_FAVORITE_ADDED"
++msgid "Added to favorites"
++msgstr "Añadida a favoritas"
++
++#: core/ui/ui_wiresx.c
 +msgctxt "WX_ROW_ROOMS"
 +msgid "Rooms"
 +msgstr "Salas"
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_HINT_DIRECTORY"
--msgid "OK connect  Hold: remove"
--msgstr "OK conectar  Mant.: quitar"
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_GATEWAY"
--msgid "Gateway: "
--msgstr "Pasarela: "
--
--#: core/ui/ui_net.c
--msgctxt "NET_WHY_MODULE"
--msgid "Reflector and module: REF001 C"
--msgstr "Reflector y módulo: REF001 C"
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_LINK_BY_NAME"
--msgid "Link by name"
--msgstr "Enlazar por nombre"
++
++#: core/ui/ui_wiresx.c
 +msgctxt "WX_HINT_ROOMS"
 +msgid "OK connect  Hold: fav"
 +msgstr "OK conectar  Mant.: fav"
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index 38493965..6dd3d16a 100644
+index 192c81e2..abc47440 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
-@@ -22,7 +22,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
+@@ -27,7 +27,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
  msgid "Power-cycle to exit"
  msgstr "Redémarrer pr sortir"
  
--#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
-+#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_screens.c
+-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
++#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_satellite.c core/ui/ui_screens.c
  msgctxt "VALUE_OFF"
  msgid "Off"
  msgstr "Désactivé"
-@@ -382,7 +382,7 @@ msgctxt "QUICK_TOAST_CANT_TX_THERE"
+@@ -387,7 +387,7 @@ msgctxt "QUICK_TOAST_CANT_TX_THERE"
  msgid "Can't transmit there"
  msgstr "Émission impossible"
  
@@ -1148,39 +635,19 @@ index 38493965..6dd3d16a 100644
  msgctxt "WHY_NOT_IN_BUILD"
  msgid "Not in this build"
  msgstr "Non disponible"
-@@ -432,25 +432,35 @@ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
+@@ -442,6 +442,11 @@ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
  msgid "VOX: not on this radio yet"
  msgstr "VOX : non disponible"
  
--#: core/ui/ui_app.c
--msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
--msgid "Bandwidth 25 kHz"
--msgstr "Bande 25 kHz"
 +#: core/ui/ui_app.c core/ui/ui_net.c
 +msgctxt "NET_WHY_NOT_A_NETWORK"
 +msgid "This channel is not on a network"
 +msgstr "Ce canal n'est pas sur un réseau"
- 
- #: core/ui/ui_app.c
- msgctxt "QUICK_TOAST_BANDWIDTH_12_5_KHZ"
- msgid "Bandwidth 12.5 kHz"
- msgstr "Bande 12,5 kHz"
- 
-+#: core/ui/ui_app.c
-+msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
-+msgid "Bandwidth 25 kHz"
-+msgstr "Bande 25 kHz"
 +
  #: core/ui/ui_app.c
- msgctxt "QUICK_TOAST_TONE_KEYS"
- msgid "Up/Dn tone  # TX/RX"
- msgstr "Haut/Bas ton  # TX/RX"
- 
-+#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_screens.c
-+msgctxt "DENY_WHY_RX_ONLY"
-+msgid "This channel is RX only"
-+msgstr "Canal en RX seule"
-+
+ msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
+ msgid "Bandwidth 25 kHz"
+@@ -465,7 +470,7 @@ msgstr "Canal en RX seule"
  #: core/ui/ui_app.c core/ui/ui_menus.c
  msgctxt "CHAN_TOAST_NO_AES_KEY"
  msgid "Load AES-256 keys with the CPS"
@@ -1188,8 +655,8 @@ index 38493965..6dd3d16a 100644
 +msgstr "Chargez les clés AES-256 avec le CPS"
  
  #: core/ui/ui_app.c
- msgctxt "QUICK_WHY_AM_ONLY_AIR_BAND"
-@@ -487,6 +497,11 @@ msgctxt "QUICK_TOAST_VOX_ON"
+ msgctxt "QUICK_TOAST_VFO_AUTO_MODE"
+@@ -507,6 +512,11 @@ msgctxt "QUICK_TOAST_VOX_ON"
  msgid "VOX on: speak to transmit"
  msgstr "VOX on: parler p/ TX"
  
@@ -1201,25 +668,7 @@ index 38493965..6dd3d16a 100644
  #: core/ui/ui_app.c
  msgctxt "QUICK_TOAST_TIMESLOT_1"
  msgid "Timeslot 1"
-@@ -762,7 +777,7 @@ msgctxt "APRS_VALUE_BOTH"
- msgid "Both"
- msgstr "Les deux"
- 
--#: core/ui/ui_aprs.c core/ui/ui_menus.c
-+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_rssi.c
- msgctxt "VALUE_AUTO"
- msgid "Auto"
- msgstr "Auto"
-@@ -772,7 +787,7 @@ msgctxt "POS_VALUE_COMPUTER"
- msgid "Computer"
- msgstr "Ordinateur"
- 
--#: core/ui/ui_aprs.c core/ui/ui_menus.c
-+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_rssi.c
- msgctxt "POS_VALUE_FIXED"
- msgid "Fixed"
- msgstr "Fixe"
-@@ -927,7 +942,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
+@@ -947,7 +957,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
  msgid "NMEA on USB"
  msgstr "NMEA sur USB"
  
@@ -1228,7 +677,7 @@ index 38493965..6dd3d16a 100644
  msgctxt "VALUE_ON"
  msgid "On"
  msgstr "Activé"
-@@ -1502,6 +1517,81 @@ msgctxt "GPS_HINT"
+@@ -1632,6 +1642,81 @@ msgctxt "GPS_HINT"
  msgid "Up Down page  Back"
  msgstr "Haut/Bas page  Ret."
  
@@ -1302,7 +751,7 @@ index 38493965..6dd3d16a 100644
 +msgid "PTT and talk: it plays back"
 +msgstr "PTT et parlez : il le rejoue"
 +
-+#: core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_wiresx.c
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "HINT_1_6_PICK_BACK"
 +msgid "1-6 pick  Back"
 +msgstr "1-6 choix  Retour"
@@ -1310,7 +759,7 @@ index 38493965..6dd3d16a 100644
  #: core/ui/ui_menus.c
  msgctxt "HUB_ROW_LAST_CALLER"
  msgid "Last caller"
-@@ -2177,16 +2267,26 @@ msgctxt "LABEL_MODE"
+@@ -2342,16 +2427,26 @@ msgctxt "LABEL_MODE"
  msgid "Mode"
  msgstr "Mode"
  
@@ -1342,7 +791,7 @@ index 38493965..6dd3d16a 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_TRUNK"
  msgid "Trunk"
-@@ -2295,17 +2395,17 @@ msgstr "Écono. batterie"
+@@ -2465,17 +2560,17 @@ msgstr "Écono. batterie"
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_DMR_PRIVACY"
  msgid "Privacy"
@@ -1363,7 +812,7 @@ index 38493965..6dd3d16a 100644
  
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_NXDN_SCRAMBLER"
-@@ -2342,6 +2442,11 @@ msgctxt "CHAN_LABEL_DATA_TYPE"
+@@ -2512,6 +2607,11 @@ msgctxt "CHAN_LABEL_DATA_TYPE"
  msgid "Data type"
  msgstr "Type de données"
  
@@ -1375,7 +824,7 @@ index 38493965..6dd3d16a 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_VALUE_TRUNK_ALL"
  msgid "All groups"
-@@ -2442,6 +2547,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+@@ -2612,6 +2712,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
  msgid "DCS codes use digits 0-7"
  msgstr "Codes DCS: 0 à 7"
  
@@ -1387,19 +836,25 @@ index 38493965..6dd3d16a 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_TOAST_NXDN_ID_MAX"
  msgid "NXDN IDs go up to 65519"
-@@ -2667,11 +2777,6 @@ msgctxt "ZONE_TOAST_REMOVED_FROM"
- msgid "Removed from "
- msgstr "Retiré de "
- 
--#: core/ui/ui_menus.c
--msgctxt "HINT_1_6_PICK_BACK"
--msgid "1-6 pick  Back"
--msgstr "1-6 choix  Retour"
--
+@@ -2990,7 +3095,7 @@ msgstr "Point d'accès"
  #: core/ui/ui_menus.c
- msgctxt "ZONE_TOAST_ADDED_TO"
- msgid "Added to "
-@@ -3600,7 +3705,7 @@ msgstr "Zones/Canaux reçus"
+ msgctxt "TITLE_BATTERY"
+ msgid "Battery"
+-msgstr ""
++msgstr "Batterie"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TITLE_ABOUT"
+@@ -3035,7 +3140,7 @@ msgstr "Répéteur (ERDM)"
+ #: core/ui/ui_menus.c
+ msgctxt "TITLE_SUPPLY"
+ msgid "Supply"
+-msgstr ""
++msgstr "Alimentation"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "POS_BODY_NO_GPS_OR_OFF"
+@@ -3825,7 +3930,7 @@ msgstr "Zones/Canaux reçus"
  #: core/ui/ui_menus.c
  msgctxt "TOOLS_ROW_ZONE_SCAN_SPEED"
  msgid "Zone scan speed"
@@ -1408,9 +863,9 @@ index 38493965..6dd3d16a 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_RX_PAST_BANDS"
-@@ -3847,6 +3952,16 @@ msgctxt "KEYFN_VALUE_DMR_REPLAY"
- msgid "Replay DMR"
- msgstr "Écouter DMR"
+@@ -4317,6 +4422,16 @@ msgctxt "KEYFN_VALUE_DMR_REPLAY"
+ msgid "Replay call"
+ msgstr "Rejouer un appel"
  
 +#: core/ui/ui_menus.c core/ui/ui_screens.c
 +msgctxt "QUICK_LABEL_LINK"
@@ -1425,177 +880,125 @@ index 38493965..6dd3d16a 100644
  #: core/ui/ui_menus.c core/ui/ui_screens.c
  msgctxt "TITLE_EMERGENCY"
  msgid "Emergency"
-@@ -3880,7 +3995,12 @@ msgstr "RX double voie"
+@@ -4350,7 +4465,7 @@ msgstr "RX double voie"
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_EMPTY_CHANNEL_DWELL"
  msgid "Empty-channel dwell"
 -msgstr ""
 +msgstr "Attente canal vide"
-+
-+#: core/ui/ui_menus.c
-+msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
-+msgid "Resume after call"
-+msgstr "Reprendre après l'appel"
  
  #: core/ui/ui_menus.c
- msgctxt "SET_VALUE_PERMIT_CHIRP"
-@@ -3967,6 +4087,11 @@ msgctxt "SET_LABEL_ROGER_BEEP"
- msgid "FM roger beep"
- msgstr "Bip de fin FM"
+ msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
+@@ -4684,7 +4799,7 @@ msgstr "Position fixe"
  
-+#: core/ui/ui_menus.c
-+msgctxt "SET_LABEL_DMR_ROGER"
-+msgid "DMR Motorola roger"
-+msgstr "Roger Motorola DMR"
-+
  #: core/ui/ui_menus.c
- msgctxt "SET_LABEL_DIGITAL_RX_LEVEL"
- msgid "Digital RX level"
-@@ -4277,6 +4402,16 @@ msgctxt "PIN_MENU_REMOVE"
- msgid "Remove startup PIN"
- msgstr "Retirer le PIN de démarrage"
+ msgctxt "SET_LABEL_SEND_IN_DMR_CALLS"
+-msgid "Send in DMR calls"
++msgid "Send in calls"
+ msgstr "Pos. dans appels DMR"
  
-+#: core/ui/ui_menus.c
-+msgctxt "PIN_READ_SET"
-+msgid "Set or change CPS read PIN"
+ #: core/ui/ui_menus.c
+@@ -4795,12 +4910,12 @@ msgstr "Retirer le PIN de démarrage"
+ #: core/ui/ui_menus.c
+ msgctxt "PIN_READ_SET"
+ msgid "Set or change CPS read PIN"
+-msgstr ""
 +msgstr "Définir le PIN de lecture CPS"
-+
-+#: core/ui/ui_menus.c
-+msgctxt "PIN_READ_REMOVE"
-+msgid "Remove CPS read PIN"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "PIN_READ_REMOVE"
+ msgid "Remove CPS read PIN"
+-msgstr ""
 +msgstr "Retirer le PIN de lecture CPS"
-+
+ 
  #: core/ui/ui_menus.c
  msgctxt "PIN_MENU_CPS_SETUP"
- msgid "Set or remove programming lock"
-@@ -4612,78 +4747,258 @@ msgctxt "CPLUG_TITLE_OLD"
+@@ -5152,85 +5267,170 @@ msgctxt "CPLUG_TITLE_OLD"
  msgid "Old codeplug"
  msgstr "Ancien codeplug"
  
--#: core/ui/ui_pin.c
--msgctxt "PIN_ENTER_STARTUP"
--msgid "Enter startup PIN"
--msgstr "Saisir le PIN de démarrage"
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_FIND"
+-msgid "Find node"
+-msgstr ""
 -
--#: core/ui/ui_pin.c
--msgctxt "PIN_RETRY_LATER"
--msgid "Wait before retrying"
--msgstr "Patientez avant de réessayer"
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_CONNECT"
+-msgid "Connect by ID"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_DISCONNECT"
+-msgid "Disconnect"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_STATUS"
 +#: core/ui/ui_net.c
 +msgctxt "NET_WHY_NUMBER"
 +msgid "Not a number of this network"
 +msgstr "Pas un numéro de ce réseau"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_WRONG"
--msgid "Incorrect PIN"
--msgstr "PIN incorrect"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HOME_NOT_LINKED"
 +msgid "Not linked"
 +msgstr "Non relié"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_DIGIT_HINT"
--msgid "6 digits then OK"
--msgstr "6 chiffres puis OK"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HOME_NO_LINK_KNOWN"
 +msgid "No link asked"
 +msgstr "Aucun lien demandé"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_UNAVAILABLE"
--msgid "PIN setup unavailable"
--msgstr "PIN indisponible"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HOME_MARK_ELSEWHERE"
 +msgid " (asked elsewhere)"
 +msgstr " (demandé ailleurs)"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_NOT_SET"
--msgid "Startup PIN is off"
--msgstr "PIN de démarrage désactivé"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HOME_MARK_ASKED"
 +msgid " (asked)"
 +msgstr " (demandé)"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_PROTECTION_OFF"
--msgid "Programming lock is off"
--msgstr "Verrou CPS désactivé"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_TOAST_TALKGROUP_SET"
 +msgid "Talkgroup set"
 +msgstr "Groupe choisi"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_ENTER_NEW"
--msgid "Enter new startup PIN"
--msgstr "Nouveau PIN de démarrage"
++
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_ROW_SEARCH"
 +msgid "Search by name"
 +msgstr "Chercher par nom"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_ENTER_AGAIN"
--msgid "Repeat new PIN"
--msgstr "Répéter le nouveau PIN"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_WHY_FAVORITES_FULL"
 +msgid "Favorites are full: 8"
 +msgstr "Favoris pleins : 8"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_RELOCK"
--msgid "PIN to relock programming"
--msgstr "PIN pour reverrouiller le CPS"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_TOAST_FAVORITE_REMOVED"
 +msgid "Removed from favorites"
 +msgstr "Retiré des favoris"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_ENTER"
--msgid "PIN for programming"
--msgstr "PIN pour programmer"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_TOAST_FAVORITE_ADDED"
 +msgid "Added to favorites"
 +msgstr "Ajouté aux favoris"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_DISABLE"
--msgid "PIN to remove lock"
--msgstr "PIN pour retirer le verrou"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_BODY_OK_USES_IT"
 +msgid ": OK uses it"
 +msgstr ": OK l'utilise"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_ENABLE"
--msgid "PIN to lock programming"
--msgstr "PIN pour verrouiller le CPS"
++
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_TITLE_DIRECTORY"
 +msgid "Directory"
 +msgstr "Annuaire"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_ENTER_CURRENT"
--msgid "Enter current PIN"
--msgstr "PIN actuel"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HINT_DIRECTORY"
 +msgid "OK pick  0-9 number  Hold: fav"
 +msgstr "OK choisir  0-9 numéro  Long : fav"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_LOCKED"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_BODY_SEARCHING"
 +msgid "Searching..."
@@ -1643,14 +1046,68 @@ index 38493965..6dd3d16a 100644
 +
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_ROW_STATUS"
-+msgid "Status"
+ msgid "Status"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_NODE"
+-msgid "Node"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_ROOM"
+-msgid "Room"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_READY"
+-msgid "Ready"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_WAITING"
+-msgid "Waiting for node"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_LINKED"
+-msgid "Connected"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_UNLINKED"
+-msgid "Disconnected"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_BUSY"
+-msgid "Node busy"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_OFFLINE"
+-msgid "Unavailable"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_NO_REPLY"
+-msgid "No reply"
+-msgstr ""
 +msgstr "État"
-+
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_REFUSED"
+-msgid "TX refused"
+-msgstr ""
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_ROW_DIAL"
 +msgid "Dial a number"
 +msgstr "Composer un numéro"
-+
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_ENTER_ID"
+-msgid "Enter a 5-digit ID"
+-msgstr ""
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_ROW_DISCONNECT"
 +msgid "Disconnect"
@@ -1690,127 +1147,52 @@ index 38493965..6dd3d16a 100644
 +msgctxt "NET_TITLE_LINK"
 +msgid "Link"
 +msgstr "Lien"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_FOUR_HINT"
-+msgid "4 digits then OK"
+ 
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_FOUR_HINT"
+ msgid "4 digits then OK"
+-msgstr ""
 +msgstr "4 chiffres puis OK"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_DIGIT_HINT"
-+msgid "6 digits then OK"
-+msgstr "6 chiffres puis OK"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_ENTER_STARTUP"
-+msgid "Enter startup PIN"
-+msgstr "Saisir le PIN de démarrage"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_RETRY_LATER"
-+msgid "Wait before retrying"
-+msgstr "Patientez avant de réessayer"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_WRONG"
-+msgid "Incorrect PIN"
-+msgstr "PIN incorrect"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_UNAVAILABLE"
-+msgid "PIN setup unavailable"
-+msgstr "PIN indisponible"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_READ_OFF"
-+msgid "CPS read PIN is off"
+ 
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_DIGIT_HINT"
+@@ -5260,7 +5460,7 @@ msgstr "PIN indisponible"
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_READ_OFF"
+ msgid "CPS read PIN is off"
+-msgstr ""
 +msgstr "PIN de lecture CPS désactivé"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_NOT_SET"
-+msgid "Startup PIN is off"
-+msgstr "PIN de démarrage désactivé"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_PROTECTION_OFF"
-+msgid "Programming lock is off"
-+msgstr "Verrou CPS désactivé"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_NEW_READ"
-+msgid "New CPS read PIN"
+ 
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_NOT_SET"
+@@ -5275,7 +5475,7 @@ msgstr "Verrou CPS désactivé"
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_NEW_READ"
+ msgid "New CPS read PIN"
+-msgstr ""
 +msgstr "Nouveau PIN de lecture CPS"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_ENTER_NEW"
-+msgid "Enter new startup PIN"
-+msgstr "Nouveau PIN de démarrage"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_ENTER_AGAIN"
-+msgid "Repeat new PIN"
-+msgstr "Répéter le nouveau PIN"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_READ_CURRENT"
-+msgid "Current CPS read PIN"
+ 
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_ENTER_NEW"
+@@ -5290,7 +5490,7 @@ msgstr "Répéter le nouveau PIN"
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_READ_CURRENT"
+ msgid "Current CPS read PIN"
+-msgstr ""
 +msgstr "PIN de lecture CPS actuel"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_RELOCK"
-+msgid "PIN to relock programming"
-+msgstr "PIN pour reverrouiller le CPS"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_ENTER"
-+msgid "PIN for programming"
-+msgstr "PIN pour programmer"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_DISABLE"
-+msgid "PIN to remove lock"
-+msgstr "PIN pour retirer le verrou"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_ENABLE"
-+msgid "PIN to lock programming"
-+msgstr "PIN pour verrouiller le CPS"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_ENTER_CURRENT"
-+msgid "Enter current PIN"
-+msgstr "PIN actuel"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_LOCKED"
- msgid "Programming locked"
- msgstr "Programmation verrouillée"
  
-@@ -4697,6 +5012,11 @@ msgctxt "PIN_MISMATCH"
- msgid "PINs do not match"
- msgstr "Les PIN diffèrent"
- 
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_READ_ON"
-+msgid "CPS read PIN is on"
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_CPS_RELOCK"
+@@ -5335,7 +5535,7 @@ msgstr "Les PIN diffèrent"
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_READ_ON"
+ msgid "CPS read PIN is on"
+-msgstr ""
 +msgstr "PIN de lecture CPS activé"
-+
+ 
  #: core/ui/ui_pin.c
  msgctxt "PIN_SET"
- msgid "Startup PIN is on"
-@@ -4837,11 +5157,6 @@ msgctxt "HW_FIX_SETTINGS_PATH"
- msgid "Settings>Advanced>Hardware"
- msgstr "Paramètres>Avancé>Matériel"
- 
--#: core/ui/ui_screens.c
--msgctxt "DENY_WHY_RX_ONLY"
--msgid "This channel is RX only"
--msgstr "Canal en RX seule"
--
- #: core/ui/ui_screens.c
- msgctxt "DENY_WHY_BANDS"
- msgid "Bands "
-@@ -5132,6 +5447,16 @@ msgctxt "CALL_HINT_MON_DMON"
+@@ -5907,6 +6107,16 @@ msgctxt "CALL_HINT_MON_DMON"
  msgid "MON: digital monitor"
  msgstr "MON: moniteur num."
  
@@ -1827,7 +1209,7 @@ index 38493965..6dd3d16a 100644
  #: core/ui/ui_screens.c
  msgctxt "ACTIVITY_STATE_SQUELCH_OPEN"
  msgid "Squelch open"
-@@ -5480,12 +5805,12 @@ msgstr "{Fréq TX|FréqTX}"
+@@ -6255,12 +6465,12 @@ msgstr "{Fréq TX|FréqTX}"
  #: core/ui/ui_screens.c
  msgctxt "QUICK_LABEL_CODE"
  msgid "Code"
@@ -1841,10 +1223,10 @@ index 38493965..6dd3d16a 100644
 +msgstr "{Destination|Dest}"
  
  #: core/ui/ui_screens.c
- msgctxt "QUICK_LABEL_TRUNK"
-@@ -5507,6 +5832,11 @@ msgctxt "QUICK_VALUE_COPY"
- msgid "Copy"
- msgstr "Copier"
+ msgctxt "QUICK_LABEL_TALKAROUND"
+@@ -6297,6 +6507,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
+ msgid "6.25k"
+ msgstr "6.25k"
  
 +#: core/ui/ui_screens.c core/ui/ui_wiresx.c
 +msgctxt "QUICK_VALUE_NODE"
@@ -1854,52 +1236,71 @@ index 38493965..6dd3d16a 100644
  #: core/ui/ui_screens.c
  msgctxt "QUICK_VALUE_ALL"
  msgid "All"
-@@ -5637,19 +5967,6 @@ msgctxt "SHARE_ERR_OFFER_GONE"
+@@ -6431,3 +6646,133 @@ msgstr "Zone non lue radio"
+ msgctxt "SHARE_ERR_OFFER_GONE"
  msgid "The offer is gone"
  msgstr "L'offre a expiré"
- 
--msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
--msgid "Resume after call"
--msgstr "Reprendre après l'appel"
--
--msgctxt "SET_LABEL_DMR_ROGER"
--msgid "DMR Motorola roger"
--msgstr "Roger Motorola DMR"
--
--#: core/ui/ui_screens.c
--msgctxt "QUICK_VALUE_NODE"
--msgid "Node"
--msgstr "Noeud"
--
- #: core/ui/ui_wiresx.c
- msgctxt "WX_TOAST_STILL_ASKING"
- msgid "Still asking the node"
-@@ -5680,11 +5997,6 @@ msgctxt "WX_SAY_NO_ANSWER_TEXT"
- msgid "No answer from the node"
- msgstr "Pas de réponse du noeud"
- 
--#: core/ui/ui_wiresx.c
--msgctxt "WX_SAY_CANT_SEND"
--msgid "Can't send now: channel in use, or no transmit here"
--msgstr "Envoi impossible : canal occupé ou pas d'émission ici"
--
- #: core/ui/ui_wiresx.c
- msgctxt "WX_SAY_NO_ROOM_FOUND"
- msgid "No room found"
-@@ -5710,16 +6022,41 @@ msgctxt "WX_STATE_NOT_CONNECTED"
- msgid "not connected"
- msgstr "non connecté"
- 
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_ROOMS"
--msgid "Rooms"
--msgstr "Salons"
--
- #: core/ui/ui_wiresx.c
- msgctxt "WX_WHY_ID_FIVE"
- msgid "A room ID has 5 digits"
- msgstr "Un ID de salon a 5 chiffres"
- 
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_STILL_ASKING"
++msgid "Still asking the node"
++msgstr "Le noeud répond encore"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_YSF_ONLY"
++msgid "Wires-X: on a YSF channel only"
++msgstr "Wires-X : canal YSF seulement"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_CONNECTING"
++msgid "Connecting..."
++msgstr "Connexion..."
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_DISCONNECTING"
++msgid "Disconnecting..."
++msgstr "Déconnexion..."
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_ASKING"
++msgid "Asking the node..."
++msgstr "Interrogation du noeud..."
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NO_ANSWER_TEXT"
++msgid "No answer from the node"
++msgstr "Pas de réponse du noeud"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NO_ROOM_FOUND"
++msgid "No room found"
++msgstr "Aucun salon trouvé"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NODE_REFUSED_TEXT"
++msgid "The node couldn't connect"
++msgstr "Le noeud n'a pas pu se connecter"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_NOT_ASKED"
++msgid "Status asks the node. Each row transmits briefly."
++msgstr "État interroge le noeud. Chaque ligne émet brièvement."
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_STATE_BUSY"
++msgid "busy"
++msgstr "occupé"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_STATE_NOT_CONNECTED"
++msgid "not connected"
++msgstr "non connecté"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_ID_FIVE"
++msgid "A room ID has 5 digits"
++msgstr "Un ID de salon a 5 chiffres"
++
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_ROW_ALL_ROOMS"
 +msgid "All rooms"
@@ -1930,335 +1331,59 @@ index 38493965..6dd3d16a 100644
 +msgid "OK connect  Hold: remove"
 +msgstr "OK connecter  Long : retirer"
 +
- #: core/ui/ui_wiresx.c
- msgctxt "WX_BODY_NO_ROOMS"
- msgid "The node has no rooms"
-@@ -5730,90 +6067,15 @@ msgctxt "WX_BODY_PARTIAL"
- msgid "Part of the list was lost"
- msgstr "Une partie de la liste est perdue"
- 
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_NEXT_PAGE"
--msgid "Next page"
--msgstr "Page suivante"
--
- #: core/ui/ui_wiresx.c
- msgctxt "WX_ROW_PREVIOUS_PAGE"
- msgid "Previous page"
- msgstr "Page précédente"
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_HINT_ROOMS"
--msgid "OK connect  Hold: fav"
--msgstr "OK connecter  Long : fav"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_TOAST_STILL_SENDING"
--msgid "Still sending"
--msgstr "Envoi en cours"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_WHY_M17_ONLY"
--msgid "On an M17 channel only"
--msgstr "Sur un canal M17 seulement"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_SAY_SENDING"
--msgid "Sending..."
--msgstr "Envoi..."
--
--#: core/ui/ui_m17.c
--msgctxt "M17_SAY_SENT"
--msgid "Sent. The gateway answers by voice."
--msgstr "Envoyé. La passerelle répond par la voix."
--
--#: core/ui/ui_m17.c
--msgctxt "M17_BODY_HELP"
--msgid "Link, Info and Unlink transmit briefly."
--msgstr "Lier, Info et Délier émettent brièvement."
--
--#: core/ui/ui_m17.c
--msgctxt "M17_ROW_ALL"
--msgid "Call everyone"
--msgstr "Appeler tous"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_ROW_ECHO"
--msgid "Echo test"
--msgstr "Test d'écho"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_ROW_LINK"
--msgid "Link reflector"
--msgstr "Lier un réflecteur"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_ROW_INFO"
--msgid "Gateway info"
--msgstr "Info passerelle"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_ROW_UNLINK"
--msgid "Unlink"
--msgstr "Délier"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_WHY_REFLECTOR_NAME"
--msgid "Name and module: M17-USA A"
--msgstr "Nom et module : M17-USA A"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_TOAST_ECHO"
--msgid "PTT and talk: it plays back"
--msgstr "PTT et parlez : il le rejoue"
--
--#: core/ui/ui_screens.c
--msgctxt "CALL_WHY_OTHER_DGID"
--msgid "Other DG-ID: not played"
--msgstr "Autre DG-ID : non joué"
--
--#: core/ui/ui_screens.c
--msgctxt "CALL_WHY_OTHER_CAN"
--msgid "Other CAN: not played"
--msgstr "Autre CAN : non joué"
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_NO_ROOMS"
++msgid "The node has no rooms"
++msgstr "Le noeud n'a aucun salon"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_PARTIAL"
++msgid "Part of the list was lost"
++msgstr "Une partie de la liste est perdue"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_PREVIOUS_PAGE"
++msgid "Previous page"
++msgstr "Page précédente"
++
++#: core/ui/ui_wiresx.c
 +msgctxt "WX_ROW_NEXT_PAGE"
 +msgid "Next page"
 +msgstr "Page suivante"
- 
- #: core/ui/ui_wiresx.c
- msgctxt "WX_WHY_FAVORITES_FULL"
-@@ -5826,211 +6088,11 @@ msgid "Added to favorites"
- msgstr "Ajouté aux favoris"
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_TOAST_FAVORITE_REMOVED"
--msgid "Removed from favorites"
--msgstr "Retiré des favoris"
--
--#: core/ui/ui_app.c
--msgctxt "NET_WHY_SLOT_FIXED"
--msgid "Slot fixed on this network"
--msgstr "Intervalle fixe sur ce réseau"
--
--#: core/ui/ui_net.c
--msgctxt "NET_WHY_NOT_A_NETWORK"
--msgid "This channel is not on a network"
--msgstr "Ce canal n'est pas sur un réseau"
--
--#: core/ui/ui_net.c
--msgctxt "NET_WHY_NUMBER"
--msgid "Not a number of this network"
--msgstr "Pas un numéro de ce réseau"
--
--#: core/ui/ui_net.c
--msgctxt "NET_HOME_NOT_LINKED"
--msgid "Not linked"
--msgstr "Non relié"
--
--#: core/ui/ui_net.c
--msgctxt "NET_HOME_NO_LINK_KNOWN"
--msgid "No link asked"
--msgstr "Aucun lien demandé"
--
--#: core/ui/ui_net.c
--msgctxt "NET_HOME_MARK_ELSEWHERE"
--msgid " (asked elsewhere)"
--msgstr " (demandé ailleurs)"
--
--#: core/ui/ui_net.c
--msgctxt "NET_HOME_MARK_ASKED"
--msgid " (asked)"
--msgstr " (demandé)"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_TALKGROUP_SET"
--msgid "Talkgroup set"
--msgstr "Groupe choisi"
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_SEARCH"
--msgid "Search by name"
--msgstr "Chercher par nom"
--
--#: core/ui/ui_net.c
--msgctxt "NET_WHY_FAVORITES_FULL"
--msgid "Favorites are full: 8"
--msgstr "Favoris pleins : 8"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_FAVORITE_REMOVED"
--msgid "Removed from favorites"
--msgstr "Retiré des favoris"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_FAVORITE_ADDED"
--msgid "Added to favorites"
--msgstr "Ajouté aux favoris"
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_OK_USES_IT"
--msgid ": OK uses it"
--msgstr ": OK l'utilise"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TITLE_DIRECTORY"
--msgid "Directory"
--msgstr "Annuaire"
--
--#: core/ui/ui_net.c
--msgctxt "NET_HINT_DIRECTORY"
--msgid "OK pick  0-9 number  Hold: fav"
--msgstr "OK choisir  0-9 numéro  Long : fav"
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_SEARCHING"
--msgid "Searching..."
--msgstr "Recherche..."
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_NONE_FOUND"
--msgid "No name has that text."
--msgstr "Aucun nom ne contient ce texte."
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_FIRST_FOUND"
--msgid "The first 24. Type more to narrow it."
--msgstr "Les 24 premiers. Tapez plus pour affiner."
--
--#: core/ui/ui_net.c
--msgctxt "NET_TITLE_FOUND"
--msgid "Found"
--msgstr "Trouvés"
--
--#: core/ui/ui_net.c
--msgctxt "NET_HINT_FOUND"
--msgid "OK pick  Hold: favorite  Back"
--msgstr "OK choisir  Long : favori  Retour"
--
--#: core/ui/ui_net.c
--msgctxt "NET_SAY_SENT"
--msgid "Sent. The node answers by voice."
--msgstr "Envoyé. Le noeud répond par la voix."
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_DIALED"
--msgid "The radio calls the node itself. PTT only talks."
--msgstr "La radio appelle le noeud elle-même. PTT ne fait que parler."
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_DIRECT"
--msgid "Pick a talkgroup, then PTT."
--msgstr "Choisissez un groupe, puis PTT."
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_STATUS"
--msgid "Status"
--msgstr "État"
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_DIAL"
--msgid "Dial a number"
--msgstr "Composer un numéro"
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_DISCONNECT"
--msgid "Disconnect"
--msgstr "Déconnecter"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_TYPE_NUMBER"
--msgid "Type the number, then OK"
--msgstr "Tapez le numéro, puis OK"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TITLE_LINK"
--msgid "Link"
--msgstr "Lien"
--
--#: core/ui/ui_screens.c
--msgctxt "QUICK_LABEL_LINK"
--msgid "Link"
--msgstr "Lien"
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_KEEP"
--msgid "Keep talkgroup"
--msgstr "Garder le groupe"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_KEEP_ON"
--msgid "Talkgroup kept between repeaters"
--msgstr "Groupe gardé entre relais"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_KEEP_OFF"
--msgid "Each repeater's default"
--msgstr "Celui par défaut de chaque relais"
--
--#: core/ui/ui_menus.c
--msgctxt "KEYFN_VALUE_TIMESLOT"
--msgid "Timeslot"
--msgstr "Intervalle"
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_ALL_ROOMS"
--msgid "All rooms"
--msgstr "Tous les salons"
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_ROOM"
--msgid "Room "
--msgstr "Salon "
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_WHO"
--msgid "Who is there"
--msgstr "Qui est là"
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_BODY_NO_FAVORITES"
--msgid "No rooms kept yet. Hold OK on a room in a list."
--msgstr "Aucun salon gardé. Appui long sur OK sur un salon d'une liste."
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_FAVORITES_FULL"
++msgid "Favorites are full"
++msgstr "Favoris pleins"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_FAVORITE_ADDED"
++msgid "Added to favorites"
++msgstr "Ajouté aux favoris"
++
++#: core/ui/ui_wiresx.c
 +msgctxt "WX_ROW_ROOMS"
 +msgid "Rooms"
 +msgstr "Salons"
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_HINT_DIRECTORY"
--msgid "OK connect  Hold: remove"
--msgstr "OK connecter  Long : retirer"
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_GATEWAY"
--msgid "Gateway: "
--msgstr "Passerelle : "
--
--#: core/ui/ui_net.c
--msgctxt "NET_WHY_MODULE"
--msgid "Reflector and module: REF001 C"
--msgstr "Réflecteur et module : REF001 C"
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_LINK_BY_NAME"
--msgid "Link by name"
--msgstr "Lier par nom"
++
++#: core/ui/ui_wiresx.c
 +msgctxt "WX_HINT_ROOMS"
 +msgid "OK connect  Hold: fav"
 +msgstr "OK connecter  Long : fav"
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index 21f842b5..4f0f1d09 100644
+index 024815de..0b0d3013 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
-@@ -22,7 +22,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
+@@ -27,7 +27,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
  msgid "Power-cycle to exit"
  msgstr "Riavvia per uscire"
  
--#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
-+#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_screens.c
+-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
++#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_satellite.c core/ui/ui_screens.c
  msgctxt "VALUE_OFF"
  msgid "Off"
  msgstr "No"
-@@ -382,7 +382,7 @@ msgctxt "QUICK_TOAST_CANT_TX_THERE"
+@@ -387,7 +387,7 @@ msgctxt "QUICK_TOAST_CANT_TX_THERE"
  msgid "Can't transmit there"
  msgstr "Non si può trasmettere lì"
  
@@ -2267,39 +1392,19 @@ index 21f842b5..4f0f1d09 100644
  msgctxt "WHY_NOT_IN_BUILD"
  msgid "Not in this build"
  msgstr "Non incluso in questa versione"
-@@ -432,25 +432,35 @@ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
+@@ -442,6 +442,11 @@ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
  msgid "VOX: not on this radio yet"
  msgstr "VOX: non ancora su questa radio"
  
--#: core/ui/ui_app.c
--msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
--msgid "Bandwidth 25 kHz"
--msgstr "Banda 25 kHz"
 +#: core/ui/ui_app.c core/ui/ui_net.c
 +msgctxt "NET_WHY_NOT_A_NETWORK"
 +msgid "This channel is not on a network"
 +msgstr "Questo canale non è su una rete"
- 
- #: core/ui/ui_app.c
- msgctxt "QUICK_TOAST_BANDWIDTH_12_5_KHZ"
- msgid "Bandwidth 12.5 kHz"
- msgstr "Banda 12.5 kHz"
- 
-+#: core/ui/ui_app.c
-+msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
-+msgid "Bandwidth 25 kHz"
-+msgstr "Banda 25 kHz"
 +
  #: core/ui/ui_app.c
- msgctxt "QUICK_TOAST_TONE_KEYS"
- msgid "Up/Dn tone  # TX/RX"
- msgstr "Su/Giù tono  # TX/RX"
- 
-+#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_screens.c
-+msgctxt "DENY_WHY_RX_ONLY"
-+msgid "This channel is RX only"
-+msgstr "Questo canale è solo RX"
-+
+ msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
+ msgid "Bandwidth 25 kHz"
+@@ -465,7 +470,7 @@ msgstr "Questo canale è solo RX"
  #: core/ui/ui_app.c core/ui/ui_menus.c
  msgctxt "CHAN_TOAST_NO_AES_KEY"
  msgid "Load AES-256 keys with the CPS"
@@ -2307,8 +1412,8 @@ index 21f842b5..4f0f1d09 100644
 +msgstr "Carica le chiavi AES-256 con il CPS"
  
  #: core/ui/ui_app.c
- msgctxt "QUICK_WHY_AM_ONLY_AIR_BAND"
-@@ -487,6 +497,11 @@ msgctxt "QUICK_TOAST_VOX_ON"
+ msgctxt "QUICK_TOAST_VFO_AUTO_MODE"
+@@ -507,6 +512,11 @@ msgctxt "QUICK_TOAST_VOX_ON"
  msgid "VOX on: speak to transmit"
  msgstr "VOX on: parla per trasmettere"
  
@@ -2320,25 +1425,7 @@ index 21f842b5..4f0f1d09 100644
  #: core/ui/ui_app.c
  msgctxt "QUICK_TOAST_TIMESLOT_1"
  msgid "Timeslot 1"
-@@ -762,7 +777,7 @@ msgctxt "APRS_VALUE_BOTH"
- msgid "Both"
- msgstr "Entrambi"
- 
--#: core/ui/ui_aprs.c core/ui/ui_menus.c
-+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_rssi.c
- msgctxt "VALUE_AUTO"
- msgid "Auto"
- msgstr "Auto"
-@@ -772,7 +787,7 @@ msgctxt "POS_VALUE_COMPUTER"
- msgid "Computer"
- msgstr "Computer"
- 
--#: core/ui/ui_aprs.c core/ui/ui_menus.c
-+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_rssi.c
- msgctxt "POS_VALUE_FIXED"
- msgid "Fixed"
- msgstr "Fisso"
-@@ -927,7 +942,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
+@@ -947,7 +957,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
  msgid "NMEA on USB"
  msgstr "NMEA su USB"
  
@@ -2347,7 +1434,7 @@ index 21f842b5..4f0f1d09 100644
  msgctxt "VALUE_ON"
  msgid "On"
  msgstr "Sì"
-@@ -1502,6 +1517,81 @@ msgctxt "GPS_HINT"
+@@ -1632,6 +1642,81 @@ msgctxt "GPS_HINT"
  msgid "Up Down page  Back"
  msgstr "Su Giù pagina  Indietro"
  
@@ -2421,7 +1508,7 @@ index 21f842b5..4f0f1d09 100644
 +msgid "PTT and talk: it plays back"
 +msgstr "PTT e parla: lo ripete"
 +
-+#: core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_wiresx.c
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "HINT_1_6_PICK_BACK"
 +msgid "1-6 pick  Back"
 +msgstr "1-6 scegli  Indietro"
@@ -2429,7 +1516,7 @@ index 21f842b5..4f0f1d09 100644
  #: core/ui/ui_menus.c
  msgctxt "HUB_ROW_LAST_CALLER"
  msgid "Last caller"
-@@ -2177,16 +2267,26 @@ msgctxt "LABEL_MODE"
+@@ -2342,16 +2427,26 @@ msgctxt "LABEL_MODE"
  msgid "Mode"
  msgstr "Modo"
  
@@ -2461,7 +1548,7 @@ index 21f842b5..4f0f1d09 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_TRUNK"
  msgid "Trunk"
-@@ -2295,17 +2395,17 @@ msgstr "Risparmio batt."
+@@ -2465,17 +2560,17 @@ msgstr "Risparmio batt."
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_DMR_PRIVACY"
  msgid "Privacy"
@@ -2482,7 +1569,7 @@ index 21f842b5..4f0f1d09 100644
  
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_NXDN_SCRAMBLER"
-@@ -2342,6 +2442,11 @@ msgctxt "CHAN_LABEL_DATA_TYPE"
+@@ -2512,6 +2607,11 @@ msgctxt "CHAN_LABEL_DATA_TYPE"
  msgid "Data type"
  msgstr "Tipo di dati"
  
@@ -2494,7 +1581,7 @@ index 21f842b5..4f0f1d09 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_VALUE_TRUNK_ALL"
  msgid "All groups"
-@@ -2442,6 +2547,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+@@ -2612,6 +2712,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
  msgid "DCS codes use digits 0-7"
  msgstr "Codici DCS: cifre 0-7"
  
@@ -2506,19 +1593,25 @@ index 21f842b5..4f0f1d09 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_TOAST_NXDN_ID_MAX"
  msgid "NXDN IDs go up to 65519"
-@@ -2667,11 +2777,6 @@ msgctxt "ZONE_TOAST_REMOVED_FROM"
- msgid "Removed from "
- msgstr "Rimosso da "
- 
--#: core/ui/ui_menus.c
--msgctxt "HINT_1_6_PICK_BACK"
--msgid "1-6 pick  Back"
--msgstr "1-6 scegli  Indietro"
--
+@@ -2990,7 +3095,7 @@ msgstr "Hotspot"
  #: core/ui/ui_menus.c
- msgctxt "ZONE_TOAST_ADDED_TO"
- msgid "Added to "
-@@ -3600,7 +3705,7 @@ msgstr "Zone/Can. ricevuti"
+ msgctxt "TITLE_BATTERY"
+ msgid "Battery"
+-msgstr ""
++msgstr "Batteria"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TITLE_ABOUT"
+@@ -3035,7 +3140,7 @@ msgstr "Ripetitore (stile ERDM)"
+ #: core/ui/ui_menus.c
+ msgctxt "TITLE_SUPPLY"
+ msgid "Supply"
+-msgstr ""
++msgstr "Alimentaz."
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "POS_BODY_NO_GPS_OR_OFF"
+@@ -3825,7 +3930,7 @@ msgstr "Zone/Can. ricevuti"
  #: core/ui/ui_menus.c
  msgctxt "TOOLS_ROW_ZONE_SCAN_SPEED"
  msgid "Zone scan speed"
@@ -2527,9 +1620,9 @@ index 21f842b5..4f0f1d09 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_RX_PAST_BANDS"
-@@ -3847,6 +3952,16 @@ msgctxt "KEYFN_VALUE_DMR_REPLAY"
- msgid "Replay DMR"
- msgstr "Riascolta DMR"
+@@ -4317,6 +4422,16 @@ msgctxt "KEYFN_VALUE_DMR_REPLAY"
+ msgid "Replay call"
+ msgstr "Riproduci chiamata"
  
 +#: core/ui/ui_menus.c core/ui/ui_screens.c
 +msgctxt "QUICK_LABEL_LINK"
@@ -2544,177 +1637,125 @@ index 21f842b5..4f0f1d09 100644
  #: core/ui/ui_menus.c core/ui/ui_screens.c
  msgctxt "TITLE_EMERGENCY"
  msgid "Emergency"
-@@ -3880,7 +3995,12 @@ msgstr "RX doppia via"
+@@ -4350,7 +4465,7 @@ msgstr "RX doppia via"
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_EMPTY_CHANNEL_DWELL"
  msgid "Empty-channel dwell"
 -msgstr ""
 +msgstr "Attesa canale vuoto"
-+
-+#: core/ui/ui_menus.c
-+msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
-+msgid "Resume after call"
-+msgstr "Riprendi dopo la chiamata"
  
  #: core/ui/ui_menus.c
- msgctxt "SET_VALUE_PERMIT_CHIRP"
-@@ -3967,6 +4087,11 @@ msgctxt "SET_LABEL_ROGER_BEEP"
- msgid "FM roger beep"
- msgstr "Bip finale FM"
+ msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
+@@ -4684,7 +4799,7 @@ msgstr "Posizione fissa"
  
-+#: core/ui/ui_menus.c
-+msgctxt "SET_LABEL_DMR_ROGER"
-+msgid "DMR Motorola roger"
-+msgstr "Roger Motorola DMR"
-+
  #: core/ui/ui_menus.c
- msgctxt "SET_LABEL_DIGITAL_RX_LEVEL"
- msgid "Digital RX level"
-@@ -4277,6 +4402,16 @@ msgctxt "PIN_MENU_REMOVE"
- msgid "Remove startup PIN"
- msgstr "Rimuovi il PIN di avvio"
+ msgctxt "SET_LABEL_SEND_IN_DMR_CALLS"
+-msgid "Send in DMR calls"
++msgid "Send in calls"
+ msgstr "Invia in chiam. DMR"
  
-+#: core/ui/ui_menus.c
-+msgctxt "PIN_READ_SET"
-+msgid "Set or change CPS read PIN"
+ #: core/ui/ui_menus.c
+@@ -4795,12 +4910,12 @@ msgstr "Rimuovi il PIN di avvio"
+ #: core/ui/ui_menus.c
+ msgctxt "PIN_READ_SET"
+ msgid "Set or change CPS read PIN"
+-msgstr ""
 +msgstr "Imposta il PIN di lettura CPS"
-+
-+#: core/ui/ui_menus.c
-+msgctxt "PIN_READ_REMOVE"
-+msgid "Remove CPS read PIN"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "PIN_READ_REMOVE"
+ msgid "Remove CPS read PIN"
+-msgstr ""
 +msgstr "Rimuovi il PIN di lettura CPS"
-+
+ 
  #: core/ui/ui_menus.c
  msgctxt "PIN_MENU_CPS_SETUP"
- msgid "Set or remove programming lock"
-@@ -4612,78 +4747,258 @@ msgctxt "CPLUG_TITLE_OLD"
+@@ -5152,85 +5267,170 @@ msgctxt "CPLUG_TITLE_OLD"
  msgid "Old codeplug"
  msgstr "Codeplug precedente"
  
--#: core/ui/ui_pin.c
--msgctxt "PIN_ENTER_STARTUP"
--msgid "Enter startup PIN"
--msgstr "Inserisci il PIN di avvio"
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_FIND"
+-msgid "Find node"
+-msgstr ""
 -
--#: core/ui/ui_pin.c
--msgctxt "PIN_RETRY_LATER"
--msgid "Wait before retrying"
--msgstr "Attendi prima di riprovare"
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_CONNECT"
+-msgid "Connect by ID"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_DISCONNECT"
+-msgid "Disconnect"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_STATUS"
 +#: core/ui/ui_net.c
 +msgctxt "NET_WHY_NUMBER"
 +msgid "Not a number of this network"
 +msgstr "Non è un numero di questa rete"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_WRONG"
--msgid "Incorrect PIN"
--msgstr "PIN errato"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HOME_NOT_LINKED"
 +msgid "Not linked"
 +msgstr "Non collegato"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_DIGIT_HINT"
--msgid "6 digits then OK"
--msgstr "6 cifre poi OK"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HOME_NO_LINK_KNOWN"
 +msgid "No link asked"
 +msgstr "Nessun link richiesto"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_UNAVAILABLE"
--msgid "PIN setup unavailable"
--msgstr "PIN non disponibile"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HOME_MARK_ELSEWHERE"
 +msgid " (asked elsewhere)"
 +msgstr " (richiesto altrove)"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_NOT_SET"
--msgid "Startup PIN is off"
--msgstr "PIN di avvio disattivato"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HOME_MARK_ASKED"
 +msgid " (asked)"
 +msgstr " (richiesto)"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_PROTECTION_OFF"
--msgid "Programming lock is off"
--msgstr "Blocco CPS disattivato"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_TOAST_TALKGROUP_SET"
 +msgid "Talkgroup set"
 +msgstr "Gruppo scelto"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_ENTER_NEW"
--msgid "Enter new startup PIN"
--msgstr "Nuovo PIN di avvio"
++
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_ROW_SEARCH"
 +msgid "Search by name"
 +msgstr "Cerca per nome"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_ENTER_AGAIN"
--msgid "Repeat new PIN"
--msgstr "Ripeti il nuovo PIN"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_WHY_FAVORITES_FULL"
 +msgid "Favorites are full: 8"
 +msgstr "Preferiti pieni: 8"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_RELOCK"
--msgid "PIN to relock programming"
--msgstr "PIN per bloccare il CPS"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_TOAST_FAVORITE_REMOVED"
 +msgid "Removed from favorites"
 +msgstr "Tolto dai preferiti"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_ENTER"
--msgid "PIN for programming"
--msgstr "PIN per programmare"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_TOAST_FAVORITE_ADDED"
 +msgid "Added to favorites"
 +msgstr "Aggiunto ai preferiti"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_DISABLE"
--msgid "PIN to remove lock"
--msgstr "PIN per rimuovere il blocco"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_BODY_OK_USES_IT"
 +msgid ": OK uses it"
 +msgstr ": OK lo usa"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_ENABLE"
--msgid "PIN to lock programming"
--msgstr "PIN per bloccare il CPS"
++
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_TITLE_DIRECTORY"
 +msgid "Directory"
 +msgstr "Elenco"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_ENTER_CURRENT"
--msgid "Enter current PIN"
--msgstr "PIN attuale"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HINT_DIRECTORY"
 +msgid "OK pick  0-9 number  Hold: fav"
 +msgstr "OK scegli  0-9 numero  Tieni: pref"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_LOCKED"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_BODY_SEARCHING"
 +msgid "Searching..."
@@ -2762,14 +1803,68 @@ index 21f842b5..4f0f1d09 100644
 +
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_ROW_STATUS"
-+msgid "Status"
+ msgid "Status"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_NODE"
+-msgid "Node"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_ROOM"
+-msgid "Room"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_READY"
+-msgid "Ready"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_WAITING"
+-msgid "Waiting for node"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_LINKED"
+-msgid "Connected"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_UNLINKED"
+-msgid "Disconnected"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_BUSY"
+-msgid "Node busy"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_OFFLINE"
+-msgid "Unavailable"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_NO_REPLY"
+-msgid "No reply"
+-msgstr ""
 +msgstr "Stato"
-+
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_REFUSED"
+-msgid "TX refused"
+-msgstr ""
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_ROW_DIAL"
 +msgid "Dial a number"
 +msgstr "Componi un numero"
-+
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_ENTER_ID"
+-msgid "Enter a 5-digit ID"
+-msgstr ""
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_ROW_DISCONNECT"
 +msgid "Disconnect"
@@ -2809,127 +1904,52 @@ index 21f842b5..4f0f1d09 100644
 +msgctxt "NET_TITLE_LINK"
 +msgid "Link"
 +msgstr "Link"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_FOUR_HINT"
-+msgid "4 digits then OK"
+ 
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_FOUR_HINT"
+ msgid "4 digits then OK"
+-msgstr ""
 +msgstr "4 cifre poi OK"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_DIGIT_HINT"
-+msgid "6 digits then OK"
-+msgstr "6 cifre poi OK"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_ENTER_STARTUP"
-+msgid "Enter startup PIN"
-+msgstr "Inserisci il PIN di avvio"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_RETRY_LATER"
-+msgid "Wait before retrying"
-+msgstr "Attendi prima di riprovare"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_WRONG"
-+msgid "Incorrect PIN"
-+msgstr "PIN errato"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_UNAVAILABLE"
-+msgid "PIN setup unavailable"
-+msgstr "PIN non disponibile"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_READ_OFF"
-+msgid "CPS read PIN is off"
+ 
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_DIGIT_HINT"
+@@ -5260,7 +5460,7 @@ msgstr "PIN non disponibile"
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_READ_OFF"
+ msgid "CPS read PIN is off"
+-msgstr ""
 +msgstr "PIN di lettura CPS disattivato"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_NOT_SET"
-+msgid "Startup PIN is off"
-+msgstr "PIN di avvio disattivato"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_PROTECTION_OFF"
-+msgid "Programming lock is off"
-+msgstr "Blocco CPS disattivato"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_NEW_READ"
-+msgid "New CPS read PIN"
+ 
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_NOT_SET"
+@@ -5275,7 +5475,7 @@ msgstr "Blocco CPS disattivato"
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_NEW_READ"
+ msgid "New CPS read PIN"
+-msgstr ""
 +msgstr "Nuovo PIN di lettura CPS"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_ENTER_NEW"
-+msgid "Enter new startup PIN"
-+msgstr "Nuovo PIN di avvio"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_ENTER_AGAIN"
-+msgid "Repeat new PIN"
-+msgstr "Ripeti il nuovo PIN"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_READ_CURRENT"
-+msgid "Current CPS read PIN"
+ 
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_ENTER_NEW"
+@@ -5290,7 +5490,7 @@ msgstr "Ripeti il nuovo PIN"
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_READ_CURRENT"
+ msgid "Current CPS read PIN"
+-msgstr ""
 +msgstr "PIN di lettura CPS attuale"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_RELOCK"
-+msgid "PIN to relock programming"
-+msgstr "PIN per bloccare il CPS"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_ENTER"
-+msgid "PIN for programming"
-+msgstr "PIN per programmare"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_DISABLE"
-+msgid "PIN to remove lock"
-+msgstr "PIN per rimuovere il blocco"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_ENABLE"
-+msgid "PIN to lock programming"
-+msgstr "PIN per bloccare il CPS"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_ENTER_CURRENT"
-+msgid "Enter current PIN"
-+msgstr "PIN attuale"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_LOCKED"
- msgid "Programming locked"
- msgstr "Programmazione bloccata"
  
-@@ -4697,6 +5012,11 @@ msgctxt "PIN_MISMATCH"
- msgid "PINs do not match"
- msgstr "I PIN non coincidono"
- 
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_READ_ON"
-+msgid "CPS read PIN is on"
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_CPS_RELOCK"
+@@ -5335,7 +5535,7 @@ msgstr "I PIN non coincidono"
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_READ_ON"
+ msgid "CPS read PIN is on"
+-msgstr ""
 +msgstr "PIN di lettura CPS attivato"
-+
+ 
  #: core/ui/ui_pin.c
  msgctxt "PIN_SET"
- msgid "Startup PIN is on"
-@@ -4837,11 +5157,6 @@ msgctxt "HW_FIX_SETTINGS_PATH"
- msgid "Settings>Advanced>Hardware"
- msgstr "Impostazioni>Avanzate>Hardware"
- 
--#: core/ui/ui_screens.c
--msgctxt "DENY_WHY_RX_ONLY"
--msgid "This channel is RX only"
--msgstr "Questo canale è solo RX"
--
- #: core/ui/ui_screens.c
- msgctxt "DENY_WHY_BANDS"
- msgid "Bands "
-@@ -5132,6 +5447,16 @@ msgctxt "CALL_HINT_MON_DMON"
+@@ -5907,6 +6107,16 @@ msgctxt "CALL_HINT_MON_DMON"
  msgid "MON: digital monitor"
  msgstr "MON: monitor digitale"
  
@@ -2946,7 +1966,7 @@ index 21f842b5..4f0f1d09 100644
  #: core/ui/ui_screens.c
  msgctxt "ACTIVITY_STATE_SQUELCH_OPEN"
  msgid "Squelch open"
-@@ -5480,12 +5805,12 @@ msgstr "{Freq. TX|FreqTX}"
+@@ -6255,12 +6465,12 @@ msgstr "{Freq. TX|FreqTX}"
  #: core/ui/ui_screens.c
  msgctxt "QUICK_LABEL_CODE"
  msgid "Code"
@@ -2960,10 +1980,10 @@ index 21f842b5..4f0f1d09 100644
 +msgstr "{Destinazione|Dest}"
  
  #: core/ui/ui_screens.c
- msgctxt "QUICK_LABEL_TRUNK"
-@@ -5507,6 +5832,11 @@ msgctxt "QUICK_VALUE_COPY"
- msgid "Copy"
- msgstr "Copia"
+ msgctxt "QUICK_LABEL_TALKAROUND"
+@@ -6297,6 +6507,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
+ msgid "6.25k"
+ msgstr "6.25k"
  
 +#: core/ui/ui_screens.c core/ui/ui_wiresx.c
 +msgctxt "QUICK_VALUE_NODE"
@@ -2973,52 +1993,71 @@ index 21f842b5..4f0f1d09 100644
  #: core/ui/ui_screens.c
  msgctxt "QUICK_VALUE_ALL"
  msgid "All"
-@@ -5637,19 +5967,6 @@ msgctxt "SHARE_ERR_OFFER_GONE"
+@@ -6431,3 +6646,133 @@ msgstr "Zona non leggibile qui"
+ msgctxt "SHARE_ERR_OFFER_GONE"
  msgid "The offer is gone"
  msgstr "L'offerta non c'è più"
- 
--msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
--msgid "Resume after call"
--msgstr "Riprendi dopo la chiamata"
--
--msgctxt "SET_LABEL_DMR_ROGER"
--msgid "DMR Motorola roger"
--msgstr "Roger Motorola DMR"
--
--#: core/ui/ui_screens.c
--msgctxt "QUICK_VALUE_NODE"
--msgid "Node"
--msgstr "Nodo"
--
- #: core/ui/ui_wiresx.c
- msgctxt "WX_TOAST_STILL_ASKING"
- msgid "Still asking the node"
-@@ -5680,11 +5997,6 @@ msgctxt "WX_SAY_NO_ANSWER_TEXT"
- msgid "No answer from the node"
- msgstr "Nessuna risposta dal nodo"
- 
--#: core/ui/ui_wiresx.c
--msgctxt "WX_SAY_CANT_SEND"
--msgid "Can't send now: channel in use, or no transmit here"
--msgstr "Impossibile inviare: canale in uso o trasmissione non ammessa"
--
- #: core/ui/ui_wiresx.c
- msgctxt "WX_SAY_NO_ROOM_FOUND"
- msgid "No room found"
-@@ -5710,16 +6022,41 @@ msgctxt "WX_STATE_NOT_CONNECTED"
- msgid "not connected"
- msgstr "non connesso"
- 
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_ROOMS"
--msgid "Rooms"
--msgstr "Room"
--
- #: core/ui/ui_wiresx.c
- msgctxt "WX_WHY_ID_FIVE"
- msgid "A room ID has 5 digits"
- msgstr "L'ID di una room ha 5 cifre"
- 
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_STILL_ASKING"
++msgid "Still asking the node"
++msgstr "In attesa del nodo"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_YSF_ONLY"
++msgid "Wires-X: on a YSF channel only"
++msgstr "Wires-X: solo su un canale YSF"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_CONNECTING"
++msgid "Connecting..."
++msgstr "Connessione..."
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_DISCONNECTING"
++msgid "Disconnecting..."
++msgstr "Disconnessione..."
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_ASKING"
++msgid "Asking the node..."
++msgstr "Richiesta al nodo..."
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NO_ANSWER_TEXT"
++msgid "No answer from the node"
++msgstr "Nessuna risposta dal nodo"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NO_ROOM_FOUND"
++msgid "No room found"
++msgstr "Nessuna room trovata"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NODE_REFUSED_TEXT"
++msgid "The node couldn't connect"
++msgstr "Il nodo non ha potuto connettersi"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_NOT_ASKED"
++msgid "Status asks the node. Each row transmits briefly."
++msgstr "Stato interroga il nodo. Ogni riga trasmette brevemente."
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_STATE_BUSY"
++msgid "busy"
++msgstr "occupato"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_STATE_NOT_CONNECTED"
++msgid "not connected"
++msgstr "non connesso"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_ID_FIVE"
++msgid "A room ID has 5 digits"
++msgstr "L'ID di una room ha 5 cifre"
++
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_ROW_ALL_ROOMS"
 +msgid "All rooms"
@@ -3049,335 +2088,59 @@ index 21f842b5..4f0f1d09 100644
 +msgid "OK connect  Hold: remove"
 +msgstr "OK connetti  Tieni: togli"
 +
- #: core/ui/ui_wiresx.c
- msgctxt "WX_BODY_NO_ROOMS"
- msgid "The node has no rooms"
-@@ -5730,90 +6067,15 @@ msgctxt "WX_BODY_PARTIAL"
- msgid "Part of the list was lost"
- msgstr "Parte dell'elenco è andata persa"
- 
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_NEXT_PAGE"
--msgid "Next page"
--msgstr "Pagina successiva"
--
- #: core/ui/ui_wiresx.c
- msgctxt "WX_ROW_PREVIOUS_PAGE"
- msgid "Previous page"
- msgstr "Pagina precedente"
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_HINT_ROOMS"
--msgid "OK connect  Hold: fav"
--msgstr "OK connetti  Tieni: pref"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_TOAST_STILL_SENDING"
--msgid "Still sending"
--msgstr "Invio in corso"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_WHY_M17_ONLY"
--msgid "On an M17 channel only"
--msgstr "Solo su un canale M17"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_SAY_SENDING"
--msgid "Sending..."
--msgstr "Invio..."
--
--#: core/ui/ui_m17.c
--msgctxt "M17_SAY_SENT"
--msgid "Sent. The gateway answers by voice."
--msgstr "Inviato. Il gateway risponde a voce."
--
--#: core/ui/ui_m17.c
--msgctxt "M17_BODY_HELP"
--msgid "Link, Info and Unlink transmit briefly."
--msgstr "Collega, Info e Scollega trasmettono brevemente."
--
--#: core/ui/ui_m17.c
--msgctxt "M17_ROW_ALL"
--msgid "Call everyone"
--msgstr "Chiama tutti"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_ROW_ECHO"
--msgid "Echo test"
--msgstr "Prova eco"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_ROW_LINK"
--msgid "Link reflector"
--msgstr "Collega riflettore"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_ROW_INFO"
--msgid "Gateway info"
--msgstr "Info gateway"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_ROW_UNLINK"
--msgid "Unlink"
--msgstr "Scollega"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_WHY_REFLECTOR_NAME"
--msgid "Name and module: M17-USA A"
--msgstr "Nome e modulo: M17-USA A"
--
--#: core/ui/ui_m17.c
--msgctxt "M17_TOAST_ECHO"
--msgid "PTT and talk: it plays back"
--msgstr "PTT e parla: lo ripete"
--
--#: core/ui/ui_screens.c
--msgctxt "CALL_WHY_OTHER_DGID"
--msgid "Other DG-ID: not played"
--msgstr "Altro DG-ID: non riprodotto"
--
--#: core/ui/ui_screens.c
--msgctxt "CALL_WHY_OTHER_CAN"
--msgid "Other CAN: not played"
--msgstr "Altro CAN: non riprodotto"
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_NO_ROOMS"
++msgid "The node has no rooms"
++msgstr "Il nodo non ha room"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_PARTIAL"
++msgid "Part of the list was lost"
++msgstr "Parte dell'elenco è andata persa"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_PREVIOUS_PAGE"
++msgid "Previous page"
++msgstr "Pagina precedente"
++
++#: core/ui/ui_wiresx.c
 +msgctxt "WX_ROW_NEXT_PAGE"
 +msgid "Next page"
 +msgstr "Pagina successiva"
- 
- #: core/ui/ui_wiresx.c
- msgctxt "WX_WHY_FAVORITES_FULL"
-@@ -5826,211 +6088,11 @@ msgid "Added to favorites"
- msgstr "Aggiunta alle preferite"
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_TOAST_FAVORITE_REMOVED"
--msgid "Removed from favorites"
--msgstr "Tolta dalle preferite"
--
--#: core/ui/ui_app.c
--msgctxt "NET_WHY_SLOT_FIXED"
--msgid "Slot fixed on this network"
--msgstr "Slot fisso su questa rete"
--
--#: core/ui/ui_net.c
--msgctxt "NET_WHY_NOT_A_NETWORK"
--msgid "This channel is not on a network"
--msgstr "Questo canale non è su una rete"
--
--#: core/ui/ui_net.c
--msgctxt "NET_WHY_NUMBER"
--msgid "Not a number of this network"
--msgstr "Non è un numero di questa rete"
--
--#: core/ui/ui_net.c
--msgctxt "NET_HOME_NOT_LINKED"
--msgid "Not linked"
--msgstr "Non collegato"
--
--#: core/ui/ui_net.c
--msgctxt "NET_HOME_NO_LINK_KNOWN"
--msgid "No link asked"
--msgstr "Nessun link richiesto"
--
--#: core/ui/ui_net.c
--msgctxt "NET_HOME_MARK_ELSEWHERE"
--msgid " (asked elsewhere)"
--msgstr " (richiesto altrove)"
--
--#: core/ui/ui_net.c
--msgctxt "NET_HOME_MARK_ASKED"
--msgid " (asked)"
--msgstr " (richiesto)"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_TALKGROUP_SET"
--msgid "Talkgroup set"
--msgstr "Gruppo scelto"
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_SEARCH"
--msgid "Search by name"
--msgstr "Cerca per nome"
--
--#: core/ui/ui_net.c
--msgctxt "NET_WHY_FAVORITES_FULL"
--msgid "Favorites are full: 8"
--msgstr "Preferiti pieni: 8"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_FAVORITE_REMOVED"
--msgid "Removed from favorites"
--msgstr "Tolto dai preferiti"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_FAVORITE_ADDED"
--msgid "Added to favorites"
--msgstr "Aggiunto ai preferiti"
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_OK_USES_IT"
--msgid ": OK uses it"
--msgstr ": OK lo usa"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TITLE_DIRECTORY"
--msgid "Directory"
--msgstr "Elenco"
--
--#: core/ui/ui_net.c
--msgctxt "NET_HINT_DIRECTORY"
--msgid "OK pick  0-9 number  Hold: fav"
--msgstr "OK scegli  0-9 numero  Tieni: pref"
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_SEARCHING"
--msgid "Searching..."
--msgstr "Ricerca..."
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_NONE_FOUND"
--msgid "No name has that text."
--msgstr "Nessun nome contiene quel testo."
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_FIRST_FOUND"
--msgid "The first 24. Type more to narrow it."
--msgstr "I primi 24. Scrivi di più per restringere."
--
--#: core/ui/ui_net.c
--msgctxt "NET_TITLE_FOUND"
--msgid "Found"
--msgstr "Trovati"
--
--#: core/ui/ui_net.c
--msgctxt "NET_HINT_FOUND"
--msgid "OK pick  Hold: favorite  Back"
--msgstr "OK scegli  Tieni: preferito  Indietro"
--
--#: core/ui/ui_net.c
--msgctxt "NET_SAY_SENT"
--msgid "Sent. The node answers by voice."
--msgstr "Inviato. Il nodo risponde a voce."
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_DIALED"
--msgid "The radio calls the node itself. PTT only talks."
--msgstr "La radio chiama il nodo da sola. PTT parla soltanto."
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_DIRECT"
--msgid "Pick a talkgroup, then PTT."
--msgstr "Scegli un gruppo, poi PTT."
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_STATUS"
--msgid "Status"
--msgstr "Stato"
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_DIAL"
--msgid "Dial a number"
--msgstr "Componi un numero"
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_DISCONNECT"
--msgid "Disconnect"
--msgstr "Disconnetti"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_TYPE_NUMBER"
--msgid "Type the number, then OK"
--msgstr "Scrivi il numero, poi OK"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TITLE_LINK"
--msgid "Link"
--msgstr "Link"
--
--#: core/ui/ui_screens.c
--msgctxt "QUICK_LABEL_LINK"
--msgid "Link"
--msgstr "Link"
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_KEEP"
--msgid "Keep talkgroup"
--msgstr "Mantieni gruppo"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_KEEP_ON"
--msgid "Talkgroup kept between repeaters"
--msgstr "Gruppo mantenuto tra i ripetitori"
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_KEEP_OFF"
--msgid "Each repeater's default"
--msgstr "Quello predefinito di ogni ripetitore"
--
--#: core/ui/ui_menus.c
--msgctxt "KEYFN_VALUE_TIMESLOT"
--msgid "Timeslot"
--msgstr "Slot"
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_ALL_ROOMS"
--msgid "All rooms"
--msgstr "Tutte le room"
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_ROOM"
--msgid "Room "
--msgstr "Room "
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_WHO"
--msgid "Who is there"
--msgstr "Chi è presente"
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_BODY_NO_FAVORITES"
--msgid "No rooms kept yet. Hold OK on a room in a list."
--msgstr "Nessuna room salvata. Tieni premuto OK su una room di un elenco."
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_FAVORITES_FULL"
++msgid "Favorites are full"
++msgstr "Preferite piene"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_FAVORITE_ADDED"
++msgid "Added to favorites"
++msgstr "Aggiunta alle preferite"
++
++#: core/ui/ui_wiresx.c
 +msgctxt "WX_ROW_ROOMS"
 +msgid "Rooms"
 +msgstr "Room"
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_HINT_DIRECTORY"
--msgid "OK connect  Hold: remove"
--msgstr "OK connetti  Tieni: togli"
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_GATEWAY"
--msgid "Gateway: "
--msgstr "Gateway: "
--
--#: core/ui/ui_net.c
--msgctxt "NET_WHY_MODULE"
--msgid "Reflector and module: REF001 C"
--msgstr "Riflettore e modulo: REF001 C"
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_LINK_BY_NAME"
--msgid "Link by name"
--msgstr "Collega per nome"
++
++#: core/ui/ui_wiresx.c
 +msgctxt "WX_HINT_ROOMS"
 +msgid "OK connect  Hold: fav"
 +msgstr "OK connetti  Tieni: pref"
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index 1a77b818..cb53c4ae 100644
+index 52de99b7..59b82884 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
-@@ -24,7 +24,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
+@@ -29,7 +29,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
  msgid "Power-cycle to exit"
  msgstr "断电重启退出"
  
--#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
-+#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_screens.c
+-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
++#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_satellite.c core/ui/ui_screens.c
  msgctxt "VALUE_OFF"
  msgid "Off"
  msgstr "关"
-@@ -384,7 +384,7 @@ msgctxt "QUICK_TOAST_CANT_TX_THERE"
+@@ -389,7 +389,7 @@ msgctxt "QUICK_TOAST_CANT_TX_THERE"
  msgid "Can't transmit there"
  msgstr "此处不可发射"
  
@@ -3386,39 +2149,19 @@ index 1a77b818..cb53c4ae 100644
  msgctxt "WHY_NOT_IN_BUILD"
  msgid "Not in this build"
  msgstr "本版本无"
-@@ -434,25 +434,35 @@ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
+@@ -444,6 +444,11 @@ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
  msgid "VOX: not on this radio yet"
  msgstr "VOX：本机尚未支持"
  
--#: core/ui/ui_app.c
--msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
--msgid "Bandwidth 25 kHz"
--msgstr "带宽 25 kHz"
 +#: core/ui/ui_app.c core/ui/ui_net.c
 +msgctxt "NET_WHY_NOT_A_NETWORK"
 +msgid "This channel is not on a network"
 +msgstr "此信道不在网络上"
- 
- #: core/ui/ui_app.c
- msgctxt "QUICK_TOAST_BANDWIDTH_12_5_KHZ"
- msgid "Bandwidth 12.5 kHz"
- msgstr "带宽 12.5 kHz"
- 
-+#: core/ui/ui_app.c
-+msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
-+msgid "Bandwidth 25 kHz"
-+msgstr "带宽 25 kHz"
 +
  #: core/ui/ui_app.c
- msgctxt "QUICK_TOAST_TONE_KEYS"
- msgid "Up/Dn tone  # TX/RX"
- msgstr "上下键选亚音  # 收发"
- 
-+#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_screens.c
-+msgctxt "DENY_WHY_RX_ONLY"
-+msgid "This channel is RX only"
-+msgstr "本信道仅接收"
-+
+ msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
+ msgid "Bandwidth 25 kHz"
+@@ -467,7 +472,7 @@ msgstr "本信道仅接收"
  #: core/ui/ui_app.c core/ui/ui_menus.c
  msgctxt "CHAN_TOAST_NO_AES_KEY"
  msgid "Load AES-256 keys with the CPS"
@@ -3426,8 +2169,8 @@ index 1a77b818..cb53c4ae 100644
 +msgstr "请用 CPS 载入 AES-256 密钥"
  
  #: core/ui/ui_app.c
- msgctxt "QUICK_WHY_AM_ONLY_AIR_BAND"
-@@ -489,6 +499,11 @@ msgctxt "QUICK_TOAST_VOX_ON"
+ msgctxt "QUICK_TOAST_VFO_AUTO_MODE"
+@@ -509,6 +514,11 @@ msgctxt "QUICK_TOAST_VOX_ON"
  msgid "VOX on: speak to transmit"
  msgstr "VOX 开：说话即发射"
  
@@ -3439,25 +2182,7 @@ index 1a77b818..cb53c4ae 100644
  #: core/ui/ui_app.c
  msgctxt "QUICK_TOAST_TIMESLOT_1"
  msgid "Timeslot 1"
-@@ -764,7 +779,7 @@ msgctxt "APRS_VALUE_BOTH"
- msgid "Both"
- msgstr "两者"
- 
--#: core/ui/ui_aprs.c core/ui/ui_menus.c
-+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_rssi.c
- msgctxt "VALUE_AUTO"
- msgid "Auto"
- msgstr "自动"
-@@ -774,7 +789,7 @@ msgctxt "POS_VALUE_COMPUTER"
- msgid "Computer"
- msgstr "电脑"
- 
--#: core/ui/ui_aprs.c core/ui/ui_menus.c
-+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_rssi.c
- msgctxt "POS_VALUE_FIXED"
- msgid "Fixed"
- msgstr "固定"
-@@ -929,7 +944,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
+@@ -949,7 +959,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
  msgid "NMEA on USB"
  msgstr "USB NMEA"
  
@@ -3466,7 +2191,7 @@ index 1a77b818..cb53c4ae 100644
  msgctxt "VALUE_ON"
  msgid "On"
  msgstr "开"
-@@ -1504,6 +1519,81 @@ msgctxt "GPS_HINT"
+@@ -1634,6 +1644,81 @@ msgctxt "GPS_HINT"
  msgid "Up Down page  Back"
  msgstr "上下翻页  返回"
  
@@ -3540,7 +2265,7 @@ index 1a77b818..cb53c4ae 100644
 +msgid "PTT and talk: it plays back"
 +msgstr "按 PTT 说话：会回放"
 +
-+#: core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_wiresx.c
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "HINT_1_6_PICK_BACK"
 +msgid "1-6 pick  Back"
 +msgstr "1-6 选  返回"
@@ -3548,7 +2273,7 @@ index 1a77b818..cb53c4ae 100644
  #: core/ui/ui_menus.c
  msgctxt "HUB_ROW_LAST_CALLER"
  msgid "Last caller"
-@@ -2179,16 +2269,26 @@ msgctxt "LABEL_MODE"
+@@ -2344,16 +2429,26 @@ msgctxt "LABEL_MODE"
  msgid "Mode"
  msgstr "模式"
  
@@ -3580,7 +2305,7 @@ index 1a77b818..cb53c4ae 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_TRUNK"
  msgid "Trunk"
-@@ -2297,17 +2397,17 @@ msgstr "省电"
+@@ -2467,17 +2562,17 @@ msgstr "省电"
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_DMR_PRIVACY"
  msgid "Privacy"
@@ -3601,7 +2326,7 @@ index 1a77b818..cb53c4ae 100644
  
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_NXDN_SCRAMBLER"
-@@ -2344,6 +2444,11 @@ msgctxt "CHAN_LABEL_DATA_TYPE"
+@@ -2514,6 +2609,11 @@ msgctxt "CHAN_LABEL_DATA_TYPE"
  msgid "Data type"
  msgstr "数据类型"
  
@@ -3613,7 +2338,7 @@ index 1a77b818..cb53c4ae 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_VALUE_TRUNK_ALL"
  msgid "All groups"
-@@ -2444,6 +2549,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+@@ -2614,6 +2714,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
  msgid "DCS codes use digits 0-7"
  msgstr "DCS 码仅用 0-7"
  
@@ -3625,19 +2350,25 @@ index 1a77b818..cb53c4ae 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_TOAST_NXDN_ID_MAX"
  msgid "NXDN IDs go up to 65519"
-@@ -2669,11 +2779,6 @@ msgctxt "ZONE_TOAST_REMOVED_FROM"
- msgid "Removed from "
- msgstr "已移出 "
- 
--#: core/ui/ui_menus.c
--msgctxt "HINT_1_6_PICK_BACK"
--msgid "1-6 pick  Back"
--msgstr "1-6 选  返回"
--
+@@ -2992,7 +3097,7 @@ msgstr "热点"
  #: core/ui/ui_menus.c
- msgctxt "ZONE_TOAST_ADDED_TO"
- msgid "Added to "
-@@ -3602,7 +3707,7 @@ msgstr "收到的区域/信道"
+ msgctxt "TITLE_BATTERY"
+ msgid "Battery"
+-msgstr ""
++msgstr "电池"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "TITLE_ABOUT"
+@@ -3037,7 +3142,7 @@ msgstr "中继台（ERDM 式）"
+ #: core/ui/ui_menus.c
+ msgctxt "TITLE_SUPPLY"
+ msgid "Supply"
+-msgstr ""
++msgstr "供电"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "POS_BODY_NO_GPS_OR_OFF"
+@@ -3827,7 +3932,7 @@ msgstr "收到的区域/信道"
  #: core/ui/ui_menus.c
  msgctxt "TOOLS_ROW_ZONE_SCAN_SPEED"
  msgid "Zone scan speed"
@@ -3646,9 +2377,9 @@ index 1a77b818..cb53c4ae 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_RX_PAST_BANDS"
-@@ -3849,6 +3954,16 @@ msgctxt "KEYFN_VALUE_DMR_REPLAY"
- msgid "Replay DMR"
- msgstr "回放DMR"
+@@ -4319,6 +4424,16 @@ msgctxt "KEYFN_VALUE_DMR_REPLAY"
+ msgid "Replay call"
+ msgstr "播放通话"
  
 +#: core/ui/ui_menus.c core/ui/ui_screens.c
 +msgctxt "QUICK_LABEL_LINK"
@@ -3663,251 +2394,220 @@ index 1a77b818..cb53c4ae 100644
  #: core/ui/ui_menus.c core/ui/ui_screens.c
  msgctxt "TITLE_EMERGENCY"
  msgid "Emergency"
-@@ -3882,7 +3997,12 @@ msgstr "双路接收"
+@@ -4352,7 +4467,7 @@ msgstr "双路接收"
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_EMPTY_CHANNEL_DWELL"
  msgid "Empty-channel dwell"
 -msgstr ""
 +msgstr "空信道停留"
-+
-+#: core/ui/ui_menus.c
-+msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
-+msgid "Resume after call"
-+msgstr "通话结束后恢复扫描"
  
  #: core/ui/ui_menus.c
- msgctxt "SET_VALUE_PERMIT_CHIRP"
-@@ -3969,6 +4089,11 @@ msgctxt "SET_LABEL_ROGER_BEEP"
- msgid "FM roger beep"
- msgstr "FM 结束提示音"
+ msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
+@@ -4686,7 +4801,7 @@ msgstr "固定位置"
  
-+#: core/ui/ui_menus.c
-+msgctxt "SET_LABEL_DMR_ROGER"
-+msgid "DMR Motorola roger"
-+msgstr "DMR Motorola 结束提示音"
-+
  #: core/ui/ui_menus.c
- msgctxt "SET_LABEL_DIGITAL_RX_LEVEL"
- msgid "Digital RX level"
-@@ -4279,6 +4404,16 @@ msgctxt "PIN_MENU_REMOVE"
- msgid "Remove startup PIN"
- msgstr "关闭开机 PIN"
+ msgctxt "SET_LABEL_SEND_IN_DMR_CALLS"
+-msgid "Send in DMR calls"
++msgid "Send in calls"
+ msgstr "DMR 通话带位置"
  
-+#: core/ui/ui_menus.c
-+msgctxt "PIN_READ_SET"
-+msgid "Set or change CPS read PIN"
+ #: core/ui/ui_menus.c
+@@ -4797,12 +4912,12 @@ msgstr "关闭开机 PIN"
+ #: core/ui/ui_menus.c
+ msgctxt "PIN_READ_SET"
+ msgid "Set or change CPS read PIN"
+-msgstr ""
 +msgstr "设置 CPS 读取 PIN"
-+
-+#: core/ui/ui_menus.c
-+msgctxt "PIN_READ_REMOVE"
-+msgid "Remove CPS read PIN"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "PIN_READ_REMOVE"
+ msgid "Remove CPS read PIN"
+-msgstr ""
 +msgstr "关闭 CPS 读取 PIN"
-+
+ 
  #: core/ui/ui_menus.c
  msgctxt "PIN_MENU_CPS_SETUP"
- msgid "Set or remove programming lock"
-@@ -4614,90 +4749,275 @@ msgctxt "CPLUG_TITLE_OLD"
+@@ -5154,85 +5269,170 @@ msgctxt "CPLUG_TITLE_OLD"
  msgid "Old codeplug"
  msgstr "旧电台频率"
  
--#: core/ui/ui_pin.c
--msgctxt "PIN_ENTER_STARTUP"
--msgid "Enter startup PIN"
--msgstr "输入开机 PIN"
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_FIND"
+-msgid "Find node"
 +#: core/ui/ui_net.c
 +msgctxt "NET_WHY_NUMBER"
 +msgid "Not a number of this network"
 +msgstr "不是此网络的号码"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_RETRY_LATER"
--msgid "Wait before retrying"
--msgstr "请稍后重试"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HOME_NOT_LINKED"
 +msgid "Not linked"
 +msgstr "未连接"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_WRONG"
--msgid "Incorrect PIN"
--msgstr "PIN 错误"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HOME_NO_LINK_KNOWN"
 +msgid "No link asked"
 +msgstr "未请求连接"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_DIGIT_HINT"
--msgid "6 digits then OK"
--msgstr "输入 6 位后按 OK"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HOME_MARK_ELSEWHERE"
 +msgid " (asked elsewhere)"
 +msgstr " （别处请求）"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_UNAVAILABLE"
--msgid "PIN setup unavailable"
--msgstr "不能设置 PIN"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HOME_MARK_ASKED"
 +msgid " (asked)"
 +msgstr " （已请求）"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_NOT_SET"
--msgid "Startup PIN is off"
--msgstr "开机 PIN 已关"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_TOAST_TALKGROUP_SET"
 +msgid "Talkgroup set"
 +msgstr "通话组已设置"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_PROTECTION_OFF"
--msgid "Programming lock is off"
--msgstr "CPS 锁已关"
++
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_ROW_SEARCH"
 +msgid "Search by name"
 +msgstr "按名称查找"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_ENTER_NEW"
--msgid "Enter new startup PIN"
--msgstr "输入新开机 PIN"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_WHY_FAVORITES_FULL"
 +msgid "Favorites are full: 8"
 +msgstr "收藏已满：8"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_ENTER_AGAIN"
--msgid "Repeat new PIN"
--msgstr "再次输入 PIN"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_TOAST_FAVORITE_REMOVED"
 +msgid "Removed from favorites"
 +msgstr "已取消收藏"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_RELOCK"
--msgid "PIN to relock programming"
--msgstr "输入 PIN 锁定 CPS"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_TOAST_FAVORITE_ADDED"
 +msgid "Added to favorites"
 +msgstr "已收藏"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_ENTER"
--msgid "PIN for programming"
--msgstr "输入 CPS PIN"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_BODY_OK_USES_IT"
 +msgid ": OK uses it"
 +msgstr "：OK 使用"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_DISABLE"
--msgid "PIN to remove lock"
--msgstr "输入 PIN 取消 CPS 锁"
++
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_TITLE_DIRECTORY"
 +msgid "Directory"
 +msgstr "目录"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_ENABLE"
--msgid "PIN to lock programming"
--msgstr "输入 PIN 锁定 CPS"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HINT_DIRECTORY"
 +msgid "OK pick  0-9 number  Hold: fav"
 +msgstr "OK 选择  0-9 号码  长按：收藏"
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_ENTER_CURRENT"
--msgid "Enter current PIN"
--msgstr "输入当前 PIN"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_BODY_SEARCHING"
 +msgid "Searching..."
 +msgstr "查找中..."
- 
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_LOCKED"
--msgid "Programming locked"
--msgstr "CPS 已锁定"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_BODY_NONE_FOUND"
 +msgid "No name has that text."
-+msgstr ""
+ msgstr ""
  
--#: core/ui/ui_pin.c
--msgctxt "PIN_CPS_UNLOCKED"
--msgid "Programming unlocked"
--msgstr "CPS 已解锁"
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_CONNECT"
+-msgid "Connect by ID"
 +#: core/ui/ui_net.c
 +msgctxt "NET_BODY_FIRST_FOUND"
 +msgid "The first 24. Type more to narrow it."
-+msgstr ""
+ msgstr ""
  
--#: core/ui/ui_pin.c
--msgctxt "PIN_MISMATCH"
--msgid "PINs do not match"
--msgstr "PIN 不一致"
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_DISCONNECT"
+-msgid "Disconnect"
+-msgstr ""
 +#: core/ui/ui_net.c
 +msgctxt "NET_TITLE_FOUND"
 +msgid "Found"
 +msgstr "找到"
-+
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_STATUS"
+-msgid "Status"
+-msgstr ""
 +#: core/ui/ui_net.c
 +msgctxt "NET_HINT_FOUND"
 +msgid "OK pick  Hold: favorite  Back"
 +msgstr "OK 选择  长按：收藏  返回"
-+
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_NODE"
+-msgid "Node"
+-msgstr ""
 +#: core/ui/ui_net.c
 +msgctxt "NET_BODY_GATEWAY"
 +msgid "Gateway: "
 +msgstr "网关： "
-+
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_ROOM"
+-msgid "Room"
 +#: core/ui/ui_net.c
 +msgctxt "NET_SAY_SENT"
 +msgid "Sent. The node answers by voice."
-+msgstr ""
-+
+ msgstr ""
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_READY"
+-msgid "Ready"
 +#: core/ui/ui_net.c
 +msgctxt "NET_BODY_DIALED"
 +msgid "The radio calls the node itself. PTT only talks."
-+msgstr ""
-+
+ msgstr ""
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_WAITING"
+-msgid "Waiting for node"
+-msgstr ""
 +#: core/ui/ui_net.c
 +msgctxt "NET_BODY_DIRECT"
 +msgid "Pick a talkgroup, then PTT."
 +msgstr "选择通话组，然后按 PTT。"
-+
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_LINKED"
+-msgid "Connected"
+-msgstr ""
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_ROW_STATUS"
 +msgid "Status"
 +msgstr "状态"
-+
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_UNLINKED"
+-msgid "Disconnected"
+-msgstr ""
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_ROW_DIAL"
 +msgid "Dial a number"
 +msgstr "输入号码"
-+
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_BUSY"
+-msgid "Node busy"
+-msgstr ""
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_ROW_DISCONNECT"
 +msgid "Disconnect"
 +msgstr "断开"
-+
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_OFFLINE"
+-msgid "Unavailable"
+-msgstr ""
 +#: core/ui/ui_net.c
 +msgctxt "NET_ROW_KEEP"
 +msgid "Keep talkgroup"
 +msgstr "保持通话组"
-+
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_NO_REPLY"
+-msgid "No reply"
 +#: core/ui/ui_net.c
 +msgctxt "NET_ROW_LINK_BY_NAME"
 +msgid "Link by name"
@@ -3916,8 +2616,11 @@ index 1a77b818..cb53c4ae 100644
 +#: core/ui/ui_net.c
 +msgctxt "NET_WHY_MODULE"
 +msgid "Reflector and module: REF001 C"
-+msgstr ""
-+
+ msgstr ""
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_REFUSED"
+-msgid "TX refused"
 +#: core/ui/ui_net.c
 +msgctxt "NET_TOAST_TYPE_NUMBER"
 +msgid "Type the number, then OK"
@@ -3926,143 +2629,66 @@ index 1a77b818..cb53c4ae 100644
 +#: core/ui/ui_net.c
 +msgctxt "NET_TOAST_KEEP_ON"
 +msgid "Talkgroup kept between repeaters"
-+msgstr ""
-+
+ msgstr ""
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_ENTER_ID"
+-msgid "Enter a 5-digit ID"
 +#: core/ui/ui_net.c
 +msgctxt "NET_TOAST_KEEP_OFF"
 +msgid "Each repeater's default"
-+msgstr ""
-+
+ msgstr ""
+ 
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_TITLE_LINK"
 +msgid "Link"
 +msgstr "连接"
 +
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_FOUR_HINT"
-+msgid "4 digits then OK"
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_FOUR_HINT"
+ msgid "4 digits then OK"
+-msgstr ""
 +msgstr "4 位数字后按 OK"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_DIGIT_HINT"
-+msgid "6 digits then OK"
-+msgstr "输入 6 位后按 OK"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_ENTER_STARTUP"
-+msgid "Enter startup PIN"
-+msgstr "输入开机 PIN"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_RETRY_LATER"
-+msgid "Wait before retrying"
-+msgstr "请稍后重试"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_WRONG"
-+msgid "Incorrect PIN"
-+msgstr "PIN 错误"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_UNAVAILABLE"
-+msgid "PIN setup unavailable"
-+msgstr "不能设置 PIN"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_READ_OFF"
-+msgid "CPS read PIN is off"
+ 
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_DIGIT_HINT"
+@@ -5262,7 +5462,7 @@ msgstr "不能设置 PIN"
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_READ_OFF"
+ msgid "CPS read PIN is off"
+-msgstr ""
 +msgstr "CPS 读取 PIN 已关"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_NOT_SET"
-+msgid "Startup PIN is off"
-+msgstr "开机 PIN 已关"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_PROTECTION_OFF"
-+msgid "Programming lock is off"
-+msgstr "CPS 锁已关"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_NEW_READ"
-+msgid "New CPS read PIN"
+ 
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_NOT_SET"
+@@ -5277,7 +5477,7 @@ msgstr "CPS 锁已关"
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_NEW_READ"
+ msgid "New CPS read PIN"
+-msgstr ""
 +msgstr "新 CPS 读取 PIN"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_ENTER_NEW"
-+msgid "Enter new startup PIN"
-+msgstr "输入新开机 PIN"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_ENTER_AGAIN"
-+msgid "Repeat new PIN"
-+msgstr "再次输入 PIN"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_READ_CURRENT"
-+msgid "Current CPS read PIN"
+ 
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_ENTER_NEW"
+@@ -5292,7 +5492,7 @@ msgstr "再次输入 PIN"
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_READ_CURRENT"
+ msgid "Current CPS read PIN"
+-msgstr ""
 +msgstr "当前 CPS 读取 PIN"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_RELOCK"
-+msgid "PIN to relock programming"
-+msgstr "输入 PIN 锁定 CPS"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_ENTER"
-+msgid "PIN for programming"
-+msgstr "输入 CPS PIN"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_DISABLE"
-+msgid "PIN to remove lock"
-+msgstr "输入 PIN 取消 CPS 锁"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_ENABLE"
-+msgid "PIN to lock programming"
-+msgstr "输入 PIN 锁定 CPS"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_ENTER_CURRENT"
-+msgid "Enter current PIN"
-+msgstr "输入当前 PIN"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_LOCKED"
-+msgid "Programming locked"
-+msgstr "CPS 已锁定"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_CPS_UNLOCKED"
-+msgid "Programming unlocked"
-+msgstr "CPS 已解锁"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_MISMATCH"
-+msgid "PINs do not match"
-+msgstr "PIN 不一致"
-+
-+#: core/ui/ui_pin.c
-+msgctxt "PIN_READ_ON"
-+msgid "CPS read PIN is on"
+ 
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_CPS_RELOCK"
+@@ -5337,7 +5537,7 @@ msgstr "PIN 不一致"
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_READ_ON"
+ msgid "CPS read PIN is on"
+-msgstr ""
 +msgstr "CPS 读取 PIN 已开"
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_SET"
-@@ -4839,11 +5159,6 @@ msgctxt "HW_FIX_SETTINGS_PATH"
- msgid "Settings>Advanced>Hardware"
- msgstr "设置>高级>Hardware"
- 
--#: core/ui/ui_screens.c
--msgctxt "DENY_WHY_RX_ONLY"
--msgid "This channel is RX only"
--msgstr "本信道仅接收"
--
- #: core/ui/ui_screens.c
- msgctxt "DENY_WHY_BANDS"
- msgid "Bands "
-@@ -5134,6 +5449,16 @@ msgctxt "CALL_HINT_MON_DMON"
+@@ -5909,6 +6109,16 @@ msgctxt "CALL_HINT_MON_DMON"
  msgid "MON: digital monitor"
  msgstr "MON：数字监听"
  
@@ -4079,7 +2705,7 @@ index 1a77b818..cb53c4ae 100644
  #: core/ui/ui_screens.c
  msgctxt "ACTIVITY_STATE_SQUELCH_OPEN"
  msgid "Squelch open"
-@@ -5487,7 +5812,7 @@ msgstr ""
+@@ -6262,7 +6472,7 @@ msgstr ""
  #: core/ui/ui_screens.c
  msgctxt "QUICK_LABEL_DEST"
  msgid "{Destination|Dest}"
@@ -4087,10 +2713,10 @@ index 1a77b818..cb53c4ae 100644
 +msgstr "{目标|目标}"
  
  #: core/ui/ui_screens.c
- msgctxt "QUICK_LABEL_TRUNK"
-@@ -5509,6 +5834,11 @@ msgctxt "QUICK_VALUE_COPY"
- msgid "Copy"
- msgstr "复制"
+ msgctxt "QUICK_LABEL_TALKAROUND"
+@@ -6299,6 +6509,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
+ msgid "6.25k"
+ msgstr "6.25k"
  
 +#: core/ui/ui_screens.c core/ui/ui_wiresx.c
 +msgctxt "QUICK_VALUE_NODE"
@@ -4100,86 +2726,77 @@ index 1a77b818..cb53c4ae 100644
  #: core/ui/ui_screens.c
  msgctxt "QUICK_VALUE_ALL"
  msgid "All"
-@@ -5639,19 +5969,6 @@ msgctxt "SHARE_ERR_OFFER_GONE"
+@@ -6433,3 +6648,133 @@ msgstr "本机无法识别该区域"
+ msgctxt "SHARE_ERR_OFFER_GONE"
  msgid "The offer is gone"
  msgstr "该邀请已失效"
- 
--msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
--msgid "Resume after call"
--msgstr "通话结束后恢复扫描"
--
--msgctxt "SET_LABEL_DMR_ROGER"
--msgid "DMR Motorola roger"
--msgstr "DMR Motorola 结束提示音"
--
--#: core/ui/ui_screens.c
--msgctxt "QUICK_VALUE_NODE"
--msgid "Node"
--msgstr ""
--
- #: core/ui/ui_wiresx.c
- msgctxt "WX_TOAST_STILL_ASKING"
- msgid "Still asking the node"
-@@ -5660,17 +5977,17 @@ msgstr ""
- #: core/ui/ui_wiresx.c
- msgctxt "WX_WHY_YSF_ONLY"
- msgid "Wires-X: on a YSF channel only"
--msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_STILL_ASKING"
++msgid "Still asking the node"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_YSF_ONLY"
++msgid "Wires-X: on a YSF channel only"
 +msgstr "Wires-X：仅限 YSF 信道"
- 
- #: core/ui/ui_wiresx.c
- msgctxt "WX_SAY_CONNECTING"
- msgid "Connecting..."
--msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_CONNECTING"
++msgid "Connecting..."
 +msgstr "连接中..."
- 
- #: core/ui/ui_wiresx.c
- msgctxt "WX_SAY_DISCONNECTING"
- msgid "Disconnecting..."
--msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_DISCONNECTING"
++msgid "Disconnecting..."
 +msgstr "断开中..."
- 
- #: core/ui/ui_wiresx.c
- msgctxt "WX_SAY_ASKING"
-@@ -5682,11 +5999,6 @@ msgctxt "WX_SAY_NO_ANSWER_TEXT"
- msgid "No answer from the node"
- msgstr ""
- 
--#: core/ui/ui_wiresx.c
--msgctxt "WX_SAY_CANT_SEND"
--msgid "Can't send now: channel in use, or no transmit here"
--msgstr ""
--
- #: core/ui/ui_wiresx.c
- msgctxt "WX_SAY_NO_ROOM_FOUND"
- msgid "No room found"
-@@ -5705,23 +6017,48 @@ msgstr ""
- #: core/ui/ui_wiresx.c
- msgctxt "WX_STATE_BUSY"
- msgid "busy"
--msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_ASKING"
++msgid "Asking the node..."
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NO_ANSWER_TEXT"
++msgid "No answer from the node"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NO_ROOM_FOUND"
++msgid "No room found"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NODE_REFUSED_TEXT"
++msgid "The node couldn't connect"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_NOT_ASKED"
++msgid "Status asks the node. Each row transmits briefly."
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_STATE_BUSY"
++msgid "busy"
 +msgstr "忙"
- 
- #: core/ui/ui_wiresx.c
- msgctxt "WX_STATE_NOT_CONNECTED"
- msgid "not connected"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_STATE_NOT_CONNECTED"
++msgid "not connected"
 +msgstr "未连接"
 +
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_WHY_ID_FIVE"
 +msgid "A room ID has 5 digits"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_ROOMS"
--msgid "Rooms"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
 +msgctxt "WX_ROW_ALL_ROOMS"
 +msgid "All rooms"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_WHY_ID_FIVE"
--msgid "A room ID has 5 digits"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
 +msgctxt "WX_ROW_ROOM"
 +msgid "Room "
 +msgstr ""
@@ -4197,339 +2814,49 @@ index 1a77b818..cb53c4ae 100644
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_BODY_NO_FAVORITES"
 +msgid "No rooms kept yet. Hold OK on a room in a list."
- msgstr ""
- 
++msgstr ""
++
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_HINT_DIRECTORY"
 +msgid "OK connect  Hold: remove"
 +msgstr "OK 连接  长按：删除"
 +
- #: core/ui/ui_wiresx.c
- msgctxt "WX_BODY_NO_ROOMS"
- msgid "The node has no rooms"
-@@ -5732,307 +6069,32 @@ msgctxt "WX_BODY_PARTIAL"
- msgid "Part of the list was lost"
- msgstr ""
- 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_NO_ROOMS"
++msgid "The node has no rooms"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_PARTIAL"
++msgid "Part of the list was lost"
++msgstr ""
++
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_ROW_PREVIOUS_PAGE"
 +msgid "Previous page"
 +msgstr "上一页"
 +
- #: core/ui/ui_wiresx.c
- msgctxt "WX_ROW_NEXT_PAGE"
- msgid "Next page"
--msgstr ""
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_NEXT_PAGE"
++msgid "Next page"
 +msgstr "下一页"
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_PREVIOUS_PAGE"
--msgid "Previous page"
--msgstr ""
++
++#: core/ui/ui_wiresx.c
 +msgctxt "WX_WHY_FAVORITES_FULL"
 +msgid "Favorites are full"
 +msgstr "收藏已满"
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_HINT_ROOMS"
--msgid "OK connect  Hold: fav"
--msgstr ""
++
++#: core/ui/ui_wiresx.c
 +msgctxt "WX_TOAST_FAVORITE_ADDED"
 +msgid "Added to favorites"
 +msgstr "已收藏"
- 
--#: core/ui/ui_m17.c
--msgctxt "M17_TOAST_STILL_SENDING"
--msgid "Still sending"
--msgstr ""
--
--#: core/ui/ui_m17.c
--msgctxt "M17_WHY_M17_ONLY"
--msgid "On an M17 channel only"
--msgstr ""
--
--#: core/ui/ui_m17.c
--msgctxt "M17_SAY_SENDING"
--msgid "Sending..."
--msgstr ""
--
--#: core/ui/ui_m17.c
--msgctxt "M17_SAY_SENT"
--msgid "Sent. The gateway answers by voice."
--msgstr ""
--
--#: core/ui/ui_m17.c
--msgctxt "M17_BODY_HELP"
--msgid "Link, Info and Unlink transmit briefly."
--msgstr ""
--
--#: core/ui/ui_m17.c
--msgctxt "M17_ROW_ALL"
--msgid "Call everyone"
--msgstr ""
--
--#: core/ui/ui_m17.c
--msgctxt "M17_ROW_ECHO"
--msgid "Echo test"
--msgstr ""
--
--#: core/ui/ui_m17.c
--msgctxt "M17_ROW_LINK"
--msgid "Link reflector"
--msgstr ""
--
--#: core/ui/ui_m17.c
--msgctxt "M17_ROW_INFO"
--msgid "Gateway info"
--msgstr ""
--
--#: core/ui/ui_m17.c
--msgctxt "M17_ROW_UNLINK"
--msgid "Unlink"
--msgstr ""
--
--#: core/ui/ui_m17.c
--msgctxt "M17_WHY_REFLECTOR_NAME"
--msgid "Name and module: M17-USA A"
--msgstr ""
--
--#: core/ui/ui_m17.c
--msgctxt "M17_TOAST_ECHO"
--msgid "PTT and talk: it plays back"
--msgstr ""
--
--#: core/ui/ui_screens.c
--msgctxt "CALL_WHY_OTHER_DGID"
--msgid "Other DG-ID: not played"
--msgstr ""
--
--#: core/ui/ui_screens.c
--msgctxt "CALL_WHY_OTHER_CAN"
--msgid "Other CAN: not played"
--msgstr ""
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_WHY_FAVORITES_FULL"
--msgid "Favorites are full"
--msgstr ""
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_TOAST_FAVORITE_ADDED"
--msgid "Added to favorites"
--msgstr ""
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_TOAST_FAVORITE_REMOVED"
--msgid "Removed from favorites"
--msgstr ""
--
--#: core/ui/ui_app.c
--msgctxt "NET_WHY_SLOT_FIXED"
--msgid "Slot fixed on this network"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_WHY_NOT_A_NETWORK"
--msgid "This channel is not on a network"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_WHY_NUMBER"
--msgid "Not a number of this network"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_HOME_NOT_LINKED"
--msgid "Not linked"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_HOME_NO_LINK_KNOWN"
--msgid "No link asked"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_HOME_MARK_ELSEWHERE"
--msgid " (asked elsewhere)"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_HOME_MARK_ASKED"
--msgid " (asked)"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_TALKGROUP_SET"
--msgid "Talkgroup set"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_SEARCH"
--msgid "Search by name"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_WHY_FAVORITES_FULL"
--msgid "Favorites are full: 8"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_FAVORITE_REMOVED"
--msgid "Removed from favorites"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_FAVORITE_ADDED"
--msgid "Added to favorites"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_OK_USES_IT"
--msgid ": OK uses it"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_TITLE_DIRECTORY"
--msgid "Directory"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_HINT_DIRECTORY"
--msgid "OK pick  0-9 number  Hold: fav"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_SEARCHING"
--msgid "Searching..."
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_NONE_FOUND"
--msgid "No name has that text."
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_FIRST_FOUND"
--msgid "The first 24. Type more to narrow it."
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_TITLE_FOUND"
--msgid "Found"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_HINT_FOUND"
--msgid "OK pick  Hold: favorite  Back"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_SAY_SENT"
--msgid "Sent. The node answers by voice."
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_DIALED"
--msgid "The radio calls the node itself. PTT only talks."
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_DIRECT"
--msgid "Pick a talkgroup, then PTT."
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_STATUS"
--msgid "Status"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_DIAL"
--msgid "Dial a number"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_DISCONNECT"
--msgid "Disconnect"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_TYPE_NUMBER"
--msgid "Type the number, then OK"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_TITLE_LINK"
--msgid "Link"
--msgstr ""
--
--#: core/ui/ui_screens.c
--msgctxt "QUICK_LABEL_LINK"
--msgid "Link"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_KEEP"
--msgid "Keep talkgroup"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_KEEP_ON"
--msgid "Talkgroup kept between repeaters"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_TOAST_KEEP_OFF"
--msgid "Each repeater's default"
--msgstr ""
--
--#: core/ui/ui_menus.c
--msgctxt "KEYFN_VALUE_TIMESLOT"
--msgid "Timeslot"
--msgstr ""
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_ALL_ROOMS"
--msgid "All rooms"
++
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_ROW_ROOMS"
 +msgid "Rooms"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_ROOM"
--msgid "Room "
--msgstr ""
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_WHO"
--msgid "Who is there"
--msgstr ""
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_BODY_NO_FAVORITES"
--msgid "No rooms kept yet. Hold OK on a room in a list."
--msgstr ""
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_HINT_DIRECTORY"
--msgid "OK connect  Hold: remove"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_BODY_GATEWAY"
--msgid "Gateway: "
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_WHY_MODULE"
--msgid "Reflector and module: REF001 C"
--msgstr ""
--
--#: core/ui/ui_net.c
--msgctxt "NET_ROW_LINK_BY_NAME"
--msgid "Link by name"
--msgstr ""
++msgstr ""
++
++#: core/ui/ui_wiresx.c
 +msgctxt "WX_HINT_ROOMS"
 +msgid "OK connect  Hold: fav"
 +msgstr "OK 连接  长按：收藏"

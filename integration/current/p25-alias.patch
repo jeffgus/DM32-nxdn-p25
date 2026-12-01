@@ -1,8 +1,8 @@
 diff --git a/config/features.mk b/config/features.mk
-index 1e7e30eb..e62c2441 100644
+index 78967b84..7c602bab 100644
 --- a/config/features.mk
 +++ b/config/features.mk
-@@ -348,6 +348,9 @@ CONFIG_DSTAR_GPS ?= $(CONFIG_DSTAR)
+@@ -354,6 +354,9 @@ CONFIG_DSTAR_GPS ?= $(CONFIG_DSTAR)
  # the manufacturer-specific word (MFID 0x90) some radios alternate with the normal one, and shown as distance and
  # bearing. Receive only. Needs P25
  CONFIG_P25_GPS ?= $(CONFIG_P25)
@@ -10,18 +10,18 @@ index 1e7e30eb..e62c2441 100644
 +# some radios repeat there, and shown on the call line. Receive only. Needs P25
 +CONFIG_P25_ALIAS ?= $(CONFIG_P25)
  # Derived, never set by hand (a command line or a board's config.mk that sets one stops the build): AIR the air
- # interface, on with any air-framed mode (P25, NXDN, YSF); IMBE the full-rate voice decoder and MBE the MBE core, with P25
+ # interface, on with an air-framed mode (P25, NXDN, YSF); IMBE is the P25 voice decoder and MBE also provides M17 DSP.
  $(foreach f,AIR IMBE MBE,$(if $(filter-out undefined,$(origin CONFIG_$(f))),$(error CONFIG_$(f) is derived from CONFIG_P25, \
-@@ -377,7 +380,7 @@ CONFIG_GPS_UTM ?= $(CONFIG_GPS_SKY)
+@@ -383,7 +386,7 @@ CONFIG_GPS_UTM ?= $(CONFIG_GPS_SKY)
  
- FEATURES := USB_SERIAL_REQUEST FM SUBTONE TONE_SCAN DMR DMR_NETWORKS DMR_PRIVACY DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_TMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_TRUNK_TX DMR_TRUNK_SUPL DMR_TRUNK_GW VOICE_CAPTURE DMR_REPLAY DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_WEBCTL NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP TFTP_IDDB IDDB_COMPACT DMR_CONTROL_STATION SNMP SFR SFR_DUALPATH_RX SFR_CWID TASK_STACKS \
+ FEATURES := USB_SERIAL_REQUEST FM SUBTONE TONE_SCAN DMR DMR_NETWORKS DMR_CRC_DIAG DMR_PRIVACY DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_TMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_TRUNK_TX DMR_TRUNK_SUPL DMR_TRUNK_GW VOICE_CAPTURE DMR_REPLAY DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_WEBCTL NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP TFTP_IDDB IDDB_COMPACT DMR_CONTROL_STATION SNMP SFR SFR_DUALPATH_RX SFR_CWID TASK_STACKS \
  	USB HOSTLINK USB_NETWORK NET_PPP HOTSPOT HOTSPOT_SPLIT DEBUGLINK CPS_OPENFW CPS_FAST VFO VFO_FM VFO_DMR DIAG BACKLIGHT_TEST FONT_XL FONT_AA FONT_BIG LANG_ES LANG_IT LANG_FR LANG_ZH LANG_DEFAULT_ES LANG_DEFAULT_IT LANG_DEFAULT_FR LANG_DEFAULT_ZH UI_COLOR UI_SETTINGS STARTUP_PIN SCAN DUAL_WATCH BEEP DIGITAL_RX_TRIM FM_TX_TONES DTMF \
 -	RX_EXT RX_EXT_ON AIR_AES VOX REF_TRIM BATTERY_SAVE VIBRATE GPS AUDIO_PROBE STUB_ENTRY NAND_STORAGE CRASH_LOG CRASH_SCREEN CRASH_REPORT WATCHDOG FAULT_TRACE AM_RX BCAST_FM SPLASH_IMAGE APRS APRS_AFSK APRS_DMR APRS_RX APRS_IGATE GPS_SKY GPS_UTM KEY_ASSIGN CHANNEL_LIST CHANNEL_EDIT ZONE_EDIT CONTACT_EDIT VOLUME_BAR P25 P25_TRUNK P25_DES P25_GPS NXDN NXDN_SCRAMBLER YSF YSF_WIRESX M17 DSTAR DSTAR_GPS AIR_RAW UI_KAWAII MDC1200
 +	RX_EXT RX_EXT_ON AIR_AES VOX REF_TRIM BATTERY_SAVE VIBRATE GPS AUDIO_PROBE STUB_ENTRY NAND_STORAGE CRASH_LOG CRASH_SCREEN CRASH_REPORT WATCHDOG FAULT_TRACE AM_RX BCAST_FM SPLASH_IMAGE APRS APRS_AFSK APRS_DMR APRS_RX APRS_IGATE GPS_SKY GPS_UTM KEY_ASSIGN CHANNEL_LIST CHANNEL_EDIT ZONE_EDIT CONTACT_EDIT VOLUME_BAR P25 P25_TRUNK P25_DES P25_GPS P25_ALIAS NXDN NXDN_SCRAMBLER YSF YSF_WIRESX M17 DSTAR DSTAR_GPS AIR_RAW UI_KAWAII MDC1200
  
  # The panel's width in pixels: the display class the board's board.toml names (hardware.gallery = "160x128", the width
  # first). Empty when it names none, which counts as a narrow panel
-@@ -459,6 +462,7 @@ $(if $(and $(call feature_on,AIR_AES),$(if $(call feature_on,AIR),,x)),$(error C
+@@ -489,6 +492,7 @@ $(if $(and $(call feature_on,AIR_AES),$(if $(call feature_on,AIR),,x)),$(error C
  $(if $(and $(call feature_on,P25_DES),$(if $(and $(call feature_on,P25),$(call feature_on,AIR_AES)),,x)),$(error CONFIG_P25_DES=y needs CONFIG_P25=y and CONFIG_AIR_AES=y))
  $(if $(and $(call feature_on,P25_TRUNK),$(if $(call feature_on,P25),,x)),$(error CONFIG_P25_TRUNK=y needs CONFIG_P25=y))
  $(if $(and $(call feature_on,P25_GPS),$(if $(call feature_on,P25),,x)),$(error CONFIG_P25_GPS=y needs CONFIG_P25=y))
@@ -30,10 +30,10 @@ index 1e7e30eb..e62c2441 100644
  $(if $(and $(call feature_on,NXDN),$(if $(call feature_on,DMR),,x)),$(error CONFIG_NXDN=y needs CONFIG_DMR=y (its voice is the DMR vocoder's)))
  $(if $(and $(call feature_on,NXDN_SCRAMBLER),$(if $(call feature_on,NXDN),,x)),$(error CONFIG_NXDN_SCRAMBLER=y needs CONFIG_NXDN=y))
 diff --git a/core/config.h b/core/config.h
-index 05674dc9..e925effc 100644
+index 1f31d1c1..cad6544c 100644
 --- a/core/config.h
 +++ b/core/config.h
-@@ -371,6 +371,11 @@
+@@ -386,6 +386,11 @@
  #ifndef CONFIG_P25_GPS
  #define CONFIG_P25_GPS			CONFIG_P25
  #endif
@@ -45,7 +45,7 @@ index 05674dc9..e925effc 100644
  #ifndef CONFIG_AIR
  #define CONFIG_AIR			(CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF)
  #endif
-@@ -622,6 +627,9 @@
+@@ -640,6 +645,9 @@
  #if CONFIG_P25_GPS && !CONFIG_P25
  #error "CONFIG_P25_GPS needs CONFIG_P25"
  #endif
@@ -299,10 +299,10 @@ index 00000000..b3b679ae
 +
 +#endif
 diff --git a/core/radio/radio_p25.c b/core/radio/radio_p25.c
-index 9c5566e6..a4329b53 100644
+index 95061e49..8cf261e4 100644
 --- a/core/radio/radio_p25.c
 +++ b/core/radio/radio_p25.c
-@@ -909,6 +909,12 @@ bool radio_p25_poll(radio_p25_view_t *v)
+@@ -919,6 +919,12 @@ bool radio_p25_poll(radio_p25_view_t *v)
  	heard_lat = ev.rx.lat;
  	heard_lon = ev.rx.lon;
  #endif
@@ -342,10 +342,10 @@ index bd4fa1b2..c1d24cf7 100644
  	uint32_t dst;		// the talk group or the unit called
  	uint32_t talk;		// what PTT calls (the settings' tx_dst): a talk group, or a unit with RADIO_P25_TALK_UNIT
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index 820f9fb6..a45acc79 100644
+index 682f1e33..8aee9e80 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
-@@ -1708,13 +1708,14 @@ static bool monitor_air_fields(sbuf_t *b, const radio_view_t *v)
+@@ -1836,13 +1836,14 @@ static bool monitor_air_fields(sbuf_t *b, const radio_view_t *v)
  	return true;
  }
  
@@ -361,20 +361,22 @@ index 820f9fb6..a45acc79 100644
  // The speed, course and altitude with the caller before them, or without where that is too wide. True: buf fits
  static bool heard_moves_fit(const font_t *f, int room, const char *from, uint16_t speed_kmh, uint16_t course,
  			    int32_t alt_m, char *buf, size_t len)
-@@ -2611,6 +2612,8 @@ typedef struct {
+@@ -2832,6 +2833,9 @@ typedef struct {
  	// gateway says it came through; note: the call's text (M17); why: what to say of a call that is not played
  	const char *from, *to, *via, *note;
  	tr_id_t why;
-+	// A mode with numbers whose caller sent its name too (P25, CONFIG_P25_ALIAS): shown with the ID, NULL none
-+	const char *name;
++	// A mode with numbers whose caller sent its name too (P25, CONFIG_P25_ALIAS): shown with the ID, NULL none.
++	// (name above is the caller's stored contact, shown in the ID's place)
++	const char *alias;
  	bool pos, range;	// the caller said where it is (radio_view_t.heard); and how far that is from us
  	int32_t lat, lon;
  	uint32_t dist_m;
-@@ -2622,9 +2625,10 @@ typedef struct {
+@@ -2843,9 +2847,11 @@ typedef struct {
  	uint32_t now_ms;
  } air_call_t;
  
 -static bool air_call(const radio_view_t *v, air_call_t *c)
++// (s NULL: a caller that only asks where the call goes)
 +static bool air_call(const radio_view_t *v, const ui_state_t *s, air_call_t *c)
  {
  	memset(c, 0, sizeof *c);
@@ -382,62 +384,63 @@ index 820f9fb6..a45acc79 100644
  #if CONFIG_P25
  	if (v->ch.mode == RADIO_MODE_P25 && (v->p25.flags & RADIO_P25_RX) != 0) {
  		const radio_p25_view_t *p = &v->p25;
-@@ -2634,6 +2638,13 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
- 		c->unit = (p->flags & RADIO_P25_UNIT) != 0;
+@@ -2857,6 +2863,13 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
+ 		c->dst_name = v->air_dst_name;
  		c->src = p->src;
  		c->dst = p->dst;
 +#if CONFIG_P25_ALIAS
-+		// The name the caller sends in its low speed data, under the setting that shows a DMR talker alias. (A
-+		// contact's name for the ID, were P25 IDs looked up, would go before it: as on the DMR call screen, where
-+		// the contact is the caller's line and the alias a line of its own)
-+		if (s->alias_show && p->alias[0] != '\0' && p->src != 0)
-+			c->name = p->alias;
++		// The name the caller sends in its low speed data, under the setting that shows a DMR talker alias. A
++		// stored contact's name for the ID (name, above) goes in the ID's place, after it: as on the DMR call
++		// screen, where the contact is the caller's line and the alias a line of its own
++		if (s != NULL && s->alias_show && p->alias[0] != '\0' && p->src != 0)
++			c->alias = p->alias;
 +#endif
  #if CONFIG_P25_GPS
  		// (the P25 word that says where has no speed, course or altitude: air_call_line shows none)
  		c->pos = v->heard.valid;
-@@ -2750,19 +2761,31 @@ static void air_call_sign_line(const air_call_t *c, const font_t *f, int y)
+@@ -2999,28 +3012,41 @@ static void air_call_sign_line(const air_call_t *c, const font_t *f, int y)
  }
  #endif
  
--// A call of a mode with numbers, as text: the cipher of an encrypted one, the caller's ID, where the call goes, and
--// how far away and which way the caller is (the place itself without a position of our own), each when asked
--static void air_call_text(const air_call_t *c, sbuf_t *b, bool with_id, bool with_dst, bool with_pos)
+-// A call of a mode with numbers, as text: the cipher of an encrypted one, the caller (its stored name, else its ID),
+-// where the call goes (sb_air_dst), and how far away and which way the caller is (the place itself without a
+-// position of our own), each when asked
+-static void air_call_text(const air_call_t *c, sbuf_t *b, bool with_id, bool with_dst, bool with_pos, bool name_first)
 +// A call of a mode with numbers, as text: the cipher of an encrypted one, then what of the call is asked for (AIR_*):
-+// the name the caller sent, its ID, where the call goes, and how far away and which way the caller is (the place
-+// itself without a position of our own)
++// the name the caller sent, its ID (its stored contact's name where there is one), where the call goes (sb_air_dst),
++// and how far away and which way the caller is (the place itself without a position of our own)
 +#define AIR_ID		0x01u
 +#define AIR_NAME	0x02u
 +#define AIR_DST		0x04u
 +#define AIR_POS		0x08u
-+static void air_call_text(const air_call_t *c, sbuf_t *b, unsigned what)
++static void air_call_text(const air_call_t *c, sbuf_t *b, unsigned what, bool name_first)
  {
  	if (c->enc)
  		sb_str(b, c->des ? "DES-OFB " : "AES ");
 -	if (with_id) {
 +#if CONFIG_P25_ALIAS
 +	if (what & AIR_NAME) {
-+		sb_str(b, c->name);
++		sb_str(b, c->alias);
 +		if (what & AIR_ID)
 +			sb_chr(b, ' ');
 +	}
 +#endif
 +	if (what & AIR_ID) {
- 		sb_str(b, "ID ");
- 		sb_u32(b, c->src, 1);
+ 		if (c->name[0]) {
+ 			sb_str(b, c->name);
+ 		} else {
+ 			sb_str(b, "ID ");
+ 			sb_u32(b, c->src, 1);
+ 		}
 -		if (with_dst)
 -			sb_str(b, " " GLYPH_ARROW " ");
  	}
--	if (with_dst) {
+-	if (with_dst)
 +	if (what & AIR_DST) {
 +		if (what & (AIR_NAME | AIR_ID))
 +			sb_str(b, " " GLYPH_ARROW " ");
- 		if (c->unit) {
- 			sb_str(b, TR(CALL_VALUE_PRIVATE_TO, "Private to "));
- 		} else {
-@@ -2771,8 +2794,9 @@ static void air_call_text(const air_call_t *c, sbuf_t *b, bool with_id, bool wit
- 		sb_u32(b, c->dst, 1);
- 	}
+ 		sb_air_dst(b, c, name_first);
++	}
  #if CONFIG_P25_GPS
 -	if (with_pos) {
 -		sb_chr(b, ' ');
@@ -447,7 +450,7 @@ index 820f9fb6..a45acc79 100644
  		if (c->range) {
  			sb_range(b, c->dist_m, c->bearing);
  		} else {
-@@ -2781,19 +2805,75 @@ static void air_call_text(const air_call_t *c, sbuf_t *b, bool with_id, bool wit
+@@ -3029,20 +3055,78 @@ static void air_call_text(const air_call_t *c, sbuf_t *b, bool with_id, bool wit
  			sb_degrees(b, c->lon);
  		}
  	}
@@ -459,7 +462,8 @@ index 820f9fb6..a45acc79 100644
 +// The first of the forms (AIR_* sets, a 0 after the last) that fits room pixels, in buf; none does: the last, which
 +// the caller draws cut. A form with what the call does not have is none: the ID before the call named its caller,
 +// the range of a caller that did not say where it is. Returns the form
-+static unsigned air_call_fit(const air_call_t *c, const font_t *f, int room, const uint8_t *forms, char *buf, size_t len)
++static unsigned air_call_fit(const air_call_t *c, const font_t *f, int room, const uint8_t *forms, bool name_first,
++	char *buf, size_t len)
 +{
 +	unsigned have = AIR_NAME | AIR_DST | (c->src != 0 ? AIR_ID : 0) | (c->pos && c->src != 0 ? AIR_POS : 0), form = 0;
 +	sbuf_t b;
@@ -469,7 +473,7 @@ index 820f9fb6..a45acc79 100644
 +			continue;
 +		form = *forms;
 +		sb_init(&b, buf, len);
-+		air_call_text(c, &b, form);
++		air_call_text(c, &b, form, name_first);
 +		if (gfx_text_width(f, buf) <= room)
 +			break;
 +	}
@@ -484,7 +488,8 @@ index 820f9fb6..a45acc79 100644
 +// leads none. So a narrow line goes "N0CALL 12.3 km NE", "ID 3101234", "Private to 3105555".
 +// turn: which form to put in buf, counted from 0; past the last: none in particular, to count them. Returns how many
 +// forms there are up to that one
-+static unsigned air_call_named(const air_call_t *c, const font_t *f, int room, unsigned turn, char *buf, size_t len)
++static unsigned air_call_named(const air_call_t *c, const font_t *f, int room, unsigned turn, bool name_first,
++	char *buf, size_t len)
 +{
 +	// For each lead the forms to try, the lead alone last
 +	static const uint8_t forms[4][7] = {
@@ -501,7 +506,7 @@ index 820f9fb6..a45acc79 100644
 +		if (shown & lead[i])
 +			continue;
 +		// (a form the call has nothing for gives 0: no range said, so no form led by it)
-+		unsigned form = air_call_fit(c, f, room, forms[i], buf, len);
++		unsigned form = air_call_fit(c, f, room, forms[i], name_first, buf, len);
 +
 +		if (form == 0)
 +			continue;
@@ -518,16 +523,25 @@ index 820f9fb6..a45acc79 100644
  // after that ("ID 1234 > TG 1 12.3 km NE"), and where that is too wide in place of where the call goes
 -// ("ID 1234 12.3 km NE")
 +// ("ID 1234 12.3 km NE"). A caller that sent its name (P25): air_call_named
- static void air_call_line(const air_call_t *c, const font_t *f, int y)
+ static void air_call_line(const air_call_t *c, const font_t *f, int y, bool name_first)
  {
-+	// Too wide: the range takes the target's place, then the caller's ID goes, then the target is cut
-+	static const uint8_t plain[] = { AIR_ID | AIR_DST | AIR_POS, AIR_ID | AIR_POS, AIR_ID | AIR_DST, AIR_DST, 0 };
++	// Too wide: the range takes the target's place, then goes
++	static const uint8_t plain[] = { AIR_ID | AIR_DST | AIR_POS, AIR_ID | AIR_POS, AIR_ID | AIR_DST, 0 };
  	char buf[96], fit[48];
--	sbuf_t b;
+ 	sbuf_t b;
+-	bool dst_named = c->dst_name[0] != '\0' && !ui_name_is_id(c->dst_name, c->dst, c->unit);
  
  #if CONFIG_YSF || CONFIG_M17
  	if (c->from != NULL) {
-@@ -2807,23 +2887,17 @@ static void air_call_line(const air_call_t *c, const font_t *f, int y)
+@@ -3050,40 +3134,36 @@ static void air_call_line(const air_call_t *c, const font_t *f, int y, bool name
+ 		return;
+ 	}
+ #endif
++	// (after the call sign modes: their calls have no stored names)
++	bool dst_named = c->dst_name[0] != '\0' && !ui_name_is_id(c->dst_name, c->dst, c->unit);
+ 	if (!c->played) {
+ 		gfx_text_fit(f, c->enc ? TR(CALL_WHY_ENCRYPTED, "Encrypted: not played") :
+ 			TR(CALL_WHY_OTHER_TG, "Other TG: not played"), gfx_width(), fit, sizeof fit);
  		gfx_text(f, 0, y, fit, ui_col.warn);
  		return;
  	}
@@ -537,30 +551,49 @@ index 820f9fb6..a45acc79 100644
 -#if CONFIG_P25_GPS
 -	for (int with_dst = 1; c->pos && c->src != 0 && with_dst >= 0; with_dst--) {
 -		sb_init(&b, buf, sizeof buf);
--		air_call_text(c, &b, true, with_dst != 0, true);
+-		air_call_text(c, &b, true, with_dst != 0, true, name_first);
 -		if (gfx_text_width(f, buf) <= room) {
 -			gfx_text(f, x, y, buf, ui_col.rx);
 -			return;
 -		}
 -	}
 +#if CONFIG_P25_ALIAS
-+	if (c->name != NULL) {
-+		unsigned n = air_call_named(c, f, room, ~0u, buf, sizeof buf);
++	if (c->alias != NULL) {
++		unsigned n = air_call_named(c, f, room, ~0u, name_first, buf, sizeof buf);
 +
-+		(void)air_call_named(c, f, room, (c->now_ms / HEARD_FORM_MS) % n, buf, sizeof buf);
++		(void)air_call_named(c, f, room, (c->now_ms / HEARD_FORM_MS) % n, name_first, buf, sizeof buf);
 +	} else
  #endif
 -	for (int with_id = c->src != 0; with_id >= 0; with_id--) {
--		sb_init(&b, buf, sizeof buf);
--		air_call_text(c, &b, with_id != 0, true, false);
++	if (air_call_fit(c, f, room, plain, name_first, buf, sizeof buf) == 0 || gfx_text_width(f, buf) > room) {
++		// Still too wide (or no caller yet). A named caller with a numeric target: the name alone; a numeric-only
++		// alias must not hide a named caller (#174). Else the target, a real stored name alone where it is too wide
+ 		sb_init(&b, buf, sizeof buf);
+-		air_call_text(c, &b, with_id != 0, true, false, name_first);
+-		// A real stored target name stays; a numeric-only alias must not hide a named caller (#174).
+-		if (with_id && c->name[0] && !dst_named && gfx_text_width(f, buf) > room) {
+-			sb_init(&b, buf, sizeof buf);
++		if (c->src != 0 && c->name[0] && !dst_named) {
+ 			sb_str(&b, c->name);
+-			break;
+-		}
+-		if (!with_id && dst_named && gfx_text_width(f, buf) > room) {
+-			sb_init(&b, buf, sizeof buf);
+-			sb_str(&b, c->dst_name);
+-			break;
++		} else {
++			air_call_text(c, &b, AIR_DST, name_first);
++			if (dst_named && gfx_text_width(f, buf) > room) {
++				sb_init(&b, buf, sizeof buf);
++				sb_str(&b, c->dst_name);
++			}
+ 		}
 -		if (gfx_text_width(f, buf) <= room)
 -			break;
-+	{
-+		(void)air_call_fit(c, f, room, plain, buf, sizeof buf);
  	}
  	gfx_text_fit(f, buf, room, fit, sizeof fit);
  	gfx_text(f, x, y, fit, ui_col.rx);
-@@ -2873,7 +2947,7 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
+@@ -3133,7 +3213,7 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
  	case RS_RX: {
  #if CONFIG_AIR
  		air_call_t ac;
@@ -568,12 +601,21 @@ index 820f9fb6..a45acc79 100644
 +		bool air_rx = air_call(v, s, &ac);
  		ac.now_ms = s->now_ms;
  		if (!two && air_rx) {
- 			air_call_line(&ac, sm, y);	// one line: who calls says more than the meter
+ 			air_call_line(&ac, sm, y, s->label_first);	// one line: who calls says more than the meter
+@@ -3320,7 +3400,7 @@ static bool large_air_dst(sbuf_t *b, const radio_view_t *v, bool name_first)
+ {
+ 	air_call_t c;
+ 
+-	if (!air_call(v, &c)) {
++	if (!air_call(v, NULL, &c)) {
+ #if CONFIG_P25_TRUNK
+ 		if (v->ch.mode != RADIO_MODE_P25 || v->ch.kind != CODEPLUG_KIND_P25_TRUNK ||
+ 		    v->p25.trunk != RADIO_P25_TRUNK_VOICE || v->p25.treq == P25_REQ_TALK)
 diff --git a/docs/build-config.md b/docs/build-config.md
-index e758de1c..baa47f4f 100644
+index b0b82a2f..b01b0344 100644
 --- a/docs/build-config.md
 +++ b/docs/build-config.md
-@@ -146,6 +146,7 @@ below are for an STM32F4 radio.
+@@ -147,6 +147,7 @@ below are for an STM32F4 radio.
  | `CONFIG_NXDN` | = DMR | NXDN conventional voice at 4800 and 9600 bit/s (`docs/spec/nxdn.md`): the frame codec, receive, the call layer and its engine, and the air interface under them. The radio core's NXDN mode (the VFO's mode tile, a temporary mode change, the debug link), RAM settings, the home screen; NXDN conventional channels in the codeplug (`docs/spec/nxdn-codeplug.md`); voice through the DMR side's vocoder path. Needs `DMR`. With P25 on and no lending vocoder it shares P25's engine memory |
  | `CONFIG_NXDN_SCRAMBLER` | n, on in the DM‑32 build | Conventional NXDN 15-bit voice scrambler (TS 1-D), including keyring and channel programming. Needs `NXDN` |
  | `CONFIG_P25_GPS` | = P25 | The caller's position in a P25 voice call (`docs/spec/p25.md` 4.1): read from a manufacturer-specific link control word (MFID `0x90`) some radios send in every second LDU1, and shown on Home with distance and bearing. Receive only: nothing is sent. The format was learned from the air. Off, such calls are received as any other and the word is passed over. About 570 bytes of flash and 8 bytes of static RAM. Needs `P25` |
@@ -718,10 +760,10 @@ index 431e9793..2deace7e 100644
  
  - What is unknown is left out. The course is left out when the speed is unknown or 0.
 diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
-index 869dadfc..ef0d2c1a 100644
+index 0ead965c..d9d65323 100644
 --- a/docs/user/07-channels-zones-vfo.md
 +++ b/docs/user/07-channels-zones-vfo.md
-@@ -334,7 +334,8 @@ privacy setting. Selection is saved per VFO and protocol.
+@@ -335,7 +335,8 @@ privacy setting. Selection is saved per VFO and protocol.
  - PTT sends a P25 voice call to talkgroup 1 from your P25 unit ID, or your DMR ID when the codeplug has none.
  - Home shows "P25", what PTT calls ("TG 1") and the network access code ("NAC 293"). During a call it shows who calls
    and where ("ID 3101234 > TG 7"), or why the call isn't played ("Encrypted: not played", "Other TG: not played").
@@ -731,7 +773,7 @@ index 869dadfc..ef0d2c1a 100644
    The width tile is available in FM.
  - The code, talkgroup and talkaround can be changed only from a computer for now (`rfoundry_debug.py radio p25`), and the
    change lasts until the radio is switched off.
-@@ -559,6 +560,29 @@ talkgroup ("ID 3101234 12.3 km NE").
+@@ -561,6 +562,29 @@ talkgroup ("ID 3101234 12.3 km NE").
    expected to work the same way and have not been seen.
  - Host tested only: not tried on a radio against such a call yet.
  
@@ -762,20 +804,20 @@ index 869dadfc..ef0d2c1a 100644
  
  On an M17 channel, **\***, **2** sets the CAN and **\***, **8** opens the destination and the gateway's commands.
 diff --git a/docs/user/17-settings.md b/docs/user/17-settings.md
-index 4452db29..2fde0948 100644
+index e5d64a5a..b500f999 100644
 --- a/docs/user/17-settings.md
 +++ b/docs/user/17-settings.md
-@@ -86,7 +86,7 @@ Some settings are on the menu before the feature behind them exists, or don't ap
- | Mic AGC | On, Off | Off | Evens out your level on DMR: a quiet voice is raised and a loud one lowered, so you don't need to set Mic gain. While it's on, Mic gain stays at 5. Dimmed on radios whose voice codec can't do it | Needs an on-air check (DMR) |
+@@ -89,7 +89,7 @@ Some settings are on the menu before the feature behind them exists, or don't ap
+ | Mic AGC | On, Off | Off | Evens out your level on DMR. While it is on, DMR uses the board's base level and the vocoder controls gain. Dimmed on radios whose voice codec can't do it | Needs an on-air check (DMR) |
  | Mic noise reduction | On, Off | On | Reduces steady background noise (fans, engines, wind) in what you send on DMR, also between words. Turn it off if a steady sound you want heard is cut. Dimmed on radios whose voice codec can't do it | Needs an on-air check (DMR) |
- | Monitor by default | On, Off | Off | Digital monitor (DMR: every talkgroup, promiscuous) goes on each time you select a DMR channel, and a scan started from it keeps it on at every channel. **Back** on Home turns it off until the next channel | Works |
+ | Monitor by default | On, Off | Off | Digital monitor (DMR: every talkgroup, promiscuous) goes on each time you select a DMR channel, and applies at digital stops during a zone scan, even when starting on FM. Changing the setting during a zone scan takes effect immediately. **Back** on Home turns it off until the next channel | Works |
 -| Show talker alias | On, Off | On | Show received talker aliases (names) under the caller's ID | Works |
 +| Show talker alias | On, Off | On | Show received talker aliases (names) under the caller's ID. Also the name a P25 caller sends ([Name in P25 calls](07-channels-zones-vfo.md#name-in-p25-calls)) | Works |
  | Dual watch talk back | On, Off | Off | Off: a call on the other channel never moves **PTT**. On: when a call ends on the other channel, that channel becomes the selected one for 10 s (restarting with each reply and call there), so **PTT** answers there ([Dual watch](12-scan.md#talk-back)) | Works |
  | Dual watch delay | 0.5 s, 1 s, 1.5 s, 2 s, 3 s, 5 s | 1 s | How long dual watch stays on a channel after a call ends, for the reply. It looks at the other channel meanwhile and shows **Busy** there ([Dual watch](12-scan.md#the-wait-after-a-call)) | Works |
  | SFR receive | Repeater, First copy, Dual-path RX | Repeater | Experimental. What a single frequency repeater user plays ([Standalone SFR](14-hotspot.md#standalone-sfr)). Repeater: only the repeater's copy. First copy: the talker's or the repeater's copy, whichever arrives first. Dual-path RX: both copies, with each damaged voice frame taken from the other copy. Dual-path RX is missing from builds without it | Works (Repeater). First copy and Dual-path RX depend on the radio: some hear only one copy at a time ([Radio reference](23-radios.md)) |
 diff --git a/tests/hil/features.toml b/tests/hil/features.toml
-index e919e155..2c531f56 100644
+index 5562fb28..9ac53bfa 100644
 --- a/tests/hil/features.toml
 +++ b/tests/hil/features.toml
 @@ -99,6 +99,12 @@ switch = "P25_GPS"
@@ -792,10 +834,10 @@ index e919e155..2c531f56 100644
  switch = "NXDN"
  spec = "docs/spec/nxdn.md"
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index b6d9fd50..08453b22 100644
+index 1867cd5b..5dad23ea 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -100,7 +100,7 @@ fecTest: fecTest.c $(FEC) $(wildcard $(CORE)/fec/*.h)
+@@ -101,7 +101,7 @@ fecTest: fecTest.c $(FEC) $(wildcard $(CORE)/fec/*.h)
  	$(CC) $(CFLAGS) -Wshadow -o $@ fecTest.c $(FEC)
  
  # P25 data units, their FEC and a call through the framer (core/p25)
@@ -804,7 +846,7 @@ index b6d9fd50..08453b22 100644
  TESTS   += p25Test
  p25Test: p25Test.c $(P25) $(CORE)/p25/p25.h $(CORE)/air/air_framer.c $(CORE)/air/air_framer.h $(FEC)
  	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_P25=1 -o $@ p25Test.c $(P25) $(CORE)/air/air_framer.c $(FEC)
-@@ -108,6 +108,10 @@ p25Test: p25Test.c $(P25) $(CORE)/p25/p25.h $(CORE)/air/air_framer.c $(CORE)/air
+@@ -109,6 +109,10 @@ p25Test: p25Test.c $(P25) $(CORE)/p25/p25.h $(CORE)/air/air_framer.c $(CORE)/air
  TESTS   += p25TestNoGps
  p25TestNoGps: p25Test.c $(P25) $(CORE)/p25/p25.h $(CORE)/air/air_framer.c $(CORE)/air/air_framer.h $(FEC)
  	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_P25=1 -DCONFIG_P25_GPS=0 -o $@ p25Test.c $(P25) $(CORE)/air/air_framer.c $(FEC)
@@ -815,7 +857,7 @@ index b6d9fd50..08453b22 100644
  
  # The HR_C6000 as an air interface provider (its physical layer mode) on a simulated chip
  HRCAIR  := $(ROOT)/drivers/modem/hrc_common/hrc6000_air.c $(ROOT)/drivers/modem/hrc_common/hrc6000_dmr.c \
-@@ -285,6 +289,8 @@ run: $(TESTS)
+@@ -292,6 +296,8 @@ run: $(TESTS)
  	./fecTest | tail -1
  	./airFramerTest
  	./p25Test
@@ -824,7 +866,7 @@ index b6d9fd50..08453b22 100644
  	./fxpTest
  	./mbeTest | tail -1
  	./imbeEncTest | tail -1
-@@ -394,6 +400,15 @@ radioCoreTestP25NoGps: $(RCP25) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)
+@@ -420,6 +426,15 @@ radioCoreTestP25NoGps: $(RCP25) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)
  		-DCONFIG_P25=1 -DCONFIG_P25_GPS=0 -DCONFIG_AIR_RAW=1 -DHAL_VOCODER_LEND_BYTES=0x4000 -DCONFIG_DMR_NETWORKS=1 \
  		-o $@ $(RCP25) $(CORE)/codeplug/net_cfg.c $(CORE)/codeplug/net_dir.c -lm
  
@@ -840,7 +882,7 @@ index b6d9fd50..08453b22 100644
  # D-STAR in channel memory, on the same fake air provider.
  ifneq ($(wildcard $(CORE)/dstar/radio_dstar.c),)
  TESTS += radioCoreTestDstar
-@@ -621,7 +636,7 @@ boardBandTest: boardBandTest.c $(ROOT)/hal/board.h
+@@ -647,7 +662,7 @@ boardBandTest: boardBandTest.c $(ROOT)/hal/board.h
  	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ boardBandTest.c
  
  run: run-core
@@ -849,7 +891,7 @@ index b6d9fd50..08453b22 100644
            rx2LinkTest keyassignTest powerSwitchTest powerKeyTest boardBandTest batteryTest aesTest voiceCipherTest
  	./aprsRadioTest
  	./aprsRadioMdcTest
-@@ -629,6 +644,7 @@ run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestP25 radioCoreTestP25N
+@@ -655,6 +670,7 @@ run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestP25 radioCoreTestP25N
  	./radioCoreTestNoVfoDmr
  	./radioCoreTestP25
  	./radioCoreTestP25NoGps
@@ -1354,10 +1396,10 @@ index 03d3b9a2..5a42afd2 100644
  	return failures ? 1 : 0;
  }
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index cb0c4ba9..2e0f71d5 100644
+index 8fc99aab..a460c93e 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -12266,16 +12266,20 @@ static void own_position_is(bool send)
+@@ -12725,16 +12725,20 @@ static void own_position_is(bool send)
  #define HEARD		false
  #endif
  #define SAID		(CONFIG_P25_GPS != 0)	// what HEARD is where a build that reads the word has a position
@@ -1380,7 +1422,7 @@ index cb0c4ba9..2e0f71d5 100644
  // lon in place of the call's own
  static void tape_make(uint32_t src, uint16_t tg, uint8_t nldu, uint32_t pattern, int32_t lat, int32_t lon, uint8_t flag,
  		      unsigned what)
-@@ -12284,6 +12288,7 @@ static void tape_make(uint32_t src, uint16_t tg, uint8_t nldu, uint32_t pattern,
+@@ -12743,6 +12747,7 @@ static void tape_make(uint32_t src, uint16_t tg, uint8_t nldu, uint32_t pattern,
  	p25_lc_t lc = { .lcf = P25_LCF_GROUP, .tgid = tg, .src = src };
  	uint8_t own[P25_LC_BYTES], pos[P25_LC_BYTES], given = 0, ldu1 = 0, duid = 0xFF;
  	uint16_t first, n, nac;
@@ -1388,7 +1430,7 @@ index cb0c4ba9..2e0f71d5 100644
  
  	p25_lc_build(&lc, own);
  	p25_lc_position_build(flag, lat, lon, pos);
-@@ -12314,6 +12319,12 @@ static void tape_make(uint32_t src, uint16_t tg, uint8_t nldu, uint32_t pattern,
+@@ -12773,6 +12778,12 @@ static void tape_make(uint32_t src, uint16_t tg, uint8_t nldu, uint32_t pattern,
  				static const uint8_t es[P25_ES_BYTES] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x84, 0, 7 };
  				p25_ldu_es_put(t.unit, es);
  			}
@@ -1401,7 +1443,7 @@ index cb0c4ba9..2e0f71d5 100644
  			if ((what & TAPE_TDULC) && duid == P25_DUID_TDU) {
  				// What a repeater's terminator was seen to carry: format 0F of the same manufacturer, an
  				// octet that varies, then the source
-@@ -12341,6 +12352,8 @@ static struct {
+@@ -12800,6 +12811,8 @@ static struct {
  	uint32_t looks, rx, played, unplayed_after;	// ... of them: a call on, played; not played after it was
  	uint32_t src_other, dst_other;			// the caller or the talk group was not the tape's, once known
  	uint32_t anon, pos_anon, pos;			// the caller not known yet; a position then (never); a position
@@ -1410,7 +1452,7 @@ index cb0c4ba9..2e0f71d5 100644
  	bool was_played;
  } seen;
  
-@@ -12385,6 +12398,15 @@ static void tape_play(uint32_t ms, uint32_t src, uint32_t tg)
+@@ -12844,6 +12857,15 @@ static void tape_play(uint32_t ms, uint32_t src, uint32_t tg)
  			if (v->src == 0)
  				seen.pos_anon++;
  		}
@@ -1426,7 +1468,7 @@ index cb0c4ba9..2e0f71d5 100644
  	}
  }
  
-@@ -12568,6 +12590,198 @@ static void test_p25_position(void)
+@@ -13027,6 +13049,198 @@ static void test_p25_position(void)
  		radio_p25_end();
  	}
  }
@@ -1625,7 +1667,7 @@ index cb0c4ba9..2e0f71d5 100644
  #endif
  
  #if CONFIG_POSITION && CONFIG_DMR_GPS && CONFIG_YSF && CONFIG_P25 && CONFIG_IMBE
-@@ -13984,6 +14198,7 @@ int main(int argc, char **argv)
+@@ -14947,6 +15161,7 @@ int main(int argc, char **argv)
  #endif
  #if CONFIG_POSITION && CONFIG_DMR_GPS && CONFIG_P25 && CONFIG_IMBE
  	test_p25_position();
@@ -1634,20 +1676,20 @@ index cb0c4ba9..2e0f71d5 100644
  #if CONFIG_YSF_WIRESX
  	test_ysf_wiresx_refused();
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index fbcd00d1..9de4b06e 100644
+index 8f7a929d..8e2698fe 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -34,6 +34,9 @@
- //   p25rx:<src>,<dst>[,u|e|o]   a P25 call (CONFIG_P25 builds): u a unit call, e encrypted, o another talk group
- //                       (both not played); p25rxend ends it. After the kind (g: a group call), where the caller said
+@@ -36,6 +36,9 @@
  //                       it is: ,p (its position, ours unknown) or ,<meters>,<bearing> (its position and the range)
+ //   airdst:<name>       the contact name the radio found for the P25 or NXDN call's talk group or unit (_ = space;
+ //                       no name: none stored)
 +//   p25name:<text>      the name that call's low speed data gave (CONFIG_P25_ALIAS builds), up to 8 characters; a new
 +//                       p25rx has none
 +//   aliasshow:on|off    turns Settings > Talk & listen > Show talker alias on or off
  //   ysfrx:<call> / ysfrxend   start / end a YSF reception with a decoded source call sign
  //   ysfdt:<dt>         configure the TX data type of the simulated YSF view
- //   chkind:<n>,p25|nxdn stored channel n is a P25 or NXDN channel (CONFIG_P25 / CONFIG_NXDN builds)
-@@ -3557,6 +3560,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+ //   chkind:<n>,p25|nxdn|ysf|dstar|m17 sets the kind of stored channel n (as enabled in the build)
+@@ -3741,6 +3744,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
  	ui_svc_setting_set(UI_SET_ARS_SERVER, 0);
  	ui_svc_setting_set(UI_SET_IP_GATEWAY, 0);
  	ui_svc_setting_set(UI_SET_PTT_LOCKED, 1);
@@ -1655,7 +1697,7 @@ index fbcd00d1..9de4b06e 100644
  	for (uint8_t id = UI_SET_CALL_END_TONE; id <= UI_SET_EMERGENCY_TONE; id++) {
  		if (id != UI_SET_ZONE_SCAN_DWELL)
  			ui_svc_setting_set(id, id != UI_SET_SCAN_TONE);	// scan stop tone off, the other tones on
-@@ -4118,6 +4122,17 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4332,6 +4336,17 @@ static bool run_token(char *t, char *err, size_t len)
  		advance(200);
  		return true;
  	}
@@ -1673,7 +1715,7 @@ index fbcd00d1..9de4b06e 100644
  	if (strcmp(t, "autotx") == 0) {		// the radio keys by itself (an APRS beacon): TX without a PTT event
  		ptt(true);
  		advance(500);
-@@ -4382,6 +4397,9 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4620,6 +4635,9 @@ static bool run_token(char *t, char *err, size_t len)
  			(kind == 'e' || kind == 'o' ? 0 : RADIO_P25_PLAYED));
  		view.p25.src = src;
  		view.p25.dst = dst;
@@ -1683,7 +1725,7 @@ index fbcd00d1..9de4b06e 100644
  		view.p25.nac = 0x2a7;
  		view.state = RS_RX;
  		view.rssi_dbm = -84;
-@@ -4389,6 +4407,15 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4627,6 +4645,15 @@ static bool run_token(char *t, char *err, size_t len)
  		advance(300);
  		return true;
  	}
@@ -1700,10 +1742,10 @@ index fbcd00d1..9de4b06e 100644
  	if (strcmp(t, "p25t") == 0) {
  		unsigned st = 0, tg = 0;
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 7d8aa9c7..6e46e23c 100644
+index 7673089b..9e71ca50 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -339,6 +339,44 @@ static const flow_t flows[] = {
+@@ -354,6 +354,44 @@ static const flow_t flows[] = {
  	{ "P25 home: a position, ours unknown", "dlmode:p25", "p25rx:1234,7,g,p", "shows=ID_1234 shows=48.1", 0, false },
  	{ "P25 home: not played, no range", "dlmode:p25", "p25rx:3101234,7,o,850,270", "shows=Other_TG:_not_played hides=850", 0, false },
  	{ "P25 home: the range goes with the call", "dlmode:p25 p25rx:1234,7,g,850,270", "p25rxend", "screen=home hides=850_m", 0, false },
@@ -1748,7 +1790,7 @@ index 7d8aa9c7..6e46e23c 100644
  #endif
  	// Dual watch with A on P25: the pane names the mode, no tone or bandwidth for it
  	{ "P25 dual watch: A in P25", "dlmode:p25", "quick 7", "dual=1 sel=A shows=P25 hides=No_tone hides=12.5k", 2, false },
-@@ -2110,6 +2148,56 @@ static void call_screen_checks(void)
+@@ -2193,6 +2231,56 @@ static void call_screen_checks(void)
  	}
  }
  
@@ -1805,7 +1847,7 @@ index 7d8aa9c7..6e46e23c 100644
  // Tools > APRS > Stations heard, at every display class: a station with a position shows how far and which way it is
  // from ours, beside the longest call there is, kept whole. No position of ours, or none of the station's: the row is
  // the call and its age, as before.
-@@ -2590,6 +2678,9 @@ int main(void)
+@@ -2747,6 +2835,9 @@ int main(void)
  	printf("# %d flows run\n", flows_run);
  	about_checks();
  	call_screen_checks();

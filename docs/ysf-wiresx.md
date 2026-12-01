@@ -3,7 +3,7 @@
 # YSF WIRES-X node control (list and join rooms)
 
 Status, 2026-11-22, branch `research/ysf-wiresx`: written in the firmware
-(`integration/current/ysf-wiresx.patch`) and host tested against a simulated
+(`integration/current/link-wiresx.patch`) and host tested against a simulated
 node. Not built for the radio here (no C-SKY toolchain on this machine), not
 flashed, nothing sent on the air.
 
