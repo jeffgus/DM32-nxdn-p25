@@ -44,7 +44,7 @@ static void end(void *ctx)
 	trace->ends++;
 }
 
-static const dstar_stream_ops_t hooks = { start, voice, end };
+static const dstar_stream_ops_t hooks = { start, voice, end, NULL };
 
 static void feed(dstar_stream_t *r, const uint8_t *data, unsigned count, bool invert)
 {

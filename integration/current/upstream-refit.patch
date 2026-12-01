@@ -24,6 +24,19 @@ index 1ba9aee1..8f3bb746 100644
  	ASSERT(ORIGIN(DMR_REPLAY) >= __codec_tab_hi, "replay RAM overlaps the codec tables")
  	ASSERT(ORIGIN(DMR_REPLAY) + LENGTH(DMR_REPLAY) <= 0x18007EF0, "replay RAM overlaps the crash area")
  }
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index e7abff9c..6c7012ca 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -10618,7 +10618,7 @@ static void monitor_tick(radio_sm_t *sm, uint32_t now_ms)
+ #endif
+ #if CONFIG_AIR
+ 	if (air_running())
+-		air_poll(sm);
++		air_poll(sm, now_ms);
+ #endif
+ 	radio_status_t st;
+ 	board.radio->status(&st);
 diff --git a/core/radio/radio_ysf.c b/core/radio/radio_ysf.c
 index cacadfd1..68b519cf 100644
 --- a/core/radio/radio_ysf.c
