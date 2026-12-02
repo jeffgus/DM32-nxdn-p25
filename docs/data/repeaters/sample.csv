@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# A made-up repeater list for the UI simulator and the docs (docs/repeater-list-spec.md): towns around the
+# simulator's fixed position (Boston), call signs with the Q prefix, which is never issued to a station, so none of
+# them is anyone's. The frequencies are ordinary repeater pairs and not checked against any real repeater.
+# Build: python3 tools/repeaters/rptlist.py build docs/data/repeaters/sample.csv --source sample --built 1796083200 --out docs/data/repeaters/sample.rlst
+call,name,lat,lon,exact,freq_mhz,input_mhz,modes,tone_mode,tone,dmr_cc,p25_nac,m17_can,on_air,source
+Q1BOS,"Boston, Prudential",42.3471,-71.0825,1,146.82,146.22,fm,tone,146.2,,,,1,sample
+Q1BOS B,"Boston, Prudential",42.3471,-71.0825,1,145.23,144.63,dstar,,,,,,1,sample
+Q1BOS C,"Boston, Prudential",42.3471,-71.0825,1,442.15,447.15,dstar,,,,,,1,sample
+Q1CAM,Cambridge,42.3736,-71.1097,1,145.45,144.85,fm+ysf,tsql,88.5,,,,1,sample
+Q1SOM,Somerville,42.3876,-71.0995,1,444.95,449.95,dmr,,,1,,,1,sample
+Q1QCY,Quincy,42.2529,-71.0023,1,147.18,147.78,fm,tone,103.5,,,,1,sample
+Q1NEW,"Newton, Waban Hill",42.3370,-71.2092,1,443.35,448.35,dmr,,,3,,,1,sample
+Q1WAL,Waltham,42.3765,-71.2356,1,446.475,446.475,m17,,,,,5,1,sample
+Q1LEX,Lexington,42.4473,-71.2245,1,145.33,144.73,fm,tone,100.0,,,,1,sample
+Q1MED,Medford,42.4184,-71.1062,0,448.725,443.725,p25,,,,293,,1,sample
+Q1BLU,"Milton, Blue Hill",42.2120,-71.1145,1,145.15,144.55,fm,tsql,146.2,,,,1,sample
+Q1BLU B,"Milton, Blue Hill",42.2120,-71.1145,1,145.67,145.07,dstar,,,,,,1,sample
+Q1LYN,Lynn,42.4668,-70.9495,1,444.55,449.55,nxdn,,,,,,1,sample
+Q1SAL,Salem,42.5195,-70.8967,1,146.88,146.28,fm,dcs,023,,,,1,sample
+Q1FRA,Framingham,42.2793,-71.4162,1,442.70,447.70,fm+dmr,tone,88.5,2,,,1,sample
+Q1WOR,Worcester,42.2626,-71.8023,1,146.97,146.37,fm,tone,114.8,,,,1,sample
+Q1WOR C,Worcester,42.2626,-71.8023,1,442.50,447.50,dstar,,,,,,1,sample
+Q1LOW,Lowell,42.6334,-71.3162,1,443.85,448.85,ysf,,,,,,1,sample
+Q1NSH,"Nashua, NH",42.7654,-71.4676,1,147.06,147.66,fm,tone,100.0,,,,0,sample
+Q1PLY,Plymouth,41.9584,-70.6673,1,146.685,146.085,fm,tone,82.5,,,,1,sample
+Q1PVD,"Providence, RI",41.8240,-71.4128,1,444.40,449.40,dmr,,,1,,,1,sample
+Q1PVD B,"Providence, RI",41.8240,-71.4128,1,145.37,144.77,dstar,,,,,,1,sample
+Q1CAP,"Cape Cod, Barnstable",41.7003,-70.3002,0,147.375,147.975,fm+ysf,tone,88.5,,,,1,sample
+Q1BRK,Brookline,42.3318,-71.1212,1,449.175,444.175,p25,,,,293,,1,sample
+Q1DED,Dedham,42.2418,-71.1662,1,446.10,446.10,m17,,,,,0,1,sample
+Q1WEY,Weymouth,42.2180,-70.9410,1,145.49,144.89,fm,tone,67.0,,,,1,sample
+Q1BEV,Beverly,42.5584,-70.8800,1,443.20,448.20,dmr,,,1,,,1,sample
+Q1HAV,"Haverhill",42.7762,-71.0773,1,145.29,144.69,fm,tone,136.5,,,,1,sample
