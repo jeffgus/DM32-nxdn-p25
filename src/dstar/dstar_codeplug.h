@@ -5,6 +5,16 @@
 
 #include "codeplug/codeplug.h"
 #include "dv_frame.h"
+#include "codeplug/codeplug_kv.h"
+#include "codeplug/codeplug_modes.h"
+
+#define DSTAR_MESSAGE_KEY (CODEPLUG_KEY_MODE_SET + CODEPLUG_KIND_DSTAR)
+
+static inline void dstar_message_read(char message[DSTAR_MESSAGE_CHARS + 1])
+{
+	int n = codeplug_kv_get(DSTAR_MESSAGE_KEY, message, DSTAR_MESSAGE_CHARS);
+	message[n < 0 ? 0 : n > DSTAR_MESSAGE_CHARS ? DSTAR_MESSAGE_CHARS : n] = '\0';
+}
 
 enum { DSTAR_UR, DSTAR_RPT1, DSTAR_RPT2, DSTAR_ROUTE_FIELDS };
 #define DSTAR_CALL_CHARS 8u

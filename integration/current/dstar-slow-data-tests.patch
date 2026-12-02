@@ -1,0 +1,32 @@
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index ce887a2e..8ccaf4b1 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -12850,7 +12857,9 @@ static void test_dstar_memory(void)
+ 	dstar_header_t reply = dstar_far.header;
+ 	memcpy(reply.my, "N0CALL  ", 8);
++	memcpy(far.tx_data.message, "DM32 FT TEST        ", DSTAR_MESSAGE_CHARS);
+ 	CHECK(dstar_engine_prime(&far, &reply) && air_session_tx_go(&far.session));
+ 	run(600);
+ 	CHECK(sm.view.dstar.rx && sm.view.dstar.played && !strcmp(sm.view.dstar.source, "N0CALL"));
++	CHECK(!strcmp(sm.view.dstar.message, "DM32 FT TEST"));
+ 	// A beep shares the PCM stream and does not take it from D-STAR.
+ #if CONFIG_BEEP
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index c81aab99..07db24e6 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -4209,4 +4220,13 @@ static bool run_token(char *t, char *err, size_t len)
+ 	}
+ #if CONFIG_DSTAR
++	if (strcmp(t, "dstarmessage") == 0 && arg != NULL) {
++		str_copy(view.dstar.source, sizeof view.dstar.source, "N0CALL");
++		str_copy(view.dstar.message, sizeof view.dstar.message, arg);
++		view.dstar.rx = view.dstar.played = true;
++		view.state = RS_RX;
++		changed();
++		advance(100);
++		return true;
++	}
+ 	if (strcmp(t, "dstar") == 0) {
+ 		dstar_radio = true;

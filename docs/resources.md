@@ -1,5 +1,14 @@
 # Resources of the multi-mode image
 
+The DM-32UV keeps two UI zone-work buffers in the spare modem SRAM used by
+call history, DMR replay and WIRES-X. Both buffers are filled before use, so
+the linker can place them in the uninitialized section above the codec tables.
+
+| Local C-SKY GCC 14.2.0 build | Application flash | Main RAM used | Main RAM free |
+|---|---:|---:|---:|
+| Full with D-STAR DV text and D-PRS | 823,992 B | 210,040 B | 1,416 B |
+| Full with Monitor Scan and CW | 838,952 B | 211,208 B | 248 B |
+
 ## November 17, 2026: AES receive and what the screen says (patches 0047 and 0048)
 
 The release configuration (`--speed-codec --stack-check --lean --trunk-tx`), built with the script before and after:

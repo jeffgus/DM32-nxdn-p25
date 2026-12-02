@@ -6,7 +6,8 @@
 // bytes of payload. Type 0x40 to 0x43 is a quarter of the message: characters 5n to 5n+4 for type 0x40 + n. A
 // gateway answers a link command with such a message ("LINKED TO REF001 C"), which is how a radio can show the
 // link as the gateway states it. Type 0x31 to 0x35 is "simple data": that many bytes of a stream of text, which is
-// where a station's position travels (dv_dprs.h).
+// where a station's position travels (dv_data.h). The firmware receives with dv_stream.h; what is here builds
+// slow data for the Link screen's simulated gateway and for tests, and reads it back in tests
 #ifndef DSTAR_DV_SLOW_H
 #define DSTAR_DV_SLOW_H
 

@@ -33,6 +33,12 @@ tested on the computer only. DMR repeaters on a network, Fusion (Wires-X), P25 a
 D-STAR are built on the common Link screen. M17's gateway commands open from the same tile and key but keep their
 earlier screen.
 
+**Base:** rebuilt on the upstream fork's `main` of 2 December 2026 (`c15fa15`), with its D-STAR text and D-PRS, scan
+and M17 fixes, P25 trunking receive groups and the Monitor toggle and Scan skip side keys. Where the two overlapped,
+the upstream's code was kept and this branch's settings and screens put on top, so every mode works the same way
+(below). The patch series is in `integration/current/`, applied after the upstream's own by
+`tools/build_current.py`.
+
 ### Choosing a talkgroup (DMR)
 
 A repeater on a direct network such as BrandMeister. Home names the talkgroup, and the **Talk** tile (or hold #)
@@ -115,7 +121,7 @@ Where the node only answers by voice, the radio shows what it last asked for and
 | Mode | Can the radio ask the node what it is linked to? | The answer comes as | What the radio shows | State here |
 |---|---|---|---|---|
 | Fusion (Wires-X) | Yes: a status request | Data: the node's call sign, the room's name, ID and station count | The room, as the node reported it | Built, computer tested |
-| D-STAR | Yes: the "I" command to the repeater or hotspot | Voice, and a 20-character text sent with it | The gateway's text, word for word, on the Link screen ("LINKED TO REF001 C"). Not yet on Home | Built, computer tested |
+| D-STAR | Yes: the "I" command to the repeater or hotspot | Voice, and a 20-character text sent with it | The gateway's text, word for word, on the Link screen ("LINKED TO REF001 C"), and on Home while the answer is heard | Built, computer tested |
 | M17 | Yes: the INFO command to a gateway | Voice only | "Sent" | Command built; nothing to display |
 | DMR | Only where the network has a status number (the definition's status call) | Voice only | The talkgroup or reflector last asked for, marked "(asked)" | Built, computer tested |
 | P25, NXDN (hotspot) | No query known | Voice announcements from the hotspot, if any | The talk group you picked, with its name. That is what the next PTT links to, not a report from the hotspot | Built, computer tested |
@@ -141,25 +147,33 @@ P25, NXDN and D-STAR channels; the D-STAR lists in `docs/data/dstar/` load as th
 changing talkgroup, "scan my talkgroups" no longer maps to a list of channels, and scanning will need a rethink.
 That is out of scope for now and noted in the design.
 
----
+### A caller's name and where it is
 
-[![Regálame un radio en Throne](https://img.shields.io/badge/Throne-Reg%C3%A1lame%20un%20radio-ff69b4?style=for-the-badge)](https://throne.com/lyraarsgoetia) [![Apóyame en Ko-fi](https://img.shields.io/badge/Ko--fi-Ap%C3%B3yame-ff5e5b?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/lyraarsgoetia)
+Home's call line works the same in every mode: who is calling, where the call goes, and, when the caller sends its
+position, how far away and which way. Forms that do not fit take turns every 3 seconds, so nothing is dropped for
+good. One setting, **Settings > Location > Send in calls**, sends our own position in every mode that can carry
+one, with as much as the mode carries (course, speed and altitude where it can).
 
-**¿Quieres firmware para tu radio?** Regálamelo desde mi lista de deseos y lo porto: **<https://throne.com/lyraarsgoetia>** · *Want firmware for your radio? Gift it from my wishlist and I'll port it.*
+| Mode | Caller's name | Caller's position | Ours sent |
+|---|---|---|---|
+| DMR | Talker alias, or the stored contact | GPS Info in the call | Position |
+| P25 | The name Motorola radios send ("Soft ID"), or the stored contact | The position Motorola radios send in the call | Not built |
+| Fusion (YSF) | The call sign | From the call's data | Position, course, speed |
+| M17 | The call sign | GNSS META | Position, course, speed, altitude |
+| D-STAR | The call sign | D-PRS or NMEA in the slow data | Position, course, speed, altitude |
+| NXDN | The stored contact | Not built | Not built |
 
-Unete a mi grupo de telegram <https://t.me/+fGNVb8mR-eliYmMx>
+The P25 name and position were worked out from over-the-air recordings of the owner's own Motorola radios
+([docs/p25-in-call-data.md](docs/p25-in-call-data.md)); receive only.
 
-Firmware abierto para el **Baofeng DM-32UV** con **DMR, P25, NXDN48, NXDN96, M17, YSF y D-STAR**.
-El VFO recibe **FM comercial** por encima de 88 MHz y por debajo de 108 MHz. Para escuchar **105.7 MHz**,
-teclea **1 0 5 7** y pulsa **OK**. Funciona con **RX past bands** desactivado. A 108 MHz comienza la recepción AM.
-De **66 a 88 MHz** inclusive se puede recibir FM analógica con ancho de 12.5 o 25 kHz en VFO y canales guardados. Su sensibilidad requiere pruebas en el DM-32UV. Desde el 17 de noviembre de 2026 se compila sobre
-[RadioFoundry](https://github.com/RadioFoundry/RadioFoundry) actual (commit `e89121e9`), que ya trae P25 y NXDN, más
-los cambios de esta rama en [`integration/current/base.patch`](integration/current/base.patch). Deriva de
-[Open25-DM32](https://github.com/tylerwatt12/Open25-DM32) (tylerwatt12). La mantiene **lyra XE1POC**.
+| P25: the caller's name | With its range | The line's next turn | A range without a name |
+|---|---|---|---|
+| ![Name](docs/screens/p25-caller/01-name.png) | ![Range](docs/screens/p25-caller/02-name-range.png) | ![Turn](docs/screens/p25-caller/03-next-turn.png) | ![Range only](docs/screens/p25-caller/04-range-no-name.png) |
 
-> Firmware experimental. Úsalo bajo tu responsabilidad, solo en frecuencias en las que tengas licencia y con un respaldo de tu radio.
->
-> **Sobre AES-256:** solo para sistemas comerciales / Part 90 autorizados para cifrar. No lo uses en bandas de radioaficionado: el servicio de aficionados es en claro, aun con licencia.
+Also on this branch: Wires-X favorites (hold **OK** on a room, up to 7) and the M17 Quick menu's CAN and destination
+with gateway commands (link, info, unlink) sent without PTT. The side key functions **Link** and **Timeslot** are
+numbers 23 and 24, after the upstream's Scan skip (21) and Monitor toggle (22): a side key set to Link or Timeslot on
+an earlier build of this branch needs setting again.
 
 ### Putting a channel on a network, on the radio
 
@@ -214,6 +228,26 @@ The "Channel" buttons put the channel on view in a mode and on a network (DMR on
 dialed hotspot, P25, NXDN, D-STAR with and without a directory, Fusion, M17) and start over. Keyboard: arrows, Enter
 (OK), Esc (Back), digits, `q` Quick menu, `m` menu, `l` Link, `t` Talk to, space PTT; Shift or a right click is a
 long press. The two dialed DMR networks and the Fusion rooms still use the simulator's made-up lists.
+
+---
+
+[![Regálame un radio en Throne](https://img.shields.io/badge/Throne-Reg%C3%A1lame%20un%20radio-ff69b4?style=for-the-badge)](https://throne.com/lyraarsgoetia) [![Apóyame en Ko-fi](https://img.shields.io/badge/Ko--fi-Ap%C3%B3yame-ff5e5b?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/lyraarsgoetia)
+
+**¿Quieres firmware para tu radio?** Regálamelo desde mi lista de deseos y lo porto: **<https://throne.com/lyraarsgoetia>** · *Want firmware for your radio? Gift it from my wishlist and I'll port it.*
+
+Unete a mi grupo de telegram <https://t.me/+fGNVb8mR-eliYmMx>
+
+Firmware abierto para el **Baofeng DM-32UV** con **DMR, P25, NXDN48, NXDN96, M17, YSF y D-STAR**.
+El VFO recibe **FM comercial** por encima de 88 MHz y por debajo de 108 MHz. Para escuchar **105.7 MHz**,
+teclea **1 0 5 7** y pulsa **OK**. Funciona con **RX past bands** desactivado. A 108 MHz comienza la recepción AM.
+De **66 a 88 MHz** inclusive se puede recibir FM analógica con ancho de 12.5 o 25 kHz en VFO y canales guardados. Su sensibilidad requiere pruebas en el DM-32UV. Desde el 17 de noviembre de 2026 se compila sobre
+[RadioFoundry](https://github.com/RadioFoundry/RadioFoundry) actual (commit `e89121e9`), que ya trae P25 y NXDN, más
+los cambios de esta rama en [`integration/current/base.patch`](integration/current/base.patch). Deriva de
+[Open25-DM32](https://github.com/tylerwatt12/Open25-DM32) (tylerwatt12). La mantiene **lyra XE1POC**.
+
+> Firmware experimental. Úsalo bajo tu responsabilidad, solo en frecuencias en las que tengas licencia y con un respaldo de tu radio.
+>
+> **Sobre AES-256:** solo para sistemas comerciales / Part 90 autorizados para cifrar. No lo uses en bandas de radioaficionado: el servicio de aficionados es en claro, aun con licencia.
 
 ## Modos digitales
 
@@ -281,9 +315,6 @@ La release instalable más reciente está en [Releases](../../releases); el flas
 | Dual watch | La tercera fila DMR elige una representación que conserve el color code completo junto al indicador PTT; port de RadioFoundry #856 y su follow-up, con `uiSim --layout` en 0 problemas |
 | DMon en dual watch NXDN | Cada canal conserva su propio monitor digital al alternar; press y release de Monitor actúan sobre el slot seleccionado aunque el dwell cambie al otro, y cambiar de canal/VFO limpia el latch. Regresión host con dos NXDN96, 500 alternancias y salto B→A entre press/release. El ruido de [#65](../../issues/65) sigue pendiente de prueba acústica en radio |
 | YSF | V/D-1, DN y VW, DG-ID, destino Group/CQ y metadatos de callsign. RX selecciona AMBE o IMBE según el `DT` recibido, aunque TX esté configurado en otro modo, y restaura el path de TX al terminar; regresión host cruzada con frames PCM y PTT. Falta confirmación con Pi-Star/radio en [#64](../../issues/64) |
-| YSF Wires-X | En un canal YSF, **Menú rápido › 3 Wires-X** (**9** en el VFO; o **Herramientas › Wires-X**) consulta el nodo (repetidor o hotspot con YSFGateway): estado, lista de salas por páginas, búsqueda, conectar por sala o por ID y desconectar. Cada acción transmite una petición Data FR de medio segundo sin pulsar PTT. Probado solo en host contra un nodo simulado; falta confirmación en aire con un hotspot ([docs/ysf-wiresx.md](docs/ysf-wiresx.md)) |
-| YSF: posición y favoritas | Con **Ajustes › Ubicación › Enviar en llamadas** activo, una llamada DN o V/D-1 lleva tu posición; la pantalla principal muestra quién llama y, si envía posición, distancia y rumbo. **Wires-X › Favoritas** guarda hasta 7 salas (mantén **OK** sobre una sala) y pregunta al nodo por ellas. Probado solo en host |
-| M17: destino, gateway y META | **Menú rápido › 2 CAN** y **8 Dest** en un canal M17: destino, prueba de eco, y enlazar/info/desenlazar un reflector con una transmisión breve sin PTT. La posición se envía en el campo META con el mismo ajuste; se leen posición, texto e indicativos del gateway de quien llama. Probado solo en host, sin confirmar con M17Gateway |
 | ARC4 DMR | Motorola Enhanced Privacy (ALG `0x21`, clave de 5 bytes) en TX/RX y late entry. Pruebas host y [reporte de interoperabilidad de un usuario](../../issues/28#issuecomment-7068964195) |
 | NXDN96 en el aire | DSD+ sincroniza y decodifica llamadas NXDN96 de este firmware (18 nov, 13:45: TG 91, RID 321, RAN 22, tramas de voz fluyendo) |
 | NXDN48/NXDN96 troncal (Type-C) | **Nuevo** (`nxdn-trunking.patch`). Un canal NXDN con *Troncal* (o el VFO NXDN) acampa en el canal de control (su frecuencia de RX), decodifica el CAC y sigue las asignaciones `VCALL_ASSGN` de su grupo, las llamadas a todos y las de su ID de unidad (o todos los grupos). **Con TX**: se registra (`REG_REQ`) y con PTT pide canal de voz (`VCALL_REQ`, Long CAC por la frecuencia de TX del canal); al asignarse transmite en RTCH en la frecuencia de entrada del canal de voz. Frecuencias por DFA (`SITE_INFO`, OFN/IFN) o por un plan lineal base + número × separación. **Radio**: fila *Troncal* (Off/Grupo/Todos los grupos) en el editor de canal y mosaico 9 *Tronc* en el menú rápido del VFO NXDN (`?` sin registro, `*` en canal de voz). **CPS web**: Troncal, Todos los grupos, base y separación del plan. Pruebas host (CAC y Long CAC, registro, petición, cola, rechazo, concesión, flujos de UI). Codificación del CAC idéntica a DSD-FME; Long CAC y mensajes según SDRTrunk. **Sin probar contra un sitio NEXEDGE/Type-C real**: úsalo solo en un sistema autorizado. Detalles en `docs/spec/nxdn-trunking.md` del parche |

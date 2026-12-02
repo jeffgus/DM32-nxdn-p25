@@ -12,7 +12,7 @@ index 520a2e40..4e6f8ece 100644
  static settings_t live;			// under the quick lock
  static settings_t saved;		// what the newest record holds (or the defaults)
 diff --git a/core/settings/settings.h b/core/settings/settings.h
-index 3ae21442..2381bc02 100644
+index ebec7f5c..ce58cb3a 100644
 --- a/core/settings/settings.h
 +++ b/core/settings/settings.h
 @@ -35,7 +35,6 @@ typedef struct {
@@ -23,10 +23,10 @@ index 3ae21442..2381bc02 100644
  typedef struct {
  	// Where the radio is
  	uint8_t vfo;			// 1 = tuning the VFO, 0 = on a channel
-@@ -274,12 +273,6 @@ typedef struct {
- 	uint8_t satellite_index;	// saved TLE selection; was reserved_fm_roger
+@@ -275,12 +274,6 @@ typedef struct {
  	uint8_t rs_fm_mdc_when;	// default FM MDC-1200 PTT timing, zero when off
- 	uint8_t reserved_fm_mdc[3];
+ 	uint8_t dstar_dprs;	// opt-in position on D-STAR PTT
+ 	uint8_t reserved_fm_mdc[2];
 -	// Wires-X favorite rooms (docs/spec/ysf.md 9.5; appended: an older record reads none): each a room id + 1 in 17
 -	// bits, 0 = no room. The low 16 bits little endian in wx_fav, bit 16 of room i in bit i of wx_fav_hi. These fill
 -	// page 1: the next field appended starts page 2
@@ -37,10 +37,10 @@ index 3ae21442..2381bc02 100644
  
  // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size
 diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
-index 7a1fd27f..12e1a755 100644
+index cc149f11..3e5ad622 100644
 --- a/core/ui/ui_app.c
 +++ b/core/ui/ui_app.c
-@@ -1635,6 +1635,30 @@ static void quick_unavailable(uint8_t kind)
+@@ -1645,6 +1645,30 @@ static void quick_unavailable(uint8_t kind)
  	}
  }
  
@@ -71,7 +71,7 @@ index 7a1fd27f..12e1a755 100644
  static void quick_activate(int tile)
  {
  	char label[20], value[12];
-@@ -1819,17 +1843,10 @@ static void quick_activate(int tile)
+@@ -1829,17 +1853,10 @@ static void quick_activate(int tile)
  	case QT_TALK_TO:
  		talk_picker_open();
  		break;
@@ -91,7 +91,7 @@ index 7a1fd27f..12e1a755 100644
  #if CONFIG_M17
  	case QT_M17_DEST:
  		ui_m17_open();
-@@ -2694,23 +2711,10 @@ void ui_app_key(const input_event_t *ev)
+@@ -2723,23 +2740,10 @@ void ui_app_key(const input_event_t *ev)
  		case ACT_CALL_BACK:
  			call_back_key();
  			return;
@@ -118,7 +118,7 @@ index 7a1fd27f..12e1a755 100644
  			uint8_t ts = view->dmr.ts ? view->dmr.ts : view->ch.timeslot;
  			if (view->ch.mode != RADIO_MODE_DMR)
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index ae2ac5e2..595711e0 100644
+index 25bd9cbb..95fe3508 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
 @@ -87,7 +87,7 @@ extern const ui_scr_def_t ui_dual_screen, ui_dual_pick_screen, ui_dual_zone_scre
@@ -130,7 +130,7 @@ index ae2ac5e2..595711e0 100644
  #endif
  
  static void item_num(ui_item_t *it, uint16_t n)
-@@ -10165,5 +10165,6 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+@@ -10297,5 +10297,6 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
  #endif
  #if CONFIG_YSF_WIRESX
  	[SCR_WIRESX] = &ui_wiresx_screen, [SCR_WIRESX_ROOMS] = &ui_wiresx_rooms_screen,
@@ -138,10 +138,10 @@ index ae2ac5e2..595711e0 100644
  #endif
  };
 diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
-index 53abc9cd..1044d0e6 100644
+index 2a593f00..0d8d7d3d 100644
 --- a/core/ui/ui_nav.h
 +++ b/core/ui/ui_nav.h
-@@ -77,7 +77,8 @@ typedef enum {
+@@ -78,7 +78,8 @@ typedef enum {
  	SCR_NET_LINK, SCR_NET_DIR, SCR_NET_FIND,
  #endif
  #if CONFIG_YSF_WIRESX
@@ -149,9 +149,9 @@ index 53abc9cd..1044d0e6 100644
 +	SCR_WIRESX, SCR_WIRESX_ROOMS,	// Link on a YSF channel, Wires-X (ui_wiresx.c): the node and what to ask it; a page of its rooms
 +	SCR_WIRESX_DIR,			// ... the rooms kept, by name, with the search and the node's list
  #endif
- 	SCR_COUNT
- } ui_scr_t;
-@@ -235,7 +236,8 @@ bool ui_net_tick(uint32_t now);			// what became of a call, a search's next page
+ #if CONFIG_DSTAR
+ 	SCR_DSTAR_RX, SCR_DSTAR_MESSAGE,
+@@ -243,7 +244,8 @@ bool ui_net_tick(uint32_t now);			// what became of a call, a search's next page
  #if CONFIG_YSF_WIRESX
  // Wires-X (ui_wiresx.c, docs/spec/ysf.md 9)
  void ui_wiresx_reset(void);			// at ui_app_init
@@ -162,10 +162,10 @@ index 53abc9cd..1044d0e6 100644
  #endif
  
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index 8a302880..239770e1 100644
+index 3dc042de..d9b4d014 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
-@@ -2159,6 +2159,11 @@ bool ui_name_is_id(const char *name, uint32_t id, bool private_call)
+@@ -2179,6 +2179,11 @@ bool ui_name_is_id(const char *name, uint32_t id, bool private_call)
  #if CONFIG_DMR_NETWORKS
  // Home's line on a dialed network: what the node was last asked for (ui_net.c). False: not such a channel
  bool ui_net_home_text(const radio_view_t *v, sbuf_t *b);
@@ -177,7 +177,7 @@ index 8a302880..239770e1 100644
  
  // On a repeater on a network, a talkgroup as the network numbers it: the hotspot's prefix taken off
  // (docs/spec/dmr-networks.md 1.4). Any other ID as it is
-@@ -5094,13 +5099,14 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
+@@ -5222,13 +5227,14 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
  			return QT_YSF_DEST;
  		if (v->vfo && pos == 2)
  			return QT_YSF_DT;
@@ -196,7 +196,7 @@ index 8a302880..239770e1 100644
  #if CONFIG_NXDN
  	if (v->vfo && v->ch.mode == RADIO_MODE_NXDN && pos == 8)
  		return QT_NXDN_TRUNK;	// in place of Bright (Settings keeps it)
-@@ -5153,7 +5159,6 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+@@ -5281,7 +5287,6 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
  		[QT_NXDN_TRUNK] = TRN(QUICK_LABEL_TRUNK, "Trunk"),
  		[QT_YSF_DT] = TRX(QUICK_LABEL_YSF_DT, "DT"),
  		[QT_M17_DEST] = TRN(QUICK_LABEL_DEST, TEXT_ALT_OPEN "Destination" TEXT_ALT_NEXT "Dest" TEXT_ALT_CLOSE),
@@ -204,7 +204,7 @@ index 8a302880..239770e1 100644
  		[QT_LINK] = TRN(QUICK_LABEL_LINK, "Link"),
  	};
  	uint8_t kind = ui_quick_kind(tile, v);
-@@ -5193,8 +5198,8 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+@@ -5321,8 +5326,8 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
  			return true;
  		}
  #endif
@@ -215,7 +215,7 @@ index 8a302880..239770e1 100644
  		if (editing && s->tone_target != RADIO_TONE_BOTH) {
  			sbuf_t lb;
  			sb_init(&lb, label, label_len);
-@@ -5328,17 +5333,21 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+@@ -5456,17 +5461,21 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
  #else
  		return false;
  #endif
@@ -261,7 +261,7 @@ index 02c9d1ed..de930262 100644
  // The tile kind at position 0..8 (keys 1..9) for this channel or the VFO
  uint8_t ui_quick_kind(int pos, const radio_view_t *v);
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index 3a41cc7b..014f7fd4 100644
+index 3184e2fb..77f066e7 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
 @@ -165,11 +165,16 @@ bool ui_svc_wx_request(uint8_t kind, uint16_t start, const char *text);
@@ -283,10 +283,10 @@ index 3a41cc7b..014f7fd4 100644
  // The VFO's SFR role (CONFIG_SFR, sfr.md 4): a as a channel's SFR byte A; false: not in this build
  bool ui_svc_vfo_sfr(uint8_t a);
 diff --git a/core/ui/ui_svc_radio.c b/core/ui/ui_svc_radio.c
-index 6a5843cc..9caa125e 100644
+index 94f3bdf2..993369c5 100644
 --- a/core/ui/ui_svc_radio.c
 +++ b/core/ui/ui_svc_radio.c
-@@ -16,6 +16,8 @@
+@@ -17,6 +17,8 @@
  #include "codeplug/codeplug_modes.h"	// channel kinds: a trunked one is never watched
  #include "input/input.h"
  #include "settings/settings.h"
@@ -295,7 +295,7 @@ index 6a5843cc..9caa125e 100644
  #include "hal_time.h"
  #include <string.h>
  #include "config.h"
-@@ -377,44 +379,74 @@ bool ui_svc_wx_request(uint8_t kind, uint16_t start, const char *text)
+@@ -383,44 +385,74 @@ bool ui_svc_wx_request(uint8_t kind, uint16_t start, const char *text)
  	return radio_req_ysf_wx(&r);
  }
  
@@ -385,7 +385,7 @@ index 6a5843cc..9caa125e 100644
  
  		if (v == id + 1u)
  			at = i;
-@@ -424,16 +456,63 @@ bool ui_svc_wx_fav_toggle(uint32_t id, bool *in)
+@@ -430,16 +462,63 @@ bool ui_svc_wx_fav_toggle(uint32_t id, bool *in)
  	*in = at < 0;
  	if (at >= 0) {
  		// Out: the ones behind it move up, so the list stays in the order it was made
@@ -455,10 +455,10 @@ index 6a5843cc..9caa125e 100644
  bool ui_svc_wx_reply(ysf_wx_reply *out) { return radio_ysf_wx_reply(out); }
  void ui_svc_wx_cancel(void) { radio_ysf_wx_cancel(); }
 diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
-index 45839ec3..544d83b8 100644
+index 5b228f73..a9cbf40b 100644
 --- a/core/ui/ui_svc_stub.c
 +++ b/core/ui/ui_svc_stub.c
-@@ -67,6 +67,8 @@ WEAK bool ui_svc_wx_reply(ysf_wx_reply *out) { (void)out; return false; }
+@@ -79,6 +79,8 @@ WEAK bool ui_svc_wx_reply(ysf_wx_reply *out) { (void)out; return false; }
  WEAK void ui_svc_wx_cancel(void) { }
  WEAK uint8_t ui_svc_wx_favs(uint32_t ids[YSF_WX_FAVS]) { (void)ids; return 0; }
  WEAK bool ui_svc_wx_fav_toggle(uint32_t id, bool *in) { (void)id; (void)in; return false; }
@@ -1060,7 +1060,7 @@ index 9945a5cb..de6d453c 100644
  One category, not a Yaesu radio's five.
  
 diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
-index f153f1e5..176ae382 100644
+index 13ef40df..086f6100 100644
 --- a/docs/user/07-channels-zones-vfo.md
 +++ b/docs/user/07-channels-zones-vfo.md
 @@ -437,22 +437,28 @@ A YSF channel comes from the radio (the VFO: in YSF, open **Channels**, **New ch
@@ -1118,10 +1118,10 @@ index 3f2b097e..8e8770b2 100644
  
  - Toggle tiles change on one press; cycle tiles (power, timeslot, bandwidth) advance one value per press; value tiles (CC, squelch, tone, brightness, NAC, RAN, DG-ID, talk group) open an inline editor (`NAV_UP`/`NAV_DOWN` or digits, `SELECT` or `QUICK` to close). A digit starts a new value; on the NAC tile Up/Down steps the last digit through A-F. The YSF destination opens the text entry screen.
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index df7b9651..6e3ed883 100644
+index 488d63ed..4dd9277b 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -12891,20 +12891,18 @@ static void test_ysf_wiresx(void)
+@@ -12967,20 +12967,18 @@ static void test_ysf_wiresx(void)
  	CHECK(!ui_svc_wx_fav_toggle(100000, &in));
  	CHECK(ui_svc_wx_favs(favs) == 3 && favs[0] == 20021 && favs[1] == 7 && favs[2] == 45678);
  	CHECK(ui_svc_wx_fav_toggle(7, &in) && !in && ui_svc_wx_favs(favs) == 2 && favs[0] == 20021 && favs[1] == 45678);
@@ -1149,10 +1149,10 @@ index df7b9651..6e3ed883 100644
  	for (uint32_t k = 2; k <= 4; k++)
  		CHECK(ui_svc_wx_fav_toggle(30000 + k, &in) && !in);
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index e59a243d..59056315 100644
+index eeb579b6..9055395b 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -2617,6 +2617,42 @@ static unsigned wx_sim_linked;		// the room the node is in, 0: none
+@@ -2634,6 +2634,42 @@ static unsigned wx_sim_linked;		// the room the node is in, 0: none
  static uint32_t wx_sim_favs[YSF_WX_FAVS];	// the favorite rooms' ids, wx_sim_nfav of them
  static uint8_t wx_sim_nfav;
  
@@ -1195,7 +1195,7 @@ index e59a243d..59056315 100644
  uint8_t ui_svc_wx_favs(uint32_t ids[YSF_WX_FAVS])
  {
  	memcpy(ids, wx_sim_favs, sizeof wx_sim_favs);
-@@ -2633,7 +2669,7 @@ bool ui_svc_wx_fav_toggle(uint32_t id, bool *in)
+@@ -2650,7 +2686,7 @@ bool ui_svc_wx_fav_toggle(uint32_t id, bool *in)
  			return true;
  		}
  	}
@@ -1204,7 +1204,7 @@ index e59a243d..59056315 100644
  		return false;
  	wx_sim_favs[wx_sim_nfav++] = id;
  	*in = true;
-@@ -3295,6 +3331,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+@@ -3326,6 +3362,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
  	wx_sim_state = RADIO_YSF_WX_IDLE;
  	wx_sim_sent = wx_sim_linked = 0;
  	wx_sim_nfav = 0;
@@ -1213,10 +1213,10 @@ index e59a243d..59056315 100644
  	emergency_on = false;
  	sim_foreign = sim_held = false;
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 2260c08f..f14bef09 100644
+index 5648b618..575cd9a2 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -86,8 +86,10 @@ static const flow_t flows[] = {
+@@ -93,8 +93,10 @@ static const flow_t flows[] = {
  	  "mode=ysf vfo=1 screen=home shows=YSF hides=FM", 0, false },
  	{ "YSF VFO DT change keeps the mode", "vfokey quick 4 4 3 back wait:4000", "",
  	  "mode=ysf vfo=1 screen=home shows=YSF hides=FM", 0, false },
@@ -1229,7 +1229,7 @@ index 2260c08f..f14bef09 100644
  	// A DMR repeater on a network (docs/spec/dmr-networks.md 7; ui_net.c). A classic channel is as before
  	{ "Net: a classic channel keeps Bright and the picker", "", "quick", "screen=quick hides=Link", 1, false },
  	{ "Net: a classic channel's Talk to", "", "quick 8", "screen=picker", 2, false },
-@@ -135,7 +137,7 @@ static const flow_t flows[] = {
+@@ -142,7 +144,7 @@ static const flow_t flows[] = {
  	{ "Net: the Link key", "net:sx", "linkkey", "screen=net-link shows=SystemX", 1, false },
  	{ "Net: the Link key on a classic channel", "", "linkkey", "screen=home shows=not_on", 1, false },
  #if CONFIG_YSF_WIRESX
@@ -1238,7 +1238,7 @@ index 2260c08f..f14bef09 100644
  #endif
  	{ "Net: the Timeslot key", "net:bm", "tskey", "screen=home shows=Timeslot_2", 1, false },
  	{ "Net: the Timeslot key where the slot is fixed", "net:fd", "tskey", "screen=home shows=Slot_fixed", 1, false },
-@@ -194,30 +196,36 @@ static const flow_t flows[] = {
+@@ -201,30 +203,36 @@ static const flow_t flows[] = {
  	{ "M17: not on another mode's channel", "dlmode:m17 quick 8 dlmode:fm", "5", "m17sent=0 toast=On_an_M17_channel_only", 1, false },
  #endif
  #if CONFIG_YSF_WIRESX

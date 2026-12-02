@@ -551,7 +551,7 @@ of settings (10 KB free).
 | Directory | Local, no transmission: Search by name, All rooms, the rooms kept by name, Who is there. OK connects, OK held removes |
 | Names | Kept with the favorite when it is added from a list; learned later from any list page for a favorite without one. Keyed record `0xD0F1` (7 places of 19 bytes); the ids stay in the settings |
 | Tile value | The room the node last reported, without a mark (the node's own word). Forgotten on a channel change. Not refreshed by itself |
-| One handler | Tile 9 and the Link key go through one function for YSF, M17 and DMR networks, and no longer depend on the DMR switch |
+| One handler | Tile 9 and the Link key go through one function for YSF, M17 and DMR networks. Tile 9 no longer depends on the DMR switch; the Link key function is offered only with `CONFIG_DMR_NETWORKS` (without it a stored Link reads as Default) |
 | Cost | 1,432 bytes of flash (814,632 to 816,064), 252 bytes of main RAM (9,180 free) |
 | Tests | `test_names` in `ysfWiresxTest`; the Wires-X flows in `uiFlowTest` rewritten (24), on every key map. Builds clean with `CONFIG_YSF_WIRESX`, `CONFIG_DMR_NETWORKS`, `CONFIG_M17` or `CONFIG_YSF` off |
 | Not done | A Home line for the room; refreshing the room by itself; M17 on the common rows; anything on the air |

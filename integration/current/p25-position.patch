@@ -1,10 +1,10 @@
 diff --git a/config/features.mk b/config/features.mk
-index 1b40128e..78967b84 100644
+index c777286c..fb1cb7a0 100644
 --- a/config/features.mk
 +++ b/config/features.mk
 @@ -350,6 +350,10 @@ CONFIG_DSTAR ?= n
- # read from D-PRS lines and NMEA sentences and shown as distance and bearing; ours goes out as a D-PRS line when
- # "Send in calls" is on. Needs DSTAR
+ # core/dstar/dv_data.c reads, shown as distance and bearing with its speed, course and altitude. Sending is D-STAR's
+ # own "D-PRS on PTT" setting. Needs DSTAR
  CONFIG_DSTAR_GPS ?= $(CONFIG_DSTAR)
 +# The caller's position in a P25 call's link control (docs/spec/p25.md 4.1, docs/spec/position.md 6.1): read from
 +# the manufacturer-specific word (MFID 0x90) some radios alternate with the normal one, and shown as distance and
@@ -31,7 +31,7 @@ index 1b40128e..78967b84 100644
  $(if $(and $(call feature_on,NXDN),$(if $(call feature_on,DMR),,x)),$(error CONFIG_NXDN=y needs CONFIG_DMR=y (its voice is the DMR vocoder's)))
  $(if $(and $(call feature_on,NXDN_SCRAMBLER),$(if $(call feature_on,NXDN),,x)),$(error CONFIG_NXDN_SCRAMBLER=y needs CONFIG_NXDN=y))
 diff --git a/core/config.h b/core/config.h
-index b48f0cf4..1f31d1c1 100644
+index bec1834b..b5e72bf5 100644
 --- a/core/config.h
 +++ b/core/config.h
 @@ -381,6 +381,11 @@
@@ -175,10 +175,10 @@ index beb48478..60be97ac 100644
  {
  	memset(raw, 0, P25_LC_BYTES);
 diff --git a/core/radio/radio.h b/core/radio/radio.h
-index 55dfbd0a..61261f3e 100644
+index 34ba9174..01ddbffe 100644
 --- a/core/radio/radio.h
 +++ b/core/radio/radio.h
-@@ -599,9 +599,10 @@ typedef struct {
+@@ -603,9 +603,10 @@ typedef struct {
  #if CONFIG_M17
  	radio_m17_view_t m17;	// M17 (docs/spec/m17.md 6): the same
  #endif
@@ -193,10 +193,10 @@ index 55dfbd0a..61261f3e 100644
  	// altitude (0xFFFF, 0xFFFF and INT32_MIN: not said)
  	struct {
 diff --git a/core/radio/radio_p25.c b/core/radio/radio_p25.c
-index aff198cd..95061e49 100644
+index d27ba9ce..e470959b 100644
 --- a/core/radio/radio_p25.c
 +++ b/core/radio/radio_p25.c
-@@ -850,12 +850,30 @@ static void settings_view(radio_p25_view_t *n)
+@@ -874,12 +874,30 @@ static void settings_view(radio_p25_view_t *n)
  		n->flags |= RADIO_P25_TALK_UNIT;
  }
  
@@ -227,7 +227,7 @@ index aff198cd..95061e49 100644
  		n = *v;		// the last call heard stays
  		n.flags = 0;
  		n.tx = AIR_TX_IDLE;
-@@ -894,6 +912,13 @@ bool radio_p25_poll(radio_p25_view_t *v)
+@@ -918,6 +936,13 @@ bool radio_p25_poll(radio_p25_view_t *v)
  	n.nac = ev.rx.nac;
  	n.src = ev.rx.have_lc ? ev.rx.lc.src : 0;
  	n.dst = unit ? ev.rx.lc.dst : ev.rx.lc.tgid;
@@ -259,10 +259,10 @@ index 948c9c26..bd4fa1b2 100644
  // Transmit, as p25_engine.h
  bool radio_p25_tx_prepare(void);
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index f45f8944..e7abff9c 100644
+index 50389032..144df596 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
-@@ -7439,9 +7439,9 @@ static bool air_running(void)
+@@ -7457,9 +7457,9 @@ static bool air_running(void)
  }
  
  // The engine's view into the radio view. True when it changed
@@ -275,7 +275,7 @@ index f45f8944..e7abff9c 100644
  static bool heard_at(radio_sm_t *sm, bool valid, int32_t lat, int32_t lon, uint16_t speed_kmh, uint16_t course,
  		     int32_t alt_m, uint32_t now_ms)
  {
-@@ -7473,7 +7473,9 @@ static bool heard_at(radio_sm_t *sm, bool valid, int32_t lat, int32_t lon, uint1
+@@ -7491,7 +7491,9 @@ static bool heard_at(radio_sm_t *sm, bool valid, int32_t lat, int32_t lon, uint1
  	(void)now_ms;
  	return true;
  }
@@ -285,7 +285,7 @@ index f45f8944..e7abff9c 100644
  // At PTT: our position for the transmission, where the "send position in calls" setting asks for it (the one DMR's
  // GPS Info has, docs/spec/position.md), or none
  static void heard_pos_tx(const radio_sm_t *sm, uint32_t now_ms)
-@@ -7591,6 +7593,13 @@ static bool air_poll(radio_sm_t *sm, uint32_t now_ms)
+@@ -7600,6 +7602,13 @@ static bool air_poll(radio_sm_t *sm, uint32_t now_ms)
  		// The called group's contact, as DMR names its target; on a trunked channel the grant's group at first
  		find_name(sm, sm->view.p25.dst, (sm->view.p25.flags & RADIO_P25_UNIT) == 0, sm->view.air_dst_name);
  	}
@@ -300,10 +300,10 @@ index f45f8944..e7abff9c 100644
  #else
  	return false;
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index 694db97e..682f1e33 100644
+index 93552b6a..b9e9162a 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
-@@ -2857,6 +2857,15 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
+@@ -2877,6 +2877,15 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
  		c->dst_name = v->air_dst_name;
  		c->src = p->src;
  		c->dst = p->dst;
@@ -319,7 +319,7 @@ index 694db97e..682f1e33 100644
  		return true;
  	}
  #endif
-@@ -2990,11 +2999,48 @@ static void air_call_sign_line(const air_call_t *c, const font_t *f, int y)
+@@ -3032,11 +3041,48 @@ static void air_call_sign_line(const air_call_t *c, const font_t *f, int y)
  }
  #endif
  
@@ -362,21 +362,30 @@ index 694db97e..682f1e33 100644
 -// missing until the call's link control is read)
 +// missing until the call's link control is read). A caller that said where it is (P25): how far away and which way
 +// after that ("ID 1234 > TG 1 12.3 km NE"), and where that is too wide in place of where the call goes
-+// ("ID 1234 12.3 km NE")
- static void air_call_line(const air_call_t *c, const font_t *f, int y, bool name_first)
++// ("ID 1234 12.3 km NE"). True when the caller had to be left out
+ static bool air_call_line(const air_call_t *c, const font_t *f, int y, bool name_first)
  {
 -	char buf[80], fit[48];
 +	char buf[96], fit[48];
  	sbuf_t b;
  	bool dst_named = c->dst_name[0] != '\0' && !ui_name_is_id(c->dst_name, c->dst, c->unit);
  
-@@ -3012,20 +3058,19 @@ static void air_call_line(const air_call_t *c, const font_t *f, int y, bool name
- 	}
+@@ -3055,21 +3101,20 @@ static bool air_call_line(const air_call_t *c, const font_t *f, int y, bool name
  	// Too wide: the caller's ID goes first, then the target is cut. Reserve the padlock for a call that plays.
  	int x = c->enc ? draw_voice_lock(f, 0, y, ui_col.priv) : 0, room = gfx_width() - x;
--	for (int with_id = c->src != 0; with_id >= 0; with_id--) {
+ 	bool caller_omitted = false;
 +#if CONFIG_P25_GPS
 +	for (int with_dst = 1; c->pos && c->src != 0 && with_dst >= 0; with_dst--) {
++		sb_init(&b, buf, sizeof buf);
++		air_call_text(c, &b, true, with_dst != 0, true, name_first);
++		if (gfx_text_width(f, buf) <= room) {
++			gfx_text(f, x, y, buf, ui_col.rx);
++			return false;
++		}
++	}
++#endif
+ 	for (int with_id = c->src != 0; with_id >= 0; with_id--) {
+ 		caller_omitted = !with_id && c->src != 0;
  		sb_init(&b, buf, sizeof buf);
 -		if (c->enc)
 -			sb_str(&b, c->des ? "DES-OFB " : "AES ");
@@ -388,22 +397,14 @@ index 694db97e..682f1e33 100644
 -				sb_u32(&b, c->src, 1);
 -			}
 -			sb_str(&b, " " GLYPH_ARROW " ");
-+		air_call_text(c, &b, true, with_dst != 0, true, name_first);
-+		if (gfx_text_width(f, buf) <= room) {
-+			gfx_text(f, x, y, buf, ui_col.rx);
-+			return;
- 		}
+-		}
 -		sb_air_dst(&b, c, name_first);
-+	}
-+#endif
-+	for (int with_id = c->src != 0; with_id >= 0; with_id--) {
-+		sb_init(&b, buf, sizeof buf);
 +		air_call_text(c, &b, with_id != 0, true, false, name_first);
  		// A real stored target name stays; a numeric-only alias must not hide a named caller (#174).
  		if (with_id && c->name[0] && !dst_named && gfx_text_width(f, buf) > room) {
  			sb_init(&b, buf, sizeof buf);
 diff --git a/docs/build-config.md b/docs/build-config.md
-index 88774e5d..b0b82a2f 100644
+index db21aed1..11a47580 100644
 --- a/docs/build-config.md
 +++ b/docs/build-config.md
 @@ -146,6 +146,7 @@ below are for an STM32F4 radio.
@@ -411,7 +412,7 @@ index 88774e5d..b0b82a2f 100644
  | `CONFIG_NXDN` | = DMR | NXDN conventional voice at 4800 and 9600 bit/s (`docs/spec/nxdn.md`): the frame codec, receive, the call layer and its engine, and the air interface under them. The radio core's NXDN mode (the VFO's mode tile, a temporary mode change, the debug link), RAM settings, the home screen; NXDN conventional channels in the codeplug (`docs/spec/nxdn-codeplug.md`); voice through the DMR side's vocoder path. Needs `DMR`. With P25 on and no lending vocoder it shares P25's engine memory |
  | `CONFIG_NXDN_SCRAMBLER` | n, on in the DM‑32 build | Conventional NXDN 15-bit voice scrambler (TS 1-D), including keyring and channel programming. Needs `NXDN` |
 +| `CONFIG_P25_GPS` | = P25 | The caller's position in a P25 voice call (`docs/spec/p25.md` 4.1): read from a manufacturer-specific link control word (MFID `0x90`) some radios send in every second LDU1, and shown on Home with distance and bearing. Receive only: nothing is sent. The format was learned from the air. Off, such calls are received as any other and the word is passed over. About 570 bytes of flash and 8 bytes of static RAM. Needs `P25` |
- | `CONFIG_DSTAR_GPS` | = DSTAR | A station's position in a D-STAR call's slow data (`docs/spec/position.md` 8, `core/dstar/dv_dprs.c`): the caller's read from D-PRS lines and NMEA sentences and shown on Home with distance and bearing, ours sent as a D-PRS line when "Send in calls" is on. About 4.1 KB of flash, 16 bytes of static RAM and 196 bytes of the D-STAR state. Needs `DSTAR` |
+ | `CONFIG_DSTAR_GPS` | = DSTAR | A D-STAR caller's position on Home (`docs/spec/position.md` 8): from the D-PRS lines and NMEA sentences `core/dstar/dv_data.c` reads, shown with distance and bearing and its speed, course and altitude. Sending is D-STAR's own "D-PRS on PTT" setting, not this switch. Needs `DSTAR` |
  | `CONFIG_YSF_WIRESX` | = YSF | Wires-X node control on a YSF channel (`docs/spec/ysf.md` 9): the requests to a node (status, rooms, search, connect, disconnect) and its answers (`core/ysf/ysf_wiresx.c`), sent as Data FR transmissions the radio keys without PTT, and the Wires-X screens (`core/ui/ui_wiresx.c`). About 750 bytes of RAM for the answer being received |
  | `CONFIG_M17` | n | M17 stream mode voice (`docs/spec/m17.md`): the frames and their FEC, the engine on the air interface, the M17 channel mode in the radio core (the VFO's mode tile, the channel editor's Mode row, a stored M17 channel), M17 channels in the codeplug, and its voice codec, Codec 2 at 3200 bit/s (`core/codec2`, LGPL-2.1, vendored). No RAM of its own where the vocoder lends its code window (the HR_C7000 platform): the engine, the codec's state (about 31 KB) and its stack live there while M17 runs, and DMR voice is reloaded after. Codec 2 is floating point: real time on a core without an FPU is not measured. Needs `P25`, `NXDN` or `YSF` (the air interface it runs on). Off unless built with `CONFIG_M17=y` |
 diff --git a/docs/spec/p25.md b/docs/spec/p25.md
@@ -527,7 +528,7 @@ index d5aef449..d7031032 100644
 +| `tests/host/uiFlowTest.c` | the mode on the home screen, the bandwidth quick action refused, the VFO mode tile, the talk line, NAC and call line (built with `CONFIG_P25`; `p25rx:` in the simulator); the caller's range on the call line, in place of the target when both are too wide, the coordinates without a position of our own, none for a call not played or after the call |
  | `tests/hil/test_p25.py` | on the radio: the switch to P25 and back, the view and the receive load at idle; `test_p25_tx_off_air` (`--allow-rf --p25-mhz`): a 3 s over at the lowest power recorded by the SDR bench and decoded by `tools/bench/p25tool.py`: header, LDUs in turn 180 ms apart with the radio's NAC, talk group and ID, terminator, NID and voice errors, outer deviation. One HR_C7000 radio: 19 units, 153 voice frames, 0 bad, 0.06-0.13 % of the voice bits corrected, outer deviation 98-99 % of 1800 Hz (opt-in; [modem-hrc7000.md](modem-hrc7000.md) 10.3); one HR_C6000 radio: 19 units, 153 voice frames, 0 bad, no voice bit corrected, outer deviation 99-99.6 % of 1800 Hz ([modem-hrc6000.md](modem-hrc6000.md) 10.3); `test_p25_rx_from_bench` (`--allow-rf --p25-mhz`): a call the bench's 4FSK transmitter plays is received, its source and talk group shown, its voice frames counted and played (one HR_C6000 radio at -117 dBm: 72 of 72 voice frames, 1 bad); `test_p25_stored_channel` (`--allow-codeplug-write`, nothing sent): the channel in use written over CPS as a receive-only stored P25 channel runs P25 on its own NACs, squelch and talkaround, and is plain again after the restore; `test_p25_stored_channel_tx` (`--allow-rf --allow-codeplug-write --p25-mhz`): the same channel with transmit allowed, keyed and decoded off air, carries the channel's NAC, talk group and unit ID (one HR_C6000 radio: 153 voice frames, 0 bad); `test_p25_scan_from_bench[zone|dual]` (`--allow-rf --allow-codeplug-write --p25-mhz`, the radio does not transmit): the channel in use made a stored P25 channel on the bench frequency, a zone scan or dual watch with the zone's next channel started, and the bench's calls to its NAC until it holds there (not yet run on a radio); `test_p25_trunk_follow` (`--p25-trunk-channel`, nothing sent): a stored trunked channel finds its control channel and follows a call (not yet run on a radio: it needs a live system at the rig); `test_p25_trunk_tx` (`--allow-rf --allow-codeplug-write --p25-cc-mhz --p25-cc-in-mhz --p25-voice-mhz`): the channel in use written over CPS as a trunked channel registers, affiliates and makes two calls on the grant against a control channel the bench plays; its requests and its call are decoded off air |
 diff --git a/docs/spec/position.md b/docs/spec/position.md
-index 58671447..431e9793 100644
+index 1047ee1e..c7f2004c 100644
 --- a/docs/spec/position.md
 +++ b/docs/spec/position.md
 @@ -16,6 +16,7 @@ the UI in `core/ui/ui_position.c` and Settings > Location, the debug link in `co
@@ -575,14 +576,14 @@ index 58671447..431e9793 100644
  | 2 | how it moves and how high it is: "N0CALL 45 km/h 270° 1250 m" |
  
  - What is unknown is left out. The course is left out when the speed is unknown or 0.
-@@ -268,4 +270,5 @@ read here.
+@@ -267,4 +269,5 @@ read here.
  | `tests/host/uiFlowTest.c` | the Settings > Location rows, the Fixed position page and its editor; a D-STAR caller's range on Home (`uiFlowTestDstar`); the caller line's turns in YSF, M17 (`uiFlowTestM17`) and D-STAR: the speed in its turn, the range again, the line unchanged when nothing is said, no course when standing still |
  | `tests/host/ysfGpsTest.c`, `m17Test.c` | the YSF message's speed and course bytes (hand-made, ours there and back, the unknown forms); the M17 GNSS data with and without its valid bits |
  | `tests/host/radioCoreTest.c` `test_ysf_position` (`radioCoreTestAirInterop`), `test_m17` (`radioCoreTestM17`) | a far station's speed, course and (M17) altitude in `radio_view_t.heard`; a change of speed alone within a call |
 +| `tests/host/p25Test.c`, `radioCoreTest.c` `test_p25_position` (`radioCoreTestP25`), `uiFlowTest.c` | P25 ([p25.md](p25.md) 4.1, 8): the position word's decoder; a caller's position, range and bearing in `radio_view_t.heard`, with the call's own fields untouched; the call line on Home |
  | `tests/hil/test_gps.py` (opt-in) | the position keys and settings on the radio, with and without APRS |
 diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
-index f8571bd0..0ead965c 100644
+index e79dca3e..1aa712a9 100644
 --- a/docs/user/07-channels-zones-vfo.md
 +++ b/docs/user/07-channels-zones-vfo.md
 @@ -335,6 +335,7 @@ privacy setting. Selection is saved per VFO and protocol.
@@ -618,7 +619,7 @@ index f8571bd0..0ead965c 100644
  
  On an M17 channel, **\***, **2** sets the CAN and **\***, **8** opens the destination and the gateway's commands.
 diff --git a/docs/user/17-settings.md b/docs/user/17-settings.md
-index 86cd66b6..e5d64a5a 100644
+index 533b2e54..7df78484 100644
 --- a/docs/user/17-settings.md
 +++ b/docs/user/17-settings.md
 @@ -112,7 +112,7 @@ Some settings are on the menu before the feature behind them exists, or don't ap
@@ -631,7 +632,7 @@ index 86cd66b6..e5d64a5a 100644
  #### Position
  
 diff --git a/tests/hil/features.toml b/tests/hil/features.toml
-index bd525822..5562fb28 100644
+index f56cfb1b..0f7a8ccc 100644
 --- a/tests/hil/features.toml
 +++ b/tests/hil/features.toml
 @@ -93,6 +93,12 @@ switch = "P25_TRUNK"
@@ -648,7 +649,7 @@ index bd525822..5562fb28 100644
  switch = "NXDN"
  spec = "docs/spec/nxdn.md"
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index e8b9fe48..1867cd5b 100644
+index a77e97d1..32fd9662 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -104,7 +104,11 @@ fecTest: fecTest.c $(FEC) $(wildcard $(CORE)/fec/*.h)
@@ -680,7 +681,7 @@ index e8b9fe48..1867cd5b 100644
  # D-STAR in channel memory, on the same fake air provider.
  ifneq ($(wildcard $(CORE)/dstar/radio_dstar.c),)
  TESTS += radioCoreTestDstar
-@@ -634,13 +647,14 @@ boardBandTest: boardBandTest.c $(ROOT)/hal/board.h
+@@ -622,13 +635,14 @@ boardBandTest: boardBandTest.c $(ROOT)/hal/board.h
  	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ boardBandTest.c
  
  run: run-core
@@ -934,10 +935,10 @@ index 5601d7a5..03d3b9a2 100644
  	return failures ? 1 : 0;
  }
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index be5a8f9c..8fc99aab 100644
+index a443bb0d..e91198ad 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -12695,7 +12695,8 @@ static void test_ysf_cross_dt_rx(void)
+@@ -12771,7 +12771,8 @@ static void test_ysf_cross_dt_rx(void)
  }
  #endif
  
@@ -947,7 +948,7 @@ index be5a8f9c..8fc99aab 100644
  // Our own position for the tests of positions on the air: fixed, 48 07.038 N 11 31.000 E, sent in calls or not
  static void own_position_is(bool send)
  {
-@@ -12711,6 +12712,323 @@ static void own_position_is(bool send)
+@@ -12787,6 +12788,323 @@ static void own_position_is(bool send)
  }
  #endif
  
@@ -1271,7 +1272,7 @@ index be5a8f9c..8fc99aab 100644
  #if CONFIG_POSITION && CONFIG_DMR_GPS && CONFIG_YSF && CONFIG_P25 && CONFIG_IMBE
  // A position in a YSF voice transmission (ysf.md 10), both ways and in both V/D modes: ours goes out only when the
  // setting says so (and the cycle is then eight frames, else the short one); the caller's is in the view with the
-@@ -14627,6 +14945,9 @@ int main(int argc, char **argv)
+@@ -14885,6 +15203,9 @@ int main(int argc, char **argv)
  #if CONFIG_POSITION && CONFIG_DMR_GPS && CONFIG_YSF && CONFIG_P25 && CONFIG_IMBE
  	test_ysf_position();
  #endif
@@ -1282,7 +1283,7 @@ index be5a8f9c..8fc99aab 100644
  	test_ysf_wiresx_refused();
  #endif
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index 85b3fb3d..8f7a929d 100644
+index cab62ad3..e6e15096 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
 @@ -32,7 +32,8 @@
@@ -1295,7 +1296,7 @@ index 85b3fb3d..8f7a929d 100644
  //   airdst:<name>       the contact name the radio found for the P25 or NXDN call's talk group or unit (_ = space;
  //                       no name: none stored)
  //   ysfrx:<call> / ysfrxend   start / end a YSF reception with a decoded source call sign
-@@ -4595,12 +4596,25 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4673,12 +4674,25 @@ static bool run_token(char *t, char *err, size_t len)
  #endif
  #if CONFIG_P25
  	if (strcmp(t, "p25rx") == 0) {		// a P25 call: src,dst[,u|e|o] (unit call, encrypted, other talk group)
@@ -1325,13 +1326,13 @@ index 85b3fb3d..8f7a929d 100644
  			(kind == 'u' ? RADIO_P25_UNIT : 0) | (kind == 'a' || kind == 'e' ? RADIO_P25_ENC : 0) |
  			(kind == 'e' || kind == 'o' ? 0 : RADIO_P25_PLAYED));
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 5c81692a..7673089b 100644
+index 563f0e7d..350e9883 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -344,6 +344,17 @@ static const flow_t flows[] = {
- 	{ "P25 home: the call ends", "dlmode:p25 p25rx:3101234,7", "p25rxend", "screen=home hides=ID_3101234", 0, false },
- 	{ "P25 Recent keeps the caller after the call", "dlmode:p25 p25rx:3101234,7 p25rxend", "ok 3",
- 	  "screen=recent shows=3101234 shows=TG_7", 2, false },
+@@ -354,6 +354,17 @@ static const flow_t flows[] = {
+ 	{ "P25 Dual Watch Home shows the stored caller and group",
+ 	  "dlmode:p25 quick 7 tune:a", "p25rx:3101234,7 airsrc:Joe airdst:Ops",
+ 	  "dual=1 screen=home shows=Joe shows=Ops", 0, false },
 +#if CONFIG_P25_GPS
 +	// A caller whose link control said where it is (CONFIG_P25_GPS): how far away and which way after the call, in
 +	// place of where the call goes when both are too wide, the place itself without a position of our own

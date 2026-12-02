@@ -1,0 +1,307 @@
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -1782,6 +1782,7 @@
+ // Put the received access code before the destination and leave the line free until there is a call.
+ static bool monitor_air_fields(sbuf_t *b, const radio_view_t *v)
+ {
++#if CONFIG_P25 || CONFIG_NXDN
+ 	if (!v->dmr.hear_all_latch)
+ 		return false;
+ 	uint32_t dst;
+@@ -1807,10 +1808,19 @@
+ 		return false;
+ 	}
+ 	if (dst != 0) {
++		bool named = v->air_dst_name[0] && !ui_name_is_id(v->air_dst_name, dst, unit);
+ 		sb_str(b, unit ? " ID " : " TG ");
+-		sb_u32(b, dst, 1);
++		if (named)
++			sb_str(b, v->air_dst_name);
++		else
++			sb_u32(b, dst, 1);
+ 	}
+ 	return true;
++#else
++	(void)b;
++	(void)v;
++	return false;
++#endif
+ }
+ 
+ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
+@@ -2737,6 +2747,28 @@
+ 	return false;
+ }
+ 
++static bool draw_air_source(const radio_view_t *v, int y, int limit)
++{
++	air_call_t c;
++	const font_t *f = ui_layout.small;
++	if (y + f->h > limit || !air_call(v, &c) || c.src == 0)
++		return false;
++
++	char buf[32], fit[32];
++	sbuf_t b;
++	sb_init(&b, buf, sizeof buf);
++	if (c.name[0])
++		sb_str(&b, c.name);
++	else {
++		sb_str(&b, "ID ");
++		sb_u32(&b, c.src, 1);
++	}
++	int w = gfx_width();
++	gfx_text_fit(f, buf, w, fit, sizeof fit);
++	gfx_text(f, centered_home() ? (w - gfx_text_width(f, fit)) / 2 : 0, y, fit, ui_col.rx);
++	return true;
++}
++
+ // Where an air call goes: "TG 1", with a stored contact "TG 1 Ops" (the name alone where Settings > Display puts the
+ // talkgroup's name first), "Private to 5678" or "Private to Joe"
+ static void sb_air_dst(sbuf_t *b, const air_call_t *c, bool name_first)
+@@ -2764,7 +2796,7 @@
+ 
+ // Why the call isn't played, else who calls and where ("ID 1234 > TG 1", "ID 1234 > Private to 5678"; the ID is
+ // missing until the call's link control is read)
+-static void air_call_line(const air_call_t *c, const font_t *f, int y, bool name_first)
++static bool air_call_line(const air_call_t *c, const font_t *f, int y, bool name_first)
+ {
+ 	char buf[80], fit[48];
+ 	sbuf_t b;
+@@ -2774,11 +2806,13 @@
+ 		gfx_text_fit(f, c->enc ? TR(CALL_WHY_ENCRYPTED, "Encrypted: not played") :
+ 			TR(CALL_WHY_OTHER_TG, "Other TG: not played"), gfx_width(), fit, sizeof fit);
+ 		gfx_text(f, 0, y, fit, ui_col.warn);
+-		return;
++		return false;
+ 	}
+ 	// Too wide: the caller's ID goes first, then the target is cut. Reserve the padlock for a call that plays.
+ 	int x = c->enc ? draw_voice_lock(f, 0, y, ui_col.priv) : 0, room = gfx_width() - x;
++	bool caller_omitted = false;
+ 	for (int with_id = c->src != 0; with_id >= 0; with_id--) {
++		caller_omitted = !with_id && c->src != 0;
+ 		sb_init(&b, buf, sizeof buf);
+ 		if (c->enc)
+ 			sb_str(&b, c->des ? "DES-OFB " : "AES ");
+@@ -2808,6 +2842,7 @@
+ 	}
+ 	gfx_text_fit(f, buf, room, fit, sizeof fit);
+ 	gfx_text(f, x, y, fit, ui_col.rx);
++	return caller_omitted;
+ }
+ #endif
+ 
+@@ -2863,9 +2898,11 @@
+ #if CONFIG_AIR
+ 		air_call_t ac;
+ 		bool air_rx = air_call(v, &ac);
+-		if (!two && air_rx) {
+-			air_call_line(&ac, sm, y, s->label_first);	// one line: who calls says more than the meter
+-			break;
++		if (air_rx) {
++			// On a two-row display, keep the caller if the destination pushed it out of the call line.
++			bool omitted = air_call_line(&ac, sm, two ? y2 : y, s->label_first);
++			if (!two || (omitted && draw_air_source(v, y, y2)))
++				break;
+ 		}
+ #endif
+ 		sb_i32(&b, v->rssi_dbm);
+@@ -2880,10 +2917,8 @@
+ 			break;
+ #endif
+ #if CONFIG_AIR
+-		if (air_rx) {
+-			air_call_line(&ac, sm, y2, s->label_first);
+-			break;
+-		}
++		if (air_rx)
++			break; // already drawn below the meter
+ #endif
+ #if CONFIG_MDC1200
+ 		if (mdc_channel(v) && v->mdc.source != 0) {
+@@ -3106,6 +3141,9 @@
+ 		gfx_text_fit(L->small, buf, w, fit, sizeof fit);
+ 		x = centered_home() ? (w - gfx_text_width(L->small, fit)) / 2 : 0;
+ 		gfx_text(L->small, x, y, fit, ui_col.rx);
++#if CONFIG_AIR
++		draw_air_source(v, y + L->small->h, L->hint_y);
++#endif
+ 		return;
+ 	}
+ #if CONFIG_YSF
+@@ -3138,6 +3176,12 @@
+ 		sb_chr(&b, ' ');
+ 		sb_str(&b, ui_power_name(v->power, radio_tx_frequency(v)));
+ 	}
++#if CONFIG_AIR
++	// Recents names the source. Keep that identity on Home as well, separately from the called talkgroup.
++	if (room >= L->medium->h + L->small->h &&
++	    draw_air_source(v, y + room - L->small->h, L->hint_y))
++		room -= L->small->h;
++#endif
+ 	f = large_font(buf, room, form, sizeof form);
+ 	gfx_text_fit(f, form, w, fit, sizeof fit);
+ 	x = centered_home() ? (w - gfx_text_width(f, fit)) / 2 : 0;
+@@ -3938,8 +3982,7 @@
+ 	}
+ }
+ 
+-// Large text (Settings > Display): the two channels only, each as large as fits. The selected one has the arrow;
+-// the one a call comes in on is green and says RX (a word, for mono displays)
++// Large text: each channel is as large as fits, with the live caller beneath it when present.
+ static void dual_large(const radio_view_t *v, const ui_state_t *s)
+ {
+ 	const ui_layout_t *L = &ui_layout;
+@@ -3959,15 +4002,17 @@
+ 			sb_str(&b, name);
+ 		} else
+ 			sb_str(&b, p->name);
+-		const font_t *f = large_font(buf, room, form, sizeof form);
+ 		bool tx = v->state == RS_TX && d->sel == i, rx = !tx && p->rx;
++		bool caller = rx && p->caller[0] && room >= L->medium->h + L->small->h;
++		int name_room = room - (caller ? L->small->h : 0);
++		const font_t *f = large_font(buf, name_room, form, sizeof form);
+ 		bool tx_lock = tx ? ui_voice_lock_for_tx(v) : p->tx_voice_lock;
+ 		if (gfx_text_width(f, form) + (d->sel == i ? f->w / 3 + 2 : 0) +
+ 		    (tx_lock ? voice_lock_width(f) : 0) > w) {
+ 			const font_t *smaller[] = { L->large, L->medium, L->small };
+ 			for (unsigned k = 0; k < sizeof smaller / sizeof smaller[0]; k++) {
+ 				f = smaller[k];
+-				if (f->h <= room && gfx_text_width(f, form) + (d->sel == i ? f->w / 3 + 2 : 0) +
++				if (f->h <= name_room && gfx_text_width(f, form) + (d->sel == i ? f->w / 3 + 2 : 0) +
+ 				    (tx_lock ? voice_lock_width(f) : 0) <= w)
+ 					break;
+ 			}
+@@ -3990,6 +4035,10 @@
+ 		} else {
+ 			gfx_text(f, aw, y, fit, c);
+ 		}
++		if (caller) {
++			gfx_text_fit(L->small, p->caller, w, fit, sizeof fit);
++			gfx_text(L->small, 0, y + name_room, fit, ui_col.rx);
++		}
+ 		y += room;
+ 	}
+ }
+diff --git a/core/ui/ui_dual.c b/core/ui/ui_dual.c
+--- a/core/ui/ui_dual.c
++++ b/core/ui/ui_dual.c
+@@ -854,12 +854,26 @@
+ }
+ 
+ // "Joe Smith TG 91", with "Joe Smith" as the shorter alternate (font.h): the caller's name gives way last
+-static void caller_text(char *out, size_t len, uint8_t mode, uint32_t src, const char *name, uint32_t dst, bool group)
++static void caller_text(char *out, size_t len, uint8_t mode, uint32_t src, const char *name, uint32_t dst, bool group,
++			const char *dst_name)
+ {
+ 	sbuf_t b;
+ 	sb_init(&b, out, len);
+ 	bool dmr = mode == RADIO_MODE_DMR;
+ 	if (!dmr && mode != RADIO_MODE_FM) {
++		// P25/NXDN also have a resolved destination. Keep the live caller first if space is limited.
++		if (dst_name[0] && dst != 0 && !ui_name_is_id(dst_name, dst, !group)) {
++			if (name[0])
++				sb_str(&b, name);
++			else if (src != 0) {
++				sb_str(&b, "ID ");
++				sb_u32(&b, src, 1);
++			}
++			if (name[0] || src != 0)
++				sb_str(&b, " / ");
++			sb_str(&b, dst_name);
++			return;
++		}
+ 		sb_str(&b, ui_mode_name(mode));
+ 		if (src || name[0]) {
+ 			sb_chr(&b, ' ');
+@@ -1186,6 +1200,9 @@
+ 			uint8_t mode = x->dmr ? RADIO_MODE_DMR : i == rx_tuned ? v->ch.mode : p->mode;
+ 			uint32_t src = x->dmr ? x->src : 0;
+ 			const char *name = x->dmr ? x->src_name : "";
++			const char *dst_name = "";
++			uint32_t dst = x->dst;
++			bool group = x->group;
+ #if CONFIG_DSTAR
+ 			if (i == rx_tuned && mode == RADIO_MODE_DSTAR)
+ 				name = v->dstar.source;
+@@ -1194,15 +1211,25 @@
+ 			if (i == rx_tuned && mode == RADIO_MODE_P25) {
+ 				src = v->p25.src;
+ 				name = v->air_src_name;
++				if (v->p25.flags & RADIO_P25_RX) {
++					dst = v->p25.dst;
++					group = (v->p25.flags & RADIO_P25_UNIT) == 0;
++					dst_name = v->air_dst_name;
++				}
+ 			}
+ #endif
+ #if CONFIG_NXDN
+ 			if (i == rx_tuned && mode == RADIO_MODE_NXDN) {
+ 				src = v->nxdn.src;
+ 				name = v->air_src_name;
++				if (v->nxdn.flags & RADIO_NXDN_RX) {
++					dst = v->nxdn.dst;
++					group = (v->nxdn.flags & RADIO_NXDN_UNIT) == 0;
++					dst_name = v->air_dst_name;
++				}
+ 			}
+ #endif
+-			caller_text(caller_buf, sizeof caller_buf, mode, src, name, x->dst, x->group);
++			caller_text(caller_buf, sizeof caller_buf, mode, src, name, dst, group, dst_name);
+ 			if (strcmp(caller_buf, p->caller) != 0) {
+ 				strcpy(p->caller, caller_buf);
+ 				dirty = true;
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -3824,9 +3824,10 @@
+ 	}
+ #endif
+ #if CONFIG_P25 || CONFIG_NXDN
+-	if (strcmp(t, "airdst") == 0) {		// the called group's or unit's stored contact name
+-		snprintf(view.air_dst_name, sizeof view.air_dst_name, "%s", arg != NULL ? arg : "");
+-		for (char *p = view.air_dst_name; *p; p++)
++	if (strcmp(t, "airdst") == 0 || strcmp(t, "airsrc") == 0) {
++		char *name = t[3] == 'd' ? view.air_dst_name : view.air_src_name;
++		snprintf(name, sizeof view.air_dst_name, "%s", arg != NULL ? arg : "");
++		for (char *p = name; *p; p++)
+ 			if (*p == '_')
+ 				*p = ' ';
+ 		changed();
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -141,6 +141,9 @@
+ 	{ "P25 home: the call ends", "dlmode:p25 p25rx:3101234,7", "p25rxend", "screen=home hides=ID_3101234", 0, false },
+ 	{ "P25 Recent keeps the caller after the call", "dlmode:p25 p25rx:3101234,7 p25rxend", "ok 3",
+ 	  "screen=recent shows=3101234 shows=TG_7", 2, false },
++	{ "P25 Dual Watch Home shows the stored caller and group",
++	  "dlmode:p25 quick 7 tune:a", "p25rx:3101234,7 airsrc:Joe airdst:Ops",
++	  "dual=1 screen=home shows=Joe shows=Ops", 0, false },
+ 	// Dual watch with A on P25: the pane names the mode, no tone or bandwidth for it
+ 	{ "P25 dual watch: A in P25", "dlmode:p25", "quick 7", "dual=1 sel=A shows=P25 hides=No_tone hides=12.5k", 2, false },
+ #if CONFIG_P25_TRUNK
+@@ -512,6 +515,13 @@
+ 	  "screen=home shows=TG_7", 0, false },
+ 	{ "P25 call on Large text Home: the group's name", "ok 7 2 down down down down down ok long:back dlmode:p25",
+ 	  "p25rx:3101234,7 airdst:Law_1", "screen=home shows=Law_1", 0, false },
++	{ "P25 Large text Home: keep the source that appears in Recents and the called group",
++	  "ok 7 2 down down down down down ok long:back dlmode:p25",
++	  "p25rx:3101234,7 airsrc:County_Dispatch airdst:Law_1",
++	  "screen=home shows=County_Dispatch shows=Law_1", 0, false },
++	{ "P25 Large text Dual Watch keeps a live caller",
++	  "ok 7 2 down down down down down ok long:back dlmode:p25 quick 7 tune:a",
++	  "p25rx:3101234,7 airsrc:Dispatch", "dual=1 screen=home shows=Dispatch", 0, false },
+ 	{ "P25 Large text Home: no call, no talk group", "ok 7 2 down down down down down ok long:back dlmode:p25", "",
+ 	  "screen=home hides=TG_", 0, false },
+ #if CONFIG_P25_TRUNK
+@@ -1482,6 +1492,9 @@
+ #if CONFIG_NXDN
+ 	{ "K monitor key on NXDN: digital monitor", "nxdn dlmode:nxdn", "mon", "hearall=1 toast=Digital_monitor_on", 1, false },
+ 	{ "K NXDN digital monitor: the DMon chip", "nxdn dlmode:nxdn mon wait:4000", "", "hearall=1 shows=DMon", 0, false },
++	{ "K NXDN monitor shows a stored talkgroup name and the RAN",
++	  "nxdn dlmode:nxdn mon wait:4000", "nxdnrx:22,3100 airdst:Dispatch",
++	  "shows=RAN_22_TG_Dispatch", 0, false },
+ 	{ "K NXDN monitor shows the received RAN and TG", "nxdn dlmode:nxdn mon wait:4000",
+ 	  "nxdnrx:22,3100", "shows=RAN_22_TG_3100", 0, false },
+ #endif

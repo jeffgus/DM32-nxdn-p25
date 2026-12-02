@@ -1,0 +1,272 @@
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 06643c8..8892f66 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -400,7 +400,7 @@ radioCoreTestP25: $(RCP25) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/
+ # D-STAR in channel memory, on the same fake air provider.
+ ifneq ($(wildcard $(CORE)/dstar/radio_dstar.c),)
+ TESTS += radioCoreTestDstar
+-RCDSTAR := $(sort $(RCP25) $(wildcard $(CORE)/dstar/*.c))
++RCDSTAR := $(sort $(RCP25) $(wildcard $(CORE)/dstar/*.c) $(CORE)/aprs/aprs_fmt.c $(CORE)/ui/ui_svc_dstar.c)
+ radioCoreTestDstar: $(RCDSTAR) $(wildcard $(CORE)/dstar/*.h) $(wildcard $(CORE)/radio/*.h)
+ 	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
+ 		-DCONFIG_P25=1 -DCONFIG_AIR_RAW=1 -DCONFIG_DSTAR=1 -DHAL_VOCODER_LEND_BYTES=0x4000 -o $@ $(RCDSTAR) -lm
+@@ -817,7 +817,7 @@ i18nTestDefault: i18nTest.c $(I18N) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/
+ # the long-press rules; uiSim renders screens to PNG (make ui-gallery: docs/ux/screens/, contact sheets in
+ # docs/ux/screens/sheets/). Built without the __attribute__ override above so the weak service stubs
+ # (ui_svc_stub.c) give way to the simulator's.
+-UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_find.c $(CORE)/ui/ui_aprs.c $(CORE)/ui/ui_position.c $(CORE)/ui/ui_gps.c $(CORE)/ui/ui_satellite.c $(CORE)/ui/ui_rssi.c $(CORE)/ui/ui_dual.c $(CORE)/radio/tones.c \
++UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_find.c $(CORE)/ui/ui_aprs.c $(CORE)/ui/ui_position.c $(CORE)/ui/ui_gps.c $(CORE)/ui/ui_satellite.c $(CORE)/ui/ui_rssi.c $(CORE)/ui/ui_dual.c $(CORE)/ui/ui_dstar.c $(CORE)/radio/tones.c \
+            $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_edit.c $(CORE)/codeplug/zone_shift.c $(CORE)/radio/radio_am.c \
+            $(CORE)/radio/radio_bcast.c sim/ui_sim.c sim/ui_png.c
+ # The About page's data header, as the firmware build makes it (tools/gen_about.py; the STM32F4 list stands in)
+@@ -842,8 +842,11 @@ uiFlowTest: uiFlowTest.c $(UIDEPS)
+ 	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
+ 
+ TESTS += uiFlowTestDstar
+-uiFlowTestDstar: uiFlowTest.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/dstar/dstar_codeplug.h
+-	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_DSTAR=1 -o $@ uiFlowTest.c $(UIAPP) $(CORE)/dstar/dstar_codeplug.c -lz -lm
++uiFlowTestDstar: uiFlowTest.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/dstar/dstar_codeplug.h $(CORE)/aprs/aprs_fmt.c
++	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_DSTAR=1 -o $@ uiFlowTest.c $(UIAPP) $(CORE)/dstar/dstar_codeplug.c $(CORE)/aprs/aprs_fmt.c -lz -lm
++
++uiSimDstar: uiSim.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/aprs/aprs_fmt.c $(CJK)
++	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_P25=1 -DCONFIG_NXDN=1 -DCONFIG_DSTAR=1 -o $@ uiSim.c $(UIAPP) $(CORE)/dstar/dstar_codeplug.c $(CORE)/aprs/aprs_fmt.c $(CJK) -lz -lm
+ 
+ uiFlowTestNxdnScrambler: uiFlowTest.c $(UIDEPS)
+ 	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_NXDN_SCRAMBLER=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index d09f546..ce70ca8 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -12799,6 +12836,7 @@ static void test_m17(void)
+ #include "dstar/ambe_wire.h"
+ #include "radio/mic_gain_pcm.h"
+ #include "hostlink/build_info.h"
++#include "ui/ui_svc_dstar.h"
+ 
+ static struct {
+ 	dstar_header_t header;
+@@ -12837,6 +12875,28 @@ static void dstar_far_voice(const uint8_t *voice, void *ctx)
+ 
+ static void dstar_far_end(void *ctx) { (void)ctx; dstar_far.ends++; }
+ 
++static void dstar_metadata_call(dstar_engine_t *far, const dstar_header_t *header, const char *text,
++	const uint8_t *data, unsigned length)
++{
++	CHECK(air_session_tx_state(&far->session) == AIR_TX_DONE);
++	air_session_tx_clear(&far->session);
++	memset(&far->tx_data, 0, sizeof far->tx_data);
++	if (text && text[0]) {
++		CHECK(strlen(text) <= DSTAR_MESSAGE_CHARS);
++		memset(far->tx_data.message, ' ', DSTAR_MESSAGE_CHARS);
++		memcpy(far->tx_data.message, text, strlen(text));
++	}
++	CHECK(length <= sizeof far->tx_data.dprs);
++	if (length)
++		memcpy(far->tx_data.dprs, data, length);
++	far->tx_data.dprs_len = (uint8_t)length;
++	CHECK(dstar_engine_prime(far, header) && air_session_tx_go(&far->session));
++	run(1400);
++	dstar_engine_stop(far);
++	run(500);
++	CHECK(!sm.view.dstar.rx);
++}
++
+ static void test_dstar_memory(void)
+ {
+ 	static const dstar_engine_hooks_t hooks = { .rx = { dstar_far_start, dstar_far_voice, dstar_far_end } };
+@@ -12945,6 +13005,7 @@ static void test_dstar_memory(void)
+ 	dstar_header_t reply = dstar_far.header;
+ 	memcpy(reply.my, "N0CALL  ", 8);
+ 	memcpy(far.tx_data.message, "DM32 FT TEST        ", DSTAR_MESSAGE_CHARS);
++	far.tx_data.dprs_len = dstar_dprs_packet(far.tx_data.dprs, reply.my, "!1929.00N/09852.00W[");
+ 	CHECK(dstar_engine_prime(&far, &reply) && air_session_tx_go(&far.session));
+ 	run(600);
+ 	CHECK(sm.view.dstar.rx && sm.view.dstar.played && !strcmp(sm.view.dstar.source, "N0CALL"));
+@@ -12966,6 +13027,34 @@ static void test_dstar_memory(void)
+ 	dstar_engine_stop(&far);
+ 	run(500);
+ 	CHECK(!sm.view.dstar.rx);
++	radio_dstar_received_t received, held;
++	CHECK(radio_dstar_received(&received) && received.has_message && received.has_position);
++	CHECK(!strcmp(received.source, "N0CALL") && !strcmp(received.message, "DM32 FT TEST"));
++	CHECK(received.lat_e7 == 194833333 && received.lon_e7 == -988666666);
++	CHECK(received.message_ms <= now && received.position_ms <= now);
++	held = received;
++	run(100);
++	CHECK(radio_dstar_received(&received) && !memcmp(&received, &held, sizeof received));
++
++#if CONFIG_POSITION
++	// The screen uses the current local source, independently of the retained RX age.
++	position_cfg_t saved_position, local_position;
++	position_get_cfg(&saved_position);
++	local_position = saved_position;
++	local_position.pref = POSITION_FIXED;
++	local_position.fix_lat = received.lat_e7;
++	local_position.fix_lon = received.lon_e7;
++	position_set_cfg(&local_position, now);
++	ui_dstar_received_t shown;
++	ui_svc_dstar_received(&shown);
++	CHECK(shown.own_source == UI_DSTAR_POS_FIXED && shown.distance_valid && shown.distance_m == 0);
++	CHECK(shown.own_lat_e7 == received.lat_e7 && shown.own_lon_e7 == received.lon_e7);
++	local_position.fix_lat = local_position.fix_lon = 0;
++	position_set_cfg(&local_position, now);
++	ui_svc_dstar_received(&shown);
++	CHECK(shown.own_source == UI_DSTAR_POS_NONE && !shown.distance_valid && shown.rx.has_position);
++	position_set_cfg(&saved_position, now);
++#endif
+ 
+ 	// Sustained transmit overload still unkeys. No retune or power cycle is needed for the retry.
+ 	air_clock_step = 30000;
+@@ -12992,6 +13081,49 @@ static void test_dstar_memory(void)
+ 	dstar_engine_stop(&far);
+ 	run(500);
+ 	CHECK(!sm.view.dstar.rx);
++	CHECK(radio_dstar_received(&held) && held.has_message && held.has_position);
++
++	// A header alone keeps the previous complete record available for inspection.
++	memcpy(reply.my, "N1NEXT  ", 8);
++	dstar_metadata_call(&far, &reply, NULL, NULL, 0);
++	CHECK(radio_dstar_received(&received) && !memcmp(&received, &held, sizeof received));
++
++	// A new caller's text clears the old caller's position; a mismatched GPS-A source cannot restore it.
++	uint8_t packet[DSTAR_DPRS_BYTES];
++	unsigned length = dstar_dprs_packet(packet, (const uint8_t *)"N0CALL  ", "!0000.00N/00000.00E[");
++	dstar_metadata_call(&far, &reply, "SECOND CALL", packet, length);
++	CHECK(radio_dstar_received(&received) && !strcmp(received.source, "N1NEXT"));
++	CHECK(received.has_message && !strcmp(received.message, "SECOND CALL") && !received.has_position);
++	uint32_t text_ms = received.message_ms;
++	length = dstar_dprs_packet(packet, reply.my, "!0000.00N/00000.00E[");
++	dstar_metadata_call(&far, &reply, NULL, packet, length);
++	CHECK(radio_dstar_received(&received) && received.has_position && received.lat_e7 == 0 && received.lon_e7 == 0);
++	CHECK(received.has_message && received.message_ms == text_ms && received.position_ms > text_ms);
++	held = received;
++	packet[5] = packet[5] == '0' ? '1' : '0';
++	dstar_metadata_call(&far, &reply, NULL, packet, length);
++	CHECK(radio_dstar_received(&received) && !memcmp(&received, &held, sizeof received));
++
++	// A checked NMEA no-fix report invalidates the old fix, without discarding its text.
++	static const uint8_t no_fix[] = "$GPRMC,123519,V,,,,,,,230394,,,N*51\r";
++	dstar_metadata_call(&far, &reply, NULL, no_fix, sizeof no_fix - 1u);
++	CHECK(radio_dstar_received(&received) && received.has_message && !received.has_position);
++	CHECK(received.lat_e7 == 0 && received.lon_e7 == 0 && received.message_ms == text_ms);
++	held = received;
++
++	// No usable MY callsign: neither text nor positions inherit a prior caller's identity.
++	memset(reply.my, ' ', sizeof reply.my);
++	length = dstar_dprs_packet(packet, (const uint8_t *)"N1NEXT  ", "!1929.00N/09852.00W[");
++	dstar_metadata_call(&far, &reply, "UNKNOWN", packet, length);
++	CHECK(radio_dstar_received(&received) && !memcmp(&received, &held, sizeof received));
++
++	// A position-only caller replaces the old text, including valid coordinates at zero.
++	memcpy(reply.my, "N2GPS   ", 8);
++	length = dstar_dprs_packet(packet, reply.my, "!0000.00N/00000.00E[");
++	dstar_metadata_call(&far, &reply, NULL, packet, length);
++	CHECK(radio_dstar_received(&received) && !strcmp(received.source, "N2GPS"));
++	CHECK(!received.has_message && received.has_position && received.lat_e7 == 0 && received.lon_e7 == 0);
++	held = received;
+ 	dstar_engine_close(&far);
+ 
+ 	// A partial routing block refuses PTT before the board keys.
+@@ -13006,6 +13138,7 @@ static void test_dstar_memory(void)
+ 	req(RREQ_ZONE_POS, 0);
+ 	run(100);
+ 	CHECK(!radio_dstar_running());
++	CHECK(radio_dstar_received(&received) && !memcmp(&received, &held, sizeof received));
+ 	cp_radio_name = "";
+ 	aud.feed = aud.feed_signal = false;
+ 	kv_t3_clear();
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 07db24e..33d5d5a 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -86,6 +86,10 @@
+ #include "hotspot/hotspot.h"
+ #include "stubentry/stub_entry.h"
+ #include "ui/ui_svc_aprs.h"
++#include "ui/ui_svc_dstar.h"
++#if CONFIG_DSTAR
++#include "aprs/aprs_fmt.h"
++#endif
+ #include "codeplug/codeplug_tag.h"
+ #include "radio/radio_bcast.h"
+ #if CONFIG_P25
+@@ -1007,12 +1011,21 @@ bool p25_conv_load(uint16_t number, const channel_t *ch, p25_conv_cfg_t *out)
+ }
+ bool radio_p25_fits(void) { return p25_radio; }
+ #endif
+-#if CONFIG_NXDN
+ #if CONFIG_DSTAR
+ static bool dstar_radio;
++static ui_dstar_received_t dstar_received;
+ bool radio_dstar_fits(void);
+ bool radio_dstar_fits(void) { return dstar_radio; }
++void ui_svc_dstar_received(ui_dstar_received_t *out)
++{
++	*out = dstar_received;
++	out->now_ms = now_ms;
++	out->distance_valid = out->rx.has_position && out->own_source != UI_DSTAR_POS_NONE;
++	if (out->distance_valid)
++		out->distance_m = aprs_distance_m(out->own_lat_e7, out->own_lon_e7, out->rx.lat_e7, out->rx.lon_e7);
++}
+ #endif
++#if CONFIG_NXDN
+ static bool nxdn_radio;		// below: the "nxdn" token
+ bool radio_nxdn_fits(void) { return nxdn_radio; }
+ // A stored NXDN channel's set-up (nxdn_codeplug.c): 9600 bit/s, RAN 1, unless the editor saved a block
+@@ -2972,6 +2992,10 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+ 	nxdn_radio = false;
+ #if CONFIG_DSTAR
+ 	dstar_radio = false;
++	memset(&dstar_received, 0, sizeof dstar_received);
++	dstar_received.own_source = UI_DSTAR_POS_GPS;
++	dstar_received.own_lat_e7 = 423601000;
++	dstar_received.own_lon_e7 = -710589000;
+ #endif
+ #if CONFIG_NXDN_SCRAMBLER
+ 	sim_scrambler_key = false;
+@@ -4222,12 +4260,44 @@ static bool run_token(char *t, char *err, size_t len)
+ 	if (strcmp(t, "dstarmessage") == 0 && arg != NULL) {
+ 		str_copy(view.dstar.source, sizeof view.dstar.source, "N0CALL");
+ 		str_copy(view.dstar.message, sizeof view.dstar.message, arg);
++		for (char *p = view.dstar.message; *p; ++p)
++			if (*p == '_') *p = ' ';
++		str_copy(dstar_received.rx.source, sizeof dstar_received.rx.source, view.dstar.source);
++		str_copy(dstar_received.rx.message, sizeof dstar_received.rx.message, view.dstar.message);
++		dstar_received.rx.has_message = true;
++		dstar_received.rx.message_ms = now_ms;
+ 		view.dstar.rx = view.dstar.played = true;
+ 		view.state = RS_RX;
+ 		changed();
+ 		advance(100);
+ 		return true;
+ 	}
++	if (strcmp(t, "dstarposition") == 0 && arg != NULL) {
++		int lat, lon;
++		if (sscanf(arg, "%d,%d", &lat, &lon) != 2)
++			return false;
++		str_copy(dstar_received.rx.source, sizeof dstar_received.rx.source, "N0CALL");
++		dstar_received.rx.lat_e7 = lat;
++		dstar_received.rx.lon_e7 = lon;
++		dstar_received.rx.has_position = true;
++		dstar_received.rx.position_ms = now_ms;
++		changed();
++		advance(100);
++		return true;
++	}
++	if (strcmp(t, "dstarnofix") == 0) {
++		dstar_received.own_source = UI_DSTAR_POS_NONE;
++		changed();
++		advance(100);
++		return true;
++	}
++	if (strcmp(t, "dstarrxend") == 0) {
++		memset(&view.dstar, 0, sizeof view.dstar);
++		view.state = RS_IDLE;
++		changed();
++		advance(100);
++		return true;
++	}
+ 	if (strcmp(t, "dstar") == 0) {
+ 		dstar_radio = true;
+ 		return true;
