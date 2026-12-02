@@ -1,0 +1,683 @@
+diff --git a/core/codec2/codec2_fixed_3200.c b/core/codec2/codec2_fixed_3200.c
+index 227b2e4..c5a8f59 100644
+--- a/core/codec2/codec2_fixed_3200.c
++++ b/core/codec2/codec2_fixed_3200.c
+@@ -170,8 +170,8 @@ static int pitch_index(int period)
+ // speech and keeps 80 products in 32 bits.
+ static int analyse_voicing(const int16_t *x)
+ {
+-	int32_t energy = 1;
+-	int best_score = 0;
++	int16_t scaled[240];
++	int32_t energy = 1, delayed = 0;
+ 	int peak = 0, shift = 0;
+ 
+ 	for (int n = -160; n < 80; n++) {
+@@ -179,23 +179,27 @@ static int analyse_voicing(const int16_t *x)
+ 		if (a > peak) peak = a;
+ 	}
+ 	while ((peak >> shift) > 2047 && shift < 4) shift++;
++	for (int n = 0; n < 240; n++)
++		scaled[n] = x[n - 160] >> shift;
++	const int16_t *current = scaled + 160;
+ 	for (int n = 0; n < 80; n++) {
+-		int32_t v = x[n] >> shift;
+-		energy += v * v;
++		energy += current[n] * current[n];
++		delayed += current[n - 20] * current[n - 20];
+ 	}
++	if (energy <= (128 << (2 * shift)))
++		return 0;
+ 	for (int p = 20; p <= 160; p++) {
+-		int32_t corr = 0, delayed = 0;
+-		for (int n = 0; n < 80; n++) {
+-			int32_t d = x[n - p] >> shift;
+-			corr += (x[n] >> shift) * d;
+-			delayed += d * d;
+-		}
+-		// 2*corr/(E+Edelayed) is bounded by one and does not favour level changes.
+-		int score = corr > 0 ? (int)(((int64_t)corr * 65536) / (energy + delayed)) : 0;
+-		if (score > best_score)
+-			best_score = score;
++		const int16_t *lag = current - p;
++		int32_t corr = 0;
++		for (int n = 0; n < 80; n++)
++			corr += current[n] * lag[n];
++		// Only the threshold matters. Cross-multiplication gives the same decision without a division per lag.
++		if (corr > 0 && (int64_t)corr * 65536 >= (int64_t)(energy + delayed) * 18022)
++			return 1;
++		if (p < 160)
++			delayed += lag[-1] * lag[-1] - lag[79] * lag[79];
+ 	}
+-	return energy > (128 << (2 * shift)) && best_score >= 18022; // about -5.2 dB normalized correlation
++	return 0;
+ }
+ 
+ // Pitch period of the 20 ms block (sn[160..319], lags up to 160 into the history) by YIN's cumulative mean normalized
+@@ -204,7 +208,8 @@ static int analyse_voicing(const int16_t *x)
+ // sent the pitch up an octave on vowels: a high-pitched voice. Samples are scaled to 10 bits so a difference fits 32 bits
+ static int analyse_pitch(const int16_t *sn, int previous)
+ {
+-	const int16_t *x = sn + 160;
++	int16_t scaled[320];
++	const int16_t *x = scaled + 160;
+ 	int32_t r[161];			// normalized difference, Q16
+ 	int64_t cum = 0;
+ 	int peak = 0, shift = 0;
+@@ -214,10 +219,12 @@ static int analyse_pitch(const int16_t *sn, int previous)
+ 		if (a > peak) peak = a;
+ 	}
+ 	while ((peak >> shift) > 1023 && shift < 5) shift++;
++	for (int n = 0; n < 320; n++)
++		scaled[n] = sn[n] >> shift;
+ 	for (int p = 1; p <= 160; p++) {
+ 		int32_t d = 0;
+ 		for (int n = 0; n < 160; n++) {
+-			int32_t e = (x[n] >> shift) - (x[n - p] >> shift);
++			int32_t e = x[n] - x[n - p];
+ 			d += e * e;
+ 		}
+ 		cum += d;
+diff --git a/core/m17/m17_engine.c b/core/m17/m17_engine.c
+index 11ebff6..0ccd980 100644
+--- a/core/m17/m17_engine.c
++++ b/core/m17/m17_engine.c
+@@ -14,6 +14,7 @@
+ 
+ enum { SYNC_STREAM, SYNC_LSF, SYNC_EOT };
+ enum { TX_PRE, TX_LSF, TX_STREAM, TX_EOT, TX_END };
++enum { STOP_NONE, STOP_NOW, STOP_DRAIN };
+ 
+ static uint16_t rx_head(const air_frame_t *f, void *ctx);
+ static void rx_frame(const air_frame_t *f, void *ctx);
+@@ -224,6 +225,7 @@ static void tx_fill(void *ctx)
+ 		if (e->tx_pos >= M17_FRAME_SYMS) {
+ 			uint8_t data[M17_STREAM_BYTES];
+ 			bool last;
++			uint8_t stop;
+ 
+ 			switch (e->tx_phase) {
+ 			case TX_PRE:
+@@ -235,16 +237,22 @@ static void tx_fill(void *ctx)
+ 				e->tx_phase = TX_STREAM;
+ 				break;
+ 			case TX_STREAM:
+-				last = e->tx_stop;
++				stop = __atomic_load_n(&e->tx_stop, __ATOMIC_ACQUIRE);
++				last = stop != STOP_NONE;
+ 				if (e->hooks.tx_voice && e->hooks.tx_voice(data, e->ctx)) {
+-					// (voice ready)
++					last = stop == STOP_NOW;
++					__atomic_store_n(&e->tx_empty, 0, __ATOMIC_RELAXED);
+ 				} else if (!e->hooks.tx_voice || last ||
+ 					   (air_session_tx_state(&e->session) != AIR_TX_PRIMING &&
+ 					    air_session_tx_queued(&e->session) < lead)) {
+ 					static const uint8_t quiet[M17_STREAM_BYTES] = M17_C2_SILENCE;
+ 
+-					if (e->hooks.tx_voice)
++					if (e->hooks.tx_voice) {
+ 						e->view.tx_filler++;
++						uint8_t empty = __atomic_load_n(&e->tx_empty, __ATOMIC_RELAXED);
++						if (!last && empty < UINT8_MAX)
++							__atomic_store_n(&e->tx_empty, empty + 1, __ATOMIC_RELAXED);
++					}
+ 					memcpy(data, quiet, sizeof(data));
+ 				} else {
+ 					return;
+@@ -313,7 +321,8 @@ bool m17_engine_tx_prepare(m17_engine_t *e)
+ 		m17_lsf_t l = { .dst = e->cfg.dst, .src = e->cfg.src, .type = M17_TYPE_VOICE(e->cfg.tx_can) };
+ 
+ 		m17_lsf_pack(&l, e->tx_lsf);
+-		e->tx_stop = false;
++		__atomic_store_n(&e->tx_stop, STOP_NONE, __ATOMIC_RELAXED);
++		__atomic_store_n(&e->tx_empty, 0, __ATOMIC_RELAXED);
+ 		e->tx_phase = TX_PRE;
+ 		e->tx_pos = M17_FRAME_SYMS;
+ 		e->tx_fn = 0;
+@@ -331,7 +340,12 @@ bool m17_engine_tx_go(m17_engine_t *e)
+ 
+ void m17_engine_tx_stop(m17_engine_t *e)
+ {
+-	e->tx_stop = true;
++	__atomic_store_n(&e->tx_stop, STOP_NOW, __ATOMIC_RELEASE);
++}
++
++void m17_engine_tx_drain(m17_engine_t *e)
++{
++	__atomic_store_n(&e->tx_stop, STOP_DRAIN, __ATOMIC_RELEASE);
+ }
+ 
+ void m17_engine_tx_abort(m17_engine_t *e)
+diff --git a/core/m17/m17_engine.h b/core/m17/m17_engine.h
+index b287f1e..43d8a8a 100644
+--- a/core/m17/m17_engine.h
++++ b/core/m17/m17_engine.h
+@@ -73,9 +73,10 @@ typedef struct {
+ 	uint8_t tx_lsf[M17_LSF_BYTES];
+ 	uint8_t tx_syms[M17_FRAME_BYTES];	// the frame being queued
+ 	uint16_t tx_pos;		// its next symbol; M17_FRAME_SYMS: a new one is due
++	uint8_t tx_empty;		// consecutive missing voice frames, provider writes, radio task reads atomically
+ 	uint8_t tx_phase;		// preamble, LSF, stream, EoT, done
+ 	uint16_t tx_fn;
+-	volatile bool tx_stop;		// the radio core let go: the next frame is the last
++	uint8_t tx_stop;		// radio requests stop or drain, provider reads atomically
+ 	volatile uint8_t seq;		// odd while the provider's task writes view
+ 	m17_engine_view_t view;
+ 	uint8_t frame[M17_FRAME_BYTES];	// the framer's frame buffer ...
+@@ -98,6 +99,8 @@ void m17_engine_set(m17_engine_t *e, const m17_engine_cfg_t *cfg);
+ bool m17_engine_tx_prepare(m17_engine_t *e);
+ bool m17_engine_tx_go(m17_engine_t *e);
+ void m17_engine_tx_stop(m17_engine_t *e);
++// After stopping the voice producer: send its remaining complete frames before EoT.
++void m17_engine_tx_drain(m17_engine_t *e);
+ void m17_engine_tx_abort(m17_engine_t *e);
+ air_tx_state_t m17_engine_tx_state(const m17_engine_t *e);
+ void m17_engine_tx_clear(m17_engine_t *e);
+diff --git a/core/m17/m17_voice.c b/core/m17/m17_voice.c
+index 7c81083..68f73c4 100644
+--- a/core/m17/m17_voice.c
++++ b/core/m17/m17_voice.c
+@@ -275,7 +275,7 @@ static void tx_block(struct CODEC2 *c, uint8_t g, const int16_t *mic)
+ // which the radio task does not have
+ static struct CODEC2 *codec(void)
+ {
+-	if (c2 == NULL && !c2_failed) {
++	if (c2 == NULL && !LOAD(c2_failed)) {
+ 		arena_at = 0;
+ 		uint32_t t0 = clock_us();
+ 		c2 = codec2_create(CODEC2_MODE_3200);
+@@ -283,7 +283,7 @@ static struct CODEC2 *codec(void)
+ 		if (c2 == NULL || codec2_bits_per_frame(c2) != 8 * M17_C2_BYTES ||
+ 		    codec2_samples_per_frame(c2) != AUDIO_BLOCK_SAMPLES) {
+ 			c2 = NULL;
+-			c2_failed = true;
++			STORE(c2_failed, true);
+ 		}
+ 	}
+ 	return c2;
+@@ -366,7 +366,7 @@ void m17VoiceBegin(void *mem, size_t len, m17_voice_runner_t run, void *top, uin
+ 	stack_top = top;
+ 	now_fn = now_us;
+ 	c2 = NULL;
+-	c2_failed = false;
++	STORE(c2_failed, false);
+ 	rx_head = rx_tail = rx_seq = rx_end_seq = 0;
+ 	tx_head = tx_tail = tx_gen = cb_tx_gen = 0;
+ 	cb_seq = 0;
+@@ -380,7 +380,7 @@ void m17VoiceBegin(void *mem, size_t len, m17_voice_runner_t run, void *top, uin
+ 
+ void m17VoicePoll(void)
+ {
+-	if (!streaming && aud != NULL && LOAD(active) && LOAD(rx_seq) != 0)
++	if (!streaming && aud != NULL && LOAD(active) && !(LOAD(tx_gen) & 1u) && LOAD(rx_head) != LOAD(rx_tail))
+ 		streaming = aud->start(m17VoiceAudioBlock, NULL);
+ }
+ 
+@@ -392,6 +392,7 @@ void m17VoicePause(void)
+ 			aud->speaker_pcm(false);
+ 	}
+ 	streaming = false;
++	STORE(c2_failed, false);	// a new PCM stream can retry allocation
+ 	cb_speaker = false;
+ 	STORE(tx_slow, false);
+ }
+@@ -424,6 +425,11 @@ bool m17VoiceStreaming(void)
+ 	return streaming;
+ }
+ 
++bool m17VoiceCodecFailed(void)
++{
++	return LOAD(c2_failed);
++}
++
+ void m17VoiceSetMixer(m17_voice_mixer_t m)
+ {
+ 	STORE(mixer, m);
+diff --git a/core/m17/m17_voice.h b/core/m17/m17_voice.h
+index 6dfad52..ad6f04c 100644
+--- a/core/m17/m17_voice.h
++++ b/core/m17/m17_voice.h
+@@ -30,7 +30,7 @@
+ #define M17_VOICE_QUEUE		16	// frames (320 ms), power of two
+ #define M17_VOICE_PRIME		4	// frames queued before playback starts: two stream frames
+ #define M17_VOICE_LEAD		1	// blocks of silence after that, the margin for the next stream frame
+-#define M17_VOICE_TX_QUEUE	4	// stream frames (two Codec 2 frames each) waiting for the engine, power of two
++#define M17_VOICE_TX_QUEUE	8	// 320 ms of speech: hold the first words through TX acquisition and the LSF
+ #ifndef M17_VOICE_ARENA
+ #define M17_VOICE_ARENA		31744	// bytes for Codec 2's state and FFT tables (m17VoiceTest: 30752 on a 64-bit host)
+ #endif
+@@ -75,6 +75,7 @@ void m17VoiceTx(bool on);
+ void m17VoiceSetMicGain(uint8_t step);
+ void m17VoiceEnd(void);
+ bool m17VoiceStreaming(void);
++bool m17VoiceCodecFailed(void);
+ typedef bool (*m17_voice_mixer_t)(int16_t *spk);
+ void m17VoiceSetMixer(m17_voice_mixer_t mixer);
+ const m17_engine_hooks_t *m17VoiceHooks(void);
+diff --git a/core/radio/radio.h b/core/radio/radio.h
+index d0e4938..1474492 100644
+--- a/core/radio/radio.h
++++ b/core/radio/radio.h
+@@ -71,6 +71,7 @@ typedef enum {
+ 	TXDENY_CEASED,	// the system stopped the over (DMR reverse channel)
+ 	TXDENY_BENCH, TXDENY_TRUNK, TXDENY_AIR_NO_TX,
+ 	TXDENY_CPU,	// the mode's voice codec can't keep up on this core (M17's Codec 2: radio_air_ops_t.tx_fault)
++	TXDENY_VOICE_INPUT, TXDENY_NO_CALLSIGN,
+ } tx_deny_t;
+ 
+ // Busy channel lockout (FM): CARRIER refuses PTT while anything is heard on the channel; WRONG_TONE only while a
+diff --git a/core/radio/radio_m17.c b/core/radio/radio_m17.c
+index 35e8ade..b90b409 100644
+--- a/core/radio/radio_m17.c
++++ b/core/radio/radio_m17.c
+@@ -51,6 +51,7 @@ static void mem_put(void)
+ }
+ static radio_m17_settings_t set;
+ static bool monitor;
++static bool capture_retried;
+ 
+ void radio_m17_init(const hal_audio_t *audio)
+ {
+@@ -232,7 +233,11 @@ static bool m17_no_tx(void)
+ 
+ static bool m17_tx_prepare(void)
+ {
+-	if (eng == NULL || !m17_engine_tx_prepare(eng))
++	if (eng == NULL)
++		return false;
++	// Give a waking/scanning receiver a total of 200 ms to acquire before the one opening LSF.
++	air_session_tx_preamble(&eng->session, M17_PREAMBLE_BYTE, 160);
++	if (!m17_engine_tx_prepare(eng))
+ 		return false;
+ 	m17VoicePause();	// the RX PCM stream ends while the modem still owns it, as YSF's VW path
+ 	return true;
+@@ -243,6 +248,7 @@ static bool m17_tx_go(void)
+ 	if (eng == NULL || !m17_engine_tx_go(eng))
+ 		return false;
+ 	// The provider is in the TX PHY: the microphone stream starts now, so its encoder belongs to this call
++	capture_retried = false;
+ 	m17VoiceTx(true);
+ 	if (!m17VoiceStreaming()) {
+ 		m17VoiceTx(false);
+@@ -255,8 +261,8 @@ static bool m17_tx_go(void)
+ static void m17_tx_stop(void)
+ {
+ 	if (eng != NULL) {
+-		m17VoiceTx(false);	// the engine sends the last frame (silence if none is ready) and the EoT
+-		m17_engine_tx_stop(eng);
++		m17VoicePause();	// freeze the producer; keep this generation readable until EoT
++		m17_engine_tx_drain(eng);
+ 	}
+ }
+ 
+@@ -268,10 +274,37 @@ static void m17_tx_abort(void)
+ 	}
+ }
+ 
+-// Cut a transmission that cannot keep up. Clearing TX stops PCM and allows the next PTT to retry.
++// A stream frame spans 40 ms. Allow short scheduling gaps, then re-arm PCM once on the live TX clock.
++// Encoded microphone silence is a valid frame and never counts as missing input.
+ static uint8_t m17_tx_fault(void)
+ {
+-	return m17VoiceTxSlow() ? (uint8_t)TXDENY_CPU : (uint8_t)TXDENY_NONE;
++	if (eng == NULL)
++		return TXDENY_NONE;
++	if (m17VoiceTxSlow())
++		return TXDENY_CPU;
++	air_tx_state_t tx = m17_engine_tx_state(eng);
++	if (tx == AIR_TX_IDLE) {
++		char source[M17_CALLSIGN_LEN + 1];
++		m17_source_load(source);
++		eng->cfg.src = m17_addr_encode(source);
++		return eng->cfg.src ? TXDENY_NONE : TXDENY_NO_CALLSIGN;
++	}
++	if (tx != AIR_TX_ON || __atomic_load_n(&eng->tx_stop, __ATOMIC_ACQUIRE))
++		return TXDENY_NONE;
++	if (m17VoiceCodecFailed())
++		return TXDENY_VOICE_INPUT;
++	uint8_t empty = __atomic_load_n(&eng->tx_empty, __ATOMIC_RELAXED);
++	if (empty >= 5 && !capture_retried) {
++		capture_retried = true;
++		m17VoiceTx(false);
++		m17VoicePause();
++		m17VoiceTx(true);
++		if (!m17VoiceStreaming())
++			return TXDENY_VOICE_INPUT;
++	} else if (empty >= 10) {
++		return TXDENY_VOICE_INPUT;
++	}
++	return TXDENY_NONE;
+ }
+ 
+ static uint8_t m17_tx_state(void)
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index 041d359..216b232 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -862,7 +862,7 @@ msgctxt "WHY_APRS_NOT_IN_BUILD"
+ msgid "APRS: not in this build"
+ msgstr "APRS: no disponible"
+ 
+-#: core/ui/ui_aprs.c
++#: core/ui/ui_aprs.c core/ui/ui_screens.c
+ msgctxt "APRS_BODY_NO_CALLSIGN"
+ msgid "No callsign"
+ msgstr "Sin indicativo"
+@@ -962,7 +962,7 @@ msgctxt "APRS_TOAST_SENDING_POSITION"
+ msgid "Sending position"
+ msgstr "Enviando posición"
+ 
+-#: core/ui/ui_aprs.c
++#: core/ui/ui_aprs.c core/ui/ui_screens.c
+ msgctxt "APRS_TOAST_SET_CALLSIGN_FIRST"
+ msgid "Set your callsign first"
+ msgstr "Define tu indicativo"
+@@ -5712,6 +5712,11 @@ msgctxt "DENY_WHY_AIR_BENCH"
+ msgid "Air bench: PTT off"
+ msgstr "Banco de aire: sin PTT"
+ 
++#: core/ui/ui_screens.c
++msgctxt "DENY_WHY_VOICE_INPUT"
++msgid "No voice input"
++msgstr "Sin entrada de voz"
++
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_CPU"
+ msgid "CPU too slow for voice"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index 15ac7fa..6a450f8 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -862,7 +862,7 @@ msgctxt "WHY_APRS_NOT_IN_BUILD"
+ msgid "APRS: not in this build"
+ msgstr "APRS non supporté"
+ 
+-#: core/ui/ui_aprs.c
++#: core/ui/ui_aprs.c core/ui/ui_screens.c
+ msgctxt "APRS_BODY_NO_CALLSIGN"
+ msgid "No callsign"
+ msgstr "Aucun indicatif"
+@@ -962,7 +962,7 @@ msgctxt "APRS_TOAST_SENDING_POSITION"
+ msgid "Sending position"
+ msgstr "Envoi de la position"
+ 
+-#: core/ui/ui_aprs.c
++#: core/ui/ui_aprs.c core/ui/ui_screens.c
+ msgctxt "APRS_TOAST_SET_CALLSIGN_FIRST"
+ msgid "Set your callsign first"
+ msgstr "Fixer indicatif d'ab"
+@@ -5712,6 +5712,11 @@ msgctxt "DENY_WHY_AIR_BENCH"
+ msgid "Air bench: PTT off"
+ msgstr "Banc air: PTT coupé"
+ 
++#: core/ui/ui_screens.c
++msgctxt "DENY_WHY_VOICE_INPUT"
++msgid "No voice input"
++msgstr "Aucune entrée voix"
++
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_CPU"
+ msgid "CPU too slow for voice"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index da3099c..523c986 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -862,7 +862,7 @@ msgctxt "WHY_APRS_NOT_IN_BUILD"
+ msgid "APRS: not in this build"
+ msgstr "APRS: non in questa build"
+ 
+-#: core/ui/ui_aprs.c
++#: core/ui/ui_aprs.c core/ui/ui_screens.c
+ msgctxt "APRS_BODY_NO_CALLSIGN"
+ msgid "No callsign"
+ msgstr "Nessun nominativo"
+@@ -962,7 +962,7 @@ msgctxt "APRS_TOAST_SENDING_POSITION"
+ msgid "Sending position"
+ msgstr "Invio posizione"
+ 
+-#: core/ui/ui_aprs.c
++#: core/ui/ui_aprs.c core/ui/ui_screens.c
+ msgctxt "APRS_TOAST_SET_CALLSIGN_FIRST"
+ msgid "Set your callsign first"
+ msgstr "Imposta prima il nominativo"
+@@ -5712,6 +5712,11 @@ msgctxt "DENY_WHY_AIR_BENCH"
+ msgid "Air bench: PTT off"
+ msgstr "Banco aria: PTT off"
+ 
++#: core/ui/ui_screens.c
++msgctxt "DENY_WHY_VOICE_INPUT"
++msgid "No voice input"
++msgstr "Nessun ingresso voce"
++
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_CPU"
+ msgid "CPU too slow for voice"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index 0beb670..0fff79a 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -864,7 +864,7 @@ msgctxt "WHY_APRS_NOT_IN_BUILD"
+ msgid "APRS: not in this build"
+ msgstr "APRS：本版本无"
+ 
+-#: core/ui/ui_aprs.c
++#: core/ui/ui_aprs.c core/ui/ui_screens.c
+ msgctxt "APRS_BODY_NO_CALLSIGN"
+ msgid "No callsign"
+ msgstr "无呼号"
+@@ -964,7 +964,7 @@ msgctxt "APRS_TOAST_SENDING_POSITION"
+ msgid "Sending position"
+ msgstr "正在发送位置"
+ 
+-#: core/ui/ui_aprs.c
++#: core/ui/ui_aprs.c core/ui/ui_screens.c
+ msgctxt "APRS_TOAST_SET_CALLSIGN_FIRST"
+ msgid "Set your callsign first"
+ msgstr "请先设置呼号"
+@@ -5714,6 +5714,11 @@ msgctxt "DENY_WHY_AIR_BENCH"
+ msgid "Air bench: PTT off"
+ msgstr "空口测试台：PTT 关闭"
+ 
++#: core/ui/ui_screens.c
++msgctxt "DENY_WHY_VOICE_INPUT"
++msgid "No voice input"
++msgstr "无语音输入"
++
+ #: core/ui/ui_screens.c
+ msgctxt "DENY_WHY_CPU"
+ msgid "CPU too slow for voice"
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index 8909d4a..ad3742d 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -2061,6 +2061,10 @@ static const char *deny_reason(const radio_view_t *v, char *buf, size_t len)
+ 	case TXDENY_REFUSED: sb_str(&b, TR(DENY_WHY_RADIO_REFUSED, "Radio refused to send")); break;
+ 	case TXDENY_BENCH: sb_str(&b, TR(DENY_WHY_AIR_BENCH, "Air bench: PTT off")); break;
+ 	case TXDENY_AIR_NO_TX: sb_str(&b, TR(DENY_WHY_AIR_NO_TX, "This mode: receive only")); break;
++#if CONFIG_M17
++	case TXDENY_NO_CALLSIGN: sb_str(&b, TR(APRS_BODY_NO_CALLSIGN, "No callsign")); break;
++	case TXDENY_VOICE_INPUT: sb_str(&b, TR(DENY_WHY_VOICE_INPUT, "No voice input")); break;
++#endif
+ 	case TXDENY_CPU: sb_str(&b, TR(DENY_WHY_CPU, "CPU too slow for voice")); break;
+ #if CONFIG_P25_TRUNK
+ 	case TXDENY_TRUNK:
+@@ -2101,6 +2105,10 @@ static const char *deny_action(const radio_view_t *v)
+ 		TR(DENY_FIX_PICK_ANOTHER_CHANNEL, "Pick another channel");
+ 	case TXDENY_SFR_RPT: return TR(DENY_FIX_PICK_USER_CHANNEL, "Pick a user channel to talk");
+ 	case TXDENY_HWOPT: return hwopt_action();
++#if CONFIG_M17
++	case TXDENY_NO_CALLSIGN: return TR(APRS_TOAST_SET_CALLSIGN_FIRST, "Set your callsign first");
++	case TXDENY_VOICE_INPUT:
++#endif
+ 	case TXDENY_REFUSED: return TR(DENY_FIX_RELEASE_AND_RETRY, "Release PTT, try again");
+ 	case TXDENY_BENCH: return TR(DENY_FIX_END_BENCH_ON_PC, "End the bench on the PC");
+ 	case TXDENY_TRUNK: return TR(DENY_FIX_RELEASE_AND_RETRY, "Release PTT, try again");
+diff --git a/docs/spec/m17.md b/docs/spec/m17.md
+index 89a204b..e6afaa9 100644
+--- a/docs/spec/m17.md
++++ b/docs/spec/m17.md
+@@ -35,6 +35,9 @@ modem (section 8).
+ | Sync bursts | LSF 0x55F7, stream 0xFF5D, EoT 0x555D (192 symbols of it end a transmission); packet 0x75FF and BERT 0xDF55 are not listed |
+ | Idle | the preamble byte |
+ 
++The radio sends 200 ms of alternating outer symbols before the opening LSF to allow receiver acquisition.
++It buffers microphone frames during that lead-in and transmits complete buffered frames before EoT on PTT release.
++
+ The profile's patterns: the stream sync (8 symbols, 1 error), the preamble's last 8 symbols with the LSF sync (16
+ symbols, 2 errors, start only) and the EoT (8 symbols, 1 error). The stream and EoT patterns carry
+ `AIR_SYNC_PERIODIC`: an 8-symbol pattern of outer symbols only turns up in the payload, and the soft modem retimed on
+@@ -91,7 +94,7 @@ the safe stand-in (DMR, receive only) as for the other modes.
+ 
+ A zeroed or missing block is CAN 0, destination `ALL`. Radio-wide record (key 0x0A00 + 7): the source call sign, 9
+ ASCII characters; blank, the radio's name (the CPS call sign) is sent. Call signs are upper-cased; a character
+-outside the M17 alphabet is sent as a space (the Codeplug Editor warns).
++outside the M17 alphabet is sent as a space. PTT reads the current identity and refuses a reserved zero source address.
+ 
+ The VFO and a channel made M17 for now use the RAM settings (CAN 0, destination `ALL`). The radio's channel editor
+ has M17 on the Mode row, with CAN and Destination rows; a save writes the tag as YSF's does
+@@ -113,6 +116,7 @@ frame; playback starts with four frames queued. With no encoder frame ready the
+ | Memory | The engine and Codec 2 state use the vocoder's lent window where available. The fixed 3200 codec initializes without the floating-point analysis tables or FFT plans and uses 4,920 B of arena on a 64-bit host. The host uses a static block where there is no lending vocoder. |
+ | Stack | Codec 2 runs on its own 24 KB reserve. Synthesis uses the shared fixed-point real FFT on a scratch spectrum per 10 ms subframe. |
+ | CPU | The fixed TX encoder emits the standard 64-bit Codec 2 3200 frame. RX unpacks both voicing flags, pitch, energy and differential LSPs, interpolates the first subframe, and reconstructs PCM with fixed-point LPC spectral synthesis and overlap-add. It has no software-floating-point math in the decode loop. PCM is not bit-exact with the reference synthesis. |
++| Missing TX audio | After five consecutive 40 ms filler frames, the radio restarts PCM capture once during the call. Ten consecutive missing frames or a failed capture restart cuts TX. Encoded quiet microphone blocks count as valid input. |
+ | Too slow | Codec 2 blocks budget 18 ms against the 20 ms PCM cadence. Faster blocks repay accumulated lag. At 20 ms of lag, RX mutes the current call and TX cuts and unkeys with `TXDENY_CPU` ("CPU too slow for voice"). The next call can retry. The chips and TX screens show the maximum encode and decode times. |
+ 
+ ## 7. Tests
+@@ -126,8 +130,8 @@ frame; playback starts with four frames queued. With no encoder frame ready the
+ 
+ ## 8. Not verified
+ 
+-- On air: interoperability with any other M17 equipment (radios, MMDVM hotspots, M17 modems). Only this firmware's
+-  own frames have been decoded, by this firmware's own decoder, on the host.
++- On air: interoperability with any other M17 equipment (radios, MMDVM hotspots, M17 modems). Host tests replay the transmitted symbols through the MMDVM receiver,
++  including acquisition 150 ms into the preamble. RF deviation and the physical audio paths still require a radio test.
+ - The transmit pulse (RRC 0.2 instead of 0.5, section 2) at another M17 receiver.
+ - On-device codec execution time. Use the reported encode and decode times to check both fixed-point paths against
+   the playback budget.
+diff --git a/docs/user/20-troubleshooting.md b/docs/user/20-troubleshooting.md
+index fd94ead..060d624 100644
+--- a/docs/user/20-troubleshooting.md
++++ b/docs/user/20-troubleshooting.md
+@@ -21,6 +21,12 @@ The web installer's "Select the Symptom" step covers most of these on screen. Th
+ | The web installer reports "Cable Problem Detected" | The programming cable itself is at fault, not the radio: it sends data nobody asked for, it dropped off the computer's USB, its adapter stopped responding, or the radio receives nothing through it. Unplug it from the computer, wait a few seconds, plug it straight into the computer (no hub), push the plug fully into the radio and select **Try Again**. If it returns, replace the cable with a better one, preferably one with an FTDI chip ([Installing](02-installing.md#if-something-goes-wrong)) |
+ | Flashing stopped half way | Put the radio in its bootloader and run the same command again. rfoundry never erases the bootloader |
+ 
++## M17 transmits without voice
++
++If the radio displays **No callsign**, enter your station callsign in the M17 codeplug settings or as the radio name.
++If it displays **No voice input**, release PTT and try again. The radio already tried restarting microphone capture
++during the call. **CPU too slow for voice** indicates a separate encoder timing problem.
++
+ ## Command line installs (advanced)
+ 
+ The web installer shows these on screen and walks through the fixes. They apply when you install with `rfoundry`,
+diff --git a/tests/host/m17VoiceTest.c b/tests/host/m17VoiceTest.c
+index 01f515a..4adbb1d 100644
+--- a/tests/host/m17VoiceTest.c
++++ b/tests/host/m17VoiceTest.c
+@@ -282,6 +282,12 @@ int main(void)
+ 	       (unsigned)M17_VOICE_STACK);
+ 	CHECK(runs > 600 && alt_used() < sizeof(alt_stack) - 2048);
+ 	m17VoiceEnd();
++	// Codec initialisation failure is visible to the radio task even though the audio callback could run.
++	m17VoiceBegin(arena_mem, 0, run_on_alt, alt_stack + sizeof(alt_stack), host_us);
++	m17VoiceTx(true);
++	m17VoiceAudioBlock(mic, spk, NULL);
++	CHECK(m17VoiceCodecFailed() && !m17VoiceTxSlow());
++	m17VoiceEnd();
+ 	printf("m17VoiceTest: %s\n", fails ? "FAILED" : "all passed");
+ 	return fails != 0;
+ }
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index 3147081..d09f546 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -12623,11 +12623,18 @@ static void test_air_interop(void)
+ static struct {
+ 	unsigned starts, ends, voice;
+ 	m17_call_t call;
+-	unsigned made, taken;
++	unsigned speech;
+ } m17_far;
+ static m17_engine_t m17_far_eng;
+ static void m17_far_start(const m17_call_t *c, void *ctx) { (void)ctx; m17_far.starts++; m17_far.call = *c; }
+-static void m17_far_voice(const uint8_t d[M17_STREAM_BYTES], void *ctx) { (void)d; (void)ctx; m17_far.voice++; }
++static void m17_far_voice(const uint8_t d[M17_STREAM_BYTES], void *ctx)
++{
++	static const uint8_t filler[M17_STREAM_BYTES] = M17_C2_SILENCE;
++	(void)ctx;
++	m17_far.voice++;
++	if (memcmp(d, filler, sizeof filler) != 0)
++		m17_far.speech++;
++}
+ static void m17_far_end(void *ctx) { (void)ctx; m17_far.ends++; }
+ static bool m17_far_tx(uint8_t d[M17_STREAM_BYTES], void *ctx)
+ {
+@@ -12677,10 +12684,22 @@ static void test_m17(void)
+ 	CHECK(!hw.keyed && sm.view.state != RS_TX);
+ 	m17VoiceGetStats(&vs);
+ 	CHECK(vs.tx_encoded >= 20 && vs.tx_frames >= 8 && vs.alloc_fails == 0);
+-	CHECK(m17_far.starts == 1 && m17_far.ends == 1 && m17_far.voice >= 10);
++	CHECK(m17_far.starts == 1 && m17_far.ends == 1 && m17_far.voice >= 10 && m17_far.speech >= 10);
+ 	CHECK(strcmp(m17_far.call.src, "XE1ABC") == 0 && strcmp(m17_far.call.dst, "M17-M17 C") == 0 &&
+ 	      M17_TYPE_CAN(m17_far.call.type) == 5 && M17_TYPE_DT(m17_far.call.type) == M17_DT_VOICE);
+ 
++	// Even a short PTT released before the opening header must deliver the complete mic frames it captured.
++	unsigned short_speech = m17_far.speech;
++	uint32_t short_encoded = vs.tx_encoded, short_dropped = vs.tx_dropped;
++	req(RREQ_PTT, 1);
++	run(120);
++	req(RREQ_PTT, 0);
++	run(800);
++	m17VoiceGetStats(&vs);
++	CHECK(vs.tx_encoded >= short_encoded + 4 && vs.tx_dropped == short_dropped);
++	CHECK(m17_far.speech - short_speech == (vs.tx_encoded - short_encoded) / 2);
++	CHECK(!hw.keyed && m17_far.ends == 2);
++
+ 	// The far radio calls: source in the view and audible PCM on the speaker.
+ 	aud.spk_peak = 0;
+ 	CHECK(m17_engine_tx_prepare(&m17_far_eng) && m17_engine_tx_go(&m17_far_eng));
+@@ -12710,6 +12729,43 @@ static void test_m17(void)
+ 	m17_engine_tx_stop(&m17_far_eng);
+ 	run(400);
+ 	m17_engine_tx_clear(&m17_far_eng);
++	// Without a source, the radio must not send a reserved zero address. Editing the radio name enables the next PTT.
++	cp_radio_name = "";
++	unsigned begins = fair[0].begins;
++	req(RREQ_PTT, 1);
++	run(100);
++	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_NO_CALLSIGN && !hw.keyed && fair[0].begins == begins);
++	req(RREQ_PTT, 0);
++	cp_radio_name = "xe1abc";
++	run(200);
++
++	// The TX clock handoff or a later loss of PCM callbacks can leave a stream marked started but delivering nothing.
++	// Re-arming capture restores microphone frames to the far receiver during this same PTT.
++	req(RREQ_PTT, 1);
++	run(600);
++	aud.started = false;
++	unsigned speech = m17_far.speech;
++	starts = aud.starts;
++	run(1000);
++	CHECK(hw.keyed && aud.started && aud.starts == starts + 1 && m17_far.speech > speech + 8);
++	req(RREQ_PTT, 0);
++	run(600);
++
++	// Quiet PCM is still valid voice input. A permanent lack of callbacks at startup must unkey after one retry.
++	aud.feed_signal = false;
++	req(RREQ_PTT, 1);
++	run(1000);
++	CHECK(hw.keyed && sm.view.state == RS_TX);
++	req(RREQ_PTT, 0);
++	run(600);
++	aud.feed = false;
++	starts = aud.starts;
++	req(RREQ_PTT, 1);
++	run(1000);
++	CHECK(!hw.keyed && sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_VOICE_INPUT && aud.starts == starts + 2);
++	req(RREQ_PTT, 0);
++	run(200);
++	aud.feed = aud.feed_signal = true;
+ 	m17_engine_end(&m17_far_eng);
+ 
+ 	// Sustained late encodes cut TX. The guard leaves the radio ready to try again after PTT release.

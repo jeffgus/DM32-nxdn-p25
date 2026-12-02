@@ -1,0 +1,95 @@
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -10055,17 +10055,17 @@
+ 			}
+ 		}
+ 		const dmr_call_view_t *v = dmr_call_view();
+-		if ((v->phase != DMR_CALL_PHASE_RX_VOICE && v->phase != DMR_CALL_PHASE_RX_BUSY) || !v->caller.src)
++		// Digital monitor can confirm voice from an in-order superframe even without decodable link control.
++		if (v->phase != DMR_CALL_PHASE_RX_VOICE && (v->phase != DMR_CALL_PHASE_RX_BUSY || !v->caller.src))
+ 			return out->dmr_control ? MC_DMR : MC_UNKNOWN;
+ 		if (dmr_call_rx_cc_known())
+ 			out->cc = v->rx_cc;
+ 		out->ts = v->rx_ts;
+-		if (v->caller.group)
+-			out->tg = v->caller.dst;
++		out->tg = v->caller.group && v->caller.dst ? v->caller.dst : UINT32_MAX;
+ 		if (v->caller.alias[0]) {
+ 			memcpy(out->source, v->caller.alias, sizeof out->source - 1u);
+ 			out->source[sizeof out->source - 1u] = '\0';
+-		} else {
++		} else if (v->caller.src) {
+ 			uint32_t id = v->caller.src;
+ 			char reversed[10];
+ 			unsigned n = 0;
+@@ -10076,6 +10076,8 @@
+ 			for (unsigned j = 0; j < n; ++j)
+ 				out->source[j] = reversed[n - 1u - j];
+ 			out->source[n] = '\0';
++		} else {
++			out->source[0] = '\0';
+ 		}
+ 		return MC_DMR;
+ 	}
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -12925,6 +12925,51 @@
+ #endif
+ 
+ #if CONFIG_MONITOR_SCAN
++static void test_monitor_repeater_voice_without_lc(void)
++{
++	const struct mc_cfg cfg = { .lo = 438075000, .hi = 438087500, .step = 12500,
++		.threshold = -90, .filter = MC_DIGITAL, .probe_mask = 1u << MC_DMR };
++	setup_codeplug();
++	start();
++	hw.st.rssi_dbm = -55;
++	CHECK(radio_sm_monitor_start(&sm, &cfg, now));
++	run(100);
++	CHECK(sim.cfg.repeater && sm.view.monitor_scan.state == MC_VERIFY);
++
++	// A repeater can transmit a full voice superframe without usable link control.
++	dmr_burst_t burst = { .kind = DMR_BURST_VOICE, .cc = 7, .ts = 2,
++		.in_step = true, .crc_ok = true, .len = 27, .rssi_dbm = -55 };
++	for (unsigned i = 0; i < DMR_AMBE_FRAMES_PER_BURST; i++)
++		memcpy(burst.payload + i * DMR_AMBE_FRAME_BYTES, dmr_ambe_silence, DMR_AMBE_FRAME_BYTES);
++	for (unsigned i = 0; i < 6; i++) {
++		CHECK(sm.view.monitor_scan.state == MC_VERIFY);
++		burst.voice_index = i;
++		burst.sync = i == 0 ? DMR_SYNC_BS : DMR_SYNC_NONE;
++		sim_rx(&burst);
++		run(60);
++	}
++	CHECK(dmr_call_view()->phase == DMR_CALL_PHASE_RX_VOICE && dmr_call_view()->caller.src == 0);
++	CHECK(sm.view.monitor_scan.state == MC_HELD && sm.view.monitor_scan.mode == MC_DMR);
++	CHECK(sm.view.monitor_scan.cc == 7 && sm.view.monitor_scan.ts == 2);
++	CHECK(sm.view.monitor_scan.source[0] == '\0' && sm.view.monitor_scan.tg == UINT32_MAX);
++
++	// An embedded LC can identify the same call later without restarting the scan.
++	burst.voice_index = 0;
++	burst.sync = DMR_SYNC_BS;
++	sim_rx(&burst);
++	run(60);
++	burst.voice_index = 1;
++	burst.sync = DMR_SYNC_NONE;
++	burst.lc_valid = true;
++	mk_lc(burst.lc, true, 334, 334001);
++	sim_rx(&burst);
++	run(130);
++	CHECK(sm.view.monitor_scan.state == MC_HELD && hw.rx_hz == cfg.lo);
++	CHECK(!strcmp(sm.view.monitor_scan.source, "334001") && sm.view.monitor_scan.tg == 334);
++	CHECK(scan_hw_rx_only && hw.tx_calls == 0 && sim.tx_begins == 0);
++	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_STOP);
++}
++
+ static void test_monitor_control(void)
+ {
+ 	const struct mc_cfg cfg = { .lo = 415665000, .hi = 415677500, .step = 12500,
+@@ -13339,6 +13384,7 @@
+ 	test_startup();
+ #if CONFIG_MONITOR_SCAN
+ 	test_monitor_scan();
++	test_monitor_repeater_voice_without_lc();
+ 	test_monitor_control();
+ #if CONFIG_P25 || CONFIG_NXDN || CONFIG_M17 || CONFIG_DSTAR
+ 	test_monitor_air();

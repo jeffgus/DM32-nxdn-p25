@@ -1,0 +1,140 @@
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -4696,10 +4696,10 @@
+ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
+ msgid "D-STAR TX message"
+-msgstr ""
++msgstr "Mensaje TX D-STAR"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_DPRS_PTT"
+ msgid "D-PRS on PTT"
+-msgstr ""
++msgstr "D-PRS al pulsar PTT"
+ 
+ #: core/ui/ui_menus.c
+@@ -5091,10 +5091,10 @@
+ msgctxt "SCAN_MENU_STOP"
+ msgid "Stop scan"
+-msgstr ""
++msgstr "Detener escaneo"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SCAN_MENU_START"
+ msgid "Start scan"
+-msgstr ""
++msgstr "Iniciar escaneo"
+ 
+ #: core/ui/ui_menus.c
+@@ -5931,5 +5931,5 @@
+ msgctxt "HOME_AM_UNAVAILABLE"
+ msgid "AM unavailable"
+-msgstr ""
++msgstr "AM no disponible"
+ 
+ #: core/ui/ui_screens.c
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -4696,10 +4696,10 @@
+ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
+ msgid "D-STAR TX message"
+-msgstr ""
++msgstr "Message TX D-STAR"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_DPRS_PTT"
+ msgid "D-PRS on PTT"
+-msgstr ""
++msgstr "D-PRS sur PTT"
+ 
+ #: core/ui/ui_menus.c
+@@ -5091,10 +5091,10 @@
+ msgctxt "SCAN_MENU_STOP"
+ msgid "Stop scan"
+-msgstr ""
++msgstr "Arrêter le balayage"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SCAN_MENU_START"
+ msgid "Start scan"
+-msgstr ""
++msgstr "Lancer le balayage"
+ 
+ #: core/ui/ui_menus.c
+@@ -5931,5 +5931,5 @@
+ msgctxt "HOME_AM_UNAVAILABLE"
+ msgid "AM unavailable"
+-msgstr ""
++msgstr "AM indisponible"
+ 
+ #: core/ui/ui_screens.c
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -4696,10 +4696,10 @@
+ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
+ msgid "D-STAR TX message"
+-msgstr ""
++msgstr "Messaggio TX D-STAR"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_DPRS_PTT"
+ msgid "D-PRS on PTT"
+-msgstr ""
++msgstr "D-PRS su PTT"
+ 
+ #: core/ui/ui_menus.c
+@@ -5091,10 +5091,10 @@
+ msgctxt "SCAN_MENU_STOP"
+ msgid "Stop scan"
+-msgstr ""
++msgstr "Ferma scansione"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SCAN_MENU_START"
+ msgid "Start scan"
+-msgstr ""
++msgstr "Avvia scansione"
+ 
+ #: core/ui/ui_menus.c
+@@ -5931,5 +5931,5 @@
+ msgctxt "HOME_AM_UNAVAILABLE"
+ msgid "AM unavailable"
+-msgstr ""
++msgstr "AM non disponibile"
+ 
+ #: core/ui/ui_screens.c
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -4698,10 +4698,10 @@
+ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
+ msgid "D-STAR TX message"
+-msgstr ""
++msgstr "D-STAR 发射消息"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_DPRS_PTT"
+ msgid "D-PRS on PTT"
+-msgstr ""
++msgstr "按 PTT 发送 D-PRS"
+ 
+ #: core/ui/ui_menus.c
+@@ -5093,10 +5093,10 @@
+ msgctxt "SCAN_MENU_STOP"
+ msgid "Stop scan"
+-msgstr ""
++msgstr "停止扫描"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SCAN_MENU_START"
+ msgid "Start scan"
+-msgstr ""
++msgstr "开始扫描"
+ 
+ #: core/ui/ui_menus.c
+@@ -5933,5 +5933,5 @@
+ msgctxt "HOME_AM_UNAVAILABLE"
+ msgid "AM unavailable"
+-msgstr ""
++msgstr "AM 不可用"
+ 
+ #: core/ui/ui_screens.c

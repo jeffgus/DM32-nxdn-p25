@@ -1,0 +1,2719 @@
+diff --git a/Makefile b/Makefile
+index 8a7c5f2..5d62c1b 100644
+--- a/Makefile
++++ b/Makefile
+@@ -149,6 +149,15 @@ APP_DIRS := $(CORE_DIRS) $(PLATFORM_DIRS) $(BOARD_DIRS)
+ # Sorted: the link order steers LTO's code, and $(wildcard)'s order depends on the make (gotchas 13.10)
+ APP_SRC := $(foreach d,$(APP_DIRS),$(sort $(wildcard $(d)/*.c)))
+ APP_ASM := $(foreach d,$(APP_DIRS),$(sort $(wildcard $(d)/*.S)))
++# D-PRS uses the shared APRS position parser and geometry without starting an APRS radio backend.
++ifeq ($(CONFIG_DSTAR),y)
++ifneq ($(CONFIG_APRS),y)
++APP_SRC += core/aprs/aprs_fmt.c
++endif
++ifneq ($(CONFIG_POSITION),y)
++APP_SRC += core/position/nmea.c
++endif
++endif
+ ifneq ($(CONFIG_CW),y)
+ APP_SRC := $(filter-out core/radio/cw_rx.c,$(APP_SRC))
+ endif
+diff --git a/core/input/keyassign.c b/core/input/keyassign.c
+index fdf6b55..45315cf 100644
+--- a/core/input/keyassign.c
++++ b/core/input/keyassign.c
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: MIT
+ // Copyright (c) 2026 The RadioFoundry Authors
++// Copyright (c) 2026 lyra XE1POC (changes)
+ // Side key assignment (keyassign.h, docs/spec/ui.md 3.1)
+ #include "config.h"
+ #if CONFIG_KEY_ASSIGN
+@@ -19,6 +20,7 @@ static const uint8_t fn_action[KEYFN_COUNT] = {
+ 	[KEYFN_COPY_VFO] = ACT_COPY_VFO, [KEYFN_DUAL_WATCH] = ACT_DUAL_WATCH, [KEYFN_AB] = ACT_AB,
+ 	[KEYFN_VFO_TOGGLE] = ACT_VFO_TOGGLE,
+ 	[KEYFN_TALK_LABEL] = ACT_TALK_LABEL,
++	[KEYFN_SCAN_SKIP] = ACT_SCAN_SKIP, [KEYFN_MONITOR_TOGGLE] = ACT_MONITOR_TOGGLE,
+ #if CONFIG_DMR_REPLAY
+ 	[KEYFN_DMR_REPLAY] = ACT_DMR_REPLAY,
+ #endif
+diff --git a/core/input/keyassign.h b/core/input/keyassign.h
+index f67f85b..66873d8 100644
+--- a/core/input/keyassign.h
++++ b/core/input/keyassign.h
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: MIT
+ // Copyright (c) 2026 The RadioFoundry Authors
++// Copyright (c) 2026 lyra XE1POC (changes)
+ // Key assignment (docs/spec/ui.md 3.1): what the board's reassignable keys (board.side_keys) do on a press and on a
+ // long press, kept in the open-firmware codeplug's ten quick-key slots (open-firmware-cps.md 7.2, EEPROM 0x7524).
+ // Slot 0 holds KEYASSIGN_MARKER; without it the slots are another firmware's and the keys keep the board's key map.
+@@ -42,6 +43,8 @@ typedef enum {
+ 	KEYFN_TONE_BURST,	// FM repeater access, raw edges (press only)
+ 	KEYFN_TALK_LABEL,	// Home's talk line: the talkgroup's name or its number first (CONFIG_DMR)
+ 	KEYFN_DMR_REPLAY,	// local replay of the last clear DMR group call
++	KEYFN_SCAN_SKIP,	// skip the last channel that stopped this scan, until the scan ends
++	KEYFN_MONITOR_TOGGLE,	// latch FM monitor or toggle digital monitor
+ 	KEYFN_COUNT
+ } keyfn_t;
+ 
+diff --git a/core/radio/radio.h b/core/radio/radio.h
+index 1474492..38e569c 100644
+--- a/core/radio/radio.h
++++ b/core/radio/radio.h
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: MIT
+ // Copyright (c) 2026 The RadioFoundry Authors
++// Copyright (c) 2026 lyra XE1POC (changes)
+ // The radio core: owns the channel / VFO state, squelch, PTT and the TX timer, and drives board.radio.
+ // It runs in its own task. The UI reads a snapshot and posts requests; it never touches the hardware.
+ #ifndef RADIO_CORE_H
+@@ -690,6 +691,7 @@ void radio_req_ptt(bool down);
+ // radio_req_ptt(false)
+ void radio_req_ptt_host(bool down);
+ void radio_req_monitor(bool down);
++bool radio_req_monitor_toggle(bool from_hold);	// FM latch, preserving a Monitor key's long-press choice
+ #if CONFIG_MONITOR_SCAN
+ bool radio_req_monitor_scan_start(uint32_t lo_hz, uint32_t hi_hz, uint32_t step_hz, int16_t threshold_dbm, uint8_t filter);
+ // Ordered, bounded list; a nonzero mask restricts protocol probes. Receive-only.
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 813fcdc..9efd393 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -10772,7 +10772,8 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+ 			ptt_up(sm, now_ms);
+ 		}
+ 		break;
+-	case RREQ_MONITOR:
++	case RREQ_MONITOR_TOGGLE:
++	case RREQ_MONITOR: {
+ 		if (sm->standby)
+ 			break;	// soft off: a monitor press that wakes the radio must not toggle digital monitor too
+ #if CONFIG_SCAN && CONFIG_DUAL_WATCH
+@@ -10781,19 +10782,30 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+ 			dual_to_selected(sm, now_ms);	// the command belongs to the selected slot on both press and release
+ 		}
+ #endif
++		bool toggle = req->type == RREQ_MONITOR_TOGGLE;
++		if (!toggle && req->arg == 1) {
++			sm->monitor_before_hold = sm->view.monitor;
++			sm->monitor_hold_toggled = false;
++		} else if (!toggle && req->arg == 2 && sm->monitor_hold_toggled) {
++			sm->monitor_hold_toggled = false;
++			break;	// the hold action already chose the latch; releasing it must not undo that choice
++		}
+ #if CONFIG_DMR
+ 		// arg 1 down, 0 up, 2 up after the key's hold function ran. DMR: a short press toggles digital monitor (the
+ 		// hear all latch) on its release, so a hold can do something else (#19); FM: the squelch is open while
+ 		// the key is held. A key held across a change to DMR is still released here
+ 		if ((sm->view.ch.mode == RADIO_MODE_DMR || air_mode(sm->view.ch.mode)) && !sm->view.monitor) {
+-			if (req->arg == 0) {
++			if (toggle || req->arg == 0) {
+ 				set_hear_all_latch(sm, !hear_all_on(sm));
+ 			}
+ 			break;
+ 		}
+ #endif
+-		if (sm->view.monitor != (req->arg == 1)) {
+-			sm->view.monitor = req->arg == 1;
++		bool on = toggle ? !(req->arg ? sm->monitor_before_hold : sm->view.monitor) : req->arg == 1;
++		if (toggle && req->arg)
++			sm->monitor_hold_toggled = true;
++		if (sm->view.monitor != on) {
++			sm->view.monitor = on;
+ #if CONFIG_DMR
+ 			if (sm->dmr_running) {
+ 				dmr_configure(sm);	// DMR: hear all while held
+@@ -10803,6 +10815,7 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+ 			changed(sm);
+ 		}
+ 		break;
++	}
+ 	case RREQ_POWER: {
+ 		int n = board.power_count;
+ 		if (n == 0 || steps == 0) {
+diff --git a/core/radio/radio_sm.h b/core/radio/radio_sm.h
+index d0ac7b0..e70a166 100644
+--- a/core/radio/radio_sm.h
++++ b/core/radio/radio_sm.h
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: MIT
+ // Copyright (c) 2026 The RadioFoundry Authors
++// Copyright (c) 2026 lyra XE1POC (changes)
+ // The radio core's state machine, without the RTOS: it takes requests and the time, polls board.radio and keeps
+ // the view. radio_task.c runs it in a task; the host tests run it against a fake board.
+ #ifndef RADIO_SM_H
+@@ -219,6 +220,7 @@ typedef enum {
+ 	RREQ_MONITOR_SCAN_START,	// radio task copies the queued configuration
+ 	RREQ_MONITOR_SCAN,	// arg: RADIO_MONITOR_*
+ #endif
++	RREQ_MONITOR_TOGGLE,	// FM latch: arg 1 from a held Monitor key, 0 from an ordinary press/hold
+ } radio_req_type_t;
+ 
+ // RREQ_TONE's argument: which (RADIO_TONE_*) in bits 25:24, the tone type in 23:16, the value in 15:0
+@@ -364,6 +366,8 @@ typedef struct {
+ 	bool vol_hold;			// RREQ_VOLUME_HOLD: the level stays, the knob is ignored
+ 
+ 	bool ptt;			// PTT held
++	bool monitor_before_hold;	// FM latch before the Monitor key opened the squelch
++	bool monitor_hold_toggled;	// its long action changed the latch: release must keep that choice
+ #if CONFIG_DMR && CONFIG_BEEP
+ 	bool dmr_roger_pending;		// local tone after the stack finishes a voice transmission
+ #endif
+diff --git a/core/radio/radio_task.c b/core/radio/radio_task.c
+index bcec8c9..589420e 100644
+--- a/core/radio/radio_task.c
++++ b/core/radio/radio_task.c
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: MIT
+ // Copyright (c) 2026 The RadioFoundry Authors
++// Copyright (c) 2026 lyra XE1POC (changes)
+ // The radio core's task: a request queue in front of the state machine (radio_sm.c), a status poll every
+ // RADIO_POLL_MS, the DMR call stack every RADIO_TICK_MS, and a snapshot of the view that other tasks copy under a
+ // mutex. It also implements the hotspot's radio operations (hotspot_radio_ops_t): they post requests and never wait,
+@@ -811,6 +812,11 @@ void radio_req_vfo_step_size(uint32_t hz) { post(RREQ_VFO_STEP_SIZE, (int32_t)hz
+ void radio_req_ptt(bool down) { post(RREQ_PTT, down, pdMS_TO_TICKS(50)); }
+ void radio_req_ptt_host(bool down) { post(RREQ_PTT, down ? 2 : 0, pdMS_TO_TICKS(50)); }
+ void radio_req_monitor(bool down) { post(RREQ_MONITOR, down, pdMS_TO_TICKS(50)); }
++bool radio_req_monitor_toggle(bool from_hold)
++{
++	radio_req_t req = { .type = RREQ_MONITOR_TOGGLE, .arg = from_hold };
++	return send(&req, pdMS_TO_TICKS(50));
++}
+ #if CONFIG_MONITOR_SCAN
+ bool radio_req_monitor_scan_start(uint32_t lo_hz, uint32_t hi_hz, uint32_t step_hz, int16_t threshold_dbm, uint8_t filter)
+ {
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index 216b232..fbef15b 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -357,6 +357,21 @@ msgctxt "SCAN_TOAST_SCANNING_ZONE"
+ msgid "Scanning this zone"
+ msgstr "Escaneando esta zona"
+ 
++#: core/ui/ui_app.c
++msgctxt "SCAN_TOAST_NOT_SCANNING"
++msgid "Not scanning"
++msgstr "No hay escaneo"
++
++#: core/ui/ui_app.c core/ui/ui_menus.c
++msgctxt "SCAN_TOAST_SKIPPED_UNTIL_STOP"
++msgid "Skipped until the scan stops"
++msgstr "Ignorado hasta parar escaneo"
++
++#: core/ui/ui_app.c core/ui/ui_menus.c
++msgctxt "SCAN_TOAST_NOTHING_TO_SKIP"
++msgid "Nothing to skip yet"
++msgstr "Nada que ignorar aún"
++
+ #: core/ui/ui_app.c
+ msgctxt "TALK_TOAST_DEFAULT"
+ msgid "Default: "
+@@ -787,12 +802,12 @@ msgctxt "VALUE_AUTO"
+ msgid "Auto"
+ msgstr "Auto"
+ 
+-#: core/ui/ui_aprs.c core/ui/ui_menus.c
++#: core/ui/ui_aprs.c core/ui/ui_dstar.c core/ui/ui_menus.c
+ msgctxt "POS_VALUE_COMPUTER"
+ msgid "Computer"
+ msgstr "PC"
+ 
+-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_rssi.c
++#: core/ui/ui_aprs.c core/ui/ui_dstar.c core/ui/ui_menus.c core/ui/ui_rssi.c
+ msgctxt "POS_VALUE_FIXED"
+ msgid "Fixed"
+ msgstr "Fija"
+@@ -877,7 +892,7 @@ msgctxt "APRS_BODY_SENDING"
+ msgid " (sending)"
+ msgstr " (enviando)"
+ 
+-#: core/ui/ui_aprs.c
++#: core/ui/ui_aprs.c core/ui/ui_dstar.c
+ msgctxt "APRS_BODY_NO_POSITION"
+ msgid "No position"
+ msgstr "Sin posición"
+@@ -1117,7 +1132,7 @@ msgctxt "APRS_EMPTY_NOTHING_HEARD"
+ msgid "Nothing heard yet"
+ msgstr "Aún nada oído"
+ 
+-#: core/ui/ui_aprs.c core/ui/ui_menus.c
++#: core/ui/ui_aprs.c core/ui/ui_dstar.c core/ui/ui_menus.c
+ msgctxt "WORD_MESSAGE"
+ msgid "Message"
+ msgstr "Mensaje"
+@@ -1172,6 +1187,66 @@ msgctxt "HINT_OK_CHOOSE_BACK"
+ msgid "OK choose  Back"
+ msgstr "OK elegir  Atrás"
+ 
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_FROM"
++msgid "Station"
++msgstr "Estación"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_TEXT_AGE"
++msgid "Text age"
++msgstr "Antig. texto"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_LAT"
++msgid "RX latitude"
++msgstr "Latitud RX"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_LON"
++msgid "RX longitude"
++msgstr "Longitud RX"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_POSITION_AGE"
++msgid "Position age"
++msgstr "Antig. posición"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_OWN_SOURCE"
++msgid "My source"
++msgstr "Mi fuente"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_OWN_LAT"
++msgid "My latitude"
++msgstr "Mi latitud"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_OWN_LON"
++msgid "My longitude"
++msgstr "Mi longitud"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_DISTANCE"
++msgid "Distance"
++msgstr "Distancia"
++
++#: core/ui/ui_dstar.c core/ui/ui_menus.c
++msgctxt "DSTAR_RX_TITLE"
++msgid "D-STAR RX"
++msgstr "D-STAR RX"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_HINT"
++msgid "OK text  Back"
++msgstr "OK texto  Atrás"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_NO_TEXT"
++msgid "No received text"
++msgstr "Sin texto recibido"
++
+ #: core/ui/ui_dual.c core/ui/ui_screens.c
+ msgctxt "CHIP_NO_TONE"
+ msgid "No tone"
+@@ -4317,6 +4392,16 @@ msgctxt "KEYFN_VALUE_DMR_REPLAY"
+ msgid "Replay call"
+ msgstr "Reproducir llamada"
+ 
++#: core/ui/ui_menus.c
++msgctxt "KEYFN_VALUE_SCAN_SKIP"
++msgid "Scan skip"
++msgstr "Saltar canal"
++
++#: core/ui/ui_menus.c
++msgctxt "KEYFN_VALUE_MONITOR_TOGGLE"
++msgid "Monitor toggle"
++msgstr "Monitor fijo"
++
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "TITLE_EMERGENCY"
+ msgid "Emergency"
+@@ -5112,16 +5197,6 @@ msgctxt "SCAN_ROW_ALWAYS_SKIP"
+ msgid "Always skip"
+ msgstr "Saltar siempre"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "SCAN_TOAST_SKIPPED_UNTIL_STOP"
+-msgid "Skipped until the scan stops"
+-msgstr "Ignorado hasta parar escaneo"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "SCAN_TOAST_NOTHING_TO_SKIP"
+-msgid "Nothing to skip yet"
+-msgstr "Nada que ignorar aún"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "SCAN_TOAST_STOPPED_HERE"
+ msgid "Scan stopped here"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index 6a450f8..7c13231 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -357,6 +357,21 @@ msgctxt "SCAN_TOAST_SCANNING_ZONE"
+ msgid "Scanning this zone"
+ msgstr "Balayage zone"
+ 
++#: core/ui/ui_app.c
++msgctxt "SCAN_TOAST_NOT_SCANNING"
++msgid "Not scanning"
++msgstr "Pas de balayage"
++
++#: core/ui/ui_app.c core/ui/ui_menus.c
++msgctxt "SCAN_TOAST_SKIPPED_UNTIL_STOP"
++msgid "Skipped until the scan stops"
++msgstr "Ignoré jusqu'à stop"
++
++#: core/ui/ui_app.c core/ui/ui_menus.c
++msgctxt "SCAN_TOAST_NOTHING_TO_SKIP"
++msgid "Nothing to skip yet"
++msgstr "Rien à ignorer"
++
+ #: core/ui/ui_app.c
+ msgctxt "TALK_TOAST_DEFAULT"
+ msgid "Default: "
+@@ -787,12 +802,12 @@ msgctxt "VALUE_AUTO"
+ msgid "Auto"
+ msgstr "Auto"
+ 
+-#: core/ui/ui_aprs.c core/ui/ui_menus.c
++#: core/ui/ui_aprs.c core/ui/ui_dstar.c core/ui/ui_menus.c
+ msgctxt "POS_VALUE_COMPUTER"
+ msgid "Computer"
+ msgstr "Ordinateur"
+ 
+-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_rssi.c
++#: core/ui/ui_aprs.c core/ui/ui_dstar.c core/ui/ui_menus.c core/ui/ui_rssi.c
+ msgctxt "POS_VALUE_FIXED"
+ msgid "Fixed"
+ msgstr "Fixe"
+@@ -877,7 +892,7 @@ msgctxt "APRS_BODY_SENDING"
+ msgid " (sending)"
+ msgstr " (envoi)"
+ 
+-#: core/ui/ui_aprs.c
++#: core/ui/ui_aprs.c core/ui/ui_dstar.c
+ msgctxt "APRS_BODY_NO_POSITION"
+ msgid "No position"
+ msgstr "Aucune position"
+@@ -1117,7 +1132,7 @@ msgctxt "APRS_EMPTY_NOTHING_HEARD"
+ msgid "Nothing heard yet"
+ msgstr "Rien entendu"
+ 
+-#: core/ui/ui_aprs.c core/ui/ui_menus.c
++#: core/ui/ui_aprs.c core/ui/ui_dstar.c core/ui/ui_menus.c
+ msgctxt "WORD_MESSAGE"
+ msgid "Message"
+ msgstr "Message"
+@@ -1172,6 +1187,66 @@ msgctxt "HINT_OK_CHOOSE_BACK"
+ msgid "OK choose  Back"
+ msgstr "OK choisir  Retour"
+ 
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_FROM"
++msgid "Station"
++msgstr "Station"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_TEXT_AGE"
++msgid "Text age"
++msgstr "Âge du texte"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_LAT"
++msgid "RX latitude"
++msgstr "Latitude RX"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_LON"
++msgid "RX longitude"
++msgstr "Longitude RX"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_POSITION_AGE"
++msgid "Position age"
++msgstr "Âge position"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_OWN_SOURCE"
++msgid "My source"
++msgstr "Ma source"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_OWN_LAT"
++msgid "My latitude"
++msgstr "Ma latitude"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_OWN_LON"
++msgid "My longitude"
++msgstr "Ma longitude"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_DISTANCE"
++msgid "Distance"
++msgstr "Distance"
++
++#: core/ui/ui_dstar.c core/ui/ui_menus.c
++msgctxt "DSTAR_RX_TITLE"
++msgid "D-STAR RX"
++msgstr "D-STAR RX"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_HINT"
++msgid "OK text  Back"
++msgstr "OK texte  Retour"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_NO_TEXT"
++msgid "No received text"
++msgstr "Aucun texte reçu"
++
+ #: core/ui/ui_dual.c core/ui/ui_screens.c
+ msgctxt "CHIP_NO_TONE"
+ msgid "No tone"
+@@ -4317,6 +4392,16 @@ msgctxt "KEYFN_VALUE_DMR_REPLAY"
+ msgid "Replay call"
+ msgstr "Rejouer un appel"
+ 
++#: core/ui/ui_menus.c
++msgctxt "KEYFN_VALUE_SCAN_SKIP"
++msgid "Scan skip"
++msgstr "Ignorer canal"
++
++#: core/ui/ui_menus.c
++msgctxt "KEYFN_VALUE_MONITOR_TOGGLE"
++msgid "Monitor toggle"
++msgstr "Moniteur verrouillé"
++
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "TITLE_EMERGENCY"
+ msgid "Emergency"
+@@ -5112,16 +5197,6 @@ msgctxt "SCAN_ROW_ALWAYS_SKIP"
+ msgid "Always skip"
+ msgstr "Toujours ignorer"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "SCAN_TOAST_SKIPPED_UNTIL_STOP"
+-msgid "Skipped until the scan stops"
+-msgstr "Ignoré jusqu'à stop"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "SCAN_TOAST_NOTHING_TO_SKIP"
+-msgid "Nothing to skip yet"
+-msgstr "Rien à ignorer"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "SCAN_TOAST_STOPPED_HERE"
+ msgid "Scan stopped here"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index 523c986..7654182 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -357,6 +357,21 @@ msgctxt "SCAN_TOAST_SCANNING_ZONE"
+ msgid "Scanning this zone"
+ msgstr "Scansione di questa zona"
+ 
++#: core/ui/ui_app.c
++msgctxt "SCAN_TOAST_NOT_SCANNING"
++msgid "Not scanning"
++msgstr "Nessuna scansione"
++
++#: core/ui/ui_app.c core/ui/ui_menus.c
++msgctxt "SCAN_TOAST_SKIPPED_UNTIL_STOP"
++msgid "Skipped until the scan stops"
++msgstr "Saltato fino a fine scansione"
++
++#: core/ui/ui_app.c core/ui/ui_menus.c
++msgctxt "SCAN_TOAST_NOTHING_TO_SKIP"
++msgid "Nothing to skip yet"
++msgstr "Ancora niente da saltare"
++
+ #: core/ui/ui_app.c
+ msgctxt "TALK_TOAST_DEFAULT"
+ msgid "Default: "
+@@ -787,12 +802,12 @@ msgctxt "VALUE_AUTO"
+ msgid "Auto"
+ msgstr "Auto"
+ 
+-#: core/ui/ui_aprs.c core/ui/ui_menus.c
++#: core/ui/ui_aprs.c core/ui/ui_dstar.c core/ui/ui_menus.c
+ msgctxt "POS_VALUE_COMPUTER"
+ msgid "Computer"
+ msgstr "Computer"
+ 
+-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_rssi.c
++#: core/ui/ui_aprs.c core/ui/ui_dstar.c core/ui/ui_menus.c core/ui/ui_rssi.c
+ msgctxt "POS_VALUE_FIXED"
+ msgid "Fixed"
+ msgstr "Fisso"
+@@ -877,7 +892,7 @@ msgctxt "APRS_BODY_SENDING"
+ msgid " (sending)"
+ msgstr " (invio)"
+ 
+-#: core/ui/ui_aprs.c
++#: core/ui/ui_aprs.c core/ui/ui_dstar.c
+ msgctxt "APRS_BODY_NO_POSITION"
+ msgid "No position"
+ msgstr "Nessuna posizione"
+@@ -1117,7 +1132,7 @@ msgctxt "APRS_EMPTY_NOTHING_HEARD"
+ msgid "Nothing heard yet"
+ msgstr "Ancora niente sentito"
+ 
+-#: core/ui/ui_aprs.c core/ui/ui_menus.c
++#: core/ui/ui_aprs.c core/ui/ui_dstar.c core/ui/ui_menus.c
+ msgctxt "WORD_MESSAGE"
+ msgid "Message"
+ msgstr "Messaggio"
+@@ -1172,6 +1187,66 @@ msgctxt "HINT_OK_CHOOSE_BACK"
+ msgid "OK choose  Back"
+ msgstr "OK scegli  Indietro"
+ 
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_FROM"
++msgid "Station"
++msgstr "Stazione"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_TEXT_AGE"
++msgid "Text age"
++msgstr "Età testo"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_LAT"
++msgid "RX latitude"
++msgstr "Latitudine RX"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_LON"
++msgid "RX longitude"
++msgstr "Longitudine RX"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_POSITION_AGE"
++msgid "Position age"
++msgstr "Età posizione"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_OWN_SOURCE"
++msgid "My source"
++msgstr "Mia sorgente"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_OWN_LAT"
++msgid "My latitude"
++msgstr "Mia latitudine"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_OWN_LON"
++msgid "My longitude"
++msgstr "Mia longitudine"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_DISTANCE"
++msgid "Distance"
++msgstr "Distanza"
++
++#: core/ui/ui_dstar.c core/ui/ui_menus.c
++msgctxt "DSTAR_RX_TITLE"
++msgid "D-STAR RX"
++msgstr "D-STAR RX"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_HINT"
++msgid "OK text  Back"
++msgstr "OK testo  Indietro"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_NO_TEXT"
++msgid "No received text"
++msgstr "Nessun testo ricevuto"
++
+ #: core/ui/ui_dual.c core/ui/ui_screens.c
+ msgctxt "CHIP_NO_TONE"
+ msgid "No tone"
+@@ -4317,6 +4392,16 @@ msgctxt "KEYFN_VALUE_DMR_REPLAY"
+ msgid "Replay call"
+ msgstr "Riproduci chiamata"
+ 
++#: core/ui/ui_menus.c
++msgctxt "KEYFN_VALUE_SCAN_SKIP"
++msgid "Scan skip"
++msgstr "Salta canale"
++
++#: core/ui/ui_menus.c
++msgctxt "KEYFN_VALUE_MONITOR_TOGGLE"
++msgid "Monitor toggle"
++msgstr "Monitor fisso"
++
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "TITLE_EMERGENCY"
+ msgid "Emergency"
+@@ -5112,16 +5197,6 @@ msgctxt "SCAN_ROW_ALWAYS_SKIP"
+ msgid "Always skip"
+ msgstr "Salta sempre"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "SCAN_TOAST_SKIPPED_UNTIL_STOP"
+-msgid "Skipped until the scan stops"
+-msgstr "Saltato fino a fine scansione"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "SCAN_TOAST_NOTHING_TO_SKIP"
+-msgid "Nothing to skip yet"
+-msgstr "Ancora niente da saltare"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "SCAN_TOAST_STOPPED_HERE"
+ msgid "Scan stopped here"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index 0fff79a..fa2ecaa 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -359,6 +359,21 @@ msgctxt "SCAN_TOAST_SCANNING_ZONE"
+ msgid "Scanning this zone"
+ msgstr "正在扫描区域"
+ 
++#: core/ui/ui_app.c
++msgctxt "SCAN_TOAST_NOT_SCANNING"
++msgid "Not scanning"
++msgstr "未在扫描"
++
++#: core/ui/ui_app.c core/ui/ui_menus.c
++msgctxt "SCAN_TOAST_SKIPPED_UNTIL_STOP"
++msgid "Skipped until the scan stops"
++msgstr "扫描停止前跳过"
++
++#: core/ui/ui_app.c core/ui/ui_menus.c
++msgctxt "SCAN_TOAST_NOTHING_TO_SKIP"
++msgid "Nothing to skip yet"
++msgstr "暂无可跳过"
++
+ #: core/ui/ui_app.c
+ msgctxt "TALK_TOAST_DEFAULT"
+ msgid "Default: "
+@@ -789,12 +804,12 @@ msgctxt "VALUE_AUTO"
+ msgid "Auto"
+ msgstr "自动"
+ 
+-#: core/ui/ui_aprs.c core/ui/ui_menus.c
++#: core/ui/ui_aprs.c core/ui/ui_dstar.c core/ui/ui_menus.c
+ msgctxt "POS_VALUE_COMPUTER"
+ msgid "Computer"
+ msgstr "电脑"
+ 
+-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_rssi.c
++#: core/ui/ui_aprs.c core/ui/ui_dstar.c core/ui/ui_menus.c core/ui/ui_rssi.c
+ msgctxt "POS_VALUE_FIXED"
+ msgid "Fixed"
+ msgstr "固定"
+@@ -879,7 +894,7 @@ msgctxt "APRS_BODY_SENDING"
+ msgid " (sending)"
+ msgstr " （发送中）"
+ 
+-#: core/ui/ui_aprs.c
++#: core/ui/ui_aprs.c core/ui/ui_dstar.c
+ msgctxt "APRS_BODY_NO_POSITION"
+ msgid "No position"
+ msgstr "无位置"
+@@ -1119,7 +1134,7 @@ msgctxt "APRS_EMPTY_NOTHING_HEARD"
+ msgid "Nothing heard yet"
+ msgstr "尚未收到"
+ 
+-#: core/ui/ui_aprs.c core/ui/ui_menus.c
++#: core/ui/ui_aprs.c core/ui/ui_dstar.c core/ui/ui_menus.c
+ msgctxt "WORD_MESSAGE"
+ msgid "Message"
+ msgstr "消息"
+@@ -1174,6 +1189,66 @@ msgctxt "HINT_OK_CHOOSE_BACK"
+ msgid "OK choose  Back"
+ msgstr "OK 选  返回"
+ 
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_FROM"
++msgid "Station"
++msgstr "电台"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_TEXT_AGE"
++msgid "Text age"
++msgstr "文本时间"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_LAT"
++msgid "RX latitude"
++msgstr "接收纬度"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_LON"
++msgid "RX longitude"
++msgstr "接收经度"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_POSITION_AGE"
++msgid "Position age"
++msgstr "位置时间"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_OWN_SOURCE"
++msgid "My source"
++msgstr "本机来源"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_OWN_LAT"
++msgid "My latitude"
++msgstr "本机纬度"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_OWN_LON"
++msgid "My longitude"
++msgstr "本机经度"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_DISTANCE"
++msgid "Distance"
++msgstr "距离"
++
++#: core/ui/ui_dstar.c core/ui/ui_menus.c
++msgctxt "DSTAR_RX_TITLE"
++msgid "D-STAR RX"
++msgstr "D-STAR 接收"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_HINT"
++msgid "OK text  Back"
++msgstr "OK 文本  返回"
++
++#: core/ui/ui_dstar.c
++msgctxt "DSTAR_RX_NO_TEXT"
++msgid "No received text"
++msgstr "无接收文本"
++
+ #: core/ui/ui_dual.c core/ui/ui_screens.c
+ msgctxt "CHIP_NO_TONE"
+ msgid "No tone"
+@@ -4319,6 +4394,16 @@ msgctxt "KEYFN_VALUE_DMR_REPLAY"
+ msgid "Replay call"
+ msgstr "播放通话"
+ 
++#: core/ui/ui_menus.c
++msgctxt "KEYFN_VALUE_SCAN_SKIP"
++msgid "Scan skip"
++msgstr "跳过信道"
++
++#: core/ui/ui_menus.c
++msgctxt "KEYFN_VALUE_MONITOR_TOGGLE"
++msgid "Monitor toggle"
++msgstr "锁定监听"
++
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "TITLE_EMERGENCY"
+ msgid "Emergency"
+@@ -5114,16 +5199,6 @@ msgctxt "SCAN_ROW_ALWAYS_SKIP"
+ msgid "Always skip"
+ msgstr "总是跳过"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "SCAN_TOAST_SKIPPED_UNTIL_STOP"
+-msgid "Skipped until the scan stops"
+-msgstr "扫描停止前跳过"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "SCAN_TOAST_NOTHING_TO_SKIP"
+-msgid "Nothing to skip yet"
+-msgstr "暂无可跳过"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "SCAN_TOAST_STOPPED_HERE"
+ msgid "Scan stopped here"
+diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
+index dfc5561..691a02f 100644
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -1130,6 +1130,16 @@ void ui_scan_toggle(void)
+ 		TR(SCAN_TOAST_SCANNING_BAND, "Scanning the band") : TR(SCAN_TOAST_SCANNING_ZONE, "Scanning this zone"));
+ }
+ 
++static void scan_skip_key(void)
++{
++	if (!ui_st.scanning) {
++		ui_toast(TR(SCAN_TOAST_NOT_SCANNING, "Not scanning"));
++		return;
++	}
++	ui_toast(ui_svc_scan_skip(view->scan_last_stop) ? TR(SCAN_TOAST_SKIPPED_UNTIL_STOP, "Skipped until the scan stops") :
++		TR(SCAN_TOAST_NOTHING_TO_SKIP, "Nothing to skip yet"));
++}
++
+ #if CONFIG_DMR
+ // Up / Down on Home set to "Talk target" (Settings > Keys): the channel's default talkgroup, then its listen list,
+ // each a temporary talk target (the default ends it). False when there is nothing to step through
+@@ -2534,7 +2544,8 @@ void ui_app_key(const input_event_t *ev)
+ 	    digital_monitor_mode(view->ch.mode) && !view->monitor)
+ 		ui_toast(dmon_text(view->dmr.hear_all_latch));
+ #endif
+-	if (ev->gesture == GESTURE_LONG && ev->value != 0 && !digital_monitor_mode(view->ch.mode))
++	if (ev->gesture == GESTURE_LONG && ev->value != 0 && !digital_monitor_mode(view->ch.mode) &&
++	    ev->action != ACT_MONITOR_TOGGLE && ev->action != ACT_SCAN_SKIP)
+ 		return;
+ 	if (ev->action == ACT_PTT)
+ 		ptt_held = ev->gesture == GESTURE_DOWN;	// PTT sends only DOWN and UP (raw edges)
+@@ -2612,6 +2623,24 @@ void ui_app_key(const input_event_t *ev)
+ 		case ACT_SCAN:
+ 			ui_scan_toggle();
+ 			return;
++		case ACT_SCAN_SKIP:
++			scan_skip_key();
++			return;
++		case ACT_MONITOR_TOGGLE:
++#if CONFIG_DMR
++			if (digital_monitor_mode(view->ch.mode)) {
++				if (ui_svc_hear_all(!ui_st.hear_all)) {
++					ui_st.hear_all = !ui_st.hear_all;
++					ui_toast(dmon_text(ui_st.hear_all));
++				} else {
++					quick_unavailable(QT_HEAR_ALL);
++				}
++				return;
++			}
++#endif
++			if (!ui_svc_monitor_toggle(ev->gesture == GESTURE_LONG && ev->value != 0))
++				quick_unavailable(QT_MONITOR);
++			return;
+ #if CONFIG_DUAL_WATCH
+ 		case ACT_DUAL_WATCH:
+ 			ui_dual_key();
+@@ -2695,7 +2724,8 @@ void ui_app_key(const input_event_t *ev)
+ 	}
+ 	// In text entry * and # are the typewriter's keys, not quick settings or a banner's
+ 	// A banner up: CONTEXT opens what it is about (not while a VFO frequency is typed: # tunes it, as OK)
+-	if (!typing && !ui_st.entry && ui_st.banner.kind != UI_BANNER_NONE && ev->action == ACT_CONTEXT && ev->gesture == GESTURE_PRESS &&
++	if (!typing && !ui_st.entry && !(sp == 0 && ui_st.scanning) &&
++	    ui_st.banner.kind != UI_BANNER_NONE && ev->action == ACT_CONTEXT && ev->gesture == GESTURE_PRESS &&
+ 			ui_st.banner.kind != UI_BANNER_RESULT && ui_st.banner.kind != UI_BANNER_INFO) {
+ 		banner_open();
+ 		return;
+diff --git a/core/ui/ui_dstar.c b/core/ui/ui_dstar.c
+new file mode 100644
+index 0000000..e0c2feb
+--- /dev/null
++++ b/core/ui/ui_dstar.c
+@@ -0,0 +1,148 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The RadioFoundry Authors
++// Copyright (c) 2026 lyra XE1POC (changes)
++// Tools > D-STAR RX keeps the last sender's text and coordinates available after the call.
++#include "config.h"
++#if CONFIG_DSTAR
++#include <string.h>
++#include "ui_nav.h"
++#include "ui_svc_dstar.h"
++
++// The UI simulator supplies its own metadata; a UI-only build starts with an empty record.
++__attribute__((weak)) void ui_svc_dstar_received(ui_dstar_received_t *out)
++{
++	memset(out, 0, sizeof *out);
++}
++
++enum { DS_FROM, DS_MESSAGE, DS_MESSAGE_AGE, DS_RX_LAT, DS_RX_LON, DS_POSITION_AGE,
++       DS_OWN_SOURCE, DS_OWN_LAT, DS_OWN_LON, DS_DISTANCE, DS_COUNT };
++
++static ui_dstar_received_t received;
++static uint16_t message_first, message_max;
++
++static uint16_t received_count(void)
++{
++	// One snapshot for all rows in this drawing pass: a new caller cannot mix with the old coordinates.
++	ui_svc_dstar_received(&received);
++	return DS_COUNT;
++}
++
++static void received_item(uint16_t row, ui_item_t *it)
++{
++	static const tr_id_t names[] = {
++		TRN(DSTAR_RX_FROM, "Station"), TRN(WORD_MESSAGE, "Message"), TRN(DSTAR_RX_TEXT_AGE, "Text age"),
++		TRN(DSTAR_RX_LAT, "RX latitude"), TRN(DSTAR_RX_LON, "RX longitude"),
++		TRN(DSTAR_RX_POSITION_AGE, "Position age"), TRN(DSTAR_RX_OWN_SOURCE, "My source"),
++		TRN(DSTAR_RX_OWN_LAT, "My latitude"), TRN(DSTAR_RX_OWN_LON, "My longitude"),
++		TRN(DSTAR_RX_DISTANCE, "Distance")
++	};
++	if (row >= DS_COUNT)
++		return;
++	str_copy(it->label, sizeof it->label, tr(names[row]));
++	sbuf_t b;
++	sb_init(&b, it->value, sizeof it->value);
++	bool available = true;
++	switch (row) {
++	case DS_FROM:
++		available = received.rx.source[0] != '\0';
++		if (available) sb_str(&b, received.rx.source);
++		break;
++	case DS_MESSAGE:
++		available = received.rx.has_message;
++		if (available) sb_str(&b, received.rx.message);
++		break;
++	case DS_MESSAGE_AGE:
++		available = received.rx.has_message;
++		if (available) sb_age_long(&b, received.now_ms - received.rx.message_ms);
++		break;
++	case DS_RX_LAT: case DS_RX_LON:
++		available = received.rx.has_position;
++		if (available) sb_degrees(&b, row == DS_RX_LAT ? received.rx.lat_e7 : received.rx.lon_e7);
++		break;
++	case DS_POSITION_AGE:
++		available = received.rx.has_position;
++		if (available) sb_age_long(&b, received.now_ms - received.rx.position_ms);
++		break;
++	case DS_OWN_SOURCE:
++		switch (received.own_source) {
++		case UI_DSTAR_POS_GPS: sb_str(&b, tr(TRX(WORD_GPS, "GPS"))); break;
++		case UI_DSTAR_POS_HOST: sb_str(&b, TR(POS_VALUE_COMPUTER, "Computer")); break;
++		case UI_DSTAR_POS_FIXED: sb_str(&b, TR(POS_VALUE_FIXED, "Fixed")); break;
++		default: sb_str(&b, TR(APRS_BODY_NO_POSITION, "No position")); break;
++		}
++		break;
++	case DS_OWN_LAT: case DS_OWN_LON:
++		available = received.own_source != UI_DSTAR_POS_NONE;
++		if (available) sb_degrees(&b, row == DS_OWN_LAT ? received.own_lat_e7 : received.own_lon_e7);
++		break;
++	case DS_DISTANCE:
++		available = received.distance_valid;
++		if (available) {
++			uint32_t m = received.distance_m;
++			if (m < 1000u) {
++				sb_u32(&b, m, 1);
++				sb_str(&b, " m");
++			} else {
++				uint32_t tenths = (m + 50u) / 100u;
++				sb_u32(&b, tenths / 10u, 1);
++				sb_chr(&b, '.');
++				sb_u32(&b, tenths % 10u, 1);
++				sb_str(&b, " km");
++			}
++		}
++		break;
++	default: break;
++	}
++	if (!available)
++		sb_str(&b, "--");
++}
++
++static void received_select(uint16_t row, bool hold)
++{
++	(void)hold;
++	if (row == DS_MESSAGE && received.rx.has_message)
++		ui_push(SCR_DSTAR_MESSAGE, 0);
++}
++
++const ui_scr_def_t ui_dstar_received_screen = {
++	.name = "dstar-rx", .flags = SF_LIST | SF_FIELD, .prefix = TRN(DSTAR_RX_TITLE, "D-STAR RX"),
++	.hint = TRN(DSTAR_RX_HINT, "OK text  Back"), .count = received_count,
++	.item = received_item, .select = received_select,
++};
++
++static void message_draw(void)
++{
++	message_max = (uint16_t)ui_draw_text_page(ui_view(), &ui_st, received.rx.source,
++		received.rx.has_message ? received.rx.message : TR(DSTAR_RX_NO_TEXT, "No received text"),
++		&message_first, false);
++}
++
++static bool message_key(const input_event_t *ev)
++{
++	int step = 0;
++	if (ev->action == ACT_ENC_STEP && ev->gesture != GESTURE_UP) {
++		step = ev->value;
++	} else if (ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG || ev->gesture == GESTURE_REPEAT) {
++		if (ev->action == ACT_NAV_UP) step = -1;
++		if (ev->action == ACT_NAV_DOWN) step = 1;
++	}
++	if (step == 0)
++		return false;
++	int next = (int)message_first + step;
++	message_first = (uint16_t)(next < 0 ? 0 : next > message_max ? message_max : next);
++	ui_dirty();
++	return true;
++}
++
++static void message_enter(void)
++{
++	// Keep the sender and full text stable while this detail page is open.
++	ui_svc_dstar_received(&received);
++	message_first = message_max = 0;
++}
++
++const ui_scr_def_t ui_dstar_message_screen = {
++	.name = "dstar-message", .flags = 0, .draw = message_draw,
++	.key = message_key, .enter = message_enter,
++};
++#endif
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 8b69d40..da35440 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -7458,7 +7458,8 @@ static bool mixed_rx_start(void)
+ // Every tool keeps its number on every radio and build, so a key path (OK 6 7: Diagnostics; tests/hil/test_ui.py and the
+ // user guide) is the same everywhere. Numbers 3, 4 and 5 are reserved in this firmware.
+ enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_BATTERY, T_ZONE_OFFER,
+-       T_ZONE_SCAN, T_RX_EXT, T_VFO_SCAN_LOW, T_VFO_SCAN_HIGH, T_TONE_SCAN, T_RSSI_GRAPH, T_MONITOR_SCAN, T_CW, T_SATELLITE, T_COUNT };
++       T_ZONE_SCAN, T_RX_EXT, T_VFO_SCAN_LOW, T_VFO_SCAN_HIGH, T_TONE_SCAN, T_RSSI_GRAPH, T_MONITOR_SCAN, T_CW,
++       T_SATELLITE, T_DSTAR_RX, T_COUNT };
+ 
+ // Defined with the generic settings groups below; appended to Tools so every existing tool keeps its number
+ #if CONFIG_SCAN && CONFIG_UI_SETTINGS
+@@ -7469,6 +7470,13 @@ static void zone_scan_open(void);
+ // input instead, is left out where the radio measures neither)
+ static bool tool_shown(uint16_t i)
+ {
++	if (i == T_DSTAR_RX) {
++#if CONFIG_DSTAR
++		return true;
++#else
++		return false;
++#endif
++	}
+ 	if (i == T_SATELLITE)
+ 		return CONFIG_SATELLITE_TLE;
+ 	if (i == T_HOTSPOT || i == T_USB_NET || i == T_SFR)
+@@ -7558,6 +7566,9 @@ static void tools_item(uint16_t row, ui_item_t *it)
+ #endif
+ #if CONFIG_SATELLITE_TLE
+ 		[T_SATELLITE] = TRN(SATELLITE_2, "Satellite"),
++#endif
++#if CONFIG_DSTAR
++		[T_DSTAR_RX] = TRN(DSTAR_RX_TITLE, "D-STAR RX"),
+ #endif
+ 	};
+ 	uint16_t i = tools_row(row);
+@@ -7696,6 +7707,9 @@ static void tools_select(uint16_t row, bool hold)
+ #endif
+ 		ui_push(CONFIG_GPS_SKY ? SCR_GPS : SCR_INFO, INFO_POSITION);
+ 		break;
++#if CONFIG_DSTAR
++	case T_DSTAR_RX: ui_push(SCR_DSTAR_RX, 0); break;
++#endif
+ #if CONFIG_RSSI_GRAPH
+ 	case T_RSSI_GRAPH: ui_push(SCR_RSSI_GRAPH, 0); break;
+ #endif
+@@ -8562,6 +8576,7 @@ static const int16_t v_keyfn_press[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_MONITO
+ #if CONFIG_DMR_REPLAY
+ 					 KEYFN_DMR_REPLAY,
+ #endif
++					 KEYFN_SCAN_SKIP, KEYFN_MONITOR_TOGGLE,
+ };
+ static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN_VALUE_NOTHING, "Nothing"),
+ 	TRN(KEYFN_VALUE_MONITOR, "Monitor"), TRN(KEYFN_VALUE_TALK_TARGET, "Talk target"),
+@@ -8586,6 +8601,8 @@ static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYF
+ #if CONFIG_DMR_REPLAY
+ 					     TRN(KEYFN_VALUE_DMR_REPLAY, "Replay call"),
+ #endif
++					     TRN(KEYFN_VALUE_SCAN_SKIP, "Scan skip"),
++					     TRN(KEYFN_VALUE_MONITOR_TOGGLE, "Monitor toggle"),
+ };
+ static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TARGET, KEYFN_POWER, KEYFN_ZONE_UP,
+ 					KEYFN_ZONE_DOWN, KEYFN_SCAN,
+@@ -8605,6 +8622,7 @@ static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TA
+ #if CONFIG_DMR_REPLAY
+ 					KEYFN_DMR_REPLAY,
+ #endif
++					KEYFN_SCAN_SKIP, KEYFN_MONITOR_TOGGLE,
+ };
+ static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN_VALUE_NOTHING, "Nothing"),
+ 	TRN(KEYFN_VALUE_TALK_TARGET, "Talk target"), TRN(KEYFN_VALUE_POWER_LEVEL, "Power level"),
+@@ -8628,6 +8646,8 @@ static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN
+ #if CONFIG_DMR_REPLAY
+ 					    TRN(KEYFN_VALUE_DMR_REPLAY, "Replay call"),
+ #endif
++					    TRN(KEYFN_VALUE_SCAN_SKIP, "Scan skip"),
++					    TRN(KEYFN_VALUE_MONITOR_TOGGLE, "Monitor toggle"),
+ };
+ #endif
+ static const int16_t v_updown[] = { 0, 1, 2 };
+@@ -10249,6 +10269,9 @@ static const ui_scr_def_t wx_screen = {
+ #endif
+ 
+ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
++#if CONFIG_DSTAR
++	[SCR_DSTAR_RX] = &ui_dstar_received_screen, [SCR_DSTAR_MESSAGE] = &ui_dstar_message_screen,
++#endif
+ #if CONFIG_YSF
+ 	[SCR_YSF_WX] = &wx_screen,
+ #endif
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index af5825d..71bd3f4 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: MIT
+ // Copyright (c) 2026 The RadioFoundry Authors
++// Copyright (c) 2026 lyra XE1POC (changes)
+ // Inside the UI: the navigation stack, the screen table and the helpers the screens share (ui_app.c, ui_menus.c,
+ // ui_find.c). Not for other packages.
+ #ifndef UI_NAV_H
+@@ -71,6 +72,9 @@ typedef enum {
+ 	SCR_NEARBY_REPEATERS, SCR_APRS_FRAME, SCR_APRS_SCOPE, SCR_APRS_SONDE,
+ #if CONFIG_YSF
+ 	SCR_YSF_WX,
++#endif
++#if CONFIG_DSTAR
++	SCR_DSTAR_RX, SCR_DSTAR_MESSAGE,
+ #endif
+ 	SCR_COUNT
+ } ui_scr_t;
+@@ -151,6 +155,9 @@ extern ui_state_t ui_st;
+ extern ui_target_t ui_target;		// the target of SCR_ACTIONS / SCR_COMPOSE
+ 
+ const radio_view_t *ui_view(void);
++#if CONFIG_DSTAR
++extern const ui_scr_def_t ui_dstar_received_screen, ui_dstar_message_screen;
++#endif
+ #if CONFIG_RSSI_GRAPH
+ extern const ui_scr_def_t ui_rssi_graph_screen;
+ void ui_rssi_reset(void);
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index 136b79b..2a5622c 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -129,6 +129,7 @@ uint8_t ui_svc_vfo_copy(const radio_view_t *v);
+ bool ui_svc_hear_all(bool on);
+ bool ui_svc_privacy(bool on);			// false also when there is no key: the UI says how to add one
+ bool ui_svc_monitor(bool on);			// FM monitor latch
++bool ui_svc_monitor_toggle(bool from_hold);	// FM latch, including a Monitor key's hold action
+ bool ui_svc_vox(bool on);
+ // Make temporary channel changes permanent (storage-cps): false when busy, off a stored channel, or unavailable
+ bool ui_svc_save_channel(void);
+diff --git a/core/ui/ui_svc_dstar.c b/core/ui/ui_svc_dstar.c
+new file mode 100644
+index 0000000..cceb46d
+--- /dev/null
++++ b/core/ui/ui_svc_dstar.c
+@@ -0,0 +1,36 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The RadioFoundry Authors
++// Copyright (c) 2026 lyra XE1POC (changes)
++#include "config.h"
++#if CONFIG_DSTAR
++#include <string.h>
++#include "ui_svc_dstar.h"
++#include "hal_time.h"
++#if CONFIG_POSITION
++#include "position/position.h"
++#include "aprs/aprs_fmt.h"
++#endif
++
++void ui_svc_dstar_received(ui_dstar_received_t *out)
++{
++	memset(out, 0, sizeof *out);
++	(void)radio_dstar_received(&out->rx);
++	// Read the clock after the metadata: a modem update may be newer than the UI's last tick.
++	out->now_ms = hal_millis();
++#if CONFIG_POSITION
++	position_fix_t own;
++	switch (position_fix(&own, out->now_ms)) {
++	case POSITION_SRC_GPS: out->own_source = UI_DSTAR_POS_GPS; break;
++	case POSITION_SRC_HOST: out->own_source = UI_DSTAR_POS_HOST; break;
++	case POSITION_SRC_FIXED: out->own_source = UI_DSTAR_POS_FIXED; break;
++	default: return;
++	}
++	out->own_lat_e7 = own.lat;
++	out->own_lon_e7 = own.lon;
++	if (out->rx.has_position) {
++		out->distance_m = aprs_distance_m(own.lat, own.lon, out->rx.lat_e7, out->rx.lon_e7);
++		out->distance_valid = true;
++	}
++#endif
++}
++#endif
+diff --git a/core/ui/ui_svc_dstar.h b/core/ui/ui_svc_dstar.h
+new file mode 100644
+index 0000000..9ab3e95
+--- /dev/null
++++ b/core/ui/ui_svc_dstar.h
+@@ -0,0 +1,24 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The RadioFoundry Authors
++// Copyright (c) 2026 lyra XE1POC (changes)
++// The last received D-STAR metadata and the current position used to measure its range.
++#ifndef UI_SVC_DSTAR_H
++#define UI_SVC_DSTAR_H
++
++#include "config.h"
++#if CONFIG_DSTAR
++#include "dstar/radio_dstar.h"
++
++enum { UI_DSTAR_POS_NONE, UI_DSTAR_POS_GPS, UI_DSTAR_POS_HOST, UI_DSTAR_POS_FIXED };
++
++typedef struct {
++	radio_dstar_received_t rx;
++	int32_t own_lat_e7, own_lon_e7;
++	uint32_t distance_m, now_ms;
++	uint8_t own_source;
++	bool distance_valid;
++} ui_dstar_received_t;
++
++void ui_svc_dstar_received(ui_dstar_received_t *out);
++#endif
++#endif
+diff --git a/core/ui/ui_svc_radio.c b/core/ui/ui_svc_radio.c
+index ada1900..2f93663 100644
+--- a/core/ui/ui_svc_radio.c
++++ b/core/ui/ui_svc_radio.c
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: MIT
+ // Copyright (c) 2026 The RadioFoundry Authors
++// Copyright (c) 2026 lyra XE1POC (changes)
+ // The ui_svc.h calls the radio core answers: the talk target and the one-shot target of the focused row
+ // (docs/spec/dmr-voice.md), the temporary channel changes (timeslot, color code, mode), the hear all, monitor and VOX
+ // latches, privacy with the stored key, scan, key beeps and the radio's settings (docs/spec/radio-features.md).
+@@ -92,6 +93,11 @@ bool ui_svc_monitor(bool on)
+ 	radio_req_monitor(on);
+ 	return true;
+ }
++
++bool ui_svc_monitor_toggle(bool from_hold)
++{
++	return radio_req_monitor_toggle(from_hold);
++}
+ #endif
+ 
+ #if CONFIG_VOX
+diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
+index 9f69e24..686022e 100644
+--- a/core/ui/ui_svc_stub.c
++++ b/core/ui/ui_svc_stub.c
+@@ -66,6 +66,7 @@ WEAK uint8_t ui_svc_vfo_copy(const radio_view_t *v) { (void)v; return VFO_COPY_N
+ WEAK bool ui_svc_hear_all(bool on) { (void)on; return false; }
+ WEAK bool ui_svc_privacy(bool on) { (void)on; return false; }
+ WEAK bool ui_svc_monitor(bool on) { (void)on; return false; }
++WEAK bool ui_svc_monitor_toggle(bool from_hold) { (void)from_hold; return false; }
+ WEAK bool ui_svc_vox(bool on) { (void)on; return false; }
+ WEAK bool ui_svc_save_channel(void) { return false; }
+ WEAK bool ui_svc_write_channel(uint16_t number, const channel_t *ch, uint16_t from) { (void)number; (void)ch; (void)from; return false; }
+diff --git a/docs/spec/open-firmware-cps.md b/docs/spec/open-firmware-cps.md
+index 656c234..01607f6 100644
+--- a/docs/spec/open-firmware-cps.md
++++ b/docs/spec/open-firmware-cps.md
+@@ -362,7 +362,7 @@ range without letting them corrupt the live settings. It can ignore the range, o
+ | 0x7518 | 1 | Boot screen type: 0x01 text, 0x00 picture. This byte is also the start of the 7 byte boot PIN block read from 0x7518 |
+ | 0x7519 | 1 | Bit 0: boot password (PIN) enabled |
+ | 0x751C | 3 | Boot PIN as BCD digits, high nibble first. A nibble of 0xF ends the PIN. Up to 6 digits |
+-| 0x7524 | 10 x 2 | Quick-key slots (LE). The CPS's function ids there aren't documented here. RadioFoundry uses the slots for its key assignment: slot 0 the marker 0x4B02, slots 1-9 one per assignable key, the press's `keyfn_t` (including 17, Tone burst, press only) in the low byte and the long press's in the high byte (`core/input/keyassign.h`, `ui.md` 3.1). Layout 1 (marker 0x4B01, a slot each for the press and long press of three keys) is read and rewritten as layout 2 on the first change |
++| 0x7524 | 10 x 2 | Quick-key slots (LE). The CPS's function ids there aren't documented here. RadioFoundry uses the slots for its key assignment: slot 0 the marker 0x4B02, slots 1-9 one per assignable key, the press's `keyfn_t` (18 Tone burst, press only; 20 Replay call; 21 Scan skip; 22 Monitor toggle) in the low byte and the long press's in the high byte (`core/input/keyassign.h`, `ui.md` 3.1). Layout 1 (marker 0x4B01, a slot each for the press and long press of three keys) is read and rewritten as layout 2 on the first change |
+ | 0x7540 | 16 | Boot text line 1 |
+ | 0x7550 | 16 | Boot text line 2 |
+ | 0x7590 | 0x38 | VFO A, channel record format (7.3.3) |
+diff --git a/docs/spec/ui.md b/docs/spec/ui.md
+index 3867ea9..5e05125 100644
+--- a/docs/spec/ui.md
++++ b/docs/spec/ui.md
+@@ -1,4 +1,6 @@
+ <!-- SPDX-License-Identifier: MIT -->
++<!-- Copyright (c) 2026 The RadioFoundry Authors -->
++<!-- Copyright (c) 2026 lyra XE1POC (changes) -->
+ 
+ # The user interface
+ 
+@@ -478,7 +480,7 @@ position in the list is its role. Each role has a press and a long press, and ea
+ |---|---|:-:|:-:|
+ | Default (0) | what the board's key map gives | yes | yes |
+ | Nothing (1) | none | yes | yes |
+-| Monitor (2) | MONITOR as raw edges; the radio core picks by mode (#19): FM, the squelch open while held; DMR, a short press toggles digital monitor (the hear all latch) on its release | yes | no (but the key's hold slot works with it: on DMR channels a hold runs the hold function and doesn't toggle; on FM holding is the squelch break and the UI drops it) |
++| Monitor (2) | MONITOR as raw edges; the radio core picks by mode (#19): FM, the squelch open while held; DMR, a short press toggles digital monitor (the hear all latch) on its release | yes | no (but the key's hold slot works with it: on DMR channels a hold runs the hold function and doesn't toggle; on FM the new Monitor toggle and Scan skip hold functions also work) |
+ | Talk target (3) | TALK_TARGET | yes | yes |
+ | Power level (4) | POWER: the next level | yes | yes |
+ | Next zone (5), Prev zone (6) | ZONE_UP, ZONE_DOWN | yes | yes |
+@@ -494,11 +496,22 @@ position in the list is its role. Each role has a press and a long press, and ea
+ | Tone burst (18) | TONE_BURST raw edges: FM repeater access, at least 1 s; offered with `CONFIG_FM_TX_TONES` | yes | no |
+ | TG name / number (19) | TALK_LABEL: Home's talk line puts the talkgroup's name first, or back to its number first; the same as Settings > Display > Talkgroup name first, and saved. Toast "Talkgroup name first" / "Talkgroup number first". Offered in builds with DMR | yes | yes |
+ 
+-POWER, ZONE_UP, ZONE_DOWN, SCAN, CALL_BACK, HOME_ZONE, COPY_VFO, VFO_TOGGLE and TALK_LABEL do the same on a press and a long
++| Replay call (20) | DMR_REPLAY: local replay when built | yes | yes |
++| Scan skip (21) | SCAN_SKIP: skip the last channel that stopped the active scan until that scan ends; no channel edit | yes | yes |
++| Monitor toggle (22) | MONITOR_TOGGLE: latch the FM squelch open or closed; toggle digital monitor on digital channels | yes | yes |
++
++POWER, ZONE_UP, ZONE_DOWN, SCAN, SCAN_SKIP, MONITOR_TOGGLE, CALL_BACK, HOME_ZONE, COPY_VFO, VFO_TOGGLE and TALK_LABEL do the same on a press and a long
+ press and work on any screen. LOCK also gets through while the keys are locked, to unlock them. TALK_TARGET opens the picker on
+ a long press too. A monitor key given a press of its own loses its hold: its long press is nothing until set. A Monitor press with a hold
+ function: the input engine sends DOWN, the LONG (value 1) at the threshold and UP (value 1 when the LONG ran); the
+-radio core then doesn't toggle digital monitor (RREQ_MONITOR 2), and the UI drops the LONG on FM.
++radio core then does not toggle digital monitor on release (RREQ_MONITOR 2). On FM the UI accepts Scan skip and
++Monitor toggle from that held key. Monitor toggle changes the state from before the key went down; the following
++release keeps the new latch state. Other hold functions on a Monitor press remain digital-only.
++
++Scan skip uses `radio_view_t.scan_last_stop`, so it targets the last received signal even if scanning already moved
++on. Without a scan it says "Not scanning"; before a signal it says "Nothing to skip yet". On Home during scan, a
++short CONTEXT opens the scan actions even when a message banner is showing. It still confirms a typed VFO frequency.
++The new stored values follow Replay call (20) in this fork; older assignments retain their meaning.
+ 
+ Tone burst uses both edges of the press key and suppresses its long-press function. A tap sends 1 s; a longer hold
+ sends until release. Timing, PTT interaction and refusals are in [radio-features.md](radio-features.md#33-roger-beep-and-1750-hz-burst-config_fm_tx_tones).
+@@ -739,3 +752,36 @@ HIL: `tests/hil/test_ui.py` (`tests/hil/README.md`) replays the main sequences o
+   PTT then talks to it once, and the radio follows it for a reply window (the reply time setting, else the
+   codeplug's hang time) before going back to the channel's talk target. A channel change, the call ending outside
+   the window, Reply cancel or a new manual target end it.
++
++## 9. Received D-STAR metadata
++
++With `CONFIG_DSTAR`, Tools includes **D-STAR RX** (`dstar-rx`, `core/ui/ui_dstar.c`). The row is appended so existing
++Tools identifiers keep their values. It opens a list with these fields:
++
++| Field | Value |
++|---|---|
++| Station | The last valid D-STAR source that supplied text or supported position data |
++| Message, Text age | The complete assembled DV text and the elapsed time since it was received |
++| RX latitude, RX longitude, Position age | The last valid received coordinates, in signed decimal degrees, and their separate age |
++| My source, My latitude, My longitude | The current local position and the source selected by the position service: GPS, Computer or Fixed |
++| Distance | Approximate surface distance between the local position and the station's last report; meters below a kilometer, otherwise kilometers |
++
++Unavailable fields show `--`; My source shows **No position** without a usable local position. A valid fixed local
++position can supply the reference without a GPS receiver. Distance requires both positions and uses the position
++service's current source and freshness rules. The remote report remains available with its age until replaced or
++invalidated; displaying a distance does not imply that the remote station has stayed there.
++
++OK on Message opens `dstar-message`, a scrollable page with the full text. The page keeps its opening
++snapshot until Back returns to the list. List rows use one snapshot per drawing pass so a newly received station
++cannot mix its callsign with the previous station's coordinates.
++
++`ui_svc_dstar_received` combines the position service with `radio_dstar_received`. The D-STAR service retains one
++record in RAM outside the reusable vocoder window. It survives call end and mode changes; a restart clears it.
++Text and position have independent receive timestamps. Valid metadata from a different source clears the previous
++source's fields before storing the new data. A header alone does not replace the retained record.
++
++Supported position inputs are GPS-A/D-PRS with a matching caller source and valid CRC, and NMEA RMC/GGA with valid
++checksums. Objects, items and third-party positions are excluded. A checked no-fix
++sentence invalidates that source's received position; malformed or incomplete data is ignored. This path shares
++position parsing code with APRS without requiring the APRS service, and does not inject packets into an RF or
++Internet forwarding path. The UI and its service are omitted when `CONFIG_DSTAR` is off.
+diff --git a/docs/user/10-messages-and-signaling.md b/docs/user/10-messages-and-signaling.md
+index 234ea19..63e79de 100644
+--- a/docs/user/10-messages-and-signaling.md
++++ b/docs/user/10-messages-and-signaling.md
+@@ -1,4 +1,6 @@
+ <!-- SPDX-License-Identifier: MIT -->
++<!-- Copyright (c) 2026 The RadioFoundry Authors -->
++<!-- Copyright (c) 2026 lyra XE1POC (changes) -->
+ 
+ # Messages, Call Alert and Radio Check
+ 
+@@ -146,3 +148,30 @@ To ask a cooperating radio for one position, open a private contact's actions an
+ conventional DMR channel that allows transmit. The result shows the coordinates reported by that radio, a response
+ without a fix, or a timeout. Changing frequency, slot, or color code ends the request. Both radios need interoperable
+ LRRP on UDP 4001. Replies are unauthenticated; use the action only with stations that agreed to share their location.
++
++## D-STAR text and positions
++
++In a build with D-STAR, complete incoming DV text appears on Home during the call. To read it afterward:
++
++1. Open **Tools > D-STAR RX**. The list shows the last station that supplied text or position data.
++2. Select **Message** and press **OK** for the full text. Use **Up** and **Down** to scroll, then **Back** to return.
++3. Scroll the list to see the received latitude and longitude, **Position age**, your own coordinates and **Distance**.
++
++**Text age** and **Position age** are separate: receiving new text does not make an older position current. Distance
++is an approximate surface distance to the station's last reported coordinates. Check the position's age when the
++other station may be moving. Missing coordinates or a distance that cannot be calculated appear as `--`.
++
++Your reference position follows **Settings > Location > Position source**. **My source** identifies the actual
++source in use: GPS, Computer or Fixed. A configured fixed position works without a GPS fix. The D-STAR page shows
++coordinates in decimal degrees; **Tools > Position** remains available for the GPS receiver's status.
++
++The radio reads GPS-A/D-PRS position reports and NMEA RMC/GGA sentences after their integrity checks pass. A valid
++report that says there is no fix clears that station's received position. Incomplete or damaged reports do not
++replace valid data. These reports are displayed locally and are not forwarded to APRS or an iGate.
++
++This page keeps one station's record in memory, across call endings and mode changes. A new station that supplies
++valid text or position data replaces it; fields are never carried over from the previous station. Restarting the
++radio clears the record. The full-message page stays on the text opened until you return to the list.
++
++To set your outgoing text, use **Settings > Location > D-STAR TX message**. **D-PRS on PTT** sends a position report
++during a D-STAR transmission when the selected local source has a valid position.
+diff --git a/docs/user/12-scan.md b/docs/user/12-scan.md
+index 47999f1..754b741 100644
+--- a/docs/user/12-scan.md
++++ b/docs/user/12-scan.md
+@@ -50,7 +50,8 @@ If dual watch is running, starting a scan stops it. The radio stays on the selec
+ | Key | Does |
+ |---|---|
+ | **PTT** | Stops on the channel that last held the scan and talks there. While the scan is still searching, it goes back to the start channel and talks there |
+-| **#** | Opens the scan actions for the last channel that stopped the scan, even after scanning resumes |
++| **#** | Opens the scan actions for the last channel that stopped the scan, even after scanning resumes or a message banner appears |
++| Key assigned to **Scan skip** | Skips that last received channel immediately; assign a press or a hold in **Settings > Keys** |
+ | **Back** | Stops the scan |
+ | Changing channel, zone or VFO yourself | Ends the scan where you put it |
+ 
+@@ -64,6 +65,10 @@ The scan actions:
+ | 2 | Stay here | Stops the scan on this channel |
+ | 3 | Always skip | Not built yet. Edit scan lists in qdmr |
+ 
++**#**, then **1**, still skips a channel. A skip is temporary: stopping and starting scan clears it. The channel
++and the saved scan list are unchanged. Before any signal has stopped the scan, the skip action reports
++"Nothing to skip yet". Dual watch is not a zone or VFO scan and does not use this skip list.
++
+ ## Find a CTCSS tone or DCS code
+ 
+ Select a conventional FM channel or tune the FM VFO. Stop scan or dual watch and open **Tools > Tone search**.
+diff --git a/docs/user/17-settings.md b/docs/user/17-settings.md
+index 6bab7d6..dd02795 100644
+--- a/docs/user/17-settings.md
++++ b/docs/user/17-settings.md
+@@ -168,8 +168,8 @@ For a repeater that always needs the tone, turn on **Tone burst** in the channel
+ | Long press time | 400 to 1200 ms, steps of 100 | 600 ms | How long you hold a key for a long press | Works |
+ | Key repeat | 60 to 300 ms, steps of 20 | 120 ms | The repeat rate of **Up** and **Down** while held | Works |
+ | Up/Down on Home | Channel, Zone, Talk target | Channel | What **Up** and **Down** change on Home. Talk target steps through the channel's contact and its listen list on DMR channels. On FM channels they change the channel | Works |
+-| One row per key, named as on the radio (SK1, SK2, ...) | Default, Nothing, Monitor, Talk target, Power level, Next zone, Prev zone, Scan, Key lock, Home zone, Tone burst, Copy to VFO, VFO/Channel, Call back, TG name / number | Default | What a press of the key does. Default is what the [key roles](23-radios.md#key-roles) say. Monitor opens the squelch while you hold the key on FM, and turns digital monitor on or off on DMR. Key lock locks and unlocks the keys. Call back talks to the last call heard. Home zone goes to the codeplug's first zone: put your home zone first in the CPS. Copy to VFO copies the channel to the VFO and opens it ([the VFO](07-channels-zones-vfo.md#copy-a-channel-to-the-vfo)); in the VFO it says "Already in VFO". VFO/Channel goes between the channel and the VFO, as a **VFO/MR** key does ([the VFO](07-channels-zones-vfo.md#the-vfo)). TG name / number switches Home's talk line between the talkgroup's name first and its number first (Settings > Display > Talkgroup name first). The list offers both on radios with a VFO | Works |
+-| The key's name and "hold" (SK1 hold, ...) | Default, Nothing, Talk target, Power level, Next zone, Prev zone, Scan, Emergency, Key lock, Home zone, Copy to VFO, VFO/Channel, Call back, TG name / number | Default | What holding the key does. Emergency needs a 1.5 s hold. With Monitor as the press, the hold works on DMR channels; on FM holding the key keeps the squelch open (for an open squelch that stays, use **\***, **5**) | Works |
++| One row per key, named as on the radio (SK1, SK2, ...) | Default, Nothing, Monitor, Talk target, Power level, Next zone, Prev zone, Scan, Key lock, Home zone, Tone burst, Copy to VFO, VFO/Channel, Call back, TG name / number, Scan skip, Monitor toggle | Default | What a press of the key does. Default is what the [key roles](23-radios.md#key-roles) say. Monitor opens the squelch while you hold the key on FM, and turns digital monitor on or off on DMR. Key lock locks and unlocks the keys. Call back talks to the last call heard. Home zone goes to the codeplug's first zone: put your home zone first in the CPS. Copy to VFO copies the channel to the VFO and opens it ([the VFO](07-channels-zones-vfo.md#copy-a-channel-to-the-vfo)); in the VFO it says "Already in VFO". VFO/Channel goes between the channel and the VFO, as a **VFO/MR** key does ([the VFO](07-channels-zones-vfo.md#the-vfo)). TG name / number switches Home's talk line between the talkgroup's name first and its number first (Settings > Display > Talkgroup name first). The list offers both on radios with a VFO | Works |
++| The key's name and "hold" (SK1 hold, ...) | Default, Nothing, Talk target, Power level, Next zone, Prev zone, Scan, Emergency, Key lock, Home zone, Copy to VFO, VFO/Channel, Call back, TG name / number, Scan skip, Monitor toggle | Default | What holding the key does. Emergency needs a 1.5 s hold. With Monitor as the press, **Monitor toggle** and **Scan skip** also work on an FM hold. Monitor toggle leaves the squelch open after release; hold it again to close it. Other hold functions work on digital channels | Works |
+ 
+ The list has a row pair for each key the menus don't need; [the radio's list](23-radios.md#key-roles) says which. On a
+ radio whose arrows are printed P1 and P2, they have rows too: what you set works on Home, and in the menus they stay
+@@ -187,6 +187,11 @@ When the keys lock by themselves and what still works while they are locked ([Ke
+ | PTT when locked | On, Off | On | Whether **PTT** works while the keys are locked. Off: **PTT** does nothing until you unlock | Works |
+ | Knob when locked | On, Off | On | On radios whose firmware reads the volume knob only (the row is not shown on the others; see the [feature matrix](../feature-matrix.md)). Whether the volume knob works while the keys are locked. Off: turning it does nothing and shows the unlock hint, and when you unlock, the volume goes straight to where the knob is | Works |
+ 
++**Monitor toggle** is the latched monitor: on FM it keeps the squelch open until toggled off or the ordinary
++Monitor key is tapped; it is not saved across a restart. On digital channels it toggles digital monitor.
++**Scan skip** omits the last channel that stopped the current scan until that scan ends. Both functions can be
++assigned to SK1 or SK2, on a press or a hold, without changing the other slot. Existing defaults stay unchanged.
++
+ ### My radio (key 0)
+ 
+ | Setting | What it does |
+diff --git a/docs/ux/screens/128x64/dstar_rx.png b/docs/ux/screens/128x64/dstar_rx.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..ad650d8ba32b0df9769e5dfd3c917dde12b68212
+GIT binary patch
+literal 683
+zcmV;c0#yBpP)<h;3K|Lk000e1NJLTq00961004ji0{{R3-g_lU00006P)t-s$k4bH
+z7!ZwYzpDTM0$@o*K~#9!?bh9@BOwd`;6QGLyh>nh1z%n8R`6AXxfR^R>2y2o?3mLQ
+z7M7L6x#)cO7ZU~eVhaGR7mCn0z6UrWIL-{|eE@X>1aE>;oeM=K`8J5)W|O=I0kD1s
+z{$A^?_tO8|=Ae23?e#<P0aIBGpwvLvo2Ms`mfXDw)YjKh*Sx*}X9V4MEbSF!&N99Y
+zwDlD1lbnLs32XCyJ=rK<J<UO%v^n@fdpzTbGJ*$OtCwO>6Ja!fkZKFMR0Zr15;$}z
+zM08!#$N=&J5%S{nh=(IUumGtWvZHx<7=luj1QrD;T0oXAIVCtwasc^e0cov`B99@Y
+z^X3)YHj1hNY>j4BX99Q{^2>{+o&vN3#ML#x*urtvSizHS^&B{^GQ{H2aR>=Njsr6X
+zR0YU5#~eX9ufYf;G%WXFjZe$e+s&DP^iF!0JS|ghw*dP-T!OvJdVb#<0c&jdBJ7tS
+z$Wj#W0Ytf;M~yQ8-A<<QGD)KbjFvTVA}14&f3mAknYS9S0qLCE5-lJ|T$z$glD8VL
+zU8gchm%Is#N%9Tcmnmx>HNXmFm9i`JuuK=C{-hzCg735~NN)W79Bkp%?~g#Lu!b9>
+z0qo&!O7As5o{XcAvIS_kHPYU>-!%Xc(3d4w0~p~};1p~%0Gkwb%&RYK09&{-*8%oq
+zWjwB821qJ}Bh(9W2egH|8^BfiKURn-_}~78_W65~Zn^vVz|bQk$vg#mW}CdTUQe97
+zbVyTT3W{c4if2P0OCrsI_7YBk3rt`H?D!0%`w&+^H;QCA{$!FtmpKI=w_h?)*uE;*
+R3T^-Z002ovPDHLkV1fiyEIt4L
+
+literal 0
+HcmV?d00001
+
+diff --git a/docs/ux/screens/128x64/dstar_rx_distance.png b/docs/ux/screens/128x64/dstar_rx_distance.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..259e17d7feca6850699f1e12867881e32bf8ce3a
+GIT binary patch
+literal 686
+zcmV;f0#W^mP)<h;3K|Lk000e1NJLTq00961004ji0{{R3-g_lU00006P)t-s$k4bH
+z7!ZwYzpDTM0%J);K~#9!?bpGI<1h>cV1cg!zltDNgI?X>tHG~g=+)r)m8R)7&D16{
+zu&}HdrbGG>Tb3hbh<<S>QR~G=Y7(yjiH=yZP`VDN-hro!pj2ipSmb38iARh443u2`
+z8Ti|SKOB-FFvCp8$lN@T6q|k4MlQC;oa9}l;8UCdd7;2AaUxpm*ER*#?QG-6Kv{55
+z$bh?X-+_yyb3j;l1EBF4rk!4%0xnhWVy(#z%ri`!UZpk65qR0(dY;R9aBX}z<El32
+z5Gb}&u_I0Wkw(ch3Gmm#@olmqwoyZ1DGhdNq8>p~k{OVyoh<-4hM8mz;EU$njo!ml
+zu}echepGP$L`4#NR%QLU0BnN|$P0)l$2EA06Tp%se(gjFC14vF?FH#e(|{6Hv7GM!
+zH<z}=86fKv35x{Sr|4KDr!WVQZjlW<OD`g4^o1#abR$aaivJ@_)@YaRPu2kZ)_K@^
+z0$&05bl-cz6Lg%Q+ELslz$4wwit^qL@QPsRUTgIfuuKQ$XFG6?Txe@49s+p)HgInT
+zt}#G%mdFXPraN0#0eEb?0I;(}PJlJt=qet4VGk1zeynZV$pP5Xee48p=iyt>F-ret
+z;EOScT~7h7`8iOuJ6Ef^_zH4ww_cVq0Ybo?mfXV;V2WJ*1W@&*0?;dniYd}0xRnB+
+zub|l?^R0|Q?Cfh@$}!B=)vsX=K_84U_&@%o@$>UwwbE+&dsnfNg5o{|R!5u9%X<ZK
+z9K03TA;9Y~`f5Cz!U+oN7}#C(6fj=2XcFKbfHRQxDLw()D35T$$s*Ol9D*N@FZ>{~
+UPCF$wiU0rr07*qoM6N<$f@j1zEC2ui
+
+literal 0
+HcmV?d00001
+
+diff --git a/docs/ux/screens/128x64/dstar_rx_text.png b/docs/ux/screens/128x64/dstar_rx_text.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..4c5af23092d7290e17b0b28e722ac91993e9ff92
+GIT binary patch
+literal 222
+zcmeAS@N?(olHy`uVBq!ia0y~yU<5K58W@>@<h^QDPawq>;1l9{;=&FQ34z|6{i}f@
+zlRaG=Ln>~)y>7_mY{+q}@L=c%Ejfh=tJ!0UB^G8sG+n=EX=_sMG`{=!|AZ&!2;~;f
+z_38Z~c9yMOyFV-8&=VD%d+etZFLxch7|*;ctDrZ4KYqH1y8M3D=N;(@lUE(I`g8Bx
+zgI^lGNkFTB;Dddii(JjIY-yoeTuWa5&Wq$}@;w%&aCgc#rt@woj$hu)^!%`tT|i*|
+U$ETC3jX^p*UHx3vIVCg!0C<B{>Hq)$
+
+literal 0
+HcmV?d00001
+
+diff --git a/docs/ux/screens/240x320/dstar_rx.png b/docs/ux/screens/240x320/dstar_rx.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..41ff42de565b44e3a2282ddb159c6d2996162dc6
+GIT binary patch
+literal 7953
+zcmc(Ed0bNa_O?0XP-<x>D+d}hZ)uw5aZI7n%#)tdG;_+?a#lnW0cp_8sq(0mB9!H<
+z+{DxzppKfQrkJTADjql`ibzhN5b)b*=bn3i?|VP*pD!OiZ1!e<hrQObp7pFn`mav*
+z%1XPGq@<*j9nPG*ASJb7Qc6lXML`<4(o=a<PD)DWv%|?_u8E`U@pIYxdg4>gA3D{;
+z97TVdJTG%O#cZki{E0Uihj&NOpQQQR-VpU#=Fl6@Q1vs+J(*OCiL71)(<9ea{K;4J
+z2oI|1UA6B(qCZrl7$EVYYWv~LO<7=tdcPg1ke+(K*3K1{uZU0m7Oqea(M*Mqd~sqC
+z2ZhR<?W4LItY$byB3B2Eb6y-G2nC5gIU&|9?kz97?2}t#gp@_MRfi#zb^rC&R0wto
+zl|k@%BJ8?w{ZyCx91Q<4%oitjIdU`F?kbLYiqV*^iW6S5smroaW3G4~3@evU^7OO`
+z4l<}c<cShA)%g~L!|4kYDto3YOaW?pt^bi(Iq701aqp-e3;%K@$++#RVm)M2{T{Nu
+zGITp_AZXM~OBE_q6*JJa;N=q1UJ73T7A2XnNSCTW_<1{<x?s7aao5v`M+5Gm)aN2p
+z>ZsW5t$kbEs69?@^sww@9L<az$D!IS3VjXH=CaLpiXM*+YK_l7Jhy+-`a;sS#^hyr
+zaWAARUEGa5F2uYLAQkD@%kw!0Y!sEzefbqy+l%t{G#J@@Hqx1lW|B{!w}-ZG2}Rot
+z_`&iZ?!~#tUs%VE>M;4(^B==qW53(kC=z7+SUo(FyZF^lp}^fIaB}>%1hqMv4&l4(
+zJ4hIVEgjJsf)j}I((&XSOunvPLtuV5a3iooV8=g`OTZ!oI@?CaUc4nP1+#}-g02-8
+z{KMvX3u=$@`fYq`H1ccb19}@@qqlXg^FdwvryP#%7;od@W>)(>#t@naT%57dWS~3+
+z8usezyTGe6Lwx=zepgEvIMKqZ`D0aM7OTmet#Vp6?^9<^UE(R#{Gu~#{HHNl`Vcu4
+z;(LUg@a1;Mj<+u-b_2%T3_QlaJ|#9dym{?Y_VQ!pc8RHh&xxPO$j_;MYasJeFauz|
+z_VS|Tbntvh;J4MBx|$l22#*r+cYu`|^aMP_5Tgc98vnX7#ND~*sRS%6tz2YG_EZ@)
+zG4PCupzs^7bOzB822oNbbO3@Steib_X_|ofw}(#tg7%r$hoOW*siA!ro!McaC@)m+
+zi}%V9oZPN0%r;cz2#4wvwls)pfP}c1?YEGU4DtaC`=$=pAv4*aN5CYOpd&{}!j`t@
+zq`o7wy1m7Eq(>=`O=i&r5T3LCGzt$>daBmJKxaqEOj(^jh1(#R0#j<4T~$qb(9i_0
+z!FDDJ?m}{EX->!2m&Km5t5$%H&3^`8w4Siz)r3NY^B%EJm39LU=A}<&sn}F`8D2Fb
+z3nrxMGR$f$du!`N;a#|N70GbR1YCdg8__FtA2F%erHvJJI4?IzvTgLnzicTbl~U|0
+zTFL+-JLdO2<W#>MA<9c2@d6F__Es?sh;G3Az>jM`Nk{DXaVojKW9_sRi2Y@-XrB5l
+z!2E|#1A=hkMUseTGMck87Wv+7z=-6p&Z|K!yX{PkNv_9KkdQfMm37~_pq6lIot}YM
+zTg%%A@b?y`fowBk2bIJ)<gN%TI-&&Cte(9H9xZ2_V|BUy2tn~`V32BEo2^|+FA;3P
+ztpT^V3zc!=08OEZX6kuWsN2J&l5As8#t144h)IB*HbF&K>Y{ROGj}Wv{1~A3Vcutc
+zI)n6!X~d2$8ExMh;pE$quc0^t&!6CX$-r{~zyWW99&HMwR*UY=*v!}E+Plr(sva{C
+z5DAeMn@fs+f7pq{F;FAf^45_K@C<-tBru)Quk4t<;jtl$RXzI{j>PfU(OW{>E!CJw
+z(Nw704Lbv}NrfaB_K>C9EMUtibJX|y$*J=y=t#zLCFYh;CYd0kF2Vi@N!$usv{j)f
+zp*zjtALP`SqvUx~Oh5R%o{rX5nk2G;o8<T*`jweZ$2#Qi$%QTR37E|Sr=kkdeZXbC
+zO3<Rf&k1!@VlLyfICm890%qoYky{&v-@=?#tbA4$`{e2D$%khr53=xHUKQd`BgXl<
+z<kS~?$$1%H@J(05#P(_WFt_kXbL-mkEyb^Syl5Q}|AN38G*bT)DgW#AZ{V!mJf-rl
+zSYE?nG|E@}ec1$QHi{2!Y^NlPmjwaINI`NYm&?vi6f`8G>U&VhtBILxE}JG~@AM{)
+zkHR$R`Jn5_nH&qxQj%>RI|}<q#Pgm{42f_SKk6-h{s$Hh*(YJ10>vemBX}&j4AR&W
+zzHfhgJdRor*`imHj+ZsCo0wfq?^(i5b#uFRM>Z~<xc(>a2}vku2oYRs5UniEfWcQw
+z<#tITh6uqmo@(?Q{m?Bvj(q8Tg6lne2;6KNvns;E1;hQTGTvCoC2eLnJop?mv$jl)
+zj-b-)j<BhIy~EA4G?=ifQNPx2wBH@bZ<4pMI@A0F+uh)57-z_chCQCHiiEC;xYa&(
+zc0RI6Za8=Ouy~xovCLc<yfPF4KX}z{DQ>HTrqJ7&n`Eu2eh;;g?qJ;@=<zGiRdagY
+za&I$YSVcKlt{M5+1+_ZG(M@*3*<-PMr{59BdST?YgX9vbdI9#kCV+2%6(x3owp9HS
+z#3Y8_#nt6TKv%=d=wpx(kTD)ZFPHyvG>u|=gq+u9lce<a{_X~9bSi{HE#^bJUU%F9
+z&>(sH?k7{+3HLhhv(0)`CaVG)Ny)u2L8}NCv*oUyDrs%sdoVQ}nnRNjnX<^Ogn%f;
+zqW-YNvZp_W)6B^+tKqi7icCZguMxHE^!x1mUNX<-{BvwELch|>f=pQu7`@m1v0u(s
+z=774b8@Alkx^t`Zkw@^oo81+ch?rY>8Om8k;-U;aZAGZKe-WYKnB;_GX*ljuh6?HS
+zB^p&~KkR0+(K?v*Qp53X+2<u=<hBA@!Z)lLZ6CQrV-{aDVcMMBJ9c*y7jHAvLKOCI
+zUSi4#>>JBOi@St~wTuT?K2H8IH^Kq7L3URP%`vXXDdw|Q3Pk4Hk>&B5Qh(>Czq$3t
+zx7VxTpnLq1$yLzvQRKZU?6$G~u7aGd&py-C&yn-J3TC^>?g~(WY^UmZ#E^Z3lG)hM
+zRAYZv=q3Qb$_h()FR#|h*Q4;WRcr(yKKLtfgR4$_OY-+lYa%ic6p>9$&o(4e*(NON
+zA=ZRBpA}U=6OCsxSQ-G&qlxY~f@@HVI@S9=``KA9yTaHC*%;r)1kTGy040&P30F^e
+zDME`jUgg9e9rU<HSnl^mUhxO?&MsO0@94R-3ey1-zWHHZL4af6<{;F;uPbc)__R_;
+zcDx=rPT!1f-oYtG(1scTJlurPEXXA`^K=K3<@7s0q5EKG`jnPtFh$?&(0wXBg?Y2#
+z`hU)BX{4QBo84Ag8}!z^4s*qXEF2GFNn<dXN5Z=OX^S$_<23K#;Chlvq-$>skdP;p
+zB$IDidS^=MYfQwuvvo7&ziVT=%V`rRBm^hWuUsm#b4%uVYIg$6sw^#}LqJwBC0VYh
+zrzPIObLj_5T(pF2Fw%chYhj{4w8-aO>29~8A3&Op>QC>}-6pXW(gPQe%13>2Kkg<r
+z>e9ER&vlD5A>sgKFGIy_Srg59=(l(PJ|Jx}Y2~~ZvF>77%VP|X-W8VWAuj0xX5r3g
+zceZBwtP<eR?}i_QJ<p{%`Cl!C^qVcRyS9XiDv0nciSjI?iCYjEY32U|CTkbs+48>E
+z&81{_CAx#v=J#P54hQ*0fX~L$^6SGwYZU0jni?8wh46y2b#=E<A8ujmuWb36KH<Ca
+z6+hQy&IR$x$N-x*JZ$94PxJujVhhtn-r6oR>5kwJ9Sr0SHM$sr4G~IzuzE?UG$aUZ
+zCSn6M8@{~^s|`soqvx@64*UfggY<MOpRFa_7FTKQGJAebIX)K8-*!$+6xMv$|CnAF
+z3MS`G$!CYmpOKw%f_BtYh9uBrof=ZPRuy1J3BzPTXa?l|>u*M6FwYN0UNpb`QPm43
+znF1vQ1Soi-dqHJq;G8b?erumH)b_)&UO=<~I<f$8#P(2Gem1(cbus|rKC4tEZ*6n^
+z8A&*0)f;IBP(n!~wc?#2#i%K1A(im+4yLH~Rk*%SLoyuRU=TaH50J?DJ7oEv(6vS7
+zv0ot}Hp~fqvhWMb=8)g8+3$C!Z^u&~vAcWnqYA<U)_721$wsc(`>Gy!isG=N@rmiF
+z#Yl9YD4CFZ@6{hw*u;e*vk;e^d0uWRg;j=YQdVIJF54V?*rTw|9aH|%_v;MW2hrkK
+zW@<rR&QR}!XPs^UEs6TtxI}wtZ!jS80Jh)C<S9VK02!4Tg6^O5)xy%>IbGs7YX|Bh
+zw0u#*lMi0$S6cRF#~-x$Lhm>eboQC)22aw%0VcqI`M(`nwHdSlEPCO_8smbdg$Hi`
+zq`#%><|>`fFwM)5?~Iru%`XMz@ZR0d=T9fR(4E`L49~1RQn;CtP$7EN<E|5BJ-!wg
+zh>sAN|2ypdx;o2S?)OD$7As4kH_p-R=>j|rwD0SF!3?a2JB0B3So<V?{Phqvm(f2#
+zjK~1nTQ0QxmX%`+${CmlYk5xU-HN5zfl9o^u%3(g0F)%IR6=JvhuU@sqjQ`TIwBI&
+z4oIWF&XC$XBk6bMvnn2IGGW3PNB`~p4HA_B<ZSm%P`#ZdT?X`z$bz#t#?qPm;_x0p
+z#a+i>bkF{4GcMLb0T<;%>2O5|?6J=8jt`=;!mT3pt%2O9)_uhIhmW*nghd+Bwq%c_
+zI>FnBTIXrk{QmXPDcKv7ppv0?_>_n!4-IBh0}|3t_<MDrKs3i0z#@iZFcDK#k$BR3
+zwr8vvnV?gExy#v4opvWheQ6Ae#}P33AwE9q{$&A>c-s9^8lx8#KUu5B6fG=c^2gve
+zp4K^92@tii2tan6S7h$|%P7|9NR3_R`oj{`hzH4ez7*C*Yk174!x=<uiJF&<qC_O@
+zLK7Wv2J&eyr<2*~2dffpcn94LSY{hx&e~=#i)*tsHrKT*eATZ6bmt~BX~4BSW29M<
+z(!y4XgPzCejDF>;%>clGLAI2JW!k-&vIp)uoH6x_TESiOpMujKFEca~yxmGYA`@Te
+zN_53(oH6X@7EyisUG*D`H_3S%AJU}@dSr^Z>%?nQ%3|D~#~p=BEtk})hMb)!323nh
+zdJF}RjD3S#AMCs>^fc}8@VRNJ-DD}=*|;L3=+8UXl4FTRt~3O<;V*>!=dlUPy;)k@
+zgj_48vXQ!d-|joHy9j-k7gpL*7<MFt-CORivA3{{kke~P1F##m)ZEiOz2MXDKMl45
+z1V;Bz3x(i-VwB5`7@=^7nlulcK3b?one+6uGkO$c;aP{G@%cR4iIvnw|L$@kAlX)e
+zlaqyq`BcplW5LaBLPk$lKy|U&PHz;~Ja;^7iYt*ffJJj5A;!ywU)UL~w$(La1mm$_
+z8ZTc?6ftrVPL&F%>LcKU>uI{C24qhdz+5QRMtDSkTd94S*H<GDR({<q`0dPYK-k>2
+zO%jA=1|PCY!h7T-xZw!7VQx_&sI#(MIcq1CKoXn<(`gvMC$A?`$>JEuh_h?O_p3$Y
+zcFlv+z39HV7VBt=)5t4yEeCpgA3D;0JF^KM5m`sT+^afKWb5-|J#}W1<>{M05iZcK
+z?k5W^K6NizHQQ2t8!?~N4UELG-rRNBOEA@r8}mhho7QO>$g2y&_OIN|c_$mi9QkI{
+z40#4~%jiS*7$m2-Ty4Zf$;&TxAH3ai{Jhrs2wzKbm9y)6l@*q}QSA{=BvdHS;ao4Z
+zqz}6li>HeI*$3ZcI}otEmUrjPaz$K2tK47L<0M1QnwUA|V^|UU&^>7M8S3c=CZFeR
+zc=Z&H+B)nU0kVDgvGYM<aH*ie8}Z_qIX*7~)cM80^XFB6hxN5dmgLqPZk9dF&uxq<
+z9)4#8<oge8AGOK~wan%1fuk=nqzt5BreId^g5!S?5<K2n2-No*|Gnh>PY9M%><-rp
+zcRb@(QP@(vLFBhE@xE$$n)gM!g-Rk4y|L*suF;eK$Hu0x$Bn2iPk$U$FCaOm+84K>
+zR-G9!z|QAV>w&~Y6KPxU6Uo$wP?|2iy^jb-t<F|aa;ddea7UXuTS2~j@cZMGxAk@3
+z*R&t8SqP``fjCE3$ysNd*NY~Up5(h22~&b|{M~R2K7+wFMkNc-Q?g0W)d5I>2!Bu_
+zZ4fh%5L7Eq##NC<gp7;~qT0)8K8j2Cr}lV?nG3IHAYIxil!ZLZt%xS7pkb>do7ZYF
+zVeWq0nTdE&UpvBiIOht@iNx6OVR+Ckpo?~e-+F7(3Y~4jZuFn*$lX8Oo<;$hW;Y>N
+zYe3x#Jc{B|yz@ySrv`Vqq|R;Uv|wt#FP2%3re{|xw%Z7AgbM+;yhg~h&2`-Et^noj
+z?i;_Jcoa~9iqz?S#(SFlaReC-P^_X805$$>>O6oOtGZ-inl0<(Pid4l*X)h*U88<~
+zlA*V@CQX-YQc5VU9s<<6H<D)btA^tZR&aCd8_@vfR+`agfZG8RJcaZ>&c3IXGPpG~
+zW$+O^$wEq6IXc0>iL>#)(o9M-yS**BLjxcr4yF*4CGj<@9#k@Pd20s(M7c;BSp=(v
+z3$m%-T0VqDkkTYsY@cVa;F<tV^+nRc_GI(j5RwYigG#EY@g|Zatha>;u)a`Tw2Gb}
+zMhT?)wlfz2R9Kand*%f-07%IWZ{JRYeOR8&KHXX;H2DHpYBxCnC`Z!_@5ij}`0&bM
+z28HilI`jRf_ocr+?QWZKF#}Rtqxr;yD05W6mGQogoJ`!Fb257Fr2SZB5{!3lGB7L@
+zo69Gx)kF$FJ+7_4edgFB8@&sv(EQ3K429|pjuu+fbUzR-=WJ{iB^vbD1m1g<8*aZ~
+z4agI-k%G)OHL}g#7uJIjE(a8npT)T(wZ}u~J|`VO3SU<tXevX+$_p!+QkmVbH$%A=
+z_iDV+bDYOLFnUl=V`E6mUj3sN*2xAaVt*iOKs(7m8pFoHu@GJXo>PCzV^G1MRAV?I
+zq`|=0ljvQS^>RJAb2NYsp|HBz@<53W^C3gzMBr_Pa;FM0w|bR*g&nz5&#Vf&%m1v4
+z{p=NVeSH<6$+6*b4E=;2Sr}BS!yIaCfgX&L@g`ZGZygB@6ddDl#=<yoUGlQ}MF41$
+zYMqHi#E&0Pr7U&MAIP57#fUx~gMI9pUmkJReFT4cw|(|fS)GfKQ>H5ra->EIA1L$G
+z===rBgXzMo^=(>ghGsJEf})c(?|5n!RCpczM`8IiD*D)dc${_Yljlgjw_!S5)>^ZK
+z)w>^P1yrKu7V^3Txzj4ZmbV_mIqzb6xNPy6kt*9qmMSCAmm&c{KS?YWKPmt3bz*b}
+z*YAp*+GYq24gbQhFA-jY39Q*&p)YGSoA~lKZN>XK8aPeLc)4JqQ4m9twCZ`Ik<-R;
+z9c#tn2x;83Sx9M{VbL0YXqgd3s6c;pQKk(+<8JV>B^z8YA{Q+-CiI-sG9j8=jFTC!
+z1xGsc`ez2)(A|Q1a%#m1rav^XoOIiv$9kqlpb{$!6Cvl~Bc1mj2azw^+`$)P-Wx_!
+zPM$-YEkn`5!wBrFsM0((2x0d`tu#>p0RCwJkl)x>370&OG(MFo$T6bota}njhL$gW
+zRqYr%a6bu0SPJB24NQkLlSIfZf~d=s2f}|-W`5Ts$}DLMW7|o=R}<^o7f{e2xd%+9
+zsI>1WFtm;nZ>g1U7N^dCr}EATJ{4#wFI9I1mC;+?!}voS&(#PIpdC{d#BFKgNWJ0v
+zCC50f!-I&#QN3?_;23SE6PUL8<dP^|f^<UOI&lA-P~Vp4-A&=d=`pKh#<LMonv}kN
+zK6}2UK*i`sZDI=aQ%Czd?&ccyftcO+*?1XDn<ZQKncb`NigP<*YQy^1RM<<Jn8QEr
+zPX!8uz3qz$YCed+1>CMoiGGWvr5~gm7$0;xx)ag5{(!W@WQyPQIMnBVlX3gzw$*6W
+z4bns_$-~Zi_@fi+^#Wu1y$XWWWii)W{mVI5BPTN!{cN6hiA>a$e@$hAGeG`1AAx)D
+zgx~q#ptDzla-Pe?5lSKD{-#6AgB*W{>V_x{58={1(b6dt+|BD(6m<2E@h9u!v4H3;
+z-90h&oSJ&EA;ksgf^2kpT*-SS8`J_Pf3c8suTx_B#rFnBDra?MC0X`AGwWYxlP^bA
+zZ!ClZ(0>hIxnG|AY_M6CnADi_=|)0B+XPr5@~Yz_!>GeY6NCm0Za`a{7>uK)4ZNMd
+z2+BH0{-!dT*;iv<IKXYuQmvBI+w~B!7~-x*nV9GvCb5ra@@7z7L?l@db!c9>V!_ST
+zS4{l!$9VEu%P{_h5WalNL6a5Fit?Ri2ZWP$MXeXPa2$2gZU5fUGcVJ=baD!7tei-J
+zRFC(OnZc;lfn{Dn!kN9*#s9dYzRM&#uJI_G@LpOw3h2QBJry|4zJS7$M<Vq7V0FKM
+z$z4(X6NgV1q$T8jiFK=^8rn@AZkZh#k8~&sK5%XU*zQdT=_-!kjatTp=RrnDJ=K$L
+zrO+80t3R}t60&RTHb>6!8F%gjwd+QJy{_-9(He8}U1U0urev)JTSp!4K)S{g2u`}w
+z`ccCUCX{Sq(|R%iy2xaY2Yg-)-pVGKebGi(_r?41Pj%x7%ih<8x#x;^GGUr^Kd-fB
+zNcK3EzW<W5{`=D1eErJ6c{aAZF6nLn&>c}B+)P^G$KaihRTD2=XjpVvQ`&RrTF^#!
+ztITTQ2_o{vGto(V*u%?(3rS>qXWf_=x``1uR!_&(v?;HDf{RlmjVfsb?f+F>{soBt
+zFUN05DA~#1WOo4~VM}NVd?P<f%x&yi5wUo*w=hR9Q^B>CR7Rm?LIjVhvwIL${jq*3
+z+*#PNW<B3M<cOpORAXbZumGQPel<7_D~;ZmEpKAZUVS9_KV@zQb71l<HKfzPi4Yh7
+z2qiD^efEaFElfU&Fr)lvs3;r`u+K3ZUW+-~7qjYtvJ4+QK*8#=Elp1m#y=u|_C(US
+zQd66u&*SqB+#mSDV81vH1mSKn(Dt;XH$M7#Jm$~-N8KRp5>#K}hSxy58QdEgHZm`>
+zx9)48xZ*<+(AHh^fct)R!0iK=L^gIu9%nB(y7NGG_qLNoGqWKG=!JwO@XNJn6I7vJ
+zNUZ)M`kj4nC4ZbC>aeu3`(|j{ReOLuWxOA`tznTEiwn^<T>$>glntQ<=<iX0lDt_k
+zHLm1O5@5C45bUDA16w`e&y#tgg@_JdmSy0f)tUU?I;)&q(|i81-Mps`>08&`^lXNP
+z;|%yfo<k;|D}`5HVx}MTC?&va!b;b=Xz|j@uXie#0U`~kA*GdpBhXZpR))-or7nEn
+V$sK$Ojg%nA;gr+K+T&Ml{11Y6TMYmJ
+
+literal 0
+HcmV?d00001
+
+diff --git a/docs/ux/screens/240x320/dstar_rx_distance.png b/docs/ux/screens/240x320/dstar_rx_distance.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..ae3b2cd242d73d5061de648db983595fc109bfe3
+GIT binary patch
+literal 7924
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/docs/ux/screens/240x320/dstar_rx_text.png b/docs/ux/screens/240x320/dstar_rx_text.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..7eaf8bfbea53853f343a436e5f3bad175059147f
+GIT binary patch
+literal 1510
+zcmeAS@N?(olHy`uVBq!ia0y~yV0^&9z|_FO1Qa>F%7&GJfpx8?i(^Q|t+#gq{T>^L
+zI0Q~R)bwn%&}zrcidSr%TI=V1IX3UP#nfmE_n!_cGv|2S>Duw~G&ci-!NX5wJ9FpX
+zfAnwLa$BkIDTQagKCZg`Xx<tlwR2kXso(Zg6~F7vG+uLF-EP+Wopzt^)%3}(E`RrY
+z-?;_{?kx_@4*&Hp7;^pW|GCEDJ5$LUpz?XWvH5m|{?@y<t!1hD8}U){(TQIh85+eh
+z8rjZqeED(n8guOY^BX^}>ghCIb4K0WAn$c?oMo6_vE8FnuX#AOIB=W%dFRkSeYsY*
+zpS|*hsr7&6t6q3~^!&|m9)S#?DG9j?-$d#aez_N-CBJ!gZ(9C&Tc%k1YZm*C+lg?1
+zwR3zqAFHya{!Cs?vWM!d&FhbOEjWIBl|Dn5UIPP@?gb`Z8QzkoZd3p8|9CT_I6q`%
+zzvZ@^ihhUnGOO!^y?j3ZcqFQD0jTc4MThWxI+=Ukgh>{^o36Tce)ZGSlg{ye`L*%W
+zYa2V|_?awV!+<d`3PwX<Gz3Ttf$BX>A11I!IV@ll$Y5w>tBASY|Jr{0_x<m;=U%UQ
+z<u0D#uz*!6Azt9|Htowyyb2c>&I`ZTVV`F8KdffUq$|IE-2BO50?enpA0!&rwQMT#
+zOew3mSO2qkXKrr&@5lv=z>=cjZsWT8GwW21+CN3S(0=@Q&8Hd`DPS4GcB8y=aS`XD
+zrIz}?&azc~<5k|T3NdSg^@X28F8el2D7M-CBAmbE=`_hkHkPObjB=(I9{2CQn?JFj
+z=5&t(Gce;b{AP;XpR)0_+f<u4h;6cs^Y#WVo&NG({@mZGo*$XIA?nV6y$AFrixkkC
+eKn{yk!#e$S2BON_-uowk0?pIa&t;ucLK6UdkU8}L
+
+literal 0
+HcmV?d00001
+
+diff --git a/docs/ux/screens/240x320i10x5/dstar_rx.png b/docs/ux/screens/240x320i10x5/dstar_rx.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..49acded1917de1e969fee1e96853d1f7729bcbc7
+GIT binary patch
+literal 9123
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/docs/ux/screens/240x320i10x5/dstar_rx_distance.png b/docs/ux/screens/240x320i10x5/dstar_rx_distance.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..231e3b99b164a6b17604d721131be449152b6114
+GIT binary patch
+literal 9089
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/docs/ux/screens/240x320i10x5/dstar_rx_es.png b/docs/ux/screens/240x320i10x5/dstar_rx_es.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..48d6c86fdf944134316c20f0ad14f42bbcf89f81
+GIT binary patch
+literal 9414
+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
+WA2vCyMszFSbrj=(rXD(V?f(Ea%e`{|
+
+literal 0
+HcmV?d00001
+
+diff --git a/docs/ux/screens/240x320i10x5/dstar_rx_text.png b/docs/ux/screens/240x320i10x5/dstar_rx_text.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..ef7a575253cd00b7bb90542e22b7a8bbd608fc63
+GIT binary patch
+literal 1557
+zcmeAS@N?(olHy`uVBq!ia0y~yVBEpLz?8$m1QcO-ujs(Qz<S5i#WAGf*4sP2dAAJ&
+z8ZOE#Wq)<b!C&}`Q{(#?Y){(`B-~h-@=CpyKT2fNs|%a{imnmax0ey5f6lwl>z^P0
+zoc;RycH6@L>5lb(9$$Z)o&Edv{Ns;j+U}FjwQsZdWcz&izpBm2#~!cj*>7+Bc>eB3
+zU-xC%JT{&=cWLQ+eU7C8T&i<qPyL&*?dX=Ze5wCMU%4C2zU5`{==Iri{x)ef^RyrL
+zCuUV2J9z7Jr9^-I?TTBAZ+<@hJ-epviO@n3FCcm+bLtm+NvX!>k9%HqoBXz!s*opL
+zU!V4?ep-^<wOYAf&+psM`@wU3|9*ujPMT8`rhHD^<*lKe*fsfDv2&!nzv{&Gweb!b
+ztw9=zwHmLtXZQ5m|4TY&xNwfG{nu{G+lQvadRS^t+5EWk`1*Z~JS{;QtwMdXs;=+9
+zaeb%lixUB1aqr)(y;6PXO8-Nyg?G&6{W7Wf-y#cEcCFp0&M@Z8&3eQ1SdGn}%fd9i
+z_oV-+^Hc#k1Bf`D{;xg!(}MAKp2hxrjm?j@>+WTQ$lS4<a$E0Nh}hH_w*O|h8h&dj
+zvdO)(P2-s1!ZrF`hSH~gDT#0Hp41S)1q!@!?x$}K?VWo2N_v0)&d7}g?{~!~uIc}O
+zBH*0f9c$}(zkZwku4IOU6e!L{!Dt8!hY)Dk{fqIyga9TE)dmnzz<<8~c|!G{nws3_
+zeINdQ|9$=1G36=1ETUTQHej2|*Th{;daXhNUJF^?37@K~?@s=<B7g~)+Zg_Hr9QnV
+zarsopURx>kAGzmqG&axIhG<;6vfL-aC*`S7z|;Jr^QX2J**Gm^0p{#RV<*Y&IaYW4
+z=Wl*4qpqK3;$0?os&ER#_;Vaj-|#-K)!V#3+Vf!q&(n%ax)9UiG+y@~Q%Jj=?HsvZ
+z)Kh~Im?a-bEj**QKj-x8e*xG2M>{~oZUw*3_0C+g+tvfFChw!<eXDuCUD}dgwR=E*
+z`mon2^1tXYo#|7b*6D6$0~Vr8cN*bg0S*u#Q4?LyVDi{}?z4~YPJp7^)78&qol`;+
+E0Dn}ElK=n!
+
+literal 0
+HcmV?d00001
+
+diff --git a/hal/hal_input.h b/hal/hal_input.h
+index 6c9e879..3c977d2 100644
+--- a/hal/hal_input.h
++++ b/hal/hal_input.h
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: MIT
+ // Copyright (c) 2026 The RadioFoundry Authors
++// Copyright (c) 2026 lyra XE1POC (changes)
+ // Input: the board reports which physical keys are down and how far the encoder moved; core/input turns that
+ // into logical actions with gestures through the board's key map (docs/ux/information-architecture.md section 2)
+ #ifndef HAL_INPUT_H
+@@ -30,6 +31,8 @@ typedef enum {
+ 	// back into the key's own action elsewhere. The gesture says press or long press
+ 	ACT_HOME_KEY_1, ACT_HOME_KEY_2, ACT_HOME_KEY_3, ACT_HOME_KEY_4,
+ 	ACT_DMR_REPLAY,		// play the most recent locally retained DMR voice
++	ACT_SCAN_SKIP,		// skip the last channel that stopped this scan
++	ACT_MONITOR_TOGGLE,	// latch FM monitor or toggle digital monitor
+ 	ACT_COUNT
+ } input_action_t;
+ 
+diff --git a/tests/host/keyassignTest.c b/tests/host/keyassignTest.c
+index 5d3d001..975ad46 100644
+--- a/tests/host/keyassignTest.c
++++ b/tests/host/keyassignTest.c
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: MIT
+ // Copyright (c) 2026 The RadioFoundry Authors
++// Copyright (c) 2026 lyra XE1POC (changes)
+ // Side key assignment (core/input/keyassign.c, docs/spec/ui.md 3.1): the quick-key slots with and without our marker,
+ // what each slot may hold, and the key map built from them, run through the gesture engine
+ #include <stdio.h>
+@@ -152,11 +153,12 @@ static void test_toggles(void)
+ 		{ KEYFN_KEY_LOCK, 11, ACT_LOCK }, { KEYFN_CALL_BACK, 12, ACT_CALL_BACK }, { KEYFN_HOME_ZONE, 13, ACT_HOME_ZONE },
+ 		{ KEYFN_COPY_VFO, 14, ACT_COPY_VFO }, { KEYFN_DUAL_WATCH, 15, ACT_DUAL_WATCH }, { KEYFN_AB, 16, ACT_AB },
+ 		{ KEYFN_VFO_TOGGLE, 17, ACT_VFO_TOGGLE }, { KEYFN_TALK_LABEL, 19, ACT_TALK_LABEL },
++		{ KEYFN_SCAN_SKIP, 21, ACT_SCAN_SKIP }, { KEYFN_MONITOR_TOGGLE, 22, ACT_MONITOR_TOGGLE },
+ 	};
+ 	// Stored in the codeplug's slots: append only, so every value that shipped keeps its number
+ 	CHECK(KEYFN_DEFAULT == 0 && KEYFN_NONE == 1 && KEYFN_MONITOR == 2 && KEYFN_TALK_TARGET == 3 &&
+ 	      KEYFN_POWER == 4 && KEYFN_ZONE_UP == 5 && KEYFN_ZONE_DOWN == 6 && KEYFN_SCAN == 7 && KEYFN_EMERGENCY == 8);
+-	CHECK(KEYFN_HEAR_ALL == 9 && KEYFN_MONITOR_LATCH == 10 && KEYFN_DMR_REPLAY == 20 && KEYFN_COUNT == 21);
++	CHECK(KEYFN_HEAR_ALL == 9 && KEYFN_MONITOR_LATCH == 10 && KEYFN_DMR_REPLAY == 20 && KEYFN_COUNT == 23);
+ 	for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++) {
+ 		uint16_t s[KEYASSIGN_SLOTS] = { 0 };
+ 		CHECK(t[i].fn == t[i].value);
+@@ -264,6 +266,20 @@ static void test_engine(void)
+ 	CHECK(nev == 3 && evs[0].gesture == GESTURE_DOWN && evs[1].action == ACT_POWER &&
+ 	      evs[1].gesture == GESTURE_LONG && evs[1].value == 1 && evs[2].action == ACT_MONITOR &&
+ 	      evs[2].gesture == GESTURE_UP && evs[2].value == 1);
++	// Both new actions keep the short Monitor behavior and fire once, even when held for several seconds.
++	static const uint8_t hold_fn[] = { KEYFN_SCAN_SKIP, KEYFN_MONITOR_TOGGLE };
++	for (unsigned i = 0; i < sizeof hold_fn; i++) {
++		keyassign_set(s, 0, false, KEYFN_DEFAULT);
++		keyassign_set(s, 0, true, hold_fn[i]);
++		keyassign_build(base, N, side, 3, s, map);
++		input_engine_init(&e, map, N, now);
++		input_engine_step(&e, 0, 0, now, emit, NULL);
++		nev = 0;
++		hold(&e, &now, 1u << K_SK1, 3000);
++		CHECK(nev == 3 && evs[0].action == ACT_MONITOR && evs[0].gesture == GESTURE_DOWN);
++		CHECK(evs[1].action == keyassign_action(hold_fn[i]) && evs[1].gesture == GESTURE_LONG && evs[1].value == 1);
++		CHECK(evs[2].action == ACT_MONITOR && evs[2].gesture == GESTURE_UP && evs[2].value == 1);
++	}
+ }
+ 
+ 
+@@ -363,6 +379,8 @@ static void test_home_keys(void)
+ 	keyassign_build_home(hm, HN, home, 2, 1, s);
+ 	CHECK(memcmp(hm, hb, sizeof(hm)) == 0);
+ 	CHECK(keyassign_home_allowed(KEYFN_SCAN, false) && !keyassign_home_allowed(KEYFN_MONITOR, false));
++	CHECK(keyassign_home_allowed(KEYFN_SCAN_SKIP, false) && keyassign_home_allowed(KEYFN_SCAN_SKIP, true));
++	CHECK(keyassign_home_allowed(KEYFN_MONITOR_TOGGLE, false) && keyassign_home_allowed(KEYFN_MONITOR_TOGGLE, true));
+ 	CHECK(!keyassign_home_allowed(KEYFN_TONE_BURST, false) && !keyassign_home_allowed(KEYFN_EMERGENCY, true));
+ 
+ 	// P1 press: scan. P2 left alone
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index d09f546..ce70ca8 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -1182,6 +1182,36 @@ static void test_parked_kind(void)
+ 	setup_codeplug();
+ }
+ 
++static void test_monitor_toggle(void)
++{
++	setup_codeplug();
++	start();
++	CHECK(sm.view.ch.mode == RADIO_MODE_FM && !sm.view.monitor && !hw.audio);
++	req(RREQ_MONITOR_TOGGLE, 0);
++	CHECK(sm.view.monitor && hw.audio);
++	req(RREQ_MONITOR_TOGGLE, 0);
++	CHECK(!sm.view.monitor && !hw.audio);
++	// SK1 short still opens only while held. Its long action keeps the chosen state after key-up.
++	req(RREQ_MONITOR, 1);
++	CHECK(sm.view.monitor);
++	req(RREQ_MONITOR_TOGGLE, 1);
++	req(RREQ_MONITOR, 2);
++	CHECK(sm.view.monitor && hw.audio);
++	req(RREQ_MONITOR, 1);
++	req(RREQ_MONITOR_TOGGLE, 1);
++	CHECK(!sm.view.monitor && !hw.audio);
++	req(RREQ_MONITOR, 2);
++	CHECK(!sm.view.monitor);
++	// A delayed UI long action can arrive after the input task has already delivered key-up.
++	req(RREQ_MONITOR, 1);
++	req(RREQ_MONITOR, 2);
++	req(RREQ_MONITOR_TOGGLE, 1);
++	CHECK(sm.view.monitor);
++	req(RREQ_MONITOR, 1);
++	req(RREQ_MONITOR, 0);
++	CHECK(!sm.view.monitor && !hw.audio);
++}
++
+ static void test_squelch(void)
+ {
+ 	setup_codeplug();
+@@ -4141,6 +4171,7 @@ uint32_t radio_view_serial(void) { return sm.serial; }
+ void radio_get_settings(radio_settings_t *s) { *s = sm.set; }
+ void radio_set_settings(const radio_settings_t *s) { radio_sm_set_settings(&sm, s, now); }
+ void radio_req_monitor(bool down) { req(RREQ_MONITOR, down); }
++bool radio_req_monitor_toggle(bool from_hold) { req(RREQ_MONITOR_TOGGLE, from_hold); return true; }
+ void radio_req_reload(void) { req(RREQ_RELOAD, 0); }
+ void radio_req_volume(uint8_t step) { req(RREQ_VOLUME, step); }
+ void radio_req_volume_override(int8_t step) { req(RREQ_VOLUME_OVERRIDE, step); }
+@@ -5752,6 +5783,12 @@ static void test_side_keys(void)
+ 	ui_svc_keys_poll();			// our own write read back: the same
+ 	CHECK(ui_svc_setting_get(UI_SET_KEY_FIRST) == KEYFN_POWER && got_keymap[1].short_action == ACT_POWER);
+ 	// A CPS wrote the slots: role 0's press, role 1's long press
++	cp_quick[1] = KEYFN_SCAN_SKIP;
++	cp_quick[2] = KEYFN_MONITOR_TOGGLE << 8;
++	cp_serial++;
++	ui_svc_keys_poll();
++	CHECK(ui_svc_setting_get(UI_SET_KEY_FIRST) == KEYFN_SCAN_SKIP && got_keymap[1].short_action == ACT_SCAN_SKIP);
++	CHECK(got_keymap[2].long_action == ACT_MONITOR_TOGGLE);
+ 	cp_quick[1] = KEYFN_SCAN;
+ 	cp_quick[2] = KEYFN_ZONE_UP << 8;
+ 	cp_serial++;
+@@ -13482,6 +13615,7 @@ int main(int argc, char **argv)
+ 	test_channel_step();
+ 	test_vfo_step_auto();
+ 	test_squelch();
++	test_monitor_toggle();
+ 	test_fm_squelch_level_one_margin();
+ 	test_dm32_fm_squelch();
+ 	test_channel_squelch();
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 07db24e..33d5d5a 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -2449,6 +2462,13 @@ bool ui_svc_privacy(bool on)
+ 	return view.dmr.privacy == on;
+ }
+ bool ui_svc_monitor(bool on) { view.monitor = on; changed(); return true; }
++bool ui_svc_monitor_toggle(bool from_hold)
++{
++	(void)from_hold;	// raw key edge ordering is covered by radioCoreTest
++	view.monitor = !view.monitor;
++	changed();
++	return true;
++}
+ bool ui_svc_vox(bool on)
+ {
+ 	view.vox_on = on && view.ch.mode == RADIO_MODE_FM;
+@@ -3096,6 +3120,7 @@ static const struct { const char *name; uint8_t action; } keys[] = {
+ 	{ "dualkey", ACT_DUAL_WATCH }, { "abkey", ACT_AB },	// dual watch's side key functions
+ 	{ "vfokey", ACT_VFO_TOGGLE },		// a VFO/MR key in the board's key map, or a side key set to VFO/Channel
+ 	{ "labelkey", ACT_TALK_LABEL },
++	{ "skipkey", ACT_SCAN_SKIP }, { "monkey", ACT_MONITOR_TOGGLE },
+ 	{ "volkey", ACT_VOLUME },
+ 	{ "0", ACT_DIGIT_0 }, { "1", ACT_DIGIT_1 }, { "2", ACT_DIGIT_2 }, { "3", ACT_DIGIT_3 }, { "4", ACT_DIGIT_4 },
+ 	{ "5", ACT_DIGIT_5 }, { "6", ACT_DIGIT_6 }, { "7", ACT_DIGIT_7 }, { "8", ACT_DIGIT_8 }, { "9", ACT_DIGIT_9 },
+@@ -3104,7 +3129,8 @@ static const struct { const char *name; uint8_t action; } keys[] = {
+ static bool on_map(uint8_t action, bool lng)
+ {
+ 	if ((action >= ACT_POWER && action <= ACT_VOLUME) || action == ACT_VFO_TOGGLE || action == ACT_DUAL_WATCH ||
+-	    action == ACT_AB || action == ACT_TALK_TARGET || action == ACT_TALK_LABEL || action == ACT_DMR_REPLAY)
++	    action == ACT_AB || action == ACT_TALK_TARGET || action == ACT_TALK_LABEL || action == ACT_DMR_REPLAY ||
++	    action == ACT_SCAN_SKIP || action == ACT_MONITOR_TOGGLE)
+ 		// any side key can be set to send these; the few-key map has none, but a radio with side keys and no QUICK key
+ 		// is the case the key lock needs on it
+ 		return board.side_key_count != 0 || cur_map == SIM_MAP_F;
+@@ -3462,6 +3488,18 @@ static bool run_token(char *t, char *err, size_t len)
+ #endif
+ 	if (strcmp(t, "long") == 0)
+ 		return press(arg, true, err, len);
++	if (strcmp(t, "rawlong") == 0 && arg != NULL) {
++		for (size_t i = 0; i < sizeof keys / sizeof keys[0]; i++) {
++			if (strcmp(arg, keys[i].name) != 0)
++				continue;
++			input_event_t ev = { keys[i].action, GESTURE_LONG, 1, false };
++			presses++;
++			ui_app_key(&ev);
++			advance(PRESS_MS);
++			return true;
++		}
++		return false;
++	}
+ 	if (strcmp(t, "ptt") == 0) {
+ 		uint32_t ms = arg != NULL ? (uint32_t)atoi(arg) : 1000u;
+ 		if (!on_map(ACT_PTT, false)) {
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index 0c877fc..6ffc150 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -30,10 +30,17 @@
+ #define ADV_BELOW_DIAG_N	0
+ #endif
+ 
++#if CONFIG_DSTAR
++#define TOOLS_DSTAR_BACK "up "
++#define TOOLS_DSTAR_N 1
++#else
++#define TOOLS_DSTAR_BACK ""
++#define TOOLS_DSTAR_N 0
++#endif
+ #if CONFIG_RSSI_GRAPH
+-#define TOOLS_LAST_EXISTING "ok 6 up up"
++#define TOOLS_LAST_EXISTING "ok 6 " TOOLS_DSTAR_BACK "up up"
+ #else
+-#define TOOLS_LAST_EXISTING "ok 6 up"
++#define TOOLS_LAST_EXISTING "ok 6 " TOOLS_DSTAR_BACK "up"
+ #endif
+ 
+ static int fails, flows_run;
+@@ -320,7 +327,7 @@ static const flow_t flows[] = {
+ 	{ "DMR encrypted RX without a usable cipher warns", "cipher:ready", "rx:9991234,201,e", "nomarkbefore=Joe shows=Encrypted:", 0, false },
+ 	{ "DMR clear RX ignores the transmit key", "cipher:ready", "rx:9991234,201,g", "nomarkbefore=Joe hides=Encrypted:", 0, false },
+ #if CONFIG_TONE_SCAN
+-	{ "11 tone search opens on FM", "down tone-search", TOOLS_LAST_EXISTING " ok", "screen=tonescan shows=Search_CTCSS", 4 + CONFIG_RSSI_GRAPH, false },
++	{ "11 tone search opens on FM", "down tone-search", TOOLS_LAST_EXISTING " ok", "screen=tonescan shows=Search_CTCSS", 4 + CONFIG_RSSI_GRAPH + TOOLS_DSTAR_N, false },
+ 	{ "11 tone search shows the detected DCS code", "down tone-search " TOOLS_LAST_EXISTING " ok", "down ok",
+ 	  "screen=tonescan shows=D023I", 2, false },
+ #endif
+@@ -1428,7 +1435,7 @@ static const flow_t flows_k[] = {
+ 	  "set47=17 shows=VFO/Channel", 1, false },
+ 	{ "K top key hold: call back last", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok", "ok", "set47=12 shows=Call_back",
+ 	  1, false },
+-	{ "K top key hold wraps to default", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok"
++	{ "K top key hold wraps to default", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok"
+ #if CONFIG_DMR_REPLAY
+ 	  " ok"
+ #endif
+@@ -1441,6 +1448,24 @@ static const flow_t flows_k[] = {
+ 	{ "K a key set to the next zone", "", "zone+", "zone=1", 1, false },
+ 	{ "K a key set to the previous zone", "", "zone-", "zone=2", 1, false },
+ 	{ "K a key set to scan, from a menu", "ok 7", "scankey", "scanning=1", 1, false },
++	{ "K scan skip without scan", "", "skipkey", "scanning=0 toast=Not_scanning", 1, false },
++	{ "K scan skip before any signal", "scankey", "skipkey", "scanning=1 toast=Nothing_to_skip_yet", 1, false },
++	{ "K scan skip on a received channel", "scankey rx:9991234,201,a", "skipkey",
++	  "scanning=1 toast=Skipped_until_the_scan_stops", 1, false },
++	{ "K scan skip long press", "scankey rx:9991234,201,a", "long:skipkey",
++	  "scanning=1 toast=Skipped_until_the_scan_stops", 1, false },
++	{ "K scan skip from a raw Monitor hold on FM", "down scankey rx:9991234,201,a", "rawlong:skipkey",
++	  "scanning=1 toast=Skipped_until_the_scan_stops", 1, false },
++	{ "K scan # keeps its actions over a message banner", "scankey rx:9991234,201,a msg:9991234,Test", "ctx",
++	  "screen=scan shows=Skip_channel_for_now", 1, false },
++	{ "K monitor toggle FM", "down", "monkey", "monitor=1", 1, false },
++	{ "K monitor toggle FM again", "down monkey", "monkey", "monitor=0", 1, false },
++	{ "K monitor toggle FM long", "down", "long:monkey", "monitor=1", 1, false },
++	{ "K monitor toggle raw hold reaches FM service", "down", "rawlong:monkey", "monitor=1", 1, false },
++	{ "K monitor toggle digital", "", "monkey", "hearall=1 toast=Digital_monitor_on", 1, false },
++	{ "K monitor toggle digital again", "monkey", "monkey", "hearall=0 toast=Digital_monitor_off", 1, false },
++	{ "K monitor toggle digital long", "", "long:monkey", "hearall=1", 1, false },
++	{ "K monitor toggle respects key lock", "lockkey", "monkey", "hearall=0 locked=1", 1, false },
+ 	// VFO/Channel (KEYFN_VFO_TOGGLE) sends what a VFO/MR key does, on a press or a long press, on any screen
+ 	{ "K a key set to VFO/Channel", "", "vfokey", "vfo=1 toast=VFO", 1, false },
+ 	{ "K a key set to VFO/Channel, back", "vfokey", "vfokey", "vfo=0 toast=Back_to_channels", 1, false },
+@@ -2489,6 +2514,50 @@ static void m17_metadata_checks(void)
+ }
+ #endif
+ 
++#if CONFIG_DSTAR
++static void dstar_received_checks(void)
++{
++	static const char *const sizes[] = { "128x64", "160x120i5", "240x320", "240x320i10x5" };
++	char err[256];
++	for (unsigned g = 0; g < sizeof sizes / sizeof sizes[0]; ++g) {
++		sim_reset(sim_geom_find(sizes[g]), SIM_MAP_K);
++		if (!sim_run("dstar ok 6 up ok expect:screen=dstar-rx expect:focus=Station", err, sizeof err)) {
++			printf("FAIL empty D-STAR RX screen [%s]: %s\n", sizes[g], err); fails++;
++		}
++		sim_reset(sim_geom_find(sizes[g]), SIM_MAP_K);
++		if (!sim_run("dstar dlmode:dstar dstarmessage:ABCDEFGHIJKLMNOPQRST dstarrxend "
++			"ok 6 up ok expect:screen=dstar-rx down ok expect:screen=dstar-message "
++			"expect:shows=ABCDEFGHIJKLMNOPQRST back expect:screen=dstar-rx expect:focus=Message",
++			err, sizeof err)) {
++			printf("FAIL retained full D-STAR text [%s]: %s\n", sizes[g], err); fails++;
++		}
++		sim_reset(sim_geom_find(sizes[g]), SIM_MAP_K);
++		if (!sim_run("dstar dstarmessage:GPS_TEST dstarposition:423601000,-710000000 dstarrxend "
++			"ok 6 up ok up expect:focus=Distance expect:shows=4.8_km "
++			"up expect:focus=My_longitude expect:shows=-71.0589 "
++			"up expect:focus=My_latitude expect:shows=42.3601 "
++			"up expect:focus=My_source expect:shows=GPS "
++			"up expect:focus=Position_age "
++			"up expect:focus=RX_longitude expect:shows=-71.0000 "
++			"up expect:focus=RX_latitude expect:shows=42.3601", err, sizeof err)) {
++			printf("FAIL D-STAR positions and range [%s]: %s\n", sizes[g], err); fails++;
++		}
++	}
++	sim_reset(sim_geom_find("240x320"), SIM_MAP_K);
++	if (!sim_run("dstar dstarmessage:NO_POSITION ok 6 up ok up "
++		"expect:focus=Distance expect:shows=-- expect:hides=0_m "
++		"dstarposition:423601000,-710000000 expect:shows=4.8_km "
++		"dstarnofix expect:shows=-- expect:hides=4.8_km", err, sizeof err)) {
++		printf("FAIL D-STAR range needs both positions: %s\n", err); fails++;
++	}
++	sim_reset(sim_geom_find("240x320"), SIM_MAP_K);
++	if (!sim_run("dstar dstarposition:423601000,-710589000 ok 6 up ok up "
++		"expect:focus=Distance expect:shows=0_m", err, sizeof err)) {
++		printf("FAIL D-STAR valid zero range: %s\n", err); fails++;
++	}
++}
++#endif
++
+ static void scan_and_dv_checks(void)
+ {
+ 	char err[256];
+@@ -2512,6 +2581,9 @@ static void scan_and_dv_checks(void)
+ int main(void)
+ {
+ 	scan_and_dv_checks();
++#if CONFIG_DSTAR
++	dstar_received_checks();
++#endif
+ #if CONFIG_UI_COLOR && CONFIG_M17
+ 	m17_metadata_checks();
+ #endif
+diff --git a/tests/host/uiSim.c b/tests/host/uiSim.c
+index 21ca877..08b7c19 100644
+--- a/tests/host/uiSim.c
++++ b/tests/host/uiSim.c
+@@ -75,6 +75,11 @@ static const struct { const char *name, *script; } gallery[] = {
+ 	// a text the message screen shortens: Full message, and the whole text on its own page
+ 	{ "message_long", "msg:9991234," LONG_SMS " ctx" },
+ 	{ "message_read", "msg:9991234," LONG_SMS " ctx ok" },
++#if CONFIG_DSTAR
++	{ "dstar_rx", "dstar dlmode:dstar dstarmessage:HELLO_FROM_DM32 dstarposition:423601000,-710000000 dstarrxend ok 6 up ok" },
++	{ "dstar_rx_distance", "dstar dlmode:dstar dstarmessage:HELLO_FROM_DM32 dstarposition:423601000,-710000000 dstarrxend ok 6 up ok up" },
++	{ "dstar_rx_text", "dstar dlmode:dstar dstarmessage:HELLO_FROM_DM32 dstarrxend ok 6 up ok down ok" },
++#endif
+ 	{ "quick_dmr", "quick" },
+ 	{ "quick_fm", "down quick" },
+ 	{ "quick_fm_squelch", "down quick 2 up" },

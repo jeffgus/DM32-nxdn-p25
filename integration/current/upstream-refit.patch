@@ -1,34 +1,103 @@
 diff --git a/boards/dm32/board.mk b/boards/dm32/board.mk
-index 577af00b..09f7f6c5 100644
+index 818c313c..9423a2e5 100644
 --- a/boards/dm32/board.mk
 +++ b/boards/dm32/board.mk
-@@ -14,7 +14,7 @@ BOARD_DIRS := boards/dm32 drivers/rf/rfbus drivers/rf/fd6818 drivers/rf/subaudio
+@@ -14,7 +14,8 @@ BOARD_DIRS := boards/dm32 drivers/rf/rfbus drivers/rf/fd6818 drivers/rf/subaudio
  # 40 KB default) and has 320 rows
  MCU_DEFS   += -DGFX_INDEXED=1 -DGFX_FB_BYTES=38400u -DGFX_MAX_ROWS=320u
  
--# Call history shares the spare SRAM above the codec tables with voice replay.
--MCU_DEFS += -DUI_RECENT_SECTION='".ui_recent"'
-+# Call history and the Wires-X reply buffer share the spare SRAM above the codec tables with voice replay.
-+MCU_DEFS += -DUI_RECENT_SECTION='".ui_recent"' -DYSF_WX_SECTION='".ysf_wiresx"'
+-# Call history and UI zone scratch share the SRAM above the codec tables with voice replay.
++# Call history and UI zone scratch share the SRAM above the codec tables with voice replay. (The Wires-X reply buffer,
++# YSF_WX_SECTION, no longer fits there beside the zone scratch: it is in the main pool)
+ MCU_DEFS += -DUI_RECENT_SECTION='".ui_recent"' -DUI_ZONE_WORK_SECTION='".ui_zone_work"'
  
  CONFIG_SPLASH_IMAGE ?= y
-diff --git a/boards/dm32/memory.ld b/boards/dm32/memory.ld
-index 1ba9aee1..8f3bb746 100644
---- a/boards/dm32/memory.ld
-+++ b/boards/dm32/memory.ld
-@@ -35,6 +35,7 @@ SECTIONS
+diff --git a/config/features.mk b/config/features.mk
+index ab30d4f5..3eb0b6ae 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -347,8 +347,8 @@ CONFIG_M17 ?= n
+ # Experimental D-STAR DV (4800 baud GMSK; requires the software MBE voice core).
+ CONFIG_DSTAR ?= n
+ # A D-STAR caller's position on Home (docs/spec/position.md 8): from the D-PRS lines and NMEA sentences
+-# core/dstar/dv_data.c reads, shown as distance and bearing with its speed, course and altitude. Sending is D-STAR's
+-# own "D-PRS on PTT" setting. Needs DSTAR
++# core/dstar/dv_data.c reads, shown as distance and bearing with its speed, course and altitude; ours goes out as a
++# D-PRS line with them when Send in calls is on. Needs DSTAR
+ CONFIG_DSTAR_GPS ?= $(CONFIG_DSTAR)
+ # The caller's position in a P25 call's link control (docs/spec/p25.md 4.1, docs/spec/position.md 6.1): read from
+ # the manufacturer-specific word (MFID 0x90) some radios alternate with the normal one, and shown as distance and
+diff --git a/core/config.h b/core/config.h
+index e9d47470..6abd6db1 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -377,7 +377,7 @@
+ #define CONFIG_DSTAR			0
+ #endif
+ // A D-STAR caller's position on Home (docs/spec/position.md 8): from the lines core/dstar/dv_data.c reads (D-PRS and
+-// NMEA), with its speed, course and altitude. Sending is D-STAR's own "D-PRS on PTT" setting
++// NMEA), with its speed, course and altitude; ours sent as D-PRS with them when Send in calls is on
+ #ifndef CONFIG_DSTAR_GPS
+ #define CONFIG_DSTAR_GPS		CONFIG_DSTAR
+ #endif
+diff --git a/core/input/keyassign.h b/core/input/keyassign.h
+index 7dd7d721..16282925 100644
+--- a/core/input/keyassign.h
++++ b/core/input/keyassign.h
+@@ -45,7 +45,7 @@ typedef enum {
+ 	KEYFN_DMR_REPLAY,	// local replay of the last clear DMR group call
+ 	KEYFN_SCAN_SKIP,	// skip the last channel that stopped this scan, until the scan ends
+ 	KEYFN_MONITOR_TOGGLE,	// latch FM monitor or toggle digital monitor
+-	KEYFN_LINK,		// the node behind the channel: Link, Wires-X or the M17 gateway, as the mode has it
++	KEYFN_LINK,		// the node behind the channel: Link (a network, D-STAR), Wires-X or the M17 gateway, as the mode has it
+ 	KEYFN_TIMESLOT,		// DMR: the other timeslot, for now
+ 	KEYFN_COUNT
+ } keyfn_t;
+diff --git a/core/radio/radio_m17.c b/core/radio/radio_m17.c
+index f7382dee..d8a1438c 100644
+--- a/core/radio/radio_m17.c
++++ b/core/radio/radio_m17.c
+@@ -149,7 +149,16 @@ void radio_m17_cmd_drop(void)
+ 
+ bool radio_m17_cmd_stage(const char *dest)
  {
- 	.dmr_replay (NOLOAD) : { *(.dmr_replay) } > DMR_REPLAY
- 	.ui_recent (NOLOAD) : { *(.ui_recent) } > DMR_REPLAY
-+	.ysf_wiresx (NOLOAD) : { *(.ysf_wiresx) } > DMR_REPLAY
- 	ASSERT(ORIGIN(DMR_REPLAY) >= __codec_tab_hi, "replay RAM overlaps the codec tables")
- 	ASSERT(ORIGIN(DMR_REPLAY) + LENGTH(DMR_REPLAY) <= 0x18007EF0, "replay RAM overlaps the crash area")
- }
+-	if (eng == NULL || (eng->session.fit & AIR_FIT_TX) == 0 || cmd_burst ||
++	bool callsign = false;
++
++	if (eng != NULL && m17_engine_tx_state(eng) == AIR_TX_IDLE) {
++		// No call sign, no command: PTT is refused for the same reason (m17_tx_fault), and a burst never asks it
++		char source[M17_CALLSIGN_LEN + 1];
++		m17_source_load(source);
++		eng->cfg.src = m17_addr_encode(source);
++		callsign = eng->cfg.src != 0;
++	}
++	if (eng == NULL || (eng->session.fit & AIR_FIT_TX) == 0 || cmd_burst || !callsign ||
+ 	    m17_engine_tx_state(eng) != AIR_TX_IDLE || dest == NULL || dest[0] == '\0') {
+ 		cmd_staged = false;
+ 		cmd_state = RADIO_M17_CMD_REFUSED;
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index e7abff9c..6c7012ca 100644
+index 144df596..67045b8b 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
-@@ -10618,7 +10618,7 @@ static void monitor_tick(radio_sm_t *sm, uint32_t now_ms)
+@@ -7541,7 +7541,16 @@ static void heard_pos_tx(const radio_sm_t *sm, uint32_t now_ms)
+ #endif
+ 	}
+ #endif
+-	// D-STAR: its own opt-in setting ("D-PRS on PTT", settings_t.dstar_dprs), read by radio_dstar.c as it keys
++#if CONFIG_DSTAR_GPS
++	if (dstar_now(sm)) {
++#if CONFIG_POSITION
++		radio_dstar_tx_position(have, have ? f.lat : 0, have ? f.lon : 0, have ? f.speed_kmh : 0xFFFFu,
++					have ? f.course : 0xFFFFu, have ? f.alt_m : INT32_MIN);
++#else
++		radio_dstar_tx_position(false, 0, 0, 0xFFFFu, 0xFFFFu, INT32_MIN);
++#endif
++	}
++#endif
+ 	(void)sm;
+ 	(void)now_ms;
+ 	(void)have;
+@@ -10629,7 +10638,7 @@ static void monitor_tick(radio_sm_t *sm, uint32_t now_ms)
  #endif
  #if CONFIG_AIR
  	if (air_running())
@@ -61,11 +130,39 @@ index cacadfd1..68b519cf 100644
  #endif
  }
  
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 9c8cce5d..39fdb679 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -9087,9 +9087,8 @@ static const set_item_t s_location[] = {
+ #if CONFIG_DSTAR && CONFIG_CHANNEL_EDIT
+ 	ACTION(TRN(SET_LABEL_DSTAR_TX_MESSAGE, "D-STAR TX message"), "DV text", SA_DSTAR_MESSAGE),
+ #endif
+-#if CONFIG_DSTAR && CONFIG_APRS && CONFIG_POSITION
+-	TOGGLE(TRN(SET_LABEL_DPRS_PTT, "D-PRS on PTT"), "D-STAR APRS position", UI_SET_DSTAR_DPRS),
+-#endif
++// (D-STAR's position goes with Settings > Location > Send in calls, as every mode's: the upstream fork's own "D-PRS
++// on PTT" toggle is folded into it; settings_t.dstar_dprs stays in the record, unread)
+ };
+ static const set_item_t s_connections[] = {
+ 	TOGGLE(TRN(SET_LABEL_HOTSPOT_ALLOWED, "Hotspot allowed"), "MMDVM", UI_SET_HOTSPOT_AUTO),
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index 8aee9e80..e2ac3945 100644
+index 18d4d408..60b8e2f7 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
-@@ -3615,7 +3615,14 @@ static void draw_ysf_portrait(const radio_view_t *v, const ui_state_t *s)
+@@ -3295,6 +3295,11 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
+ 	bool meter = v->state == RS_RX || (v->state == RS_IDLE && v->monitor && v->ch.mode != RADIO_MODE_DMR);
+ 	switch (meter ? RS_RX : v->state) {
+ 	case RS_RX: {
++#if CONFIG_DSTAR
++		// (D-STAR is not on the air call line: its received message, and on two rows its caller, take the place)
++		if (draw_dstar_message(v, sm, y, L->activity_h >= 2 * sm->h))
++			break;
++#endif
+ #if CONFIG_AIR
+ 		air_call_t ac;
+ 		bool air_rx = air_call(v, s, &ac);
+@@ -3738,7 +3743,14 @@ static void draw_ysf_portrait(const radio_view_t *v, const ui_state_t *s)
  		gfx_text(L->small, w - tw, y, buf, ui_col.fg);
  		draw_meter(0, y + L->small->h / 4, w - tw - L->small->w, L->small->h / 2, v->rssi_dbm);
  		y += L->small->h + 2;
@@ -81,11 +178,138 @@ index 8aee9e80..e2ac3945 100644
  			sb_init(&b, buf, sizeof buf);
  			sb_str(&b, "To ");
  			sb_str(&b, v->ysf.dest);
+diff --git a/docs/build-config.md b/docs/build-config.md
+index f8c5c271..3a6c6a68 100644
+--- a/docs/build-config.md
++++ b/docs/build-config.md
+@@ -148,7 +148,7 @@ below are for an STM32F4 radio.
+ | `CONFIG_NXDN_SCRAMBLER` | n, on in the DM‑32 build | Conventional NXDN 15-bit voice scrambler (TS 1-D), including keyring and channel programming. Needs `NXDN` |
+ | `CONFIG_P25_GPS` | = P25 | The caller's position in a P25 voice call (`docs/spec/p25.md` 4.1): read from a manufacturer-specific link control word (MFID `0x90`) some radios send in every second LDU1, and shown on Home with distance and bearing. Receive only: nothing is sent. The format was learned from the air. Off, such calls are received as any other and the word is passed over. About 570 bytes of flash and 8 bytes of static RAM. Needs `P25` |
+ | `CONFIG_P25_ALIAS` | = P25 | The caller's name in a P25 voice call (`docs/spec/p25.md` 4.2): read from a manufacturer-specific message some radios repeat in the low speed data of the LDUs, and shown on Home with the caller's ID, under the Show talker alias setting. Receive only: nothing is sent. The format was learned from the air and its check octets are not understood: a name is taken when two copies in a row agree. Off, such calls are received as any other and the low speed data are not read. About 840 bytes of flash and 48 bytes of static RAM. Needs `P25` |
+-| `CONFIG_DSTAR_GPS` | = DSTAR | A D-STAR caller's position on Home (`docs/spec/position.md` 8): from the D-PRS lines and NMEA sentences `core/dstar/dv_data.c` reads, shown with distance and bearing and its speed, course and altitude. Sending is D-STAR's own "D-PRS on PTT" setting, not this switch. Needs `DSTAR` |
++| `CONFIG_DSTAR_GPS` | = DSTAR | A D-STAR caller's position on Home (`docs/spec/position.md` 8): from the D-PRS lines and NMEA sentences `core/dstar/dv_data.c` reads, shown with distance and bearing and its speed, course and altitude; ours sent as a D-PRS line with them when Send in calls is on. Needs `DSTAR` |
+ | `CONFIG_YSF_WIRESX` | = YSF | Wires-X node control on a YSF channel (`docs/spec/ysf.md` 9): the requests to a node (status, rooms, search, connect, disconnect) and its answers (`core/ysf/ysf_wiresx.c`), sent as Data FR transmissions the radio keys without PTT, and the Wires-X screens (`core/ui/ui_wiresx.c`). About 750 bytes of RAM for the answer being received |
+ | `CONFIG_M17` | n | M17 stream mode voice (`docs/spec/m17.md`): the frames and their FEC, the engine on the air interface, the M17 channel mode in the radio core (the VFO's mode tile, the channel editor's Mode row, a stored M17 channel), M17 channels in the codeplug, and its voice codec, Codec 2 at 3200 bit/s (`core/codec2`, LGPL-2.1, vendored). No RAM of its own where the vocoder lends its code window (the HR_C7000 platform): the engine, the codec's state (about 31 KB) and its stack live there while M17 runs, and DMR voice is reloaded after. Codec 2 is floating point: real time on a core without an FPU is not measured. Needs `P25`, `NXDN` or `YSF` (the air interface it runs on). Off unless built with `CONFIG_M17=y` |
+ | `CONFIG_AIR_AES` | `CONFIG_AIR` | AES-256 voice encryption of the air modes: a P25 or NXDN channel names a key of the radio's keyring (`core/crypto`, [air-encryption.md](spec/air-encryption.md)). Needs P25 or NXDN |
+diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
+index 5af2905a..2633b850 100644
+--- a/docs/spec/dmr-networks.md
++++ b/docs/spec/dmr-networks.md
+@@ -254,8 +254,9 @@ A gateway answers by voice, and with a 20-character message in the slow data of
+ | Item | |
+ |---|---|
+ | Slow data | Three bytes a voice frame. The frame after every 21st is the sync frame. The twenty frames between two sync frames are ten pairs; a pair's six bytes, off the scrambler (`70 4F 93`), are a block: a type byte and five bytes |
+-| The message | Block type `0x40 + n`, n 0 to 3: characters 5n to 5n+4. Whole when all four are in hand (`dv_slow.c`). Simple data blocks (`0x31` to `0x35`) carry positions and are read with `CONFIG_DSTAR_GPS` ([position.md](position.md) 8). Other block types (the header's copy, filler `66`) are passed over |
+-| A lost frame | Loses its block. The message repeats in every superframe, so the next one brings it |
++| The message | Block type `0x40 + n`, n 0 to 3: characters 5n to 5n+4. Whole when all four are in hand (the D-STAR stream receiver, `dv_stream.c`, its message hook). Simple data blocks (`0x31` to `0x35`) carry positions and are read with `CONFIG_DSTAR_GPS` ([position.md](position.md) 8). Other block types (the header's copy, filler `66`) are passed over |
++| A damaged frame | Not detected: the slow data and the message have no check of their own. A bit error gives a wrong character, which Link would show as the answer; the message repeats in every superframe, but the first whole copy is the one taken. (A sync pattern where a block's half should be clears what was collected) |
++| What a command carries | Silence for voice, the channel's header with the command as UR, and the radio's own 20-character message if one is set; no D-PRS position |
+ | Kept | The last whole message of the channel, with a count that moves once for each call's message (`radio_dstar_text`). Any station's message is kept, not only a gateway's |
+ | Taken as the answer | The first message that arrives within 15 seconds of a command going out. Link shows it as `Gateway:` and the text, word for word, until the channel changes. The radio does not interpret it |
+ | Nothing arrives | Link says the command was sent, as on DMR |
+diff --git a/docs/spec/position.md b/docs/spec/position.md
+index 4d4f1846..368ee115 100644
+--- a/docs/spec/position.md
++++ b/docs/spec/position.md
+@@ -201,9 +201,10 @@ ambiguity, and its NMEA operation (host half), are answered by the position serv
+ 
+ `CONFIG_DSTAR_GPS` (on with `CONFIG_DSTAR`) puts a caller's position on Home. The reading and the sending are the
+ D-STAR code's own (`docs/dstar-experimental.md`): `core/dstar/dv_stream.c` assembles the slow data's lines,
+-`dv_data.c` checks and reads them (`dstar_position_parse_extra`), `radio_dstar.c` sends our D-PRS line when its
+-setting asks. What this switch adds: `radio_dstar.c` (`radio_dstar_heard`, the speed, course and altitude of the
+-call), `radio_sm.c` (`heard_at`). `dv_slow.c` builds slow data for tests and the Link screen's simulated gateway.
++`dv_data.c` checks and reads them (`dstar_position_parse_extra`), `radio_dstar.c` sends our D-PRS line. What this
++switch adds: `radio_dstar.c` (`radio_dstar_heard`, the speed, course and altitude of the call;
++`radio_dstar_tx_position`, ours from Send in calls), `dv_data.c` (`dstar_dprs_report`: our line with all the fix
++says), `radio_sm.c` (`heard_pos_tx`, `heard_at`). `dv_slow.c` builds slow data for tests and the Link screen's simulated gateway.
+ 
+ Source: JARL, "Digitalization Technology Standard for Amateur Radio, D-STAR", version 6.0a (January 2019), chapter 6
+ and appendices 2 to 4. The standard is free to read. The range the CRC covers and a line to check it against are in
+@@ -230,8 +231,8 @@ conclude a contract with Icom for the use of these patents. (See attached sheet)
+ 
+ | Item | |
+ |---|---|
+-| When | The D-STAR setting "D-PRS on PTT" (`settings_t.dstar_dprs`) on and a position to send (`position_fix`; the ambiguity setting applies). It is D-STAR's own: the shared "Send in calls" (6) does not send on D-STAR |
+-| Form | D-PRS: `$$CRCxxxx,CALL>APRS,DSTAR*:!ddmm.hhN/dddmm.hhE[` and a carriage return. No course, speed or altitude |
++| When | "Send in calls" on and a position to send, as on every mode (`heard_pos_tx` with `position_now` and `position_report`: the ambiguity setting applies; `radio_dstar_tx_position`). The upstream fork's own toggle ("D-PRS on PTT", `settings_t.dstar_dprs`) is folded into it: the byte stays in the record, unread |
++| Form | D-PRS: `$$CRCxxxx,CALL>APRS,DSTAR*:!ddmm.hhN/dddmm.hhE[`, then `ccc/sss` (course in degrees, north 360; speed in knots) when both are known, `/A=aaaaaa` (feet) when the altitude is known, and a carriage return (`dstar_dprs_report`, `dstar_dprs_packet`). Up to 72 bytes (`DSTAR_DPRS_BYTES`) |
+ | Place in the stream | Beside the transmission's 20-character message when it has one, repeated through the transmission (`dstar_slow_tx`) |
+ | Not sent | With a command to the gateway (9.1 of dmr-networks.md), which carries no voice either |
+ 
+@@ -263,8 +264,8 @@ read here.
+ | Test | Checks |
+ |---|---|
+ | `tests/host/radioCoreTest.c` `test_position` (a build without APRS) | GPS fix to LRRP and the Position screen; "Send in calls" saved with its own marker and back after a restart; GPS Info sent with it on, not with it off; the fixed position on a radio without a GPS answers LRRP and goes out in calls after a restart; source GPS excludes the fixed position; a record APRS stored before; defaults |
+-| `tests/test_dstar_data.c` (repository root) | D-STAR (section 8): GPS-A lines and NMEA sentences, what is refused; `test_motion`: the course, speed and altitude of D-PRS lines and of RMC and GGA, and the forms that say none |
+-| `tests/host/radioCoreTest.c` `test_dstar_position` (`radioCoreTestDstar`) | D-STAR through the radio core: nothing sent with "D-PRS on PTT" off, our checked line with it on, none with a gateway command; a caller's D-PRS line and NMEA sentences give the range and bearing, beside a 20-character message, and its speed, course and altitude, RMC and GGA each adding their part; a change of speed alone within a call reaches the view; another station's line and a wrong CRC give none; a call that says nothing clears it |
++| `tests/test_dstar_data.c` (repository root) | D-STAR (section 8): GPS-A lines and NMEA sentences, what is refused; `test_motion`: the course, speed and altitude of D-PRS lines and of RMC and GGA, and the forms that say none; our line with them (`dstar_dprs_report`), there and back |
++| `tests/host/radioCoreTest.c` `test_dstar_position` (`radioCoreTestDstar`) | D-STAR through the radio core: nothing sent with Send in calls off, our checked line with it on, none with a gateway command; a caller's D-PRS line and NMEA sentences give the range and bearing, beside a 20-character message, and its speed, course and altitude, RMC and GGA each adding their part; a change of speed alone within a call reaches the view; another station's line and a wrong CRC give none; a call that says nothing clears it |
+ | `tests/host/aprsRadioTest.c` | APRS saves its settings without changing the position's; the host NMEA path |
+ | `tests/host/uiFlowTest.c` | the Settings > Location rows, the Fixed position page and its editor; a D-STAR caller's range on Home (`uiFlowTestDstar`); the caller line's turns in YSF, M17 (`uiFlowTestM17`) and D-STAR: the speed in its turn, the range again, the line unchanged when nothing is said, no course when standing still |
+ | `tests/host/ysfGpsTest.c`, `m17Test.c` | the YSF message's speed and course bytes (hand-made, ours there and back, the unknown forms); the M17 GNSS data with and without its valid bits |
+diff --git a/docs/spec/ui.md b/docs/spec/ui.md
+index ed821bce..20c5755d 100644
+--- a/docs/spec/ui.md
++++ b/docs/spec/ui.md
+@@ -495,11 +495,10 @@ position in the list is its role. Each role has a press and a long press, and ea
+ | VFO/Channel (17) | VFO_TOGGLE: between the channel and the VFO, as a VFO / MR key does ("VFO", "Back to channels"; in dual watch, the selected side). Offered in builds with a VFO | yes | yes |
+ | Tone burst (18) | TONE_BURST raw edges: FM repeater access, at least 1 s; offered with `CONFIG_FM_TX_TONES` | yes | no |
+ | TG name / number (19) | TALK_LABEL: Home's talk line puts the talkgroup's name first, or back to its number first; the same as Settings > Display > Talkgroup name first, and saved. Toast "Talkgroup name first" / "Talkgroup number first". Offered in builds with DMR | yes | yes |
+-
+ | Replay call (20) | DMR_REPLAY: local replay when built | yes | yes |
+ | Scan skip (21) | SCAN_SKIP: skip the last channel that stopped the active scan until that scan ends; no channel edit | yes | yes |
+ | Monitor toggle (22) | MONITOR_TOGGLE: latch the FM squelch open or closed; toggle digital monitor on digital channels | yes | yes |
+-| Link (23) | LINK: the node behind the channel, as the mode has it: the Link screen of a DMR network, Wires-X, the M17 gateway (`dmr-networks.md`). Offered with `CONFIG_DMR_NETWORKS` | yes | yes |
++| Link (23) | LINK: the node behind the channel, as the mode has it: the Link screen of a network channel (DMR, P25, NXDN) or a D-STAR channel, Wires-X on YSF, the M17 gateway (`dmr-networks.md`). Offered with `CONFIG_DMR_NETWORKS` | yes | yes |
+ | Timeslot (24) | TIMESLOT: DMR, the other timeslot for now. Offered with `CONFIG_DMR_NETWORKS` | yes | yes |
+ 
+ POWER, ZONE_UP, ZONE_DOWN, SCAN, SCAN_SKIP, MONITOR_TOGGLE, CALL_BACK, HOME_ZONE, COPY_VFO, VFO_TOGGLE and TALK_LABEL do the same on a press and a long
+diff --git a/docs/user/10-messages-and-signaling.md b/docs/user/10-messages-and-signaling.md
+index 63e79de3..29bda1e2 100644
+--- a/docs/user/10-messages-and-signaling.md
++++ b/docs/user/10-messages-and-signaling.md
+@@ -173,5 +173,6 @@ This page keeps one station's record in memory, across call endings and mode cha
+ valid text or position data replaces it; fields are never carried over from the previous station. Restarting the
+ radio clears the record. The full-message page stays on the text opened until you return to the list.
+ 
+-To set your outgoing text, use **Settings > Location > D-STAR TX message**. **D-PRS on PTT** sends a position report
+-during a D-STAR transmission when the selected local source has a valid position.
++To set your outgoing text, use **Settings > Location > D-STAR TX message**. **Settings > Location > Send in calls**,
++the same switch as for DMR, Fusion and M17, sends a position report during a D-STAR transmission when the radio has
++a position. It includes your course, speed and altitude when the position source gives them.
+diff --git a/hal/hal_input.h b/hal/hal_input.h
+index 1a76d003..2db2c707 100644
+--- a/hal/hal_input.h
++++ b/hal/hal_input.h
+@@ -33,7 +33,7 @@ typedef enum {
+ 	ACT_DMR_REPLAY,		// play the most recent locally retained DMR voice
+ 	ACT_SCAN_SKIP,		// skip the last channel that stopped this scan
+ 	ACT_MONITOR_TOGGLE,	// latch FM monitor or toggle digital monitor
+-	ACT_LINK,		// the node behind the channel: Link on a DMR network, Wires-X, the M17 gateway (a side key function)
++	ACT_LINK,		// the node behind the channel: Link (a network, D-STAR), Wires-X, the M17 gateway (a side key function)
+ 	ACT_TIMESLOT,		// DMR: the other timeslot, for now (a side key function)
+ 	ACT_COUNT
+ } input_action_t;
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 5d581f6a..1e8e157e 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -891,8 +891,8 @@ uiSimDstar: uiSim.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/aprs/aprs_f
+ 	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_P25=1 -DCONFIG_NXDN=1 -DCONFIG_DSTAR=1 -o $@ uiSim.c $(UIAPP) $(CORE)/dstar/dstar_codeplug.c $(CORE)/aprs/aprs_fmt.c $(CJK) -lz -lm
+ 
+ # uiSim with every mode's screens, to try the UI by hand: uiSimAll --live (tools/ui_live.py is its window)
+-uiSimAll: uiSim.c $(UIDEPS) $(CJK) $(CORE)/dstar/dstar_codeplug.c $(CORE)/dstar/dstar_codeplug.h
+-	$(CC) $(UIFLAGS) -DCONFIG_RSSI_GRAPH=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_YSF_WIRESX=1 -DCONFIG_DSTAR=1 -DCONFIG_M17=1 $(UI_LANG_FLAG) -o $@ uiSim.c $(UIAPP) $(CJK) $(CORE)/dstar/dstar_codeplug.c -lz -lm
++uiSimAll: uiSim.c $(UIDEPS) $(CJK) $(CORE)/dstar/dstar_codeplug.c $(CORE)/dstar/dstar_codeplug.h $(CORE)/aprs/aprs_fmt.c
++	$(CC) $(UIFLAGS) -DCONFIG_RSSI_GRAPH=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_YSF_WIRESX=1 -DCONFIG_DSTAR=1 -DCONFIG_M17=1 $(UI_LANG_FLAG) -o $@ uiSim.c $(UIAPP) $(CJK) $(CORE)/dstar/dstar_codeplug.c $(CORE)/aprs/aprs_fmt.c -lz -lm
+ 
+ uiFlowTestNxdnScrambler: uiFlowTest.c $(UIDEPS)
+ 	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_YSF_WIRESX=1 -DCONFIG_NXDN_SCRAMBLER=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index a460c93e..f61b62f5 100644
+index 13fc257c..3af71c1c 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -9335,7 +9335,7 @@ static void test_nxdn_tx(void)
+@@ -9411,7 +9411,7 @@ static void test_nxdn_tx(void)
  
  #if CONFIG_DMR_NETWORKS
  	// A command call to a hotspot's gateway: a call to group 9999 the radio keys and ends itself. It is silence:
@@ -94,7 +318,7 @@ index a460c93e..f61b62f5 100644
  	{
  		radio_req_t r = { RREQ_AIR_NET_CMD, 9999, 800 };
  		uint8_t starts = nfar_heard.starts, ends = nfar_heard.ends;
-@@ -9346,13 +9346,13 @@ static void test_nxdn_tx(void)
+@@ -9422,13 +9422,13 @@ static void test_nxdn_tx(void)
  		CHECK(sm.view.state == RS_TX && hw.keyed && hw.tx_calls == keys + 1);
  		run(700);
  		CHECK(nfar_heard.starts == starts + 1 && nfar_heard.call.vcall.dst == 9999 &&
@@ -110,7 +334,7 @@ index a460c93e..f61b62f5 100644
  		req(RREQ_PTT, 0);
  		run(500);
  		CHECK(sm.view.state == RS_IDLE && !hw.keyed);
-@@ -13543,6 +13543,7 @@ static void test_ysf_wiresx(void)
+@@ -13619,6 +13619,7 @@ static void test_ysf_wiresx(void)
  	CHECK(ui_svc_wx_fav_toggle(7, &in) && !in && ui_svc_wx_favs(favs) == 2 && favs[0] == 20021 && favs[1] == 45678);
  	// Kept in their own keyed record (0xD0F2), not in the settings: id + 1 in 17 bits, bit 16 apart
  	uint8_t sfav[16];
@@ -118,7 +342,7 @@ index a460c93e..f61b62f5 100644
  	CHECK(codeplug_kv_get(0xD0F2, sfav, sizeof sfav) == 16);
  	CHECK(sfav[0] == (uint8_t)20022 && sfav[1] == (uint8_t)(20022 >> 8) && sfav[14] == 0 && sfav[4] == 0);
  	for (uint32_t k = 1; k <= 5; k++)
-@@ -13550,8 +13551,10 @@ static void test_ysf_wiresx(void)
+@@ -13626,8 +13627,10 @@ static void test_ysf_wiresx(void)
  	CHECK(ui_svc_wx_favs(favs) == 7 && !ui_svc_wx_fav_toggle(30007, &in));	// full
  	CHECK(ui_svc_wx_fav_toggle(99999, &in) == false);
  	CHECK(ui_svc_wx_fav_toggle(30005, &in) && !in && ui_svc_wx_fav_toggle(99999, &in) && in);	// bit 16 of id + 1
@@ -129,7 +353,112 @@ index a460c93e..f61b62f5 100644
  	CHECK(codeplug_kv_get(0xD0F2, sfav, sizeof sfav) == 16 && sfav[14] == 0x20);
  	CHECK(ui_svc_wx_fav_toggle(99999, &in) && !in);
  	for (uint32_t k = 2; k <= 4; k++)
-@@ -14841,6 +14844,9 @@ static void test_dstar_position(void)
+@@ -14100,6 +14103,13 @@ static void test_m17(void)
+ 	      !sm.air_tx);
+ 	sm.set.tx_inhibit = false;
+ 	radio_m17_cmd_cancel();
++	// ... and with no call sign to send it from, as PTT is
++	cp_radio_name = "";
++	keys = hw.tx_calls;
++	CHECK(radio_req_m17_cmd("UNLINK") && radio_m17_cmd_state() == RADIO_M17_CMD_REFUSED && hw.tx_calls == keys &&
++	      !hw.keyed && !sm.air_tx);
++	radio_m17_cmd_cancel();
++	cp_radio_name = "xe1abc";
+ 	CHECK(m17_engine_tx_prepare(&m17_far_eng) && m17_engine_tx_go(&m17_far_eng));
+ 	run(600);
+ 	CHECK(sm.view.state == RS_RX);
+@@ -14458,14 +14468,14 @@ static void test_dstar_memory(void)
+ 		char text[21];
+ 		radio_req_t r = { RREQ_DSTAR_CMD, 0, 0 };
+ 		static const char link[8] = { 'R', 'E', 'F', '0', '0', '1', 'C', 'L' };
+-		uint8_t headers = dstar_far.headers, ends = dstar_far.ends;
+-		uint16_t speech = dstar_far.speech, voice = dstar_far.voice;
++		unsigned headers = dstar_far.headers, ends = dstar_far.ends;
++		unsigned speech = dstar_far.speech, voice = dstar_far.voice;
+ 
+ 		for (unsigned i = 0; i < 4; i++) {
+ 			r.arg |= (int32_t)((uint32_t)(uint8_t)link[i] << (8u * i));
+ 			r.arg2 |= (uint32_t)(uint8_t)link[4u + i] << (8u * i);
+ 		}
+-		CHECK(radio_dstar_text(text) == 0 && text[0] == '\0');	// no message yet
++		uint8_t text_at = radio_dstar_text(text);	// (the tests before may have left a message)
+ 		{
+ 			// The decoder alone: a message is whole after its four blocks; a half lost on the air loses its block
+ 			// only; blocks of another type and filler are passed over; what is not printable is a space
+@@ -14515,7 +14525,7 @@ static void test_dstar_memory(void)
+ 		dstar_far_text = "LINKED TO REF001 C";
+ 		CHECK(dstar_engine_prime(&far, &reply) && air_session_tx_go(&far.session));
+ 		run(1500);
+-		CHECK(radio_dstar_text(text) == 1 && !strcmp(text, "LINKED TO REF001 C"));
++		CHECK(radio_dstar_text(text) == (uint8_t)(text_at + 1u) && !strcmp(text, "LINKED TO REF001 C"));
+ 		dstar_engine_stop(&far);
+ 		run(500);
+ 		// A later call's message replaces it; a call without one leaves it
+@@ -14523,7 +14533,7 @@ static void test_dstar_memory(void)
+ 		dstar_far_text = "NOT LINKED";
+ 		CHECK(dstar_engine_prime(&far, &reply) && air_session_tx_go(&far.session));
+ 		run(1500);
+-		CHECK(radio_dstar_text(text) >= 2 && !strcmp(text, "NOT LINKED"));
++		CHECK(radio_dstar_text(text) == (uint8_t)(text_at + 2u) && !strcmp(text, "NOT LINKED"));
+ 		dstar_engine_stop(&far);
+ 		run(500);
+ 		air_session_tx_clear(&far.session);
+@@ -14535,6 +14545,8 @@ static void test_dstar_memory(void)
+ 		dstar_engine_stop(&far);
+ 		run(500);
+ 		CHECK(!sm.view.dstar.rx);
++		// (the gateway's answers are a caller's metadata too: the record kept from here on)
++		CHECK(radio_dstar_received(&held));
+ 	}
+ #endif
+ 	dstar_engine_close(&far);
+@@ -15073,26 +15085,20 @@ static void dpos_call(dstar_engine_t *far, const dstar_header_t *h, const char *
+ 	CHECK(!sm.view.dstar.rx);
+ }
+ 
+-// A D-PRS line of station my (eight characters) with the report pos, as a NUL-terminated string in line
+-static void dpos_line(char *line, const char *my, const char *pos)
++// A D-PRS line of station call with the report pos, as a NUL-terminated string in line (built here: dstar_dprs_packet
++// takes reports of our own length only)
++static void dpos_line(char *line, const char *call, const char *pos)
+ {
+-	uint8_t packet[DSTAR_DPRS_BYTES];
+-	unsigned n = dstar_dprs_packet(packet, (const uint8_t *)my, pos);
++	int n = snprintf(line, 128, "$$CRC0000,%s>API510,DSTAR*:%s\r", call, pos);
++	char crc[5];
+ 
+-	CHECK(n != 0);
+-	memcpy(line, packet, n);
+-	line[n] = '\0';
++	snprintf(crc, sizeof crc, "%04X", dstar_fcs((const uint8_t *)line + 10, (unsigned)n - 10u));
++	memcpy(line + 5, crc, 4);
+ }
+ 
+-static void dpos_dprs_setting(bool on)
+-{
+-	settings_t *st = settings_begin();
+-	st->dstar_dprs = on;
+-	settings_end(now);
+-}
+ 
+-// A position in a D-STAR call's slow data (position.md 8), both ways: ours goes out as a D-PRS line only when the
+-// D-STAR setting says so, and never with a command to the gateway; the caller's, from a D-PRS line of its own call
++// A position in a D-STAR call's slow data (position.md 8), both ways: ours goes out as a D-PRS line only when
++// Send in calls says so, as on every mode, and never with a command to the gateway; the caller's, from a D-PRS line of its own call
+ // sign or from NMEA sentences (dv_data.h), is in the view with the distance and bearing from us, with its speed,
+ // course and altitude, and gone with the next call that has none
+ static void test_dstar_position(void)
+@@ -15102,8 +15108,7 @@ static void test_dstar_position(void)
+ 		.tx_slow = dpos_tx };
+ 	static dstar_engine_t far;
+ 	dstar_header_t from = { .flags = { 0 } };
+-	char line[160], text[21];
+-	int32_t lat = 0, lon = 0;
++	char line[256], text[21];
+ 
+ 	memset(&dpos, 0, sizeof dpos);
+ 	memcpy(from.rpt2, "DIRECT  ", 8);
+@@ -15115,6 +15120,9 @@ static void test_dstar_position(void)
  	cp_radio_name = "xe1abc";
  	add(3, "DV simplex", 446100000, RADIO_MODE_DMR, false, 2);
  	chans[3].kind = CODEPLUG_KIND_DSTAR;
@@ -139,11 +468,91 @@ index a460c93e..f61b62f5 100644
  	start();
  	req(RREQ_ZONE_POS, 2);
  	run(100);
+@@ -15124,17 +15132,18 @@ static void test_dstar_position(void)
+ 	aud.feed = aud.feed_signal = true;
+ 	air_clock_step = 18000;
+ 
+-	// Not asked for: no line
+-	own_position_is(true);
+-	dpos_dprs_setting(false);
++	// Sent (radio_dstar.c): not asked for, no line
++	int32_t lat = 0, lon = 0;
++	own_position_is(false);
+ 	unsigned headers = dstar_far.headers;
+ 	req(RREQ_PTT, 1);
+ 	run(1500);
+ 	req(RREQ_PTT, 0);
+ 	run(500);
+ 	CHECK(dstar_far.headers == headers + 1 && dpos.frames > 50 && dpos.lines == 0);
+-	// Asked for: our line, from our call sign, at our fixed position
+-	dpos_dprs_setting(true);
++	// Asked for (Send in calls): our line, from our call sign, at our fixed position. (A fixed position has no
++	// speed, course or altitude: tests/test_dstar_data.c has the line with them)
++	own_position_is(true);
+ 	req(RREQ_PTT, 1);
+ 	run(3000);
+ 	req(RREQ_PTT, 0);
+@@ -15162,11 +15171,11 @@ static void test_dstar_position(void)
+ 		      dpos.lines == lines);
+ 	}
+ #endif
+-	dpos_dprs_setting(false);
++	own_position_is(true);	// (ours, for the range to the caller's below; sending matters no more)
+ 
+ 	// The far station says where it is, 48 13.800 N 11 40.500 E, heading east at 19 knots, 1703 feet up, with a
+ 	// message in the same superframes
+-	dpos_line(line, "N0CALL  ", "!4813.80N/01140.50E[090/019/A=001703");
++	dpos_line(line, "N0CALL", "!4813.80N/01140.50E[090/019/A=001703");
+ 	dpos_call(&far, &from, line, "HELLO THERE");
+ 	CHECK(!strcmp(sm.view.dstar.source, "N0CALL") && sm.view.heard.valid && sm.view.heard.range);
+ 	CHECK(labs((long)sm.view.heard.lat - 482300000) < 1700 && labs((long)sm.view.heard.lon - 116750000) < 1700);
+@@ -15177,7 +15186,7 @@ static void test_dstar_position(void)
+ 	CHECK(sm.view.heard.speed_kmh == 35 && sm.view.heard.course == 90 && sm.view.heard.alt_m == 519);
+ 	// A line that says neither; then, in the same call, the speed and course, and a higher speed: each reaches the
+ 	// view with the position as it was
+-	dpos_line(line, "N0CALL  ", "!4813.80N/01140.50E[");
++	dpos_line(line, "N0CALL", "!4813.80N/01140.50E[");
+ 	air_session_tx_clear(&far.session);
+ 	dpos.tx = line;
+ 	dpos.tx_text = NULL;
+@@ -15187,15 +15196,15 @@ static void test_dstar_position(void)
+ 	CHECK(sm.view.dstar.rx && sm.view.heard.valid && sm.view.heard.speed_kmh == 0xFFFFu &&
+ 	      sm.view.heard.course == 0xFFFFu && sm.view.heard.alt_m == INT32_MIN);
+ 	{
+-		static char faster[80];
++		static char faster[128];
+ 		int32_t la = sm.view.heard.lat, lo = sm.view.heard.lon;
+ 
+-		dpos_line(faster, "N0CALL  ", "!4813.80N/01140.50E[090/019");
++		dpos_line(faster, "N0CALL", "!4813.80N/01140.50E[090/019");
+ 		dpos.tx = faster;
+ 		run(2500);
+ 		CHECK(sm.view.heard.speed_kmh == 35 && sm.view.heard.course == 90 && sm.view.heard.alt_m == INT32_MIN &&
+ 		      sm.view.heard.lat == la && sm.view.heard.lon == lo && sm.view.heard.range);
+-		dpos_line(line, "N0CALL  ", "!4813.80N/01140.50E[090/039");
++		dpos_line(line, "N0CALL", "!4813.80N/01140.50E[090/039");
+ 		dpos.tx = line;
+ 		run(2500);
+ 		CHECK(sm.view.heard.speed_kmh == 72 && sm.view.heard.course == 90 && sm.view.heard.lat == la);
+@@ -15224,11 +15233,11 @@ static void test_dstar_position(void)
+ 	      labs((long)sm.view.heard.lon + 1512091667) < 2 && sm.view.heard.dist_m > 16000000);
+ 	CHECK(sm.view.heard.speed_kmh == 41 && sm.view.heard.course == 84 && sm.view.heard.alt_m == 545);
+ 	// Another station's line in the caller's stream (a gateway can send those): not the caller's position
+-	dpos_line(line, "W1AW    ", "!4142.88N/07243.63W[");
++	dpos_line(line, "W1AW", "!4142.88N/07243.63W[");
+ 	dpos_call(&far, &from, line, NULL);
+ 	CHECK(!sm.view.heard.valid);
+ 	// A line whose CRC does not hold
+-	dpos_line(line, "N0CALL  ", "!4813.80N/01140.50E[");
++	dpos_line(line, "N0CALL", "!4813.80N/01140.50E[");
+ 	size_t bad = strlen(line) - 5u;
+ 	line[bad] ^= 1;
+ 	dpos_call(&far, &from, line, NULL);
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 9e71ca50..a3717aea 100644
+index d4114982..ab5d3704 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -204,7 +204,7 @@ static const flow_t flows[] = {
+@@ -211,7 +211,7 @@ static const flow_t flows[] = {
  	// A YSF call on Home: the caller's call sign, and its range when it sends its position (ysf.md 10)
  	{ "YSF home: the caller", "dlmode:ysf", "csrx:XE1XYZ,ALL", "screen=home shows=XE1XYZ shows=ALL", 0, false },
  	{ "YSF home: a Yaesu's group call", "dlmode:ysf", "csrx:XE1XYZ,**********", "shows=XE1XYZ shows=ALL hides=***", 0, false },
@@ -152,7 +561,7 @@ index 9e71ca50..a3717aea 100644
  	{ "YSF home: the caller's range", "dlmode:ysf", "csrx:XE1XYZ,ALL,850,270", "shows=XE1XYZ shows=850_m_W", 0, false },
  	// A caller that says how it moves: the line shows that every other 3 s, in turn with where it is (position.md 6.1).
  	// A YSF message has a speed and a course, no altitude. Nothing said: the line stays as it is
-@@ -216,7 +216,7 @@ static const flow_t flows[] = {
+@@ -223,7 +223,7 @@ static const flow_t flows[] = {
  	  "shows=XE1XYZ shows=850_m_W hides=km/h", 0, false },
  	{ "YSF home: standing still has no course", "dlmode:ysf csrx:XE1XYZ,ALL,850,270 csmove:0,123,x", "wait:3000",
  	  "shows=0_km/h hides=123", 0, false },

@@ -287,7 +287,24 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'issue155-nxdn-rx-list.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'fm-mdc-ptt-default.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'vox-talkaround-nxdn-ran-only.patch', cwd=tree)
-	# This branch's series, on top of the fork's own (re-fitted 2026-12-01 onto the fork's main).
+	# Keep live caller and destination names visible in monitored and Large Text Home layouts (#174).
+	run('git', 'apply', '--binary', PATCH_DIR / 'issue174-home-caller.patch', cwd=tree)
+	# Show M17 RX metadata, preserve scan stops, and expose D-STAR DV slow-data settings.
+	run('git', 'apply', '--binary', PATCH_DIR / 'issue187-m17-rx-metadata.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'scan-dstar-am-ui.patch', cwd=tree)
+	if dstar:
+		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-slow-data-tests.patch', cwd=tree)
+	run('python3', tree / 'tools/i18n.py', '--sync', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'scan-dstar-translations.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'monitor-dmr-voice-without-lc.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'p25-trunk-rx-groups.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'm17-hotspot-voice.patch', cwd=tree)
+	# Retain received D-STAR text/positions and expose monitor toggle / scan skip on short or held keys.
+	run('git', 'apply', '--binary', PATCH_DIR / 'dstar-rx-side-keys.patch', cwd=tree)
+	if dstar:
+		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-rx-integration-tests.patch', cwd=tree)
+	run('python3', tree / 'tools/i18n.py', '--sync', cwd=tree)
+	# This branch's series, on top of the fork's own (re-fitted 2026-12-02 onto the fork's main).
 	# YSF: Wires-X node control behind the common Link screen (status, room list, search, connect, disconnect);
 	# CONFIG_YSF_WIRESX. It takes the place of the fork's ysf-wiresx.patch above: the patch backs that one out first
 	run('git', 'apply', '--binary', PATCH_DIR / 'link-wiresx.patch', cwd=tree)
@@ -312,8 +329,8 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'p25-position.patch', cwd=tree)
 	# P25: a caller's name, read from the low speed data (a manufacturer-specific message, learned off the air)
 	run('git', 'apply', '--binary', PATCH_DIR / 'p25-alias.patch', cwd=tree)
-	# What the re-fit onto the fork's main needed: our YSF call line on the fork's portrait YSF Home, the Wires-X reply
-	# buffer in the spare RAM region, tests matched to the fork's changed setups
+	# What the re-fit onto the fork's main needed: our YSF call line on the fork's portrait YSF Home, tests matched to
+	# the fork's changed setups
 	run('git', 'apply', '--binary', PATCH_DIR / 'upstream-refit.patch', cwd=tree)
 	# The catalogs, last: every string of the patches above, synced (tools/i18n.py --sync) and translated
 	run('git', 'apply', '--binary', PATCH_DIR / 'i18n-catalogs.patch', cwd=tree)

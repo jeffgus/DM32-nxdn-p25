@@ -14,6 +14,7 @@
 #define DSTAR_HEADER_SYNC_WORD UINT32_C(0x557650)
 #define DSTAR_STREAM_SYNC_WORD UINT32_C(0xAAB468)
 #define DSTAR_IDLE_DIBITS 0x77
+#define DSTAR_SLOW_LINE_BYTES 256u
 
 extern const uint8_t dstar_end[DSTAR_END_BITS / 8];
 
@@ -21,9 +22,8 @@ typedef struct {
 	void (*start)(const dstar_header_t *header, void *ctx); // NULL header on late entry
 	void (*voice)(const uint8_t frame[DSTAR_VOICE_BYTES], void *ctx);
 	void (*end)(void *ctx);
-	// Each voice frame's slow data, after voice. index: the frames since the sync frame, 1 to 20 (dv_slow.h). Not
-	// called for the sync frame, nor before the first sync frame of a stream. May be NULL
-	void (*slow)(const uint8_t slow[DSTAR_SLOW_DATA_BYTES], uint8_t index, void *ctx);
+	void (*message)(const char text[DSTAR_MESSAGE_CHARS + 1], void *ctx);
+	void (*data)(const uint8_t *line, unsigned length, void *ctx);
 } dstar_stream_ops_t;
 
 typedef struct {
@@ -32,8 +32,12 @@ typedef struct {
 	uint32_t early, recent;
 	uint16_t pos, since_sync;
 	uint8_t used, state;
-	uint8_t frame_no;	// frames since the sync frame; NO_SYNC_YET before a stream's first
 	bool invert, late;
+	uint8_t message_mask, slow_first[3];
+	char message[DSTAR_MESSAGE_CHARS + 1];
+	uint16_t data_used;
+	bool data_discard;
+	uint8_t data[DSTAR_SLOW_LINE_BYTES];
 	uint8_t frame[DSTAR_HEADER_AIR_BYTES];
 } dstar_stream_t;
 

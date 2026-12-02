@@ -22,6 +22,8 @@ typedef struct {
 	uint8_t symbols[(DSTAR_OPEN_BITS + 3) / 4];
 	uint16_t pos, len;
 	uint8_t slow_header[DSTAR_HEADER_WITH_FCS];
+	dstar_tx_data_t tx_data;
+	uint8_t data_cycle;
 	uint8_t seq;
 	volatile bool stopping;
 	bool tail;

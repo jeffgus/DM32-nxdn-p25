@@ -83,7 +83,7 @@ jobs:
             radioCoreTestP25Nxdn radioCoreTestAirInterop fd6818Test m17Test m17VoiceTest radioCoreTestM17 radioCoreTestDstar
             ambeVoiceRxTrimTest p25CodeplugTest satelliteStoreTest satelliteChannelsTest satelliteOrbitTest satelliteServiceTest
             mmdvmTest codeplugEditTest codeplugEditTestDstar codeplugTagTest settingsTest uiFlowTest uiFlowTestReplay uiFlowTestDstar
-            uiFlowTestM17 netCfgTest dstarDprsTest ysfGpsTest p25TestNoGps p25TestNoAlias radioCoreTestP25 radioCoreTestP25NoGps radioCoreTestP25NoAlias"
+            uiFlowTestM17 netCfgTest ysfGpsTest p25TestNoGps p25TestNoAlias radioCoreTestP25 radioCoreTestP25NoGps radioCoreTestP25NoAlias"
           make -C "$T" -j4 $tests cpsSim
           for t in $tests; do
             (cd "$T" && ./"$t")
@@ -129,6 +129,15 @@ jobs:
             src/dstar/dv_frame.c src/dstar/dv_stream.c src/dstar/ambe_wire.c \
             build/current/core/dmr/ambe/ambeFec.c tests/test_dstar_stream.c -o "$RUNNER_TEMP/dstar-stream"
           "$RUNNER_TEMP/dstar-stream"
+
+      - name: Check D-STAR GPS-A and NMEA reception
+        run: |
+          set -eu
+          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/dstar -Ibuild/current/core \
+            src/dstar/dv_data.c src/dstar/dv_frame.c \
+            build/current/core/aprs/aprs_fmt.c build/current/core/position/nmea.c \
+            tests/test_dstar_data.c -o "$RUNNER_TEMP/dstar-data"
+          "$RUNNER_TEMP/dstar-data"
 
       - name: Check D-STAR GMSK receive acquisition
         run: |

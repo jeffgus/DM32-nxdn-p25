@@ -91,7 +91,7 @@ static void test_discriminator(unsigned phase, int polarity)
 	}
 	append(next, dstar_end, DSTAR_END_BITS);
 
-	const dstar_stream_ops_t ops = {started, received_voice, ended, NULL};
+	const dstar_stream_ops_t ops = { .start = started, .voice = received_voice, .end = ended };
 	struct receive r = {0};
 	air_softmodem_t m;
 	dstar_stream_init(&r.stream, &ops, &r);

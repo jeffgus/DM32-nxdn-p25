@@ -51,10 +51,64 @@ single-frequency repeater (SFR) to leave more main RAM free. CPS, APRS
 transmit and receive, iGate, KISS, DMR Tier III, and the custom startup image
 are available in this build.
 
-Each DV superframe repeats the opening callsigns, routing flags, and header CRC in the
-slow-data field. A receiver that missed the opening can recover this information during
-the call. The regression reconstructs these bytes from an independent MMDVM receiver.
-The radio header and sync follow JARL's
+## DV text and D-PRS
+
+- **Settings → Location → D-STAR TX message** sets an optional message of up to
+  20 characters. Save an empty message to turn it off. The codeplug keeps the
+  text across power cycles. The home screen shows complete incoming messages
+  during the call; **Tools → D-STAR RX** keeps the last received text available
+  afterward.
+- **Settings → Location → Send in calls**, the one switch every mode uses for its
+  position, sends a GPS-A position report during a D-STAR transmission, with the
+  course, speed and altitude when the position has them. It defaults to Off.
+  (This branch folds the upstream's separate "D-PRS on PTT" toggle into it.)
+  Position source and ambiguity come from the radio's existing Location
+  settings. A report is sent only when the radio has a position. With both text and position enabled,
+  allow about a second for the initial slow-data blocks to reach the receiver.
+
+### Reading received text and positions
+
+Open **Tools → D-STAR RX** to see the last station that supplied valid text or
+position data. Select **Message** and press **OK** to read all of the text on
+its own page. **Up** and **Down** scroll the page; **Back** returns to the list.
+
+The list shows the station, message and its age, received latitude and longitude,
+and the age of the received position. It also shows the current local position
+and its actual source: GPS, Computer or Fixed, according to **Settings → Location
+→ Position source**. Coordinates are decimal degrees. When both positions are
+available, **Distance** shows their approximate surface distance in meters or
+kilometers. This uses the station's last report, so check **Position age** before
+treating the distance as current. A missing position or distance is shown as
+`--`; no position is substituted for a missing fix. A configured fixed position
+can provide the local reference when there is no GPS fix.
+
+The receiver accepts GPS-A/D-PRS reports whose source matches the D-STAR caller
+and whose CRC is valid, and NMEA RMC/GGA sentences with valid checksums. Objects,
+items and third-party position reports are excluded. A valid no-fix sentence clears that station's
+received position. Malformed or incomplete data does not replace a valid record.
+Received data is displayed locally; it is not forwarded to APRS RF or an iGate.
+The shared position parser works even when the APRS service is left out of the
+build.
+
+This is one record in RAM. It survives the end of a call and a mode change, and
+is cleared by a restart. Text and position have separate ages. A new station
+replaces the record only when it supplies valid metadata, and never inherits
+the previous station's text or coordinates. The full-message page keeps its
+snapshot while open.
+
+A field report on December 1, 2026 confirmed receipt of transmitted DV text on
+an ID-92AD and an ID-51A Plus 2. That report did not yet test D-PRS. Receiving
+text and positions on this firmware and checking the displayed distance still
+need over-the-air validation with those radios.
+
+### Slow-data transport
+
+DV slow data alternates complete metadata bursts with repeats of the opening
+callsigns, routing flags, and header CRC. With text and D-PRS disabled, every
+superframe repeats the header. The receiver displays DV text and the transmitter
+sends GPS-A positions; received text and supported position reports are retained
+for **Tools → D-STAR RX**.
+The radio header, sync, and slow data follow JARL's
 [D-STAR specification](https://www.jarl.org/English/7_dstar/STD7_0_E.pdf),
 sections 4.1 and 6 and appendices 1–2. Microphone and speaker blocks go through
 a fixed-point first-generation AMBE voice implementation. Its decoder uses the
@@ -99,6 +153,13 @@ cc -std=c11 -Wall -Wextra -Werror -Isrc/dstar -Ibuild/current/core \
     build/current/core/dmr/ambe/ambeFec.c tests/test_dstar_stream.c \
     -o /tmp/test-dm32-dstar-stream
 /tmp/test-dm32-dstar-stream
+
+# Check received GPS-A CRCs, source matching and NMEA position parsing.
+cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/dstar -Ibuild/current/core \
+    src/dstar/dv_data.c src/dstar/dv_frame.c build/current/core/aprs/aprs_fmt.c \
+    build/current/core/position/nmea.c tests/test_dstar_data.c \
+    -o /tmp/test-dm32-dstar-data
+/tmp/test-dm32-dstar-data
 
 # Exercise acquisition with a modeled GMSK discriminator signal.
 cc -std=c11 -O2 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -Wl,--gc-sections \

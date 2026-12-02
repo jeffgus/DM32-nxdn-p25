@@ -1,0 +1,230 @@
+diff --git a/core/p25/p25_follow.c b/core/p25/p25_follow.c
+index 42b5229..1ff8e07 100644
+--- a/core/p25/p25_follow.c
++++ b/core/p25/p25_follow.c
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: MIT
+ // Copyright (c) 2026 The RadioFoundry Authors
++// Copyright (c) 2026 lyra XE1POC (changes)
+ // The P25 trunking follower (p25_follow.h, docs/spec/p25-trunking.md 4) and its transmit side (5).
+ #include "../config.h"
+ #if CONFIG_P25_TRUNK	// the whole file
+@@ -231,9 +232,10 @@ static bool group_wanted(const p25_follow_t *f, uint16_t tg, uint32_t now)
+ 
+ 	if (!tg)
+ 		return false;
+-	if (f->hold_tg && c->hold_ms && !elapsed(now, f->t_hold, c->hold_ms))
+-		return tg == f->hold_tg;
+-	if ((c->flags & P25_FOLLOW_ALL_GROUPS) || tg == c->talk_group)
++	if (f->hold_tg && c->hold_ms && !elapsed(now, f->t_hold, c->hold_ms) && tg != f->hold_tg)
++		return false;
++	if ((c->flags & P25_FOLLOW_ALL_GROUPS) ||
++	    ((c->flags & P25_FOLLOW_LIST_ONLY) == 0 && tg == c->talk_group))
+ 		return true;
+ 	for (uint8_t i = 0; i < c->ngroups; i++)
+ 		if (c->groups[i] == tg)
+diff --git a/core/p25/p25_follow.h b/core/p25/p25_follow.h
+index 7ddd615..8b76cac 100644
+--- a/core/p25/p25_follow.h
++++ b/core/p25/p25_follow.h
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: MIT
+ // Copyright (c) 2026 The RadioFoundry Authors
++// Copyright (c) 2026 lyra XE1POC (changes)
+ // A P25 trunking follower (docs/spec/p25-trunking.md): it hunts for a system's control channel, holds it while its
+ // signaling decodes, and follows voice channel grants for the talk groups it is given, handing the voice channel to
+ // the conventional call layer (p25_engine.h) and coming back when the call ends. With the transmit side on
+@@ -39,6 +40,7 @@
+ #define P25_FOLLOW_NO_UNIT	0x08	// unit to unit calls to or from unit_id are not followed
+ #define P25_FOLLOW_TX		0x10	// the transmit side: register, affiliate, ask for voice channels (unit_id set)
+ #define P25_FOLLOW_NO_REG	0x20	// ... without registering or affiliating: PTT asks at once
++#define P25_FOLLOW_LIST_ONLY	0x40	// group grants match the RX list, without adding talk_group
+ 
+ // Access timers, ms (docs/spec/p25-trunking.md 5)
+ #define P25_ACC_SITE_MS		2000	// on a control channel without its site's identity yet: register anyway
+diff --git a/core/radio/radio_p25.c b/core/radio/radio_p25.c
+index e796b4f..bc30dcf 100644
+--- a/core/radio/radio_p25.c
++++ b/core/radio/radio_p25.c
+@@ -29,6 +29,7 @@
+ typedef struct {
+ 	p25_follow_t f;
+ 	p25_follow_cfg_t cfg;
++	uint16_t groups[CODEPLUG_LIST_LEN];
+ 	p25_follow_cc_t cc[P25_CP_CTL_MAX];
+ 	p25_follow_iden_t iden[P25_FOLLOW_IDENS];
+ 	// The last retune the follower asked (its tune hook, from either task): want moves past done until the radio
+@@ -378,10 +379,28 @@ static bool trunk_send(uint32_t hz, const uint8_t blk[P25_TSBK_BYTES], void *ctx
+ 
+ static const p25_follow_hooks_t follow_hooks = { trunk_tune, NULL, trunk_send };	// no fallback yet (p25-trunking.md 7)
+ 
++static uint8_t trunk_groups(uint16_t index, uint16_t groups[CODEPLUG_LIST_LEN])
++{
++	listen_list_t list;
++	if (!codeplug_listen_list(index, &list))
++		return 0;
++	uint8_t n = 0;
++	for (uint8_t i = 0; i < list.count && i < CODEPLUG_LIST_LEN; i++) {
++		contact_t contact;
++		if (!codeplug_contact(list.contacts[i], &contact))
++			continue;
++		if (contact.type == CONTACT_ALL_CALL)
++			groups[n++] = P25_CP_TG_ALL;
++		else if (contact.type == CONTACT_GROUP && contact.id >= 1 && contact.id <= UINT16_MAX)
++			groups[n++] = (uint16_t)contact.id;
++	}
++	return n;
++}
++
+ // The follower's configuration from the codeplug's (p25-trunking.md 6), and the engine's: the system's NAC, our unit
+-// ID, trunking signaling on, what PTT calls. tx: the channel allows transmitting (its tag); the system's listen only
++// ID, trunking signaling on, what PTT calls. The channel's tag must allow transmitting; the system's listen only
+ // and a missing unit ID or talk group keep the transmit side off
+-static void trunk_params(p25_trunk_t *t, const p25_trunk_cfg_t *l, bool tx, p25_engine_cfg_t *cfg)
++static void trunk_params(p25_trunk_t *t, const p25_trunk_cfg_t *l, const channel_t *ch, p25_engine_cfg_t *cfg)
+ {
+ 	p25_follow_cfg_t *c = &t->cfg;
+ 
+@@ -393,11 +412,16 @@ static void trunk_params(p25_trunk_t *t, const p25_trunk_cfg_t *l, bool tx, p25_
+ 		c->flags |= P25_FOLLOW_SKIP_ENC;
+ 	if (l->sys.options & P25_TSYS_PLAN_ONLY)
+ 		c->flags |= P25_FOLLOW_PLAN_ONLY;
+-	if (l->follow_all)
++	if (l->follow_all) {
+ 		c->flags |= P25_FOLLOW_ALL_GROUPS;
++	} else if (ch->listen_list != 0) {
++		c->flags |= P25_FOLLOW_LIST_ONLY;
++		c->groups = t->groups;
++		c->ngroups = trunk_groups(ch->listen_list, t->groups);
++	}
+ 	c->unit_id = (set.unit_id != 0 ? set.unit_id : l->unit_id) & 0xFFFFFFu;
+ 	c->talk_group = l->talk_group;
+-	if (tx && !l->listen_only && c->unit_id != 0 && c->talk_group != 0)
++	if (!ch->rx_only && !l->listen_only && c->unit_id != 0 && c->talk_group != 0)
+ 		c->flags |= P25_FOLLOW_TX;
+ 	if (l->sys.options & P25_TSYS_NO_REG)
+ 		c->flags |= P25_FOLLOW_NO_REG;
+@@ -681,7 +705,7 @@ bool radio_p25_begin(const channel_t *ch, uint16_t number, uint32_t own_id)
+ 			stats.begin_fails++;
+ 			return false;
+ 		}
+-		trunk_params(&mem->trunk, &mem->load, !ch->rx_only, &cfg);
++		trunk_params(&mem->trunk, &mem->load, ch, &cfg);
+ 		ttx = (mem->trunk.cfg.flags & P25_FOLLOW_TX) != 0;
+ 	} else
+ #endif
+diff --git a/docs/spec/p25-codeplug.md b/docs/spec/p25-codeplug.md
+index eaf1b42..6c8d347 100644
+--- a/docs/spec/p25-codeplug.md
++++ b/docs/spec/p25-codeplug.md
+@@ -150,8 +150,9 @@ channel's own fallback, else the system's; kind bit 4: no fallback on this chann
+ 
+ | Offset | Size | Field |
+ |---|---|---|
+-| 0 | 1 | Bit 0: follow every group of the system; clear: the talk group and the RX group list only. Bit 1: receive key selected. Bit 2: DES-OFB when bit 1 is set, otherwise AES-256. Bits 3–7: reserved. |
++| 0 | 1 | Bit 0: follow every group of the system. Bit 1: receive key selected. Bit 2: DES-OFB when bit 1 is set, otherwise AES-256. Bits 3–7: reserved. |
+ | 1 | 2 | Receive key ID (little endian). A channel with this flag is listen only. |
+ 
+-The talk group is the record's contact, the groups followed its RX group list (group IDs 1-65535). Following every
+-group is the channel's choice, so one system can have a channel that follows all and others that follow a few.
++The talk group is the record's contact. When follow every group is off, an assigned RX group list limits group calls
++to its groups (IDs 1–65535). An empty or unreadable assigned list matches no groups. With no list assigned, the
++channel follows its talk group. The RX list filter applies to group grants. Individual calls use the unit ID.
+diff --git a/docs/spec/p25-trunking.md b/docs/spec/p25-trunking.md
+index 72f1a26..8d88c07 100644
+--- a/docs/spec/p25-trunking.md
++++ b/docs/spec/p25-trunking.md
+@@ -253,12 +253,13 @@ caller refused, and waits on a busy inbound channel.
+ | `wacn`, `sysid`, `nac` | `sys.wacn`, `sys.sysid`, `sys.cc_nac` (their "any" values are any here too, and so is 0) |
+ | `flags`: `SKIP_ENC`, `PLAN_ONLY`, `ALL_GROUPS`, `NO_REG` | `sys.options` (bits 0, 1, 2), `follow_all` |
+ | `flags`: `TX` | the tag allows transmit, not `listen_only`, `unit_id` and `talk_group` set |
++| `flags`: `LIST_ONLY`, `groups[]` | the channel's RX group list, when `follow_all` is off |
+ | `unit_id`, `talk_group` | `unit_id` (the P25 settings' `unit_id` first, as on a conventional channel), `talk_group` |
+ | `cc[]`: `hz`, `tx_hz`, `chan`, `site` | `ctl[]`: `rx_hz`, `tx_hz`, `chan`; `ctl_site[]` |
+ | `iden_set`, `iden[]`: base, spacing, slots, TDMA, transmit offset | `iden_set`, `iden[]` (bandwidth is not used) |
+ | `hold_ms` | `sys.hold_s` x 1000 (0: no hold) |
+ | `fallback_ms` | none yet: 0, never (the fallback channel is read, not used) |
+-| `groups[]`, `voice_lost_ms`, `call_max_ms`, `P25_FOLLOW_NO_UNIT` | none yet |
++| `voice_lost_ms`, `call_max_ms`, `P25_FOLLOW_NO_UNIT` | none yet |
+ 
+ Not used: `sys.roam_dbm`.
+ 
+diff --git a/docs/user/04-programming.md b/docs/user/04-programming.md
+index 5f019af..8d8bb96 100644
+--- a/docs/user/04-programming.md
++++ b/docs/user/04-programming.md
+@@ -194,8 +194,9 @@ transmit.
+ **Sites** and **Channel plan** (per identifier: base frequency, spacing, TX offset, bandwidth) are optional. Without a
+ plan entry the radio uses the plan the control channel sends.
+ 
+-**P25 trunked channel:** pick the **System** and the talk group (**TX contact**). **Follow every group of the system**
+-follows calls to every talk group, not just the channel's. **Fallback channel** is kept in the codeplug; the radio
++**P25 trunked channel:** pick the **System** and the talk group (**TX contact**). To receive only specific
++talkgroups, assign an **RX Group List** and turn off **Follow every group of the system**. With that option off
++and no list assigned, the channel receives its TX talkgroup. **Fallback channel** is kept in the codeplug; the radio
+ doesn't use it yet and keeps hunting for a control channel. A trunked channel has no frequencies of its own.
+ 
+ ### Files
+diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
+index 79e1c6a..f269eac 100644
+--- a/docs/user/07-channels-zones-vfo.md
++++ b/docs/user/07-channels-zones-vfo.md
+@@ -362,13 +362,13 @@ silent.
+ ### P25 trunked channels
+ 
+ On a radio that runs P25 trunking, a channel can belong to a P25 trunked system (Phase 1 voice channels). The system
+-(its control channels, its identity, your unit ID) and its channels (one talkgroup each) come from a codeplug written
++(its control channels, its identity, your unit ID) and its channels come from a codeplug written
+ on a computer ([P25 and NXDN in the editor](04-programming.md#p25-and-nxdn)). A new system is listen only. The channel's settings show "P25T" as the mode.
+ 
+ | Home says | What the radio is doing |
+ |---|---|
+ | Finding system | Trying the system's control channels in turn |
+-| Control channel | On the control channel, waiting for a call to the channel's talkgroup |
++| Control channel | On the control channel, waiting for a call that matches the channel's receive settings |
+ | Following TG 201 | On the voice channel of a call. It goes back to the control channel when the call ends |
+ | Registering | Transmit is on: registering with the system and joining the talkgroup |
+ | TG 201 | Registered. PTT asks the system for a voice channel |
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index 65f4d72..3147081 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -8473,6 +8473,38 @@ static void test_p25_trunk(void)
+ 	CHECK(hw.rx_hz == TS_CC1 && v->trunk == RADIO_P25_TRUNK_CONTROL);
+ 	p25t_view_text(buf, sizeof buf);
+ 	CHECK(strstr(buf, "p25t.follows=1\n") != NULL);
++
++	// An assigned list accepts its groups and rejects both the separate TX contact and unlisted groups.
++	chans[3].listen_list = 1;	// TG 201, a private contact, and TG 9
++	stored_trunk.talk_group = 300;
++	req(RREQ_ZONE_POS, 0);
++	req(RREQ_ZONE_POS, 2);
++	run(1500);
++	CHECK(hw.rx_hz == TS_CC1 && v->trunk == RADIO_P25_TRUNK_CONTROL);
++	site.grant_tg = 301;
++	run(600);
++	CHECK(hw.rx_hz == TS_CC1 && v->trunk == RADIO_P25_TRUNK_CONTROL);
++	far_begin(TS_NAC, 1001, false, 9);
++	site.grant_tg = 9;
++	CHECK(p25_engine_tx_prepare(&far_eng) && p25_engine_tx_go(&far_eng));
++	far_tx = true;
++	run(900);
++	CHECK(hw.rx_hz == TS_VOICE && v->trunk == RADIO_P25_TRUNK_VOICE && sm.view.state == RS_RX);
++	CHECK((v->flags & RADIO_P25_PLAYED) && v->dst == 9);
++	p25_engine_tx_stop(&far_eng);
++	site.grant_tg = 0;
++	run(600);
++	CHECK(!far_tx && hw.rx_hz == TS_CC1 && v->trunk == RADIO_P25_TRUNK_CONTROL);
++	stored_trunk.follow_all = true;
++	site.grant_tg = 301;
++	req(RREQ_ZONE_POS, 0);
++	req(RREQ_ZONE_POS, 2);
++	run(600);
++	CHECK(hw.rx_hz == TS_VOICE && v->trunk == RADIO_P25_TRUNK_VOICE);
++	chans[3].listen_list = 0;
++	stored_trunk.talk_group = 201;
++	stored_trunk.follow_all = false;
++
+ 	// An encrypted grant with the system's skip on: refused
+ 	site.grant_tg = 201;
+ 	site.grant_enc = true;

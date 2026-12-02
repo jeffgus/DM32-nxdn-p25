@@ -14,6 +14,14 @@
 #define DSTAR_SLOW_DATA_BYTES 3
 #define DSTAR_FRAME_BYTES (DSTAR_VOICE_BYTES + DSTAR_SLOW_DATA_BYTES)
 #define DSTAR_SUPERFRAME_FRAMES 21
+#define DSTAR_MESSAGE_CHARS 20
+#define DSTAR_DPRS_BYTES 72	// a report with course, speed and altitude, behind a call sign of eight
+
+typedef struct {
+	char message[DSTAR_MESSAGE_CHARS + 1];
+	uint8_t dprs[DSTAR_DPRS_BYTES];
+	uint8_t dprs_len;
+} dstar_tx_data_t;
 
 #define DSTAR_FLAG_REPEATER 0x40u
 
@@ -25,8 +33,15 @@ typedef struct {
 
 // Serialize the same bytes for the opening header and the repeated slow-data header.
 void dstar_header_pack(const dstar_header_t *header, uint8_t raw[DSTAR_HEADER_WITH_FCS]);
+// The reflected CRC shared by the radio header and GPS-A packets.
+uint16_t dstar_fcs(const uint8_t *bytes, unsigned length);
 void dstar_slow_header(const uint8_t raw[DSTAR_HEADER_WITH_FCS], uint8_t sequence,
 	uint8_t slow[DSTAR_SLOW_DATA_BYTES]);
+
+// JARL 6.3 and 6.8: message and position share the DV slow-data fields.
+void dstar_slow_tx(const uint8_t header[DSTAR_HEADER_WITH_FCS], const dstar_tx_data_t *data,
+	uint8_t sequence, uint8_t cycle, uint8_t slow[DSTAR_SLOW_DATA_BYTES]);
+uint8_t dstar_dprs_packet(uint8_t out[DSTAR_DPRS_BYTES], const uint8_t call[8], const char *position);
 
 // Packed over-the-air bits, earliest bit in bit 0. The header follows frame sync.
 void dstar_header_encode(const dstar_header_t *header, uint8_t air[DSTAR_HEADER_AIR_BYTES]);

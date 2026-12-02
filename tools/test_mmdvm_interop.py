@@ -166,6 +166,14 @@ def validate(mode, directory):
     elif mode == "m17":
         if counts["m17-link"] != 1 or counts["m17-end"] != 1 or counts["m17-voice"] < 10:
             raise SystemExit("M17: missing link setup, voice or end-of-transmission")
+        # Wake the receiver partway through the preamble. It must receive the same opening and all subsequent frames.
+        delayed = directory / "m17-delayed.bin"
+        trimmed = capture.read_bytes()[4800 * 150 // 1000:]
+        delayed.write_bytes(trimmed)
+        replay = subprocess.check_output([receiver, mode, delayed], text=True, timeout=30)
+        late_counts, late_frames = check_frames(mode, trimmed, replay)
+        if late_counts != counts or late_frames != frames:
+            raise SystemExit("M17: delayed acquisition lost the opening header or voice")
     elif mode.startswith("nxdn"):
         # MMDVM-IQ uses a 2400-symbol/s NXDN receive clock. Feed the NXDN96
         # frame capture at that clock to verify the protocol, including LICH

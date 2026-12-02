@@ -29,7 +29,9 @@ The standing of each method is one of:
 | NXDN | **Not built** | Standard carrier (a data call inside the voice call), contents not defined | Open standard for the carrier; vendor-proprietary contents | none |
 
 **Send in calls** is Settings > Location > Send in calls, off by default. One switch covers DMR, Fusion, M17 and
-D-STAR. It does nothing on P25: a P25 caller's position is shown, ours is never sent. The position sent is the one at PTT, with the position service's ambiguity setting applied.
+D-STAR (the upstream fork's separate D-STAR toggle, "D-PRS on PTT", is folded into it). It does nothing on P25: a P25
+caller's position is shown, ours is never sent. Each mode sends all it can carry of the position, course, speed and
+altitude. The position sent is the one at PTT, with the position service's ambiguity setting applied.
 
 A position heard shows on Home as distance and bearing ("12.3 km NE"), or as coordinates when the radio has no
 position of its own.
@@ -58,7 +60,8 @@ three leaves the line as it was.
   taken as "not said", because that is how a sender without them fills the bytes. Our own sender writes a known
   course of exactly north as 0, which a reader takes as not known.
 - D-STAR: the course and speed are the `ccc/sss` behind the symbol of the D-PRS report, the altitude its
-  `/A=aaaaaa` in feet (APRS conventions the JARL standard takes over in 6.8).
+  `/A=aaaaaa` in feet (APRS conventions the JARL standard takes over in 6.8). Our own D-PRS line carries all three
+  when the radio's position has them.
 - Units on the screen are km/h and meters. There is no units setting.
 - Host tested only. No other make of radio has sent these values to this firmware or read ours.
 
@@ -115,8 +118,8 @@ Nothing on this page has been checked on the air unless a section says so.
 
 | | |
 |---|---|
-| Supported | Sent (D-PRS) and received (D-PRS and NMEA). Build switch `CONFIG_DSTAR_GPS` |
-| How | Text lines in the slow data that travels with the voice, as "simple data" blocks. Sent: one D-PRS line, an APRS position report behind a CRC, at the start of a transmission and again about every 5 s. Received: D-PRS lines of the caller's own call sign, and `$xxRMC` / `$xxGGA` sentences |
+| Supported | Sent (D-PRS) and received (D-PRS and NMEA). Reading and sending are the upstream fork's D-STAR data code (`src/dstar/dv_stream.c`, `dv_data.c`, `radio_dstar.c`); ours adds the caller's range, speed, course and altitude on Home (build switch `CONFIG_DSTAR_GPS`) |
+| How | Text lines in the slow data that travels with the voice, as "simple data" blocks. Sent: a D-PRS line, an APRS position report behind a CRC, repeated through the transmission beside its message. Received: D-PRS lines of the caller's own call sign, and `$xxRMC` / `$xxGGA` sentences, each checked |
 | Defined by | JARL, "Digitalization Technology Standard for Amateur Radio, D-STAR", version 6.0a (January 2019): 6.1 to 6.3 (blocks), 6.7 (NMEA form), 6.8 (D-PRS), appendices 2 to 4. Open standard, free to read: <https://www.jarl.org/English/7_dstar/STD6_0_E.pdf> |
 | Also used | P. Loveall AE5PL, "APRS and D-STAR = D-PRS", TAPR/ARRL DCC 2007, for the range the CRC covers and an example line to check against: <https://files.tapr.org/meetings/DCC_2007/DCC2007-D-PRS-AE5PL.pdf> |
 | Who can read it | Expected: D-STAR radios that show received D-PRS positions, and D-PRS gateways. The NMEA form is what radios without D-PRS send, which is why it is read |
@@ -124,7 +127,7 @@ Nothing on this page has been checked on the air unless a section says so.
 
 **It can leave the channel.** A repeater or hotspot gateway with D-PRS that hears the radio may forward the line to
 APRS-IS, the public APRS network, where sites such as aprs.fi show the call sign and position to anyone. Send in
-calls on a D-STAR channel is therefore not limited to the stations on the channel.
+Send in calls on a D-STAR channel is therefore not limited to the stations on the channel.
 
 The standard carries this note on chapter 6, quoted as written: "Note: Icom holds a patent (in Japan only) on the
 selection of code squelch and GPS messages, but Icom has kindly agreed to make this information available to the
@@ -136,19 +139,19 @@ Choices made, each easy to change:
 | Choice | Value | Where to change it |
 |---|---|---|
 | Setting | Send in calls, shared with the other modes | `heard_pos_tx` in `core/radio/radio_sm.c` |
-| Destination call | `APZRDF`, the one the tree's APRS packets use | `APRS_TOCALL` in `core/aprs/aprs.h` (one definition for both) |
-| Repeat | Every 119 blocks, about 5 s | `POSITION_REPEAT_BLOCKS` in `src/dstar/radio_dstar.c` |
-| Symbol | Primary table `[`, a person | `dstar_dprs_encode` in `src/dstar/dv_dprs.c` |
+| Destination call | `APRS` | `dstar_dprs_packet` in `src/dstar/dv_frame.c` |
+| Repeat | Through the transmission, beside its message | `dstar_slow_tx` in `src/dstar/dv_frame.c` |
+| Symbol | Primary table `[`, a person | `dstar_dprs_report` in `src/dstar/dv_data.c` |
 
-Checked: the CRC and the decoder against the example line in the 2007 paper; host tests both ways through the radio
-core.
+Checked: host tests of the reader (`tests/test_dstar_data.c`, with the speed, course and altitude cases) and of the
+radio core both ways: nothing sent with Send in calls off, our line with it on, and our line with course, speed and
+altitude read back by the reader.
 
 Not checked:
 
 - Anything on the air: the slow data from this radio's transmitter, an Icom or Kenwood radio showing the position,
   or reading theirs.
-- Whether gateways and other radios accept a destination call that is not a radio maker's (`APZRDF` is from APRS's
-  experimental block).
+- Whether gateways and other radios accept the destination call `APRS` the sender uses.
 - Whether a position reaches the radio through a reflector and a hotspot. The firmware already reads a gateway's
   20-character message that way.
 - The example in the standard itself (6.8.1, CRC `EF2E`) uses a placeholder call sign and could not be reproduced.

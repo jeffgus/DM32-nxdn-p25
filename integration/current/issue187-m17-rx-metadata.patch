@@ -1,0 +1,199 @@
+diff --git a/core/ui/ui_dual.c b/core/ui/ui_dual.c
+index 3188750f..a1b9a2df 100644
+--- a/core/ui/ui_dual.c
++++ b/core/ui/ui_dual.c
+@@ -1203,6 +1203,10 @@ __attribute__((noinline)) bool ui_dual_tick(const radio_view_t *v, uint32_t now)
+ 			const char *dst_name = "";
+ 			uint32_t dst = x->dst;
+ 			bool group = x->group;
++#if CONFIG_M17
++			if (i == rx_tuned && mode == RADIO_MODE_M17 && (v->m17.flags & RADIO_M17_RX))
++				name = v->m17.src;
++#endif
+ #if CONFIG_DSTAR
+ 			if (i == rx_tuned && mode == RADIO_MODE_DSTAR)
+ 				name = v->dstar.source;
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index 90529088..3a818fb4 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -1939,7 +1939,7 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
+ 			return;
+ 		}
+ 		sb_str(&b, "CAN ");
+-		sb_u32(&b, v->m17.tx_can, 1);
++		sb_u32(&b, (v->m17.flags & RADIO_M17_RX) && v->m17.src[0] ? v->m17.can : v->m17.tx_can, 1);
+ 		if (x + gfx_text_width(f, buf) <= w)
+ 			gfx_text(f, x, y, buf, ui_col.fg);
+ 		return;
+@@ -2869,6 +2869,22 @@ static bool ysf_caller_visible(const radio_view_t *v)
+ }
+ #endif
+ 
++#if CONFIG_M17
++static bool m17_caller_visible(const radio_view_t *v)
++{
++	return v->ch.mode == RADIO_MODE_M17 && (v->m17.flags & RADIO_M17_RX) && v->m17.src[0];
++}
++
++static void sb_m17_caller(sbuf_t *b, const radio_view_t *v)
++{
++	sb_str(b, v->m17.src);
++	if (v->m17.dst[0]) {
++		sb_str(b, " " GLYPH_ARROW " ");
++		sb_str(b, v->m17.dst);
++	}
++}
++#endif
++
+ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
+ {
+ 	const ui_layout_t *L = &ui_layout;
+@@ -2887,6 +2903,23 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
+ 	bool meter = v->state == RS_RX || (v->state == RS_IDLE && v->monitor && v->ch.mode != RADIO_MODE_DMR);
+ 	switch (meter ? RS_RX : v->state) {
+ 	case RS_RX: {
++#if CONFIG_M17
++		if (m17_caller_visible(v)) {
++			sb_m17_caller(&b, v);
++			if (gfx_text_width(sm, buf) > w && L->activity_h >= 2 * sm->h) {
++				gfx_text_fit(sm, v->m17.src, w, fit, sizeof fit);
++				gfx_text(sm, 0, y, fit, ui_col.rx);
++				gfx_text_fit(sm, v->m17.dst, w, fit, sizeof fit);
++				gfx_text(sm, 0, y + sm->h, fit, ui_col.rx);
++				break;
++			}
++			gfx_text_fit(sm, buf, w, fit, sizeof fit);
++			gfx_text(sm, 0, two ? y2 : y, fit, ui_col.rx);
++			if (!two)
++				break;
++			sb_init(&b, buf, sizeof buf);
++		}
++#endif
+ #if CONFIG_YSF
+ 		if (ysf_caller_visible(v)) {
+ 			gfx_text_fit(sm, v->ysf.src, w, fit, sizeof fit);
+@@ -2912,6 +2945,10 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
+ 		draw_meter(0, y + big->h / 4, w - tw - big->w, big->h / 2, v->rssi_dbm);
+ 		if (!two)
+ 			break;
++#if CONFIG_M17
++		if (m17_caller_visible(v))
++			break;
++#endif
+ #if CONFIG_YSF
+ 		if (ysf_caller_visible(v))
+ 			break;
+@@ -3137,6 +3174,27 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
+ 	gfx_text(f, x, y, fit, tx ? ui_col.tx : ui_col.fg);
+ 	y += room;
+ 	sb_init(&b, buf, sizeof buf);
++#if CONFIG_M17
++	if (m17_caller_visible(v)) {
++		sb_m17_caller(&b, v);
++		if (gfx_text_width(L->small, buf) > w && room >= 2 * L->small->h) {
++			gfx_text_fit(L->small, v->m17.src, w, fit, sizeof fit);
++			gfx_text(L->small, 0, y, fit, ui_col.rx);
++			gfx_text_fit(L->small, v->m17.dst, w, fit, sizeof fit);
++			gfx_text(L->small, 0, y + L->small->h, fit, ui_col.rx);
++		} else {
++			gfx_text_fit(L->small, buf, w, fit, sizeof fit);
++			gfx_text(L->small, 0, y, fit, ui_col.rx);
++			if (room >= 2 * L->small->h) {
++				sb_init(&b, buf, sizeof buf);
++				sb_str(&b, "CAN ");
++				sb_u32(&b, v->m17.can, 1);
++				gfx_text(L->small, 0, y + L->small->h, buf, ui_col.rx);
++			}
++		}
++		return;
++	}
++#endif
+ 	if (monitor_air_fields(&b, v)) {
+ 		gfx_text_fit(L->small, buf, w, fit, sizeof fit);
+ 		x = centered_home() ? (w - gfx_text_width(L->small, fit)) / 2 : 0;
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 3f9fac48..c81aab99 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -3413,6 +3413,35 @@ static bool run_token(char *t, char *err, size_t len)
+ 	char *arg = strchr(t, ':');
+ 	if (arg != NULL)
+ 		*arg++ = 0;
++#if CONFIG_M17
++	if (strcmp(t, "dlmode") == 0 && arg != NULL && strcmp(arg, "m17") == 0) {
++		ui_svc_mode(RADIO_MODE_M17);
++		advance(100);
++		return true;
++	}
++	if (strcmp(t, "m17rx") == 0 && arg != NULL) {
++		unsigned can;
++		char src[10], dst[10];
++		if (sscanf(arg, "%9[^,],%9[^,],%u", src, dst, &can) != 3 || can > 15)
++			return false;
++		strcpy(view.m17.src, src);
++		strcpy(view.m17.dst, dst);
++		view.m17.can = (uint8_t)can;
++		view.m17.flags = RADIO_M17_ON | RADIO_M17_RX | RADIO_M17_PLAYED;
++		view.state = RS_RX;
++		view.rssi_dbm = -84;
++		changed();
++		advance(300);
++		return true;
++	}
++	if (strcmp(t, "m17rxend") == 0) {
++		view.m17.flags &= (uint8_t)~(RADIO_M17_RX | RADIO_M17_PLAYED);
++		view.state = RS_IDLE;
++		changed();
++		advance(200);
++		return true;
++	}
++#endif
+ #if CONFIG_RSSI_GRAPH
+ 	if (arg != NULL && strcmp(t, "rssi") == 0) {
+ 		view.rssi_dbm = (int16_t)atoi(arg);
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index d534f7eb..bff4b077 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -2459,8 +2459,40 @@ static void dmr_crc_diag_checks(void)
+ }
+ #endif
+ 
++#if CONFIG_UI_COLOR && CONFIG_M17
++static void m17_metadata_checks(void)
++{
++	const char *sizes[] = { "240x320", "240x320i10x5" };
++	for (unsigned g = 0; g < sizeof sizes / sizeof sizes[0]; g++) {
++		for (unsigned style = 0; style < (CONFIG_UI_KAWAII ? UI_STYLE_COUNT : 1u); style++) {
++			char err[256];
++			sim_reset(sim_geom_find(sizes[g]), SIM_MAP_K);
++#if CONFIG_UI_KAWAII
++			ui_visual_style_set(style);
++#endif
++			if (!sim_run("dlmode:m17 m17rx:N0CALL,M17TEST,5 expect:shows=N0CALL expect:shows=M17TEST expect:shows=CAN_5 m17rxend expect:hides=N0CALL", err, sizeof err)) {
++				printf("FAIL M17 metadata [%s style %u]: %s\n", sizes[g], style, err); fails++;
++			} else printf("# PASS M17 metadata [%s style %u]\n", sizes[g], style);
++
++		}
++	}
++	char err[256];
++	sim_reset(sim_geom_find("240x320"), SIM_MAP_K);
++	if (!sim_run("ok 7 2 down down down down down ok long:back dlmode:m17 m17rx:N0CALL,M17TEST,5 expect:shows=N0CALL expect:shows=M17TEST expect:shows=CAN_5", err, sizeof err)) {
++		printf("FAIL M17 large text metadata: %s\n", err); fails++;
++	} else printf("# PASS M17 large text metadata\n");
++	sim_reset(sim_geom_find("240x320"), SIM_MAP_K);
++	if (!sim_run("dlmode:m17 quick 7 tune:a m17rx:N0CALL,M17TEST,5 expect:dual=1 expect:shows=N0CALL", err, sizeof err)) {
++		printf("FAIL M17 dual-watch metadata: %s\n", err); fails++;
++	} else printf("# PASS M17 dual-watch metadata\n");
++}
++#endif
++
+ int main(void)
+ {
++#if CONFIG_UI_COLOR && CONFIG_M17
++	m17_metadata_checks();
++#endif
+ 	if (check_name_is_id() != 0)
+ 		return 1;
+ #if CONFIG_SCAN

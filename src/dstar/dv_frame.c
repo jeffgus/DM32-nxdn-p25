@@ -23,10 +23,10 @@ static void set_bit(uint8_t *bytes, unsigned at, uint8_t value)
 	bytes[at / 8] |= value << (at % 8);
 }
 
-static uint16_t header_fcs(const uint8_t *bytes)
+uint16_t dstar_fcs(const uint8_t *bytes, unsigned length)
 {
 	uint16_t fcs = 0xFFFF;
-	for (unsigned i = 0; i < DSTAR_HEADER_BYTES; ++i) {
+	for (unsigned i = 0; i < length; ++i) {
 		fcs ^= bytes[i];
 		for (unsigned j = 0; j < 8; ++j)
 			fcs = (fcs >> 1) ^ ((fcs & 1u) ? 0x8408u : 0u);
@@ -62,7 +62,7 @@ static void scramble(uint8_t air[DSTAR_HEADER_AIR_BYTES])
 void dstar_header_pack(const dstar_header_t *header, uint8_t raw[DSTAR_HEADER_WITH_FCS])
 {
 	memcpy(raw, header, DSTAR_HEADER_BYTES);
-	uint16_t fcs = header_fcs(raw);
+	uint16_t fcs = dstar_fcs(raw, DSTAR_HEADER_BYTES);
 	raw[DSTAR_HEADER_BYTES] = (uint8_t)fcs;
 	raw[DSTAR_HEADER_BYTES + 1] = (uint8_t)(fcs >> 8);
 }
@@ -86,6 +86,62 @@ void dstar_slow_header(const uint8_t raw[DSTAR_HEADER_WITH_FCS], uint8_t sequenc
 	} else if (count > 2) {
 		memcpy(slow, raw + offset + 2, count - 2);
 	}
+}
+
+uint8_t dstar_dprs_packet(uint8_t out[DSTAR_DPRS_BYTES], const uint8_t call[8], const char *position)
+{
+	static const char route[] = ">APRS,DSTAR*:";
+	static const char hex[] = "0123456789ABCDEF";
+	unsigned n = 0;
+	while (n < 8 && call[n] != ' ')
+		n++;
+	size_t pos_len = strlen(position);
+	if (!n || !pos_len || 10 + n + sizeof(route) + pos_len > DSTAR_DPRS_BYTES)
+		return 0;
+	memcpy(out, "$$CRC0000,", 10);
+	memcpy(out + 10, call, n);
+	memcpy(out + 10 + n, route, sizeof(route) - 1);
+	n += 10 + sizeof(route) - 1;
+	memcpy(out + n, position, pos_len);
+	n += pos_len;
+	out[n++] = '\r';
+	uint16_t crc = dstar_fcs(out + 10, n - 10);
+	for (unsigned i = 0; i < 4; i++)
+		out[5 + i] = hex[(crc >> (12 - 4 * i)) & 15u];
+	return (uint8_t)n;
+}
+
+void dstar_slow_tx(const uint8_t header[DSTAR_HEADER_WITH_FCS], const dstar_tx_data_t *data,
+	uint8_t sequence, uint8_t cycle, uint8_t slow[DSTAR_SLOW_DATA_BYTES])
+{
+	bool text = data->message[0] != '\0';
+	unsigned text_blocks = text ? 4u : 0u;
+	unsigned capacity = (10u - text_blocks) * 5u;
+	// One header superframe between complete metadata bursts. Keep short key-ups useful by sending metadata first.
+	if ((!text && !data->dprs_len) || (cycle != 0 && cycle * capacity >= data->dprs_len)) {
+		dstar_slow_header(header, sequence, slow);
+		return;
+	}
+	memset(slow, 0x66, DSTAR_SLOW_DATA_BYTES);
+	if (!sequence || sequence >= DSTAR_SUPERFRAME_FRAMES)
+		return;
+	unsigned slot = (sequence - 1u) / 2u;
+	uint8_t block[6];
+	if (slot < text_blocks) {
+		block[0] = 0x40u | slot;
+		memcpy(block + 1, data->message + slot * 5u, 5);
+	} else {
+		unsigned offset = cycle * capacity + (slot - text_blocks) * 5u;
+		if (offset >= data->dprs_len)
+			return;
+		unsigned count = data->dprs_len - offset;
+		if (count > 5)
+			count = 5;
+		block[0] = 0x30u | count;
+		memset(block + 1, 0x66, 5);
+		memcpy(block + 1, data->dprs + offset, count);
+	}
+	memcpy(slow, block + ((sequence & 1u) ? 0u : 3u), DSTAR_SLOW_DATA_BYTES);
 }
 
 void dstar_header_encode(const dstar_header_t *header, uint8_t air[DSTAR_HEADER_AIR_BYTES])
@@ -146,7 +202,7 @@ bool dstar_header_decode(const uint8_t air[DSTAR_HEADER_AIR_BYTES], dstar_header
 		state = (state >> 1) | (((survivors[i] >> state) & 1u) << 1);
 	}
 	uint16_t fcs = raw[DSTAR_HEADER_BYTES] | ((uint16_t)raw[DSTAR_HEADER_BYTES + 1] << 8);
-	if (header_fcs(raw) != fcs)
+	if (dstar_fcs(raw, DSTAR_HEADER_BYTES) != fcs)
 		return false;
 	memcpy(header, raw, DSTAR_HEADER_BYTES);
 	return true;
