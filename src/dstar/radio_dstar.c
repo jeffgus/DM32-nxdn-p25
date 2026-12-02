@@ -560,6 +560,25 @@ bool radio_dstar_set_tx_route(const channel_t *channel, uint16_t number)
 	return radio && dstar_channel_route(number, channel, &radio->header);
 }
 
+bool radio_dstar_set_tx_repeater(const char rpt1[8], const char rpt2[8])
+{
+	if (!radio)
+		return false;
+	dstar_header_t *h = &radio->header;
+	bool routed = false;
+	for (unsigned i = 0; i < 8; i++)
+		routed = routed || (rpt1[i] != ' ' && rpt1[i] != '\0');
+	memset(h->flags, 0, sizeof h->flags);
+	h->flags[0] = routed ? DSTAR_FLAG_REPEATER : 0u;
+	for (unsigned i = 0; i < 8; i++) {
+		h->rpt1[i] = routed && rpt1[i] != '\0' ? (uint8_t)rpt1[i] : (uint8_t)(routed ? ' ' : "DIRECT  "[i]);
+		h->rpt2[i] = routed && rpt2[i] != '\0' ? (uint8_t)rpt2[i] : (uint8_t)(routed ? ' ' : "DIRECT  "[i]);
+	}
+	memcpy(h->ur, "CQCQCQ  ", 8);
+	memset(h->suffix, ' ', sizeof h->suffix);
+	return true;
+}
+
 bool radio_dstar_poll(radio_dstar_view_t *view)
 {
 	radio_dstar_view_t v = {0};

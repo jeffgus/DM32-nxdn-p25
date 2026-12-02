@@ -84,7 +84,7 @@ jobs:
             ambeVoiceRxTrimTest p25CodeplugTest satelliteStoreTest satelliteChannelsTest satelliteOrbitTest satelliteServiceTest
             mmdvmTest codeplugEditTest codeplugEditTestDstar codeplugTagTest settingsTest uiFlowTest uiFlowTestReplay uiFlowTestDstar
             uiFlowTestM17 netCfgTest ysfGpsTest p25TestNoGps p25TestNoAlias radioCoreTestP25 radioCoreTestP25NoGps radioCoreTestP25NoAlias"
-          make -C "$T" -j4 $tests cpsSim
+          make -C "$T" -j4 $tests cpsSim rptListTest
           for t in $tests; do
             (cd "$T" && ./"$t")
           done
@@ -118,6 +118,9 @@ jobs:
           for t in $digital; do
             (cd "$T" && ./"$t")
           done
+
+      - name: Check the repeater list file and its importers
+        run: python3 tests/test_repeater_list.py
 
       - name: Decode digital TX with MMDVM
         run: python3 tools/test_mmdvm_interop.py
@@ -246,6 +249,15 @@ jobs:
           make -C build/current/tests/host uiSimAll
           sh tools/ui_web/build.sh
           cp tools/ui_web/out/index.html dist/ui-simulator.html
+          mkdir -p pages
+          cp tools/ui_web/out/index.html pages/index.html
+
+      # The same page on the repository's GitHub Pages site, from the default branch (the pages job below)
+      - name: Keep the UI simulator page for GitHub Pages
+        if: hashFiles('pages/index.html') != '' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages
 
       - name: Keep as artifact
         uses: actions/upload-artifact@v4
@@ -317,3 +329,20 @@ jobs:
           else
             echo "No FLASHER_TOKEN: the flasher picks the release up on its next scheduled check"
           fi
+
+  # The UI simulator on GitHub Pages (https://<owner>.github.io/<repository>/): only from the default branch, and only
+  # when the build made the page (Settings > Pages > Source: GitHub Actions)
+  pages:
+    needs: build
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Publish the UI simulator page
+        id: deploy
+        uses: actions/deploy-pages@v4
