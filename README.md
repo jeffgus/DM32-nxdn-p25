@@ -18,6 +18,9 @@ to use on the networks amateurs actually use:
 - **Networks are data.** BrandMeister, TGIF, SystemX, FreeDMR or one that appears next year is a short definition
   and a list. None is built into the firmware.
 
+**Try it in your browser:** [the radio's screens in the UI simulator](https://jeffgus.github.io/DM32-nxdn-p25/)
+(the firmware's own UI code, built for the web from this branch; a stand-in radio, nothing is transmitted).
+
 | Document | What it is |
 |---|---|
 | [docs/network-link-spec.md](docs/network-link-spec.md) | The design this branch builds from |
@@ -25,6 +28,8 @@ to use on the networks amateurs actually use:
 | [docs/networks-overview.md](docs/networks-overview.md) | How each network works, and how that maps to the radio |
 | [docs/location-sharing.md](docs/location-sharing.md) | Where a station's position travels in each mode, which standard defines it, and what is not built (P25 send, NXDN) |
 | [docs/p25-in-call-data.md](docs/p25-in-call-data.md) | What a Motorola P25 radio sends beside the voice (position, name), how far each part is understood, and what the firmware reads |
+| [docs/repeater-list-spec.md](docs/repeater-list-spec.md) | The repeater list: Tools > Repeaters finds repeaters near you or by call or name, tries one and adds it to the channels; its compact file format |
+| [docs/repeater-sources.md](docs/repeater-sources.md) | Where repeater lists come from (Icom, BrandMeister, RepeaterBook), what each allows, and the importers |
 | [docs/mode-gaps.md](docs/mode-gaps.md) | What is done and what is missing, by mode |
 | [docs/ram-report.md](docs/ram-report.md) | What each feature costs in RAM, and what this branch's image leaves out (the hotspot) |
 
@@ -209,9 +214,26 @@ networks and their lists still come from the computer (`net_write.py`). A networ
 not say is offered to every mode its kind allows. Deleting a channel removes its network binding with it.
 Built and tested on the computer only.
 
+### Repeaters near you
+
+**Tools**, **Repeaters** (the last row) lists the repeaters nearest the radio's GPS position, with distance and
+direction, from a repeater list loaded beside the codeplug, not in it. **Search call or name** finds one anywhere in
+the list. On a repeater, **Try** tunes the radio to it for now so you can listen and key up; the knob, an arrow or
+**End try** puts you back where you were, and nothing was saved. **Add to channels** stores it in the zone in use,
+in the mode you picked, with its tone, colour code, NAC, CAN or D-STAR route.
+
+Build a list from Icom's repeater list, BrandMeister or your own RepeaterBook export
+([docs/repeater-sources.md](docs/repeater-sources.md)) and load it with `python3 build/current/tools/net_write.py
+repeaters repeaters.rlst`. The simulator ([in the browser](https://jeffgus.github.io/DM32-nxdn-p25/): **Repeaters near
+Boston**) has a made-up list of 28 repeaters ([docs/data/repeaters/sample.csv](docs/data/repeaters/sample.csv)).
+
+| Nearby | A repeater | Trying it |
+|---|---|---|
+| ![The nearby list](docs/screens/repeaters/01-nearby.png) | ![A D-STAR repeater's screen](docs/screens/repeaters/02-repeater.png) | ![Home while trying](docs/screens/repeaters/03-trying.png) |
+
 ### Trying the screens on a computer
 
-`python3 tools/ui_live.py` opens the radio's screen in a window, with a keypad beside it. It runs the firmware's own
+The same simulator runs in a browser: <https://jeffgus.github.io/DM32-nxdn-p25/>. `python3 tools/ui_live.py` opens the radio's screen in a window, with a keypad beside it. It runs the firmware's own
 UI code on the project's UI simulator, so the screens, the keys and the search are the real ones. The radio behind
 them is a stand-in: a gateway that always links, a Wires-X node with a fixed room list. Nothing is transmitted.
 

@@ -32,6 +32,9 @@ bool radio_dstar_running(void);
 bool radio_dstar_streaming(void);
 void radio_dstar_begin(void);
 bool radio_dstar_set_tx_route(const channel_t *channel, uint16_t number);
+// The route for a repeater being tried (no stored channel: the repeater list's Try): rpt1, the repeater with its
+// module, and rpt2, its gateway, 8 characters each, to CQCQCQ; both blank (or NUL): direct. False: not running
+bool radio_dstar_set_tx_repeater(const char rpt1[8], const char rpt2[8]);
 void radio_dstar_end(void);
 bool radio_dstar_poll(radio_dstar_view_t *view);
 // The last 20-character message received in a call's slow data (dv_stream.h), trailing spaces off; out has room for

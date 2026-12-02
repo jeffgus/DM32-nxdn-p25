@@ -1,0 +1,250 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+# The repeater list file
+
+Status: version 1, built. The tools are in `tools/repeaters/`; the firmware reads the file and has the screens of §8
+(`integration/current/repeater-list.patch`, `CONFIG_REPEATER_LIST`; its in-tree spec is `docs/spec/repeater-list.md`
+of the built tree). Tested on the computer only.
+
+The repeater list holds repeaters with their positions, so the radio can show the ones near it, the way Icom's radios
+do with their GPS. Unlike Icom's list, it is not only for D-STAR. Every mode the radio has (FM, D-STAR, DMR, P25,
+NXDN, YSF, M17) is in one list, and one screen serves them all ([unified settings](mode-gaps.md)). Where the data
+comes from, and how to get it, is in [repeater-sources.md](repeater-sources.md).
+
+## 1. What it has to do
+
+- **Find the repeaters near a position, cheaply.** The radio reads a few hundred octets from flash for a search, not
+  the whole list.
+- **Find a repeater by its call sign, or the start of one.**
+- **Be small.** It takes 24 octets a repeater, plus 2 for the call sign index and the names, each stored once. The
+  US's DMR repeaters on BrandMeister (926 with a position, December 2026) took 38,664 octets. At that rate,
+  1,200 repeaters would take about 50 KB. Today's directories leave about 370 KB of their 512 KB area free
+  ([network-link-spec.md](network-link-spec.md), and the built tree's `docs/spec/dmr-networks.md` 9).
+- **Be easy to check.** A host reader (`rptlist.py`, `ListFile`) is the reference, and the tests compare its search
+  with a brute-force one.
+
+## 2. Layout
+
+All numbers are little endian. Sections start on a multiple of 4; the header gives their offsets from the start of
+the file.
+
+| Part | Size | What |
+|---|---|---|
+| Header | 64 | §3 |
+| Band table | 181 × 2 | §4 |
+| Records | 24 × count | §5, in band order |
+| Call sign index | 2 × count | §6 |
+| Name offsets | 3 × names | the offset of each name in the name pool |
+| Name pool | | each name is a length octet, then 0 to 24 octets of text |
+
+### 3. Header
+
+| Octet | Size | Field |
+|---|---|---|
+| 0 | 4 | `RLst` |
+| 4 | 1 | version, 1 |
+| 5 | 1 | header size, 64 |
+| 6 | 2 | flags, 0 |
+| 8 | 4 | record count (at most 65,535) |
+| 12 | 4 | build time, Unix seconds |
+| 16 | 4 | band table offset |
+| 20 | 4 | records offset |
+| 24 | 4 | call sign index offset |
+| 28 | 4 | name offsets offset |
+| 32 | 4 | name pool offset |
+| 36 | 2 | name count (at most 65,535) |
+| 38 | 2 | 0 |
+| 40 | 4 | file size |
+| 44 | 4 | CRC-32 (zlib's) of octets 64 to the file size |
+| 48 | 16 | source label, ASCII, NUL padded ("Icom", "BM", ...) |
+
+A reader refuses a file whose magic, version, header size, size or CRC is wrong.
+
+### 4. Band table: the position index
+
+The records are sorted by latitude band, one band per whole degree. Band *b* covers latitudes *b* − 90 to *b* − 89,
+and band 179 also holds 90° N. Within a band they are sorted by longitude. Entry *b* of the table is the index of the
+first record in band *b*; entry 180 is the count. So band *b* is records `table[b]` to `table[b + 1] − 1`.
+
+To find the repeaters within *d* km of (*lat*, *lon*):
+
+1. Take the bands from ⌊*lat* − *d*/111.2⌋ to ⌊*lat* + *d*/111.2⌋.
+2. Work out the longitude window ± *d* / (111.32 · cos(φ)), where φ is the latitude of the band edge nearest the pole.
+   If the window crosses ±180°, split it in two.
+3. In each band, binary search for the window's west edge, then read records until the east edge.
+4. Keep the ones that a great-circle distance puts within *d*, and sort them by distance.
+
+With 1° bands, a 50 km search reads at most 2 bands, and only the part of each band inside the longitude window.
+
+### 5. Record (24 octets)
+
+| Octet | Size | Field |
+|---|---|---|
+| 0 | 3 | latitude, signed: degrees × 2²³ / 90 (about 1.2 m a step) |
+| 3 | 3 | longitude, signed: degrees × 2²³ / 180 (about 2.4 m a step at the equator) |
+| 6 | 3 | output frequency, 125 Hz units (up to 2,097 MHz; 2.5, 5, 6.25 and 12.5 kHz steps are exact) |
+| 9 | 2 | input − output, signed, 1.25 kHz units (±40.9 MHz). −32,768: the input is not stored (cross band) |
+| 11 | 6 | call sign, base 40 (§5.1) |
+| 17 | 1 | modes: bit 0 FM, 1 D-STAR, 2 DMR, 3 P25, 4 NXDN, 5 YSF, 6 M17, 7 another |
+| 18 | 1 | tone: CTCSS index 1 to 51, or DCS index 1 to 104 (§5.2); 0 none |
+| 19 | 2 | access codes: bits 0–3 DMR colour code or M17 CAN (when flag bit 5 is set), bits 4–15 P25 NAC |
+| 21 | 1 | flags (§5.3) |
+| 22 | 2 | name number (into the name offsets) |
+
+The latitude and longitude use the same scale as the Motorola position word in P25
+([p25-in-call-data.md](p25-in-call-data.md)). So one routine handles both.
+
+#### 5.1 Call sign
+
+There are 8 characters from `" -./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"` (space = 0, Z = 39), read as a base-40
+number, most significant character first, 6 octets big endian. The alphabet is in ASCII order, so the 6-octet values
+sort the way the call signs do, and a prefix search is a range search. A D-STAR repeater's module letter is the 8th
+character, as on air ("W1ABC  B"). A list entry without a call sign (some FM entries) has 0 and is found by its name.
+
+#### 5.2 Tones
+
+The CTCSS index counts the 51 tones from 67.0 to 254.1 Hz in order (`rptlist.CTCSS`). The DCS index counts the 104
+standard codes from 023 to 754 (`rptlist.DCS`). Flag bits 2–3 say which table it uses and how.
+
+#### 5.3 Flags
+
+| Bit | Meaning |
+|---|---|
+| 0 | the position is exact (otherwise approximate: a town, or the source does not say) |
+| 1 | the source lists it as off the air |
+| 2–3 | tone: 0 none, 1 CTCSS sent, 2 CTCSS sent and decoded (TSQL), 3 DCS |
+| 4 | DCS inverted |
+| 5 | octet 19's low 4 bits hold a colour code or CAN (0 is a valid one) |
+| 6–7 | 0 |
+
+### 6. Call sign index
+
+There is one 2-octet record number per record, sorted by the 6-octet call sign and then frequency. A search for a
+prefix does two binary searches: the prefix padded with spaces (the lowest) and the prefix padded with Z (the
+highest).
+
+## 7. Building one
+
+```sh
+python3 tools/repeaters/icom.py ~/Downloads/ID-52_RptList.zip --out icom.csv
+python3 tools/repeaters/brandmeister.py --country US --out bm.csv
+python3 tools/repeaters/rptlist.py build icom.csv bm.csv --bands 144-148,420-450 --out repeaters.rlst
+python3 tools/repeaters/rptlist.py near repeaters.rlst 39.74,-104.99 --km 40
+```
+
+The importers all write one CSV form, so a list can mix sources and be edited by hand:
+
+`call, name, lat, lon, exact, freq_mhz, input_mhz, modes, tone_mode, tone, dmr_cc, p25_nac, m17_can, on_air, source`
+
+- `modes` joins mode names with `+` (`fm+dmr`).
+- `tone_mode` is `tone`, `tsql` or `dcs`.
+- `p25_nac` is hexadecimal.
+
+`build` keeps the first row of each call sign and frequency pair. It merges the modes of any later rows for that pair
+and fills in fields the first row lacks: a later row's exact position replaces an approximate one. Its filters are:
+
+- `--near LAT,LON --km N`: only repeaters within N km of that point;
+- `--modes`: only these modes;
+- `--bands`: only these MHz ranges. Use 144-148,420-450 for the DM32, which has no 23 cm.
+
+It prints what it rounded, merged or left out.
+
+## 8. On the radio: Tools > Repeaters
+
+The list is not part of the radio's programming. It is not in the codeplug, and a codeplug write leaves it alone.
+It is loaded on its own, like the network directories, and the radio only reads it. It gets a menu item of its own,
+**Tools > Repeaters**, at the next free Tools number (the built tree's `docs/ux/information-architecture.md` 4).
+
+The flow is: find a repeater, try it, then keep it. Nothing is saved until the user asks.
+
+### 8.1 Find
+
+The screen opens on **Nearby** when the GPS has a fix (or a recent one). Each row shows:
+
+`W1ABC  B   145.330  -   D-STAR   12 km NE`
+
+Rows are nearest first, out to a radius that grows until there are enough to fill the screen (25, 50, 100, then
+300 km). The row's mode is the first the repeater has that this radio can work.
+
+- **Without a fix,** the screen says so and offers the last known position, a position typed in (the GPS screen's
+  form), or a text search.
+- **Text search:** typing on the keypad searches as you type, the same way Find does.
+  - Letters and digits match the start of a call sign (the call sign index, §6).
+  - The same text also matches inside a name ("DENV" finds Denver), by a pass over the name pool.
+  - Results are by call sign, with their distance when there is a position.
+- **Filters,** in `CONTEXT`:
+  - Mode: All, or one mode.
+  - Radius.
+  - Hide off the air.
+  - The radio's bands are always applied: a repeater the radio can't tune is never shown.
+
+### 8.2 Look
+
+`SELECT` on a row opens the repeater:
+
+- call, name, output and input frequency (offset);
+- tone or DCS, colour code, NAC, CAN;
+- each mode it has;
+- distance and bearing, and whether the position is exact or approximate;
+- the source.
+
+A repeater with several modes shows one row per mode the radio has. Picking one picks the mode to try.
+
+### 8.3 Try
+
+**Try** tunes the radio to the repeater in the chosen mode, as a temporary channel, and returns to Home. There the user
+can listen and key up to test it: kerchunk, a radio check, or a call through the network. Nothing is written.
+
+- **Home** shows the repeater's call where the channel name goes, with a "Trying" chip.
+- **Quick settings** work as on the VFO (talk group, timeslot, power and so on), and the changes are part of the try.
+- **Mode settings:**
+  - D-STAR: RPT1 is the repeater's call and module, RPT2 its gateway (the call with G), and UR is CQCQCQ.
+  - DMR: the list's colour code, timeslot 2, talk group 9.
+  - P25: the list's NAC, talk group 1.
+  - M17: the list's CAN.
+  - YSF: DG-ID 0.
+  - FM: the list's tone; tone squelch only when the list says the repeater sends it.
+- **Ending it:** `BACK` to the list, or turning the channel knob, returns the radio to the channel or VFO it was on
+  before. A power cycle also ends it.
+- **What it doesn't touch:** the VFO's own settings. The try uses the VFO's engine; the VFO's own values are kept
+  aside and put back.
+- **Transmit rules:** the same as for any channel: the band's transmit limits, TX inhibit and the time-out timer.
+
+### 8.4 Keep
+
+**Add to channels**, offered on the repeater screen and in `CONTEXT` while trying, makes a channel from the try, with
+any changes made during the try. It works like "Save as channel":
+
+- The channel goes at the lowest free number.
+- Its name is the call sign, with the module for D-STAR and the mode when the repeater has more than one ("W1ABC
+  DMR").
+- A zone picker follows, with the zone in use first, the other zones, and "No zone".
+- If a channel with the same frequency and mode exists already, the radio offers to go to it instead.
+- **Networks:** on a DMR, P25, NXDN or D-STAR repeater that matches a network definition, the new channel can be put
+  on it in the same step (channel-networks.md). This can come later; a channel without a network is still complete.
+
+Adding the other modes of a multi-mode repeater is the same step again, from its other rows.
+
+### 8.5 Settings
+
+None of its own. "Send in calls" and the other location settings stay where they are.
+
+## 9. As built
+
+- **Flash:** the top 128 KB of the network directories' 512 KB area; the directory file keeps the 384 KB below it.
+  `net_write.py repeaters FILE` writes it (first page erased first, written last), `repeaters -` erases it, `show`
+  reports it.
+- **The list screen** widens its radius 25, 50, 100, 300 then 1000 km until it has 8 repeaters; a row is the call,
+  a short mode (DV for D-STAR) and the distance and direction.
+- **Try** is a radio core request (`radio_req_try`): the VFO's own settings wait aside, nothing is persisted, and a
+  knob or arrow on Home, End try, a channel step, a zone or channel pick, the VFO key, a scan, a codeplug write or a
+  power cycle ends it. DMR tries on timeslot 2, talkgroup 9; D-STAR routes RPT1 = the repeater and module, RPT2 = its
+  G gateway, UR = CQCQCQ.
+- **Add to channels** puts the channel at the end of the zone in use (no zone picker yet), named the call sign, plus
+  the mode on a repeater with several.
+- **Cost (DM-32UV image):** 9.5 KB of flash, 912 bytes of RAM.
+
+## 10. Still open
+
+- **A zone picker** for Add to channels, and binding the new channel to a network definition in the same step.
+- **The timeslot and talk group** to try a DMR repeater on, and the Monitor Scan of the nearby list.
+- **Version 2 candidates:** YSF DG-ID, NXDN RAN, and the D-STAR gateway when it is not the repeater's call with G.

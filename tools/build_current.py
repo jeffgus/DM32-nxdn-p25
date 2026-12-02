@@ -334,6 +334,9 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'upstream-refit.patch', cwd=tree)
 	# The catalogs, last: every string of the patches above, synced (tools/i18n.py --sync) and translated
 	run('git', 'apply', '--binary', PATCH_DIR / 'i18n-catalogs.patch', cwd=tree)
+	# The repeater list (Tools > Repeaters): find repeaters near the position or by call or name, try one on the VFO,
+	# add it to the channels; its own strings and their translations come with it (CONFIG_REPEATER_LIST)
+	run('git', 'apply', '--binary', PATCH_DIR / 'repeater-list.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 
