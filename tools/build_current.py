@@ -337,6 +337,9 @@ def prepare(tree, dstar=False):
 	# The repeater list (Tools > Repeaters): find repeaters near the position or by call or name, try one on the VFO,
 	# add it to the channels; its own strings and their translations come with it (CONFIG_REPEATER_LIST)
 	run('git', 'apply', '--binary', PATCH_DIR / 'repeater-list.patch', cwd=tree)
+	# Settings > Display > Units: every distance, speed and altitude the radio shows in metric or imperial (miles,
+	# mph, feet); its own strings and their translations come with it
+	run('git', 'apply', '--binary', PATCH_DIR / 'units-setting.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 
