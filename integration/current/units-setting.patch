@@ -1,8 +1,8 @@
 diff --git a/core/settings/settings.h b/core/settings/settings.h
-index ce58cb3a..05682de2 100644
+index d637c9b0..c4653fe5 100644
 --- a/core/settings/settings.h
 +++ b/core/settings/settings.h
-@@ -282,6 +282,7 @@ typedef struct {
+@@ -283,6 +283,7 @@ typedef struct {
  #define SETTINGS_HOME_NO_ZONE		0x01u
  #define SETTINGS_HOME_COMPACT_DUAL	0x02u
  #define SETTINGS_HOME_NO_SCAN_NUMBER	0x04u
@@ -153,10 +153,10 @@ index 3bfc6af4..2617b881 100644
  // How a station moves and how high it is: "45 km/h 270\x83 1250 m" (\x83: the degree sign, font.h). speed_kmh and
  // course (degrees, 0 to 359) 0xFFFF and alt_m INT32_MIN where not known: those are left out, and so is the course
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index fcf5354a..f3ced26d 100644
+index 9424e9b9..828c3cba 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
-@@ -4427,6 +4427,16 @@ msgctxt "VALUE_3_MIN"
+@@ -4432,6 +4432,16 @@ msgctxt "VALUE_3_MIN"
  msgid "3 min"
  msgstr "3 min"
  
@@ -173,7 +173,7 @@ index fcf5354a..f3ced26d 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_POSFMT_DEGREES"
  msgid "Degrees"
-@@ -4752,6 +4762,11 @@ msgctxt "SET_LABEL_SCAN_CHANNEL_NUMBER"
+@@ -4757,6 +4767,11 @@ msgctxt "SET_LABEL_SCAN_CHANNEL_NUMBER"
  msgid "Scan channel number"
  msgstr "Número en escaneo"
  
@@ -185,7 +185,7 @@ index fcf5354a..f3ced26d 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_LANGUAGE"
  msgid "Language"
-@@ -5693,9 +5708,9 @@ msgid "No position yet: search by call or name."
+@@ -5698,9 +5713,9 @@ msgid "No position yet: search by call or name."
  msgstr "Aún sin posición: busque por indicativo o nombre."
  
  #: core/ui/ui_rpt.c
@@ -199,10 +199,10 @@ index fcf5354a..f3ced26d 100644
  #: core/ui/ui_rpt.c
  msgctxt "RPT_BODY_WITHIN"
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index 91798876..069f3374 100644
+index ec1f432a..0601806e 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
-@@ -4427,6 +4427,16 @@ msgctxt "VALUE_3_MIN"
+@@ -4432,6 +4432,16 @@ msgctxt "VALUE_3_MIN"
  msgid "3 min"
  msgstr "3 min"
  
@@ -219,7 +219,7 @@ index 91798876..069f3374 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_POSFMT_DEGREES"
  msgid "Degrees"
-@@ -4752,6 +4762,11 @@ msgctxt "SET_LABEL_SCAN_CHANNEL_NUMBER"
+@@ -4757,6 +4767,11 @@ msgctxt "SET_LABEL_SCAN_CHANNEL_NUMBER"
  msgid "Scan channel number"
  msgstr "N° canal en scan"
  
@@ -231,7 +231,7 @@ index 91798876..069f3374 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_LANGUAGE"
  msgid "Language"
-@@ -5693,9 +5708,9 @@ msgid "No position yet: search by call or name."
+@@ -5698,9 +5713,9 @@ msgid "No position yet: search by call or name."
  msgstr "Pas encore de position : cherchez par indicatif ou nom."
  
  #: core/ui/ui_rpt.c
@@ -245,10 +245,10 @@ index 91798876..069f3374 100644
  #: core/ui/ui_rpt.c
  msgctxt "RPT_BODY_WITHIN"
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index 97ca8735..598c902b 100644
+index 4bbd325e..e0151618 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
-@@ -4427,6 +4427,16 @@ msgctxt "VALUE_3_MIN"
+@@ -4432,6 +4432,16 @@ msgctxt "VALUE_3_MIN"
  msgid "3 min"
  msgstr "3 min"
  
@@ -265,7 +265,7 @@ index 97ca8735..598c902b 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_POSFMT_DEGREES"
  msgid "Degrees"
-@@ -4752,6 +4762,11 @@ msgctxt "SET_LABEL_SCAN_CHANNEL_NUMBER"
+@@ -4757,6 +4767,11 @@ msgctxt "SET_LABEL_SCAN_CHANNEL_NUMBER"
  msgid "Scan channel number"
  msgstr "N. canale in scan"
  
@@ -277,7 +277,7 @@ index 97ca8735..598c902b 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_LANGUAGE"
  msgid "Language"
-@@ -5693,9 +5708,9 @@ msgid "No position yet: search by call or name."
+@@ -5698,9 +5713,9 @@ msgid "No position yet: search by call or name."
  msgstr "Ancora nessuna posizione: cerca per nominativo o nome."
  
  #: core/ui/ui_rpt.c
@@ -291,10 +291,10 @@ index 97ca8735..598c902b 100644
  #: core/ui/ui_rpt.c
  msgctxt "RPT_BODY_WITHIN"
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index b2e33539..919886d3 100644
+index 2a2cbe4f..7248eb08 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
-@@ -4429,6 +4429,16 @@ msgctxt "VALUE_3_MIN"
+@@ -4434,6 +4434,16 @@ msgctxt "VALUE_3_MIN"
  msgid "3 min"
  msgstr "3 分钟"
  
@@ -311,7 +311,7 @@ index b2e33539..919886d3 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_POSFMT_DEGREES"
  msgid "Degrees"
-@@ -4754,6 +4764,11 @@ msgctxt "SET_LABEL_SCAN_CHANNEL_NUMBER"
+@@ -4759,6 +4769,11 @@ msgctxt "SET_LABEL_SCAN_CHANNEL_NUMBER"
  msgid "Scan channel number"
  msgstr "扫描时显示频道号"
  
@@ -323,7 +323,7 @@ index b2e33539..919886d3 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_LANGUAGE"
  msgid "Language"
-@@ -5695,9 +5710,9 @@ msgid "No position yet: search by call or name."
+@@ -5700,9 +5715,9 @@ msgid "No position yet: search by call or name."
  msgstr "尚无位置：按呼号或名称搜索。"
  
  #: core/ui/ui_rpt.c
@@ -337,10 +337,10 @@ index b2e33539..919886d3 100644
  #: core/ui/ui_rpt.c
  msgctxt "RPT_BODY_WITHIN"
 diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
-index 05a73798..04abeec3 100644
+index 839685e7..2f35d375 100644
 --- a/core/ui/ui_app.c
 +++ b/core/ui/ui_app.c
-@@ -2361,7 +2361,7 @@ void ui_app_init(void)
+@@ -2376,7 +2376,7 @@ void ui_app_init(void)
  					  UI_SET_ALIAS_SHOW, UI_SET_PTT_LOCKED, UI_SET_HEAR_ALL_DEFAULT, UI_SET_MESSAGE_TONE,
  					  UI_SET_UPDOWN_HOME, UI_SET_LABEL_FIRST, UI_SET_LOW_BATTERY, UI_SET_AUTO_OFF_MIN, UI_SET_THEME, UI_SET_ACCENT,
  					  UI_SET_STRIP, UI_SET_VIBRATE, UI_SET_VOLUME, UI_SET_LANGUAGE,
@@ -349,7 +349,7 @@ index 05a73798..04abeec3 100644
  #if CONFIG_SCAN
  					  UI_SET_SCAN_CHANNEL_NUMBER,
  #endif
-@@ -2480,6 +2480,7 @@ void ui_apply_setting(uint8_t id, int32_t v)
+@@ -2495,6 +2495,7 @@ void ui_apply_setting(uint8_t id, int32_t v)
  	case UI_SET_HINTS: ui_st.hints = v != 0; break;
  	case UI_SET_LARGE_TEXT: ui_st.large_text = v != 0; break;
  	case UI_SET_HOME_ZONE: ui_st.home_no_zone = v == 0; break;
@@ -442,10 +442,10 @@ index b1d3a1f6..1c8d0785 100644
  			return;
  	}
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 89485e72..e53ba879 100644
+index b3733641..2952ac4a 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -1201,8 +1201,8 @@ static void recent_item(uint16_t i, ui_item_t *it)
+@@ -1215,8 +1215,8 @@ static void recent_item(uint16_t i, ui_item_t *it)
  		}
  		sb_chr(&vb, ' ');
  		if (r->gps_range) {	// the caller's position: how far
@@ -456,7 +456,7 @@ index 89485e72..e53ba879 100644
  		}
  	}
  	sb_age(&vb, ui_st.now_ms - r->ms);
-@@ -5731,8 +5731,7 @@ static const char *info_body(void)
+@@ -5747,8 +5747,7 @@ static const char *info_body(void)
  			if (p.alt_ok) {
  				sb_chr(&b, '\n');
  				sb_str(&b, TR(POS_BODY_ALTITUDE, "Altitude "));
@@ -466,7 +466,7 @@ index 89485e72..e53ba879 100644
  			}
  		}
  		break;
-@@ -7421,7 +7420,10 @@ typedef struct { uint32_t meters; uint16_t zone, pos, number; } nearby_result_t;
+@@ -7450,7 +7449,10 @@ typedef struct { uint32_t meters; uint16_t zone, pos, number; } nearby_result_t;
  static nearby_result_t nearby_results[NEARBY_MAX];
  static uint8_t nearby_n, nearby_range = 1;
  static bool nearby_all, nearby_fix;
@@ -477,7 +477,7 @@ index 89485e72..e53ba879 100644
  
  static void nearby_refresh(void)
  {
-@@ -7449,7 +7451,7 @@ static void nearby_refresh(void)
+@@ -7478,7 +7480,7 @@ static void nearby_refresh(void)
  			if (!codeplug_channel_location(n, &lat, &lon))
  				continue;
  			uint32_t m = ui_svc_gps_distance(p.lat_e7, p.lon_e7, lat, lon);
@@ -486,7 +486,7 @@ index 89485e72..e53ba879 100644
  				continue;
  			unsigned at = 0;
  			while (at < nearby_n && nearby_results[at].meters <= m)
-@@ -7511,8 +7513,8 @@ static void nearby_item(uint16_t i, ui_item_t *it)
+@@ -7540,8 +7542,8 @@ static void nearby_item(uint16_t i, ui_item_t *it)
  		break;
  	case 1:
  		str_copy(it->label, sizeof it->label, TR(NEARBY_RADIUS, "Radius"));
@@ -497,7 +497,7 @@ index 89485e72..e53ba879 100644
  		break;
  	case 2:
  		str_copy(it->label, sizeof it->label, TR(NEARBY_REFRESH, "Refresh"));
-@@ -7527,10 +7529,7 @@ static void nearby_item(uint16_t i, ui_item_t *it)
+@@ -7556,10 +7558,7 @@ static void nearby_item(uint16_t i, ui_item_t *it)
  		const nearby_result_t *r = &nearby_results[i - NEARBY_ROWS];
  		if (!codeplug_channel_name(r->number, it->label))
  			str_copy(it->label, sizeof it->label, "?");
@@ -509,7 +509,7 @@ index 89485e72..e53ba879 100644
  		break;
  	}
  	}
-@@ -8710,6 +8709,8 @@ static const int16_t v_posfmt[] = { UI_POS_DEGREES, UI_POS_DMS, UI_POS_GRID,
+@@ -8738,6 +8737,8 @@ static const int16_t v_posfmt[] = { UI_POS_DEGREES, UI_POS_DMS, UI_POS_GRID,
  	UI_POS_UTM,
  #endif
  };
@@ -518,7 +518,7 @@ index 89485e72..e53ba879 100644
  static const tr_id_t n_posfmt[] = { TRN(SET_VALUE_POSFMT_DEGREES, "Degrees"),
  	TRN(SET_VALUE_POSFMT_DEG_MIN_SEC, "Deg min sec"), TRN(WORD_GRID, "Grid"),
  #if CONFIG_GPS_UTM
-@@ -9011,6 +9012,8 @@ static const set_item_t s_display[] = {
+@@ -9040,6 +9041,8 @@ static const set_item_t s_display[] = {
  	TOGGLE(TRN(SET_LABEL_SCAN_CHANNEL_NUMBER, "Scan channel number"), "hide prefix zone scan name",
  		UI_SET_SCAN_CHANNEL_NUMBER),
  #endif
@@ -582,7 +582,7 @@ index 03bdafeb..e642916d 100644
  }
  
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index 8d66922b..f43daa5d 100644
+index f900d4fb..777d6361 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
 @@ -37,6 +37,8 @@
@@ -594,19 +594,19 @@ index 8d66922b..f43daa5d 100644
  #define UI_POS_FORMAT_MAX (CONFIG_GPS_UTM ? UI_POS_UTM : UI_POS_GRID)
  
  // The UI services' one radio view copy (the UI task's only; too big for its stack). A service fetches it with
-@@ -602,6 +604,7 @@ typedef enum {
- 	UI_SET_SCAN_CHANNEL_NUMBER,
+@@ -603,6 +605,7 @@ typedef enum {
  	UI_SET_FM_MDC_WHEN, UI_SET_DSTAR_DPRS,
  	UI_SET_VOX_LEVEL, UI_SET_VOX_TAIL_MS,
+ 	UI_SET_P25_TX_OFFSET,
 +	UI_SET_UNITS,		// UI_UNITS_*: how distances, speeds and altitudes show (Settings > Display)
  	UI_SET_COUNT
  } ui_setting_t;
  
 diff --git a/core/ui/ui_svc_storage.c b/core/ui/ui_svc_storage.c
-index e48cdadc..8fa4a1e5 100644
+index be939040..a2ff7aaf 100644
 --- a/core/ui/ui_svc_storage.c
 +++ b/core/ui/ui_svc_storage.c
-@@ -313,6 +313,9 @@ int32_t ui_svc_setting_get(uint8_t id)
+@@ -318,6 +318,9 @@ int32_t ui_svc_setting_get(uint8_t id)
  	case UI_SET_SCAN_CHANNEL_NUMBER:
  		settings_read(&st);
  		return !(st.home_flags & SETTINGS_HOME_NO_SCAN_NUMBER);
@@ -616,7 +616,7 @@ index e48cdadc..8fa4a1e5 100644
  #if CONFIG_DMR_REPLAY
  	case UI_SET_DMR_REPLAY:
  		return ui_svc_view.dmr.replay_enabled;
-@@ -586,6 +589,12 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
+@@ -594,6 +597,12 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
  					   st->home_flags | SETTINGS_HOME_NO_SCAN_NUMBER);
  		settings_end(hal_millis());
  		return true;
@@ -630,7 +630,7 @@ index e48cdadc..8fa4a1e5 100644
  	case UI_SET_DMR_REPLAY:
  		return (value == 0 || ui_svc_view.dmr.codec) &&
 diff --git a/docs/spec/settings-store.md b/docs/spec/settings-store.md
-index 099eab50..3c4fc92b 100644
+index 7a418666..9fbfe4ba 100644
 --- a/docs/spec/settings-store.md
 +++ b/docs/spec/settings-store.md
 @@ -173,7 +173,7 @@ callsign. The own DMR ID is always the codeplug's.
@@ -639,11 +639,11 @@ index 099eab50..3c4fc92b 100644
  | scan limits and LEDs | Page 1 appends `rs_led_mode` (default, scan amber, off) and both optional VFO limits in Hz. Zero keeps the original indicators and scans the entire current band. |
 -| Home appearance | Page 1 uses two reserved bytes after `rs_permit_style` for `home_flags` (zone hidden, compact dual watch, and channel number hidden during zone scan) and `home_text_color` (a palette index). An older record keeps the original appearance. |
 +| Home appearance | Page 1 uses two reserved bytes after `rs_permit_style` for `home_flags` (zone hidden, compact dual watch, channel number hidden during zone scan, and imperial units, bit 3 `SETTINGS_HOME_IMPERIAL`) and `home_text_color` (a palette index). An older record keeps the original appearance. |
- | Digital RX level | Page 1 uses the former `reserved_ui` byte as `digital_rx_trim`, 0 for the original level, 1–3 for attenuation, or 4–5 for boost in 6 dB steps. An older record or an unknown value keeps the original level. |
+ | Digital RX level | Page 1 uses the former `reserved_ui` byte as `digital_rx_trim`, 0 for the original level, 1–3 for attenuation, 4–5 for boost in 6 dB steps, 6 for Auto up (a gain for quiet voices) or 7 for Auto level (a gain that levels every talker). An older record or an unknown value keeps the original level, so a firmware without Auto reads 6 and 7 as 0 dB. |
  | talk permit style | The appended `rs_permit_style` byte lets the owner pick a chirp or three beeps across modes. Zero keeps each mode's original behavior. The existing flags still store talk-permit enable and FM roger beep. |
  | visual style | Page 1: `classic_style` uses the first byte reserved after the VFO digital settings. Zero uses the build's default style. One uses RadioFoundry styling and boot artwork. Two uses the centered Home layout with RadioFoundry boot artwork. The appended byte `home_name_first` is 1 for a larger channel name on Pink Home, 0 for the default frequency emphasis. Older records read 0. |
 diff --git a/docs/spec/ui.md b/docs/spec/ui.md
-index 20c5755d..c6417a4d 100644
+index 7d590e69..2652e393 100644
 --- a/docs/spec/ui.md
 +++ b/docs/spec/ui.md
 @@ -97,6 +97,14 @@ independently of Large text. Pink Home can give the stored channel name priority
@@ -712,10 +712,10 @@ index dc811c6c..4fd31411 100644
  	ui_layout_init();
  	render_set("160x120");
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index b4a67a6a..193dc801 100644
+index d14ef5c4..c4e43189 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -3828,6 +3828,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+@@ -3875,6 +3875,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
  #endif
  	ui_svc_setting_set(UI_SET_HOME_ZONE, 1);
  	ui_svc_setting_set(UI_SET_SCAN_CHANNEL_NUMBER, 1);
@@ -723,7 +723,7 @@ index b4a67a6a..193dc801 100644
  	ui_svc_setting_set(UI_SET_HOME_TEXT_COLOR, 0);
  	ui_svc_setting_set(UI_SET_HOME_COMPACT_DUAL, 0);
  	ui_svc_setting_set(UI_SET_BRIGHTNESS, 100);
-@@ -4491,6 +4492,17 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4539,6 +4540,17 @@ static bool run_token(char *t, char *err, size_t len)
  		advance(200);
  		return true;
  	}
@@ -742,10 +742,10 @@ index b4a67a6a..193dc801 100644
  		bool on = strcmp(arg, "on") == 0;
  		if (!on && strcmp(arg, "off") != 0) {
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 410fb237..69d3c31c 100644
+index 7e50aae3..44dcb4a8 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -231,6 +231,11 @@ static const flow_t flows[] = {
+@@ -233,6 +233,11 @@ static const flow_t flows[] = {
  	  "shows=XE1XYZ shows=850_m_W hides=km/h", 0, false },
  	{ "YSF home: standing still has no course", "dlmode:ysf csrx:XE1XYZ,ALL,850,270 csmove:0,123,x", "wait:3000",
  	  "shows=0_km/h hides=123", 0, false },
@@ -757,7 +757,7 @@ index 410fb237..69d3c31c 100644
  	{ "YSF home: the call ends", "dlmode:ysf csrx:XE1XYZ,ALL,850,270", "csrxend", "screen=home hides=850_m", 0, false },	// (a portrait Home keeps the caller in its recent list)
  	{ "YSF Quick: two-digit DG-ID 99", "dlmode:ysf", "quick 2 9 9 ok", "screen=quick shows=DG-ID aircode=99 temporary=1", 5, false },
  	{ "YSF Quick: DG-ID 00", "dlmode:ysf", "quick 2 0 0 ok", "screen=quick shows=00 aircode=0 temporary=1", 5, false },
-@@ -343,6 +348,10 @@ static const flow_t flows[] = {
+@@ -345,6 +350,10 @@ static const flow_t flows[] = {
  	{ "Repeaters: Back clears the search", "ok 6 up ok ok 5 5 5 3 3 9 9 ok", "back",
  	  "screen=repeaters shows=Q1BOS_FM", 1, false },
  	{ "Repeaters: no fix, search only", "gps:none", "ok 6 up ok", "screen=repeaters shows=No_position_yet", 4, false },
@@ -768,7 +768,7 @@ index 410fb237..69d3c31c 100644
  	{ "Repeaters: somewhere else", "gps:41.824,-71.41", "ok 6 up ok", "screen=repeaters shows=Q1PVD_DMR", 4, false },
  	{ "Repeaters: no list loaded", "rptlist:none", "ok 6 up ok", "screen=repeaters shows=No_repeater_list", 4, false },
  	{ "Repeaters: Add to channels", "ok 6 up ok down ok down down ok", "down ok",
-@@ -396,6 +405,8 @@ static const flow_t flows[] = {
+@@ -398,6 +407,8 @@ static const flow_t flows[] = {
  	{ "P25 home: the caller's range", "dlmode:p25", "p25rx:1234,7,g,850,270", "screen=home shows=ID_1234 shows=TG_7_850_m_W", 0, false },
  	{ "P25 home: the range before the target", "dlmode:p25", "p25rx:3101234,3105555,u,12300,45",
  	  "shows=ID_3101234_12.3_km_NE hides=Private", 0, false },
@@ -777,7 +777,7 @@ index 410fb237..69d3c31c 100644
  	{ "P25 home: a position, ours unknown", "dlmode:p25", "p25rx:1234,7,g,p", "shows=ID_1234 shows=48.1", 0, false },
  	{ "P25 home: not played, no range", "dlmode:p25", "p25rx:3101234,7,o,850,270", "shows=Other_TG:_not_played hides=850", 0, false },
  	{ "P25 home: the range goes with the call", "dlmode:p25 p25rx:1234,7,g,850,270", "p25rxend", "screen=home hides=850_m", 0, false },
-@@ -2735,7 +2746,7 @@ static void scan_channel_number_checks(void)
+@@ -2800,7 +2811,7 @@ static void scan_channel_number_checks(void)
  			continue;
  		}
  		int name_height = sim_text_height(name);

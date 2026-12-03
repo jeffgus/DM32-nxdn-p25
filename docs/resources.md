@@ -9,6 +9,20 @@ the linker can place them in the uninitialized section above the codec tables.
 | Full with D-STAR DV text and D-PRS | 823,992 B | 210,040 B | 1,416 B |
 | Full with Monitor Scan and CW | 838,952 B | 211,208 B | 248 B |
 
+## DM32 diagnostics and log ring
+
+Built the full preset at `c15fa152` with C-SKY GCC 14.2.0, before and after
+removing the Diagnostics menu entries, debug-link log ring and DMR trace formatter
+from the image. The debug link still answers GET_LOG with an empty response.
+
+| Full preset | Application flash | Main RAM used | Main RAM free |
+|---|---:|---:|---:|
+| Before | 827,564 B | 210,248 B | 1,208 B |
+| After | 821,148 B | 208,096 B | 3,360 B |
+
+The linker reports 2,152 bytes of main RAM and 6,416 bytes of flash recovered.
+The separate DMR replay region uses 11,764 bytes in both builds.
+
 ## November 17, 2026: AES receive and what the screen says (patches 0047 and 0048)
 
 The release configuration (`--speed-codec --stack-check --lean --trunk-tx`), built with the script before and after:

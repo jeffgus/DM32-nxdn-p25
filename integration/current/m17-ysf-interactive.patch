@@ -1,8 +1,8 @@
 diff --git a/core/codeplug/codeplug.h b/core/codeplug/codeplug.h
-index 84461c53..8a3e2b5d 100644
+index c12429c7..4d7ddb3f 100644
 --- a/core/codeplug/codeplug.h
 +++ b/core/codeplug/codeplug.h
-@@ -95,7 +95,7 @@ enum { VFO_VARIANT_DEFAULT, VFO_VARIANT_FIRST, VFO_VARIANT_SECOND, VFO_VARIANT_A
+@@ -97,7 +97,7 @@ enum { VFO_VARIANT_DEFAULT, VFO_VARIANT_FIRST, VFO_VARIANT_SECOND, VFO_VARIANT_A
  #define CODEPLUG_ALIAS_TS1_TEXT	0x01u
  #define CODEPLUG_ALIAS_TS2_TEXT	0x02u
  // ... and whether its calls on that timeslot carry our position (GPS Info, docs/spec/dmr-voice.md 3.1), whatever the
@@ -12,11 +12,11 @@ index 84461c53..8a3e2b5d 100644
  #define CODEPLUG_ALIAS_TS2_GPS	0x08u
  
 diff --git a/core/m17/m17_engine.c b/core/m17/m17_engine.c
-index 0ccd980d..1ef897b5 100644
+index b111d00f..633b5b17 100644
 --- a/core/m17/m17_engine.c
 +++ b/core/m17/m17_engine.c
-@@ -118,16 +118,28 @@ static void call_end(m17_engine_t *e)
- 	view_call(e);
+@@ -124,16 +124,34 @@ static bool original_caller(const m17_lsf_t *l, char out[M17_CALLSIGN_LEN + 1])
+ 	return out[0] != '\0';
  }
  
 +// The call's LSF, or the same one again with another META field (a superframe's six LICH chunks)
@@ -26,11 +26,17 @@ index 0ccd980d..1ef897b5 100644
  
  	if (!m17_lsf_unpack(lsf, &l))
  		return;
-+	if (e->call.have_lsf && !memcmp(e->lsf, lsf, 14)) {	// DST, SRC and TYPE as before
-+		if (memcmp(e->call.meta, l.meta, M17_META_BYTES) != 0) {
++	// The same call: DST and SRC as before, and TYPE but for the META kind (bits 5-6), which a gateway may rotate
++	if (e->call.have_lsf && !memcmp(e->lsf, lsf, 12) && ((l.type ^ e->call.type) & (uint16_t)~0x60u) == 0) {
++		if (memcmp(e->call.meta, l.meta, M17_META_BYTES) != 0 || l.type != e->call.type) {
++			char caller[M17_CALLSIGN_LEN + 1];
 +			memcpy(e->lsf, lsf, M17_LSF_BYTES);
 +			memcpy(e->call.meta, l.meta, M17_META_BYTES);
++			e->call.type = l.type;
 +			e->call.meta_seq++;
++			// Clear ECD names the originator; other META keeps the caller shown (never restarts audio)
++			if (original_caller(&l, caller))
++				strcpy(e->call.src, caller);
 +			view_call(e);
 +		}
 +		return;
@@ -42,19 +48,33 @@ index 0ccd980d..1ef897b5 100644
 +	memcpy(e->call.meta, l.meta, M17_META_BYTES);
 +	e->call.meta_seq++;
  	m17_addr_decode(l.src, e->call.src);
- 	m17_addr_decode(l.dst, e->call.dst);
- 	if (!wanted(e)) {
-@@ -180,6 +192,9 @@ static void rx_frame(const air_frame_t *f, void *ctx)
- 	view_begin(e);
- 	e->view.rx_frames++;
- 	view_end(e);
-+	// With the LSF in hand a superframe (chunks 0 to 5) is collected whole each time: its META field may be new
-+	if (e->st.lich_ok && e->call.have_lsf && (e->st.lich[5] >> 5) == 0)
-+		e->acc_mask = 0;
- 	if (e->st.lich_ok && e->acc_mask != 0x3F) {
- 		// Late entry: the LSF rebuilt from the six LICH chunks
- 		uint8_t cnt = (uint8_t)(e->st.lich[5] >> 5);
-@@ -213,6 +228,35 @@ static void rx_lost(void *ctx)
+ 	char caller[M17_CALLSIGN_LEN + 1];
+ 	if (original_caller(&l, caller))
+@@ -198,20 +216,10 @@ static void rx_frame(const air_frame_t *f, void *ctx)
+ 		e->acc_mask |= (uint8_t)(1u << cnt);
+ 		if (e->acc_mask == 0x3F) {
+ 			e->acc_mask = 0;
+-			if (!e->call.have_lsf) {
++			// Late entry, or the same call again (CRC-valid, same source and destination): its META field and
++			// an ECD originator (call_lsf); another call's LSF mid-stream is not taken
++			if (!e->call.have_lsf || !memcmp(e->acc, e->lsf, 12))
+ 				call_lsf(e, e->acc, true);
+-			} else if (!memcmp(e->acc, e->lsf, 12)) {
+-				// Same on-air source and destination; accept only CRC-valid clear ECD.
+-				// Preserve the caller through ordinary text/GNSS cycles; never restart audio.
+-				m17_lsf_t l;
+-				char caller[M17_CALLSIGN_LEN + 1];
+-				if (m17_lsf_unpack(e->acc, &l) &&
+-				    ((l.type ^ e->call.type) & (uint16_t)~0x60u) == 0 &&
+-				    original_caller(&l, caller) && strcmp(caller, e->call.src)) {
+-					strcpy(e->call.src, caller);
+-					view_call(e);
+-				}
+-			}
+ 		}
+ 	}
+ 	if (e->recheck) {
+@@ -234,6 +242,35 @@ static void rx_lost(void *ctx)
  }
  
  // ── Transmit ──
@@ -90,7 +110,7 @@ index 0ccd980d..1ef897b5 100644
  // Symbols to the session while its queue has room: the preamble, the LSF, stream frames, the EoT marker. Stream
  // contents the encoder has not made yet are waited for as long as the air can spare, then silence goes instead
  static void tx_fill(void *ctx)
-@@ -238,16 +282,16 @@ static void tx_fill(void *ctx)
+@@ -259,16 +296,16 @@ static void tx_fill(void *ctx)
  				break;
  			case TX_STREAM:
  				stop = __atomic_load_n(&e->tx_stop, __ATOMIC_ACQUIRE);
@@ -111,7 +131,7 @@ index 0ccd980d..1ef897b5 100644
  						e->view.tx_filler++;
  						uint8_t empty = __atomic_load_n(&e->tx_empty, __ATOMIC_RELAXED);
  						if (!last && empty < UINT8_MAX)
-@@ -257,6 +301,8 @@ static void tx_fill(void *ctx)
+@@ -278,6 +315,8 @@ static void tx_fill(void *ctx)
  				} else {
  					return;
  				}
@@ -120,7 +140,7 @@ index 0ccd980d..1ef897b5 100644
  				m17_stream_frame(e->tx_lsf, (uint8_t)(e->tx_fn % 6u), (uint16_t)(e->tx_fn | (last ? 0x8000u : 0)),
  						 data, e->tx_syms);
  				e->tx_fn = (uint16_t)((e->tx_fn + 1u) & 0x7FFFu);
-@@ -313,23 +359,35 @@ void m17_engine_set(m17_engine_t *e, const m17_engine_cfg_t *cfg)
+@@ -334,23 +373,35 @@ void m17_engine_set(m17_engine_t *e, const m17_engine_cfg_t *cfg)
  	e->recheck = true;
  }
  
@@ -161,10 +181,10 @@ index 0ccd980d..1ef897b5 100644
  {
  	if (!air_session_tx_go(&e->session))
 diff --git a/core/m17/m17_engine.h b/core/m17/m17_engine.h
-index 43d8a8ae..e0c2cacb 100644
+index cb52b294..eb4084f2 100644
 --- a/core/m17/m17_engine.h
 +++ b/core/m17/m17_engine.h
-@@ -24,6 +24,10 @@ typedef struct {
+@@ -33,6 +33,10 @@ typedef struct {
  	char src[M17_CALLSIGN_LEN + 1];
  	char dst[M17_CALLSIGN_LEN + 1];	// M17_DEST_ALL for the broadcast address
  	uint32_t frames;		// stream frames of this call
@@ -175,7 +195,7 @@ index 43d8a8ae..e0c2cacb 100644
  } m17_call_t;
  
  typedef struct {
-@@ -77,6 +81,13 @@ typedef struct {
+@@ -86,6 +90,13 @@ typedef struct {
  	uint8_t tx_phase;		// preamble, LSF, stream, EoT, done
  	uint16_t tx_fn;
  	uint8_t tx_stop;		// radio requests stop or drain, provider reads atomically
@@ -189,7 +209,7 @@ index 43d8a8ae..e0c2cacb 100644
  	volatile uint8_t seq;		// odd while the provider's task writes view
  	m17_engine_view_t view;
  	uint8_t frame[M17_FRAME_BYTES];	// the framer's frame buffer ...
-@@ -97,7 +108,15 @@ void m17_engine_set(m17_engine_t *e, const m17_engine_cfg_t *cfg);
+@@ -106,7 +117,15 @@ void m17_engine_set(m17_engine_t *e, const m17_engine_cfg_t *cfg);
  // Transmit (the radio core's task), as nxdn_engine.h: prepare queues the preamble and the LSF, go after
  // hal_radio_t.tx(); stop: the next stream frame is the last, then the EoT marker
  bool m17_engine_tx_prepare(m17_engine_t *e);
@@ -206,10 +226,10 @@ index 43d8a8ae..e0c2cacb 100644
  // After stopping the voice producer: send its remaining complete frames before EoT.
  void m17_engine_tx_drain(m17_engine_t *e);
 diff --git a/core/m17/m17_frame.h b/core/m17/m17_frame.h
-index 328383f4..2ec3c349 100644
+index 591fec13..689a844a 100644
 --- a/core/m17/m17_frame.h
 +++ b/core/m17/m17_frame.h
-@@ -44,11 +44,18 @@
+@@ -48,11 +48,18 @@
  #define M17_DT_VOICE		2u	// 3200 bit/s Codec 2
  #define M17_DT_VOICE_DATA	3u	// 1600 bit/s Codec 2 + data
  #define M17_TYPE_ENC(t)		(((t) >> 3) & 3u)
@@ -459,10 +479,10 @@ index 00000000..d926526d
 +
 +#endif
 diff --git a/core/radio/radio.h b/core/radio/radio.h
-index dedd6d52..d6c34370 100644
+index 93ed6ca7..37d44f2c 100644
 --- a/core/radio/radio.h
 +++ b/core/radio/radio.h
-@@ -589,6 +589,16 @@ typedef struct {
+@@ -590,6 +590,16 @@ typedef struct {
  #if CONFIG_M17
  	radio_m17_view_t m17;	// M17 (docs/spec/m17.md 6): the same
  #endif
@@ -479,7 +499,7 @@ index dedd6d52..d6c34370 100644
  #if CONFIG_MDC1200
  	radio_mdc_view_t mdc;
  #endif
-@@ -757,6 +767,15 @@ void radio_req_ysf_quick(const radio_ysf_settings_t *s, uint8_t mask);
+@@ -758,6 +768,15 @@ void radio_req_ysf_quick(const radio_ysf_settings_t *s, uint8_t mask);
  bool radio_req_ysf_wx(const radio_ysf_wx_req_t *r);
  #endif
  #endif
@@ -881,7 +901,7 @@ index 4a0ca0a1..431df512 100644
  // the VFO). False: no provider or no fit (M17 then receives nothing and refuses PTT)
  bool radio_m17_begin(const channel_t *ch, uint16_t number);
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index 3acdd0bd..e902ede2 100644
+index b09979a7..02203c0b 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
 @@ -590,6 +590,9 @@ static bool clear_temporary(radio_sm_t *sm)
@@ -894,7 +914,7 @@ index 3acdd0bd..e902ede2 100644
  #endif
  	sm->temp_power = false;
  	sm->temp_squelch = false;
-@@ -4913,6 +4916,10 @@ static void dual_keep_save(radio_sm_t *sm, uint8_t i)
+@@ -4916,6 +4919,10 @@ static void dual_keep_save(radio_sm_t *sm, uint8_t i)
  #if CONFIG_YSF
  		if (ch->mode == RADIO_MODE_YSF)
  			k->air_mask = radio_ysf_quick_settings(&k->air.ysf);
@@ -905,7 +925,7 @@ index 3acdd0bd..e902ede2 100644
  #endif
  	}
  #if CONFIG_DMR
-@@ -4969,6 +4976,10 @@ static void dual_keep_load(radio_sm_t *sm, uint8_t i, bool another)
+@@ -4972,6 +4979,10 @@ static void dual_keep_load(radio_sm_t *sm, uint8_t i, bool another)
  #if CONFIG_YSF
  		if (sm->view.ch.mode == RADIO_MODE_YSF)
  			radio_ysf_set_quick(&k->air.ysf, k->air_mask, false);
@@ -916,7 +936,7 @@ index 3acdd0bd..e902ede2 100644
  #endif
  	}
  	set_temporary(sm);
-@@ -7250,7 +7261,86 @@ static bool air_running(void)
+@@ -7253,7 +7264,86 @@ static bool air_running(void)
  }
  
  // The engine's view into the radio view. True when it changed
@@ -1004,7 +1024,7 @@ index 3acdd0bd..e902ede2 100644
  {
  #if CONFIG_DSTAR
  	if (dstar_now(sm))
-@@ -7258,12 +7348,14 @@ static bool air_poll(radio_sm_t *sm)
+@@ -7261,12 +7351,14 @@ static bool air_poll(radio_sm_t *sm)
  #endif
  #if CONFIG_M17
  	if (m17_now(sm)) {
@@ -1021,7 +1041,7 @@ index 3acdd0bd..e902ede2 100644
  	}
  #endif
  #if CONFIG_NXDN
-@@ -7440,7 +7532,7 @@ static void air_stop(radio_sm_t *sm)
+@@ -7443,7 +7535,7 @@ static void air_stop(radio_sm_t *sm)
  		board.radio->tx_off();
  	}
  	sm->air_tx = false;
@@ -1030,7 +1050,7 @@ index 3acdd0bd..e902ede2 100644
  #if AIR_TRUNK
  	sm->p25_req = sm->p25_talk = false;
  #endif
-@@ -7521,6 +7613,9 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
+@@ -7537,6 +7629,9 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
  		deny(sm, TXDENY_REFUSED);
  		return;
  	}
@@ -1040,7 +1060,7 @@ index 3acdd0bd..e902ede2 100644
  #endif
  	bool primed = o->tx_prepare();
  	sm->air_tx = o->tx_state() != AIR_TX_IDLE;
-@@ -7546,20 +7641,21 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
+@@ -7562,20 +7657,21 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
  		deny(sm, TXDENY_REFUSED);	// AIR_TX_DONE already: the tick switches off
  		return;
  	}
@@ -1071,7 +1091,7 @@ index 3acdd0bd..e902ede2 100644
  	bool busy = sm->ptt || sm->air_tx || sm->air_permit_ms != 0 || sm->view.state != RS_IDLE || sm->hotspot;
  
  #if CONFIG_AIR_RAW
-@@ -7568,24 +7664,22 @@ static void __attribute__((noinline)) ysf_wx_key(radio_sm_t *sm)
+@@ -7584,24 +7680,22 @@ static void __attribute__((noinline)) ysf_wx_key(radio_sm_t *sm)
  #if CONFIG_SCAN
  	busy = busy || scan_on(&sm->scan);	// (dual watch is a scan too)
  #endif
@@ -1102,7 +1122,7 @@ index 3acdd0bd..e902ede2 100644
  }
  #endif
  
-@@ -7732,7 +7826,7 @@ static void air_tick(radio_sm_t *sm, uint32_t now_ms)
+@@ -7748,7 +7842,7 @@ static void air_tick(radio_sm_t *sm, uint32_t now_ms)
  {
  	const radio_air_ops_t *o = air_ops(sm);
  
@@ -1111,7 +1131,7 @@ index 3acdd0bd..e902ede2 100644
  		changed(sm);
  	}
  	if (sm->air_tx && o->tx_state() == AIR_TX_DONE) {
-@@ -7758,13 +7852,13 @@ static void air_tick(radio_sm_t *sm, uint32_t now_ms)
+@@ -7774,13 +7868,13 @@ static void air_tick(radio_sm_t *sm, uint32_t now_ms)
  				ptt_down(sm, now_ms);
  			}
  		}
@@ -1130,7 +1150,7 @@ index 3acdd0bd..e902ede2 100644
  #endif
  		changed(sm);
  	}
-@@ -11374,10 +11468,29 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+@@ -11397,10 +11491,29 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
  		break;
  #if CONFIG_YSF_WIRESX
  	case RREQ_YSF_WX:
@@ -1162,10 +1182,10 @@ index 3acdd0bd..e902ede2 100644
  	case RREQ_AIR_BENCH:
  		if ((req->arg & 0xFF) != 0) {
 diff --git a/core/radio/radio_sm.h b/core/radio/radio_sm.h
-index 81b0378a..f0202617 100644
+index e9a3662f..19341418 100644
 --- a/core/radio/radio_sm.h
 +++ b/core/radio/radio_sm.h
-@@ -214,6 +214,8 @@ typedef enum {
+@@ -215,6 +215,8 @@ typedef enum {
  	RREQ_CW_TOOL,		// action, WPM and pitch packed in arg
  #endif
  	RREQ_YSF_WX,		// radio_task.c: a Wires-X request was staged (radio_ysf_wx_stage); keyed here (CONFIG_YSF_WIRESX)
@@ -1174,7 +1194,7 @@ index 81b0378a..f0202617 100644
  	RREQ_STANDBY,		// soft off: arg 1 receiver asleep, speaker quiet, no transmission; 0 awake again
  	RREQ_DMR_REPLAY,	// arg: radio_dmr_replay_cmd_t
  #if CONFIG_MONITOR_SCAN
-@@ -298,6 +300,9 @@ typedef struct {
+@@ -299,6 +301,9 @@ typedef struct {
  #endif
  #if CONFIG_YSF
  		radio_ysf_settings_t ysf;
@@ -1184,7 +1204,7 @@ index 81b0378a..f0202617 100644
  #endif
  	} air;
  } radio_dual_keep_t;
-@@ -414,7 +419,8 @@ typedef struct {
+@@ -415,7 +420,8 @@ typedef struct {
  	bool air_tx;			// a transmission runs in the engine (from prepare until it is done and cleared)
  	bool air_keyed;			// board.radio->tx() keyed for it (until tx_off)
  	uint32_t air_permit_ms;		// the talk permit before keying started (PTT held, not keyed yet), 0: none
@@ -1457,7 +1477,7 @@ index 4e6f8ece..520a2e40 100644
  static settings_t live;			// under the quick lock
  static settings_t saved;		// what the newest record holds (or the defaults)
 diff --git a/core/settings/settings.h b/core/settings/settings.h
-index ce58cb3a..ebec7f5c 100644
+index d637c9b0..1a69a6ec 100644
 --- a/core/settings/settings.h
 +++ b/core/settings/settings.h
 @@ -35,6 +35,7 @@ typedef struct {
@@ -1468,10 +1488,10 @@ index ce58cb3a..ebec7f5c 100644
  typedef struct {
  	// Where the radio is
  	uint8_t vfo;			// 1 = tuning the VFO, 0 = on a channel
-@@ -274,6 +275,12 @@ typedef struct {
- 	uint8_t rs_fm_mdc_when;	// default FM MDC-1200 PTT timing, zero when off
+@@ -275,6 +276,12 @@ typedef struct {
  	uint8_t dstar_dprs;	// opt-in position on D-STAR PTT
- 	uint8_t reserved_fm_mdc[2];
+ 	int8_t p25_tx_offset_steps;	// signed 50 Hz steps, zero on older settings
+ 	uint8_t reserved_fm_mdc;
 +	// Wires-X favorite rooms (docs/spec/ysf.md 9.5; appended: an older record reads none): each a room id + 1 in 17
 +	// bits, 0 = no room. The low 16 bits little endian in wx_fav, bit 16 of room i in bit i of wx_fav_hi. These fill
 +	// page 1: the next field appended starts page 2
@@ -1482,10 +1502,10 @@ index ce58cb3a..ebec7f5c 100644
  
  // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size
 diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
-index 552290db..fb33e863 100644
+index ce4b923c..ff4a453b 100644
 --- a/core/ui/ui_app.c
 +++ b/core/ui/ui_app.c
-@@ -1441,7 +1441,7 @@ static void quick_nac_typed_value(void)
+@@ -1453,7 +1453,7 @@ static void quick_nac_typed_value(void)
  }
  #endif
  
@@ -1494,7 +1514,7 @@ index 552290db..fb33e863 100644
  static uint32_t quick_air_code_max(void)
  {
  #if CONFIG_NXDN
-@@ -1451,6 +1451,10 @@ static uint32_t quick_air_code_max(void)
+@@ -1463,6 +1463,10 @@ static uint32_t quick_air_code_max(void)
  #if CONFIG_YSF
  	if (view->ch.mode == RADIO_MODE_YSF)
  		return RADIO_YSF_DGID_USER_MAX;
@@ -1505,7 +1525,7 @@ index 552290db..fb33e863 100644
  #endif
  	return 0xFFFu;
  }
-@@ -1468,6 +1472,10 @@ static uint32_t quick_air_code_current(void)
+@@ -1480,6 +1484,10 @@ static uint32_t quick_air_code_current(void)
  #if CONFIG_YSF
  	if (view->ch.mode == RADIO_MODE_YSF)
  		return view->ysf.rx_dgid;
@@ -1516,7 +1536,7 @@ index 552290db..fb33e863 100644
  #endif
  	return 0;
  }
-@@ -1522,7 +1530,7 @@ static void quick_change(uint8_t kind, int8_t dir)
+@@ -1534,7 +1542,7 @@ static void quick_change(uint8_t kind, int8_t dir)
  		ui_st.cc_edit = (uint8_t)(c < 0 ? 15 : c > 15 ? 0 : c);
  		break;
  	}
@@ -1525,7 +1545,7 @@ index 552290db..fb33e863 100644
  	case QT_AIR_CODE:
  #if CONFIG_P25
  		if (view->ch.mode == RADIO_MODE_P25) {
-@@ -1568,7 +1576,7 @@ static void quick_close_editor(void)
+@@ -1580,7 +1588,7 @@ static void quick_close_editor(void)
  		return;		// the editor stays open on what was typed
  	if (kind == QT_CC && ui_st.quick_edit && !ui_svc_dmr_color_code(ui_st.cc_edit))
  		ui_toast(TR(WHY_COLOR_CODE_NOT_IN_BUILD, "Color code: not in this build"));
@@ -1534,7 +1554,7 @@ index 552290db..fb33e863 100644
  	if (kind == QT_AIR_CODE && ui_st.quick_edit) {
  #if CONFIG_P25
  		if (view->ch.mode == RADIO_MODE_P25 && ui_st.air_edit == P25_NAC_REPEAT_ANY) {
-@@ -1802,7 +1810,12 @@ static void quick_activate(int tile)
+@@ -1814,7 +1822,12 @@ static void quick_activate(int tile)
  		ui_wiresx_open();
  		break;
  #endif
@@ -1548,7 +1568,7 @@ index 552290db..fb33e863 100644
  	case QT_AIR_CODE:
  		entry_cancel();
  		ui_st.air_edit = quick_air_code_current();
-@@ -1889,7 +1902,7 @@ bool ui_quick_key(const input_event_t *ev)
+@@ -1901,7 +1914,7 @@ bool ui_quick_key(const input_event_t *ev)
  			ui_st.entry_digits[ui_st.entry_len] = 0;
  			quick_nac_typed_value();
  #endif
@@ -1557,7 +1577,7 @@ index 552290db..fb33e863 100644
  		} else if (ui_st.quick_edit && (kind == QT_AIR_CODE || kind == QT_AIR_TG)) {
  			uint32_t hi = kind == QT_AIR_TG ? 0xFFFFu : quick_air_code_max();
  			uint32_t v = ui_st.entry_len == 0 ? (uint32_t)d : ui_st.air_edit * 10u + (uint32_t)d;
-@@ -2263,6 +2276,9 @@ void ui_app_init(void)
+@@ -2278,6 +2291,9 @@ void ui_app_init(void)
  #if CONFIG_DUAL_WATCH
  	ui_dual_reset();
  #endif
@@ -1567,7 +1587,7 @@ index 552290db..fb33e863 100644
  #if CONFIG_YSF_WIRESX
  	ui_wiresx_reset();
  #endif
-@@ -3068,6 +3084,10 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
+@@ -3086,6 +3102,10 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
  	if (ui_dual_tick(v, now_ms))
  		dirty = true;
  #endif
@@ -1778,10 +1798,10 @@ index 00000000..03b08360
 +}
 +#endif
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index eb09830f..a2f6f0f5 100644
+index f55d0b1c..515ed265 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -83,6 +83,9 @@ extern const ui_scr_def_t ui_satellite_passes_screen;	// ui_satellite.c
+@@ -96,6 +96,9 @@ extern const ui_scr_def_t ui_satellite_passes_screen;	// ui_satellite.c
  #if CONFIG_DUAL_WATCH
  extern const ui_scr_def_t ui_dual_screen, ui_dual_pick_screen, ui_dual_zone_screen;	// ui_dual.c
  #endif
@@ -1791,7 +1811,7 @@ index eb09830f..a2f6f0f5 100644
  #if CONFIG_YSF_WIRESX
  extern const ui_scr_def_t ui_wiresx_screen, ui_wiresx_rooms_screen;	// ui_wiresx.c
  #endif
-@@ -8910,7 +8913,7 @@ static const set_item_t s_location[] = {
+@@ -8939,7 +8942,7 @@ static const set_item_t s_location[] = {
  	LIST(TRN(SET_LABEL_POSITION_SOURCE, "Position source"), "GPS computer fixed auto", UI_SET_POS_SOURCE, v_possrc,
  		n_possrc),
  	ACTION(TRN(SET_LABEL_FIXED_POSITION, "Fixed position"), "latitude longitude coordinates", SA_FIXED_POS),
@@ -1800,7 +1820,7 @@ index eb09830f..a2f6f0f5 100644
  		UI_SET_POS_DMR_CALLS),
  #if CONFIG_GPS && CONFIG_SATELLITE_TLE
  	ACTION(TRN(SAVE_GPS_POSITION, "Save GPS position"), "save current GPS fix as fixed fallback", SA_SAVE_GPS_POS),
-@@ -10274,6 +10277,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+@@ -10311,6 +10314,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
  	[SCR_DUAL] = &ui_dual_screen, [SCR_DUAL_PICK] = &ui_dual_pick_screen,
  	[SCR_DUAL_ZONE] = &ui_dual_zone_screen,
  #endif
@@ -1838,10 +1858,10 @@ index 57e8eef4..87c7db47 100644
  // Wires-X (ui_wiresx.c, docs/spec/ysf.md 9)
  void ui_wiresx_reset(void);			// at ui_app_init
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index 56d7765c..91f4c856 100644
+index 631c3d71..c1f6deb0 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
-@@ -2715,15 +2715,24 @@ static void draw_dmr_call(const radio_view_t *v, const ui_state_t *s)
+@@ -2854,15 +2854,24 @@ static void draw_dmr_call(const radio_view_t *v, const ui_state_t *s)
  #endif
  
  #if CONFIG_AIR
@@ -1867,7 +1887,7 @@ index 56d7765c..91f4c856 100644
  #if CONFIG_P25
  	if (v->ch.mode == RADIO_MODE_P25 && (v->p25.flags & RADIO_P25_RX) != 0) {
  		const radio_p25_view_t *p = &v->p25;
-@@ -2751,6 +2760,34 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
+@@ -2890,6 +2899,34 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
  		c->dst = n->dst;
  		return true;
  	}
@@ -1902,7 +1922,7 @@ index 56d7765c..91f4c856 100644
  #endif
  	(void)v;
  	(void)c;
-@@ -2803,6 +2840,55 @@ static void sb_air_dst(sbuf_t *b, const air_call_t *c, bool name_first)
+@@ -2942,6 +2979,55 @@ static void sb_air_dst(sbuf_t *b, const air_call_t *c, bool name_first)
  		sb_str(b, c->dst_name);
  	}
  }
@@ -1958,7 +1978,7 @@ index 56d7765c..91f4c856 100644
  
  // Why the call isn't played, else who calls and where ("ID 1234 > TG 1", "ID 1234 > Private to 5678"; the ID is
  // missing until the call's link control is read)
-@@ -2812,6 +2898,12 @@ static bool air_call_line(const air_call_t *c, const font_t *f, int y, bool name
+@@ -2951,6 +3037,12 @@ static bool air_call_line(const air_call_t *c, const font_t *f, int y, bool name
  	sbuf_t b;
  	bool dst_named = c->dst_name[0] != '\0' && !ui_name_is_id(c->dst_name, c->dst, c->unit);
  
@@ -1971,7 +1991,7 @@ index 56d7765c..91f4c856 100644
  	if (!c->played) {
  		gfx_text_fit(f, c->enc ? TR(CALL_WHY_ENCRYPTED, "Encrypted: not played") :
  			TR(CALL_WHY_OTHER_TG, "Other TG: not played"), gfx_width(), fit, sizeof fit);
-@@ -2936,35 +3028,6 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
+@@ -3075,35 +3167,6 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
  	bool meter = v->state == RS_RX || (v->state == RS_IDLE && v->monitor && v->ch.mode != RADIO_MODE_DMR);
  	switch (meter ? RS_RX : v->state) {
  	case RS_RX: {
@@ -2007,7 +2027,7 @@ index 56d7765c..91f4c856 100644
  #if CONFIG_AIR
  		air_call_t ac;
  		bool air_rx = air_call(v, &ac);
-@@ -2982,14 +3045,6 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
+@@ -3121,14 +3184,6 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
  		draw_meter(0, y + big->h / 4, w - tw - big->w, big->h / 2, v->rssi_dbm);
  		if (!two)
  			break;
@@ -2022,7 +2042,7 @@ index 56d7765c..91f4c856 100644
  #if CONFIG_AIR
  		if (air_rx)
  			break; // already drawn below the meter
-@@ -5141,6 +5196,8 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
+@@ -5739,6 +5794,8 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
  		if (CONFIG_YSF_WIRESX && pos == (v->vfo ? 8 : 2))
  			return QT_WIRESX;
  	}
@@ -2031,7 +2051,7 @@ index 56d7765c..91f4c856 100644
  #if CONFIG_NXDN
  	if (v->vfo && v->ch.mode == RADIO_MODE_NXDN && pos == 8)
  		return QT_NXDN_TRUNK;	// in place of Bright (Settings keeps it)
-@@ -5188,6 +5245,7 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+@@ -5786,6 +5843,7 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
  		[QT_TALKAROUND] = TRN(QUICK_LABEL_TALKAROUND, TEXT_ALT_OPEN "Talkaround" TEXT_ALT_NEXT "TalkAr" TEXT_ALT_CLOSE),
  		[QT_NXDN_TRUNK] = TRN(QUICK_LABEL_TRUNK, "Trunk"),
  		[QT_YSF_DT] = TRX(QUICK_LABEL_YSF_DT, "DT"),
@@ -2039,7 +2059,7 @@ index 56d7765c..91f4c856 100644
  		[QT_WIRESX] = TRX(QUICK_LABEL_WIRESX, TEXT_ALT_OPEN "Wires-X" TEXT_ALT_NEXT "WiresX" TEXT_ALT_CLOSE),
  	};
  	uint8_t kind = ui_quick_kind(tile, v);
-@@ -5202,7 +5260,7 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+@@ -5800,7 +5858,7 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
  		sb_init(&b, label, label_len);
  		sb_chr(&b, (char)('1' + tile));
  		sb_str(&b, v->ch.mode == RADIO_MODE_P25 ? tr(TRX(CHAN_LABEL_NAC, "NAC")) :
@@ -2048,7 +2068,7 @@ index 56d7765c..91f4c856 100644
  	}
  	sb_init(&b, value, value_len);
  	switch (kind) {
-@@ -5346,7 +5404,22 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+@@ -5944,7 +6002,22 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
  			return false;
  #endif
  		}
@@ -2072,10 +2092,10 @@ index 56d7765c..91f4c856 100644
  		sb_str(&b, TR(QUICK_VALUE_NODE, "Node"));
  		return CONFIG_YSF_WIRESX && v->ch.mode == RADIO_MODE_YSF;
 diff --git a/core/ui/ui_screens.h b/core/ui/ui_screens.h
-index e3ef801a..2e0c8a88 100644
+index ef5d64bf..fcb682e0 100644
 --- a/core/ui/ui_screens.h
 +++ b/core/ui/ui_screens.h
-@@ -167,6 +167,7 @@ enum {
+@@ -176,6 +176,7 @@ enum {
  	QT_YSF_DT,		// the YSF VFO voice data type (tile 3)
  	QT_TALKAROUND,
  	QT_NXDN_TRUNK,		// the NXDN VFO's Type-C trunking: off, our group, every group (tile 9, nxdn-trunking.md)
@@ -2084,7 +2104,7 @@ index e3ef801a..2e0c8a88 100644
  };
  // The tile kind at position 0..8 (keys 1..9) for this channel or the VFO
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index ced24bb4..c37089ee 100644
+index d3dd0a1b..b41e7785 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
 @@ -106,6 +106,15 @@ bool ui_svc_air_target(uint32_t id);
@@ -2116,7 +2136,7 @@ index ced24bb4..c37089ee 100644
  // The VFO's SFR role (CONFIG_SFR, sfr.md 4): a as a channel's SFR byte A; false: not in this build
  bool ui_svc_vfo_sfr(uint8_t a);
 diff --git a/core/ui/ui_svc_radio.c b/core/ui/ui_svc_radio.c
-index 26905455..94f3bdf2 100644
+index 7f11315d..8d2d11cf 100644
 --- a/core/ui/ui_svc_radio.c
 +++ b/core/ui/ui_svc_radio.c
 @@ -17,6 +17,7 @@
@@ -2694,10 +2714,10 @@ index 6102aae0..627e7511 100644
  
  At
 diff --git a/docs/spec/m17.md b/docs/spec/m17.md
-index e6afaa91..02b4e0d4 100644
+index 06963ad1..4be15f0f 100644
 --- a/docs/spec/m17.md
 +++ b/docs/spec/m17.md
-@@ -21,7 +21,8 @@ modem (section 8).
+@@ -25,7 +25,8 @@ modem (section 8).
  | Stream mode voice, 3200 bit/s Codec 2, no encryption | receive and transmit |
  | LSF, LICH late entry (the LSF rebuilt from six chunks) | receive and transmit |
  | CAN squelch, digital monitor (every CAN) | receive |
@@ -2707,7 +2727,7 @@ index e6afaa91..02b4e0d4 100644
  | Packet mode, BERT, 1600 bit/s voice + data, encryption, signed streams | not written: such a call is heard (the view shows it) and stays silent |
  
  ## 2. Physical layer
-@@ -98,8 +99,7 @@ outside the M17 alphabet is sent as a space. PTT reads the current identity and
+@@ -125,8 +126,7 @@ destination only. The radio's text entry types `#` on key 0.
  
  The VFO and a channel made M17 for now use the RAM settings (CAN 0, destination `ALL`). The radio's channel editor
  has M17 on the Mode row, with CAN and Destination rows; a save writes the tag as YSF's does
@@ -2717,12 +2737,12 @@ index e6afaa91..02b4e0d4 100644
  
  ## 6. Radio core and voice
  
-@@ -125,10 +125,83 @@ frame; playback starts with four frames queued. With no encoder frame ready the
- |---|---|
+@@ -176,10 +176,83 @@ either way. The spectral synthesis decoder remains for a build short of flash or
  | `tests/host/m17Test.c` | the specification's CRC vectors and address example; LSF and stream frames through the FEC with symbol errors, hard and soft; LICH late entry; EoT; noise; two engines on made-up providers (a call, late entry, CAN squelch, digital monitor, a slow encoder, an abort); a call through the soft modem at RRC 0.5 and 0.2 with noise |
- | `tests/host/m17VoiceTest.c` | Codec 2 in its arena and alternate stack; synthetic voice encoded to stream frames and decoded at about the same level; 120 Hz pitch/voicing fields; silence; reference Codec 2 payloads, no floating-point/libm dependency in the fixed codec object; the unchanged slow-codec cutoff |
--| `tests/host/radioCoreTest.c` (`radioCoreTestM17`) | a stored M17 channel through the radio core: PTT heard by a far engine with the channel's fields, the far radio heard, another CAN silent |
-+| `tests/host/radioCoreTest.c` (`radioCoreTestM17`) | a stored M17 channel through the radio core: PTT heard by a far engine with the channel's fields, the far radio heard, another CAN silent; the Quick menu's CAN and destination; a gateway command keyed without PTT, refused where PTT is, sent with the codec off; our position in the LSF; a caller's position with its range, its text and its reflector |
+ | `tests/host/m17VoiceTest.c` | Codec 2 in its arena and alternate stack; synthetic voice encoded to stream frames and decoded at about the same level; 120 Hz pitch/voicing fields; silence; reference Codec 2 payloads, no floating-point/libm dependency in the fixed codec objects; the unchanged slow-codec cutoff. `m17VoiceTest` with the high-fidelity decoder, `m17VoiceTestUp` with the spectral synthesis decoder |
+ | `tests/host/codec2HifiDecTest.c` | the high-fidelity decoder against the floating-point one (core/codec2 built a third time, without `CODEC2_FIXED_3200`), frame by frame on the same bits with the same random phases (`codec2_srand`): synthetic voices (pitch 85 to 300 Hz, moving formants, fricative noise, silence, a loud vowel) through the reference encoder: SNR median 56 dB, 10th percentile 53 dB, log-spectral distance 0.06 dB mean (pass: 45 dB, 35 dB, 0.3 dB); 1024 random frames: SNR median 52 dB, 10th percentile 43 dB, 0.10 dB mean (pass: 40, 30, 0.3); near-silent frames within 3 LSB rms; the engine's silence frame; the harmonic count equal to the float computation for every Wo |
+-| `tests/host/radioCoreTest.c` (`radioCoreTestM17`, `radioCoreTestM17Up`) | a stored M17 channel through the radio core, with each decoder: PTT heard by a far engine with the channel's fields, the far radio heard, another CAN silent |
++| `tests/host/radioCoreTest.c` (`radioCoreTestM17`, `radioCoreTestM17Up`) | a stored M17 channel through the radio core, with each decoder: PTT heard by a far engine with the channel's fields, the far radio heard, another CAN silent; the Quick menu's CAN and destination; a gateway command keyed without PTT, refused where PTT is, sent with the codec off; our position in the LSF; a caller's position with its range, its text and its reflector |
 +| `tests/host/m17Test.c` (`meta`, `engine_meta`) | the META contents there and back; META through two engines: in the LSF, changed during a transmission, at a late entry, left out of a command; a command transmission |
 +| `tests/host/uiFlowTest.c` (`uiFlowTestM17`) | the Quick tiles, `m17-gateway`, a call on Home |
  | `site/tests/modes.test.mjs` | the editor's kind 7 module |
@@ -2861,7 +2881,7 @@ index 91bb27f2..a45d28dc 100644
  | `tests/host/uiFlowTest.c` | the Settings > Location rows, the Fixed position page and its editor |
  | `tests/hil/test_gps.py` (opt-in) | the position keys and settings on the radio, with and without APRS |
 diff --git a/docs/spec/settings-store.md b/docs/spec/settings-store.md
-index 099eab50..25b69f4f 100644
+index 7a418666..220f1542 100644
 --- a/docs/spec/settings-store.md
 +++ b/docs/spec/settings-store.md
 @@ -76,7 +76,7 @@ so with two pages a sector is erased once every 64 saves.
@@ -3080,10 +3100,10 @@ index c9f50331..aafb728b 100644
  ### Speaker tests
  
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 69adefa4..04bf9381 100644
+index 6f3c14c3..1c4e25a7 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -152,10 +152,14 @@ nxdnEngineTestScramble: nxdnEngineTest.c $(CORE)/nxdn/nxdn_engine.c $(NXDN) $(SC
+@@ -153,10 +153,14 @@ nxdnEngineTestScramble: nxdnEngineTest.c $(CORE)/nxdn/nxdn_engine.c $(NXDN) $(SC
  	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_NXDN=1 -DCONFIG_AIR_AES=1 -DCONFIG_NXDN_SCRAMBLER=1 -o $@ nxdnEngineTest.c $(CORE)/nxdn/nxdn_engine.c $(NXDN) $(SCRAMBLE) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC) -lm
  
  # YSF frames, their FEC and voice, and the engine on two made-up providers (core/ysf)
@@ -3099,7 +3119,7 @@ index 69adefa4..04bf9381 100644
  # Wires-X node control (CONFIG_YSF_WIRESX, core/ysf/ysf_wiresx.c): its messages and their reassembly
  ysfWiresxTest: ysfWiresxTest.c $(CORE)/ysf/ysf_wiresx.c $(CORE)/ysf/ysf_frame.c $(wildcard $(CORE)/ysf/*.h) $(FEC)
  	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_YSF=1 -DCONFIG_YSF_WIRESX=1 -o $@ ysfWiresxTest.c $(CORE)/ysf/ysf_wiresx.c $(CORE)/ysf/ysf_frame.c $(FEC)
-@@ -165,7 +169,7 @@ ysfEngineTest: ysfEngineTest.c wxNode.h $(CORE)/ysf/ysf_engine.c $(YSF) $(wildca
+@@ -166,7 +170,7 @@ ysfEngineTest: ysfEngineTest.c wxNode.h $(CORE)/ysf/ysf_engine.c $(YSF) $(wildca
  # M17 frames, their FEC, and the engine on two made-up providers and through the soft modem (core/m17); M17 voice
  # on the vendored Codec 2 (core/codec2: its own flags, and -ffunction-sections with --gc-sections as the firmware's,
  # since its other modes' code is referenced but not built; core/codec2/README.md)
@@ -3107,16 +3127,16 @@ index 69adefa4..04bf9381 100644
 +M17     := $(CORE)/m17/m17_frame.c $(CORE)/m17/m17_engine.c $(CORE)/m17/m17_meta.c
  CODEC2  := $(wildcard $(CORE)/codec2/*.c)
  C2DSP   := $(CORE)/mbe/mbe_dsp.c $(CORE)/mbe/mbe_tab.c
- C2FLAGS := -O2 -w $(SANFLAGS) -ffunction-sections -fdata-sections -D__EMBEDDED__ -DNDEBUG -DCODEC2_FIXED_3200=1 -DCODEC2_MODE_EN_DEFAULT=0 \
-@@ -299,6 +303,7 @@ run: $(TESTS)
+ # The firmware's default with M17: the high-fidelity decoder (CONFIG_M17_HIFI_DEC). C2UPFLAGS: the fixed-point spectral
+@@ -325,6 +329,7 @@ run: $(TESTS)
  	./ysfTest | tail -1
  	./ysfEngineTest | tail -1
  	./ysfWiresxTest | tail -1
 +	./ysfGpsTest | tail -1
  	./m17Test | tail -1
  	./m17VoiceTest | tail -1
- 	./p25TrunkTest
-@@ -821,7 +826,7 @@ i18nTestDefault: i18nTest.c $(I18N) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/
+ 	./m17VoiceTestUp | tail -1
+@@ -855,7 +860,7 @@ i18nTestDefault: i18nTest.c $(I18N) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/
  # the long-press rules; uiSim renders screens to PNG (make ui-gallery: docs/ux/screens/, contact sheets in
  # docs/ux/screens/sheets/). Built without the __attribute__ override above so the weak service stubs
  # (ui_svc_stub.c) give way to the simulator's.
@@ -3125,7 +3145,7 @@ index 69adefa4..04bf9381 100644
             $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_edit.c $(CORE)/codeplug/zone_shift.c $(CORE)/radio/radio_am.c \
             $(CORE)/radio/radio_bcast.c sim/ui_sim.c sim/ui_png.c
  # The About page's data header, as the firmware build makes it (tools/gen_about.py; the STM32F4 list stands in)
-@@ -855,6 +860,11 @@ uiSimDstar: uiSim.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/aprs/aprs_f
+@@ -901,6 +906,11 @@ uiSimDstar: uiSim.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/aprs/aprs_f
  uiFlowTestNxdnScrambler: uiFlowTest.c $(UIDEPS)
  	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_YSF_WIRESX=1 -DCONFIG_NXDN_SCRAMBLER=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
  
@@ -3137,7 +3157,7 @@ index 69adefa4..04bf9381 100644
  # ... and with the FM signaling ID rows (MDC-1200 PTT ID) in the channel editor
  TESTS   += uiFlowTestMdc
  uiFlowTestMdc: uiFlowTest.c $(UIDEPS)
-@@ -909,7 +919,7 @@ ui-sheets: uiSim
+@@ -960,7 +970,7 @@ ui-sheets: uiSim
  	UI_GALLERY_COLORS="$(UI_GALLERY_COLORS)" ./uiSim --sheets out/sheets $(GEOM)
  
  run: run-ui
@@ -3146,7 +3166,7 @@ index 69adefa4..04bf9381 100644
  	./gfxTest
  	./gfxTestZh
  	./i18nTest
-@@ -919,6 +929,7 @@ run-ui: gfxTest gfxTestZh i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiF
+@@ -970,6 +980,7 @@ run-ui: gfxTest gfxTestZh i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiF
  	./uiFlowTestNoColor
  	./uiFlowTestMdc
  	./uiFlowTestNxdnScrambler
@@ -3155,10 +3175,10 @@ index 69adefa4..04bf9381 100644
  	./beepReel --out out/beep-reel --no-frames > /dev/null	# checks every beep has a scene and the scenes still run
  .PHONY: run-ui ui-gallery ui-sheets
 diff --git a/tests/host/m17Test.c b/tests/host/m17Test.c
-index 4f4db5ac..284f3f13 100644
+index 7e7eee1c..51f3159e 100644
 --- a/tests/host/m17Test.c
 +++ b/tests/host/m17Test.c
-@@ -8,6 +8,7 @@
+@@ -9,6 +9,7 @@
  #include <math.h>
  
  #include "m17/m17_engine.h"
@@ -3166,7 +3186,7 @@ index 4f4db5ac..284f3f13 100644
  #include "air/air_softmodem.h"
  #include "air/air_syms.h"
  #include "../../hal/hal_air.h"
-@@ -446,6 +447,36 @@ static void engine(void)
+@@ -497,6 +498,36 @@ static void engine(void)
  	CHECK(m17_engine_tx_state(&r[0].e) == AIR_TX_DONE && prov[0].underruns == 0 && r[0].e.view.tx_filler > 10);
  	m17_engine_tx_clear(&r[0].e);
  
@@ -3203,7 +3223,7 @@ index 4f4db5ac..284f3f13 100644
  	// An abort
  	CHECK(m17_engine_tx_prepare(&r[0].e) && m17_engine_tx_go(&r[0].e));
  	steps(3);
-@@ -456,6 +487,164 @@ static void engine(void)
+@@ -507,6 +538,164 @@ static void engine(void)
  	m17_engine_end(&r[1].e);
  }
  
@@ -3368,7 +3388,7 @@ index 4f4db5ac..284f3f13 100644
  // Viterbi corrections in stream frames of noise: the head hook's limit must sit well below them
  static void noise_errs(void)
  {
-@@ -629,6 +818,8 @@ int main(void)
+@@ -695,6 +884,8 @@ int main(void)
  	eot();
  	noise_errs();
  	engine();
@@ -3378,10 +3398,10 @@ index 4f4db5ac..284f3f13 100644
  	printf("m17Test: %s\n", fails ? "FAILED" : "all passed");
  	return fails != 0;
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index 3ee24a47..a93a22f0 100644
+index 05a680f1..d33b9915 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -4214,6 +4214,21 @@ bool radio_req_ysf_wx(const radio_ysf_wx_req_t *r)
+@@ -4221,6 +4221,21 @@ bool radio_req_ysf_wx(const radio_ysf_wx_req_t *r)
  }
  #endif
  #endif
@@ -3403,7 +3423,7 @@ index 3ee24a47..a93a22f0 100644
  // Not under test here: debuglink_view_radio.c, linked for the volume operation, refers to them
  void radio_req_scan_dual(uint16_t pos) { (void)pos; }
  void radio_req_zone_pos(uint16_t pos) { req(RREQ_ZONE_POS, pos); }
-@@ -4535,7 +4550,7 @@ static void test_position(void)
+@@ -4542,7 +4557,7 @@ static void test_position(void)
  	dmrDataServiceGetSettings(&ds);
  	CHECK(ds.hasGps);			// LRRP takes triggered requests: a GPS is there
  
@@ -3412,7 +3432,7 @@ index 3ee24a47..a93a22f0 100644
  	// call. The setting is the position service's own: saved without APRS, back after a restart
  	CHECK(position_now(&lat, &lon, &err, &send, now) && !send && lat == 481173000 && err == 20);
  	CHECK(ui_svc_setting_get(UI_SET_POS_DMR_CALLS) == 0 && ui_svc_setting_set(UI_SET_POS_DMR_CALLS, 1));
-@@ -10342,7 +10357,30 @@ static bool yfar_node_frame(void *ctx, unsigned n, uint8_t frame[YSF_FRAME_BYTES
+@@ -10382,7 +10397,30 @@ static bool yfar_node_frame(void *ctx, unsigned n, uint8_t frame[YSF_FRAME_BYTES
  }
  #endif
  
@@ -3443,7 +3463,7 @@ index 3ee24a47..a93a22f0 100644
  #if CONFIG_YSF_WIRESX
  	.rx_frame = yfar_frame,
  #endif
-@@ -10362,6 +10400,7 @@ static void yfar_begin(uint8_t dt)
+@@ -10402,6 +10440,7 @@ static void yfar_begin(uint8_t dt)
  	yfar_tx = false;
  	yfar_running = ysf_engine_begin(&yfar, &fake_air1, &c, &yfar_hooks, NULL);
  	CHECK(yfar_running);
@@ -3451,7 +3471,7 @@ index 3ee24a47..a93a22f0 100644
  }
  
  static void yfar_start(void)
-@@ -12461,6 +12500,117 @@ static void test_ysf_cross_dt_rx(void)
+@@ -12501,6 +12540,117 @@ static void test_ysf_cross_dt_rx(void)
  }
  #endif
  
@@ -3569,7 +3589,7 @@ index 3ee24a47..a93a22f0 100644
  #if CONFIG_YSF_WIRESX
  // Wires-X without a node: where a request is refused, and that nothing is keyed for it
  static void test_ysf_wiresx_refused(void)
-@@ -12639,6 +12789,49 @@ static void test_ysf_wiresx(void)
+@@ -12679,6 +12829,49 @@ static void test_ysf_wiresx(void)
  	run(700);
  	radio_ysf_stats(&st);
  	CHECK(sm.view.state == RS_IDLE && st.tx_pcm_fails == 0);
@@ -3619,7 +3639,7 @@ index 3ee24a47..a93a22f0 100644
  	yfar_stop();
  	run(100);
  	radio_ysf_end();
-@@ -12779,6 +12972,7 @@ static void test_air_interop(void)
+@@ -12819,6 +13012,7 @@ static void test_air_interop(void)
  #include "m17/m17_engine.h"
  #include "m17/m17_codeplug.h"
  #include "m17/m17_voice.h"
@@ -3627,7 +3647,7 @@ index 3ee24a47..a93a22f0 100644
  // M17 through the radio core (docs/spec/m17.md 6): a stored M17 channel's CAN and destination, the source from the
  // radio's name; PTT sends a call with Codec 2 voice that a far M17 engine on the fake air hears with those fields;
  // the far radio's call is heard here and shows in the view; another CAN stays silent
-@@ -12928,6 +13122,156 @@ static void test_m17(void)
+@@ -12969,6 +13163,156 @@ static void test_m17(void)
  	req(RREQ_PTT, 0);
  	run(200);
  	aud.feed = aud.feed_signal = true;
@@ -3783,8 +3803,8 @@ index 3ee24a47..a93a22f0 100644
 +	m17_engine_tx_clear(&m17_far_eng);
  	m17_engine_end(&m17_far_eng);
  
- 	// Sustained late encodes cut TX. The guard leaves the radio ready to try again after PTT release.
-@@ -12951,6 +13295,14 @@ static void test_m17(void)
+ 	// A hash destination ("#PARROT") keeps its '#' through the channel tag's 9 ASCII bytes and goes out as a hash
+@@ -13005,6 +13349,14 @@ static void test_m17(void)
  	req(RREQ_PTT, 0);
  	run(600);
  	CHECK(!hw.keyed && sm.view.state != RS_TX);
@@ -3799,7 +3819,7 @@ index 3ee24a47..a93a22f0 100644
  	aud.feed = aud.feed_signal = false;
  	cp_radio_name = "";
  }
-@@ -13870,6 +14222,9 @@ int main(int argc, char **argv)
+@@ -13924,6 +14276,9 @@ int main(int argc, char **argv)
  #if CONFIG_YSF && CONFIG_P25 && CONFIG_IMBE
  	test_ysf_cross_dt_rx();
  #endif
@@ -3810,10 +3830,10 @@ index 3ee24a47..a93a22f0 100644
  	test_ysf_wiresx_refused();
  #endif
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index af89cca1..d4bb484c 100644
+index 67ea095b..31a228ab 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -28,6 +28,8 @@
+@@ -29,6 +29,8 @@
  //                       zone z cut to n channels
  //   zonejob:<z>         another task (an import) deletes zone z (0-based) through the zone storage job
  //   fmrx / fmrxend      an FM signal opens / closes the squelch
@@ -3822,15 +3842,15 @@ index af89cca1..d4bb484c 100644
  //   p25rx:<src>,<dst>[,u|e|o]   a P25 call (CONFIG_P25 builds): u a unit call, e encrypted, o another talk group
  //                       (both not played); p25rxend ends it
  //   airdst:<name>       the contact name the radio found for the P25 or NXDN call's talk group or unit (_ = space;
-@@ -45,6 +47,7 @@
- //   zoneexpire          the offer is gone (not opened in time)
- //   dlmode:fm|dmr|p25   the debug link sets the mode: the channel's for now, the VFO's own in the VFO
+@@ -48,6 +50,7 @@
  //   hotspot:on|off      the host link enters / leaves hotspot mode
+ //   hotspot:m17         ... enters it as an M17 hotspot (CONFIG_HOTSPOT_M17): the M17 mode holds the radio, the last
+ //                       call an RF one from OH6HL to ALL on CAN 0
 +//   m17cmd:on|refuse|lost  an M17 gateway command is sent, refused, or never finishes (CONFIG_M17)
  //   wxnode:on|off|refuse  the Wires-X node answers at once, never answers, or the radio refuses to send (CONFIG_YSF_WIRESX)
  //   usbnet:off|on|up    USB a serial port, a network adapter, or a network adapter the computer has brought up
  //   timeout             the TX timeout cuts the transmission off while PTT is still held (shows the timeout deny)
-@@ -1174,10 +1177,11 @@ bool ysf_conv_load(uint16_t number, const channel_t *ch, ysf_conv_cfg_t *out)
+@@ -1205,10 +1208,11 @@ bool ysf_conv_load(uint16_t number, const channel_t *ch, ysf_conv_cfg_t *out)
  #endif
  
  #if CONFIG_M17
@@ -3844,7 +3864,7 @@ index af89cca1..d4bb484c 100644
  }
  bool m17_conv_load(uint16_t number, const channel_t *ch, m17_conv_t *out)
  {
-@@ -2061,7 +2065,8 @@ uint32_t ui_svc_features(void)
+@@ -2092,7 +2096,8 @@ uint32_t ui_svc_features(void)
  #if CONFIG_DSTAR
  	       ~(dstar_radio ? 0 : UI_FEAT_DSTAR) &
  #endif
@@ -3854,7 +3874,7 @@ index af89cca1..d4bb484c 100644
  }
  // My radio's names (ui_svc_name_*): placeholders, as the user's own would be; a save writes at once
  static char sim_names[UI_NAME_COUNT][17];
-@@ -2281,6 +2286,15 @@ bool ui_svc_air_code(uint32_t code)
+@@ -2312,6 +2317,15 @@ bool ui_svc_air_code(uint32_t code)
  		air_quick_changed();
  		return true;
  	}
@@ -3870,7 +3890,7 @@ index af89cca1..d4bb484c 100644
  #endif
  	(void)code;
  	return false;
-@@ -2347,6 +2361,47 @@ bool ui_svc_ysf_destination(const char *dest)
+@@ -2378,6 +2392,47 @@ bool ui_svc_ysf_destination(const char *dest)
  #endif
  }
  
@@ -3918,7 +3938,7 @@ index af89cca1..d4bb484c 100644
  #if CONFIG_YSF_WIRESX
  // A Wires-X node (ui_svc.h): 45 rooms "ROOM-n" with ids 20000 + n and n members, and it answers at once. wxnode:off
  // leaves every request unanswered; wxnode:refuse has the radio refuse to send. Room id 99999 is one it can't connect
-@@ -2357,6 +2412,31 @@ static unsigned wx_sim_sent;
+@@ -2388,6 +2443,31 @@ static unsigned wx_sim_sent;
  static ysf_wx_reply wx_sim_reply;
  static ysf_wx_room wx_sim_rooms[YSF_WX_ROOMS];
  static unsigned wx_sim_linked;		// the room the node is in, 0: none
@@ -3950,7 +3970,7 @@ index af89cca1..d4bb484c 100644
  
  static void wx_sim_room(ysf_wx_room *r, unsigned n)
  {
-@@ -2372,6 +2452,8 @@ bool ui_svc_wx_request(uint8_t kind, uint16_t start, const char *text)
+@@ -2403,6 +2483,8 @@ bool ui_svc_wx_request(uint8_t kind, uint16_t start, const char *text)
  
  	if (view.ch.mode != RADIO_MODE_YSF || hotspot_on || wx_sim_state == RADIO_YSF_WX_SENDING)
  		return false;
@@ -3959,7 +3979,7 @@ index af89cca1..d4bb484c 100644
  	if (wx_sim_mode == WX_SIM_REFUSE) {
  		wx_sim_state = RADIO_YSF_WX_REFUSED;
  		return true;
-@@ -2408,6 +2490,15 @@ bool ui_svc_wx_request(uint8_t kind, uint16_t start, const char *text)
+@@ -2439,6 +2521,15 @@ bool ui_svc_wx_request(uint8_t kind, uint16_t start, const char *text)
  		r->state = YSF_WX_STATE_IDLE;
  		wx_sim_linked = 0;
  		break;
@@ -3975,7 +3995,7 @@ index af89cca1..d4bb484c 100644
  	case RADIO_YSF_WX_SEARCH:
  		if (text != NULL && strcmp(text, "NONE") == 0) {
  			r->kind = YSF_WX_NOT_FOUND;
-@@ -2990,6 +3081,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+@@ -3034,6 +3125,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
  	wx_sim_mode = WX_SIM_ON;
  	wx_sim_state = RADIO_YSF_WX_IDLE;
  	wx_sim_sent = wx_sim_linked = 0;
@@ -3983,7 +4003,7 @@ index af89cca1..d4bb484c 100644
  #endif
  	emergency_on = false;
  	sim_foreign = sim_held = false;
-@@ -3099,6 +3191,14 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+@@ -3146,6 +3238,14 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
  	view.ysf.tx_dt = YSF_DT_VD_MODE2;
  	view.ysf.tx_dgid = 42;
  	strcpy(view.ysf.talk, "N0CALL");
@@ -3998,7 +4018,7 @@ index af89cca1..d4bb484c 100644
  #endif
  	board.radio = NULL;
  	ref_trim = false;
-@@ -3491,8 +3591,20 @@ static bool check(const char *kv, char *err, size_t len)
+@@ -3539,8 +3639,20 @@ static bool check(const char *kv, char *err, size_t len)
  	else if (strcmp(key, "count") == 0) snprintf(got, sizeof got, "%u", s.count);
  	else if (strcmp(key, "depth") == 0) snprintf(got, sizeof got, "%u", s.depth);
  	else if (strcmp(key, "hotspot") == 0) snprintf(got, sizeof got, "%u", hotspot_on);
@@ -4019,7 +4039,7 @@ index af89cca1..d4bb484c 100644
  #endif
  	else if (strcmp(key, "usbnet") == 0) snprintf(got, sizeof got, "%u", usb_net);
  	else if (strcmp(key, "aprs_sent") == 0) snprintf(got, sizeof got, "%u", (unsigned)aprs_sim.sent);
-@@ -3925,7 +4037,7 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -3973,7 +4085,7 @@ static bool run_token(char *t, char *err, size_t len)
  	}
  	if (strcmp(t, "dlmode") == 0 && arg != NULL) {	// set the channel or VFO's radio mode
  		ui_svc_mode(strcmp(arg, "p25") == 0 ? RADIO_MODE_P25 : strcmp(arg, "nxdn") == 0 ? RADIO_MODE_NXDN :
@@ -4028,7 +4048,7 @@ index af89cca1..d4bb484c 100644
  			strcmp(arg, "dstar") == 0 ? RADIO_MODE_DSTAR :
  			strcmp(arg, "dmr") == 0 ? RADIO_MODE_DMR : RADIO_MODE_FM);
  		advance(100);
-@@ -3935,10 +4047,10 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -3983,10 +4095,10 @@ static bool run_token(char *t, char *err, size_t len)
  	if ((strcmp(t, "ysfrx") == 0 && arg != NULL) || strcmp(t, "ysfrxend") == 0) {
  		if (arg != NULL) {
  			view.state = RS_RX;
@@ -4041,7 +4061,7 @@ index af89cca1..d4bb484c 100644
  			view.state = RS_IDLE;
  		}
  		changed();
-@@ -4071,6 +4183,67 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4119,6 +4231,67 @@ static bool run_token(char *t, char *err, size_t len)
  		advance(100);
  		return true;
  	}
@@ -4109,7 +4129,7 @@ index af89cca1..d4bb484c 100644
  	if (strcmp(t, "fmrx") == 0) {		// an FM signal opens the squelch; fmrxend closes it
  		view.state = RS_RX;
  		view.rssi_dbm = -84;
-@@ -4184,6 +4357,12 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4232,6 +4405,12 @@ static bool run_token(char *t, char *err, size_t len)
  		advance(100);
  		return true;
  	}
@@ -4123,10 +4143,10 @@ index af89cca1..d4bb484c 100644
  	if (strcmp(t, "wxnode") == 0 && arg != NULL) {	// the Wires-X node answers (on), is silent (off), or the radio can't send (refuse)
  		wx_sim_mode = strcmp(arg, "off") == 0 ? WX_SIM_OFF : strcmp(arg, "refuse") == 0 ? WX_SIM_REFUSE : WX_SIM_ON;
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index b42810d8..459f9918 100644
+index 059eaad3..0cc3618d 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -93,8 +93,16 @@ static const flow_t flows[] = {
+@@ -95,8 +95,16 @@ static const flow_t flows[] = {
  	  "mode=ysf vfo=1 screen=home shows=YSF hides=FM", 0, false },
  	{ "YSF VFO DT change keeps the mode", "vfokey quick 4 4 3 back wait:4000", "",
  	  "mode=ysf vfo=1 screen=home shows=YSF hides=FM", 0, false },
@@ -4143,7 +4163,7 @@ index b42810d8..459f9918 100644
  	{ "YSF Quick: two-digit DG-ID 99", "dlmode:ysf", "quick 2 9 9 ok", "screen=quick shows=DG-ID aircode=99 temporary=1", 5, false },
  	{ "YSF Quick: DG-ID 00", "dlmode:ysf", "quick 2 0 0 ok", "screen=quick shows=00 aircode=0 temporary=1", 5, false },
  	{ "YSF Quick: destination", "dlmode:ysf", "quick 8 back back back back back back ok",
-@@ -109,9 +117,41 @@ static const flow_t flows[] = {
+@@ -111,9 +119,41 @@ static const flow_t flows[] = {
  #endif
  	{ "YSF VFO Quick: DG-ID stays in RAM", "vfokey dlmode:ysf", "quick 2 9 9 ok",
  	  "screen=quick aircode=99 temporary=0 vfo=1", 5, false },
@@ -4186,7 +4206,7 @@ index b42810d8..459f9918 100644
  	{ "Wires-X: Status asks the node", "dlmode:ysf quick 3", "1", "screen=wiresx wxsent=1 shows=N0NODE-ND:_not_connected", 1, false },
  	{ "Wires-X: Rooms lists a page", "dlmode:ysf quick 3", "2", "screen=wiresx-rooms wxsent=1 count=21 focus=ROOM-1 shows=1-20/45 shows=20001", 1, false },
  	{ "Wires-X: next page, then the last one", "dlmode:ysf quick 3 2", "up ok up ok", "screen=wiresx-rooms wxsent=3 count=6 focus=ROOM-41 shows=41-45/45", 4, false },
-@@ -121,6 +161,20 @@ static const flow_t flows[] = {
+@@ -123,6 +163,20 @@ static const flow_t flows[] = {
  	{ "Wires-X: a silent node", "dlmode:ysf wxnode:off quick 3", "1 wait:9000", "screen=wiresx wxsent=1 shows=No_answer_from_the_node", 1, false },
  	{ "Wires-X: asking twice waits for the first", "dlmode:ysf wxnode:off quick 3", "1 1", "screen=wiresx wxsent=1 toast=Still_asking_the_node", 2, false },
  	{ "Wires-X: the radio can't send", "dlmode:ysf wxnode:refuse quick 3", "1", "screen=wiresx wxsent=0 shows=Can't_send_now", 1, false },
@@ -4207,7 +4227,7 @@ index b42810d8..459f9918 100644
  	{ "Wires-X: Tools row on a YSF channel", "dlmode:ysf ok 6", "up ok", "screen=wiresx wxsent=0", 2, false },
  	{ "Wires-X: no Tools row on an FM channel", "", "ok 6", "screen=tools hides=Wires-X", 2, false },
  #endif
-@@ -1153,7 +1207,7 @@ static const flow_t flows[] = {
+@@ -1173,7 +1227,7 @@ static const flow_t flows[] = {
  	// Answer GPS requests (no GPS here: the rows above are dimmed); the position rows follow it
  	{ "L position source", "ok 7 5 down", "ok", "pos_source=1 shows=GPS", 1, false },
  	{ "L position source wraps to auto", "ok 7 5 down ok ok ok", "ok", "pos_source=0 shows=Auto", 1, false },

@@ -1,0 +1,174 @@
+diff --git a/boards/dm32/config.mk b/boards/dm32/config.mk
+index 3568ccb..3377591 100644
+--- a/boards/dm32/config.mk
++++ b/boards/dm32/config.mk
+@@ -1,6 +1,7 @@
+ # SPDX-License-Identifier: MIT
+ # Copyright (c) 2026 The RadioFoundry Authors
++CONFIG_DIAG ?= n
+ # DM-32UV feature defaults (config/features.mk lists them all). 880 KB of code space before the codec slot, so RAM is
+ # the limit: 211,456 B below the codec's RAM window (boards/dm32/memory.ld, docs/spec/hardware-dm32.md 17.1), the
+ # The RTOS heap is included in that region (freertos_board.h). The codec's encoder and decoder share a state block
+ # (platform/hrc7000/vocoder.c), which P25 borrows while it runs.
+diff --git a/core/debuglink/debuglink.c b/core/debuglink/debuglink.c
+index f715e9e..05e5fd7 100644
+--- a/core/debuglink/debuglink.c
++++ b/core/debuglink/debuglink.c
+@@ -417,6 +417,7 @@ static size_t cmd_ptt(const uint8_t *req, uint16_t len, uint8_t *out)
+ 
+ static size_t cmd_get_log(uint8_t *out, size_t cap)
+ {
++#if CONFIG_DIAG
+ 	uint8_t more;
+ 	uint32_t dropped;
+ 	size_t n = dlog_read((char *)out + 6, cap - 6, &more, &dropped);
+@@ -425,6 +426,11 @@ static size_t cmd_get_log(uint8_t *out, size_t cap)
+ 	put32(out + 1, dropped);
+ 	out[5] = more;
+ 	return 6 + n;
++#else
++	(void)cap;
++	memset(out, 0, 6);	// OK, zero dropped lines, no more data
++	return 6;
++#endif
+ }
+ 
+ // --- view ---
+diff --git a/core/debuglink/dlog.c b/core/debuglink/dlog.c
+index 0bd4e14..17b1389 100644
+--- a/core/debuglink/dlog.c
++++ b/core/debuglink/dlog.c
+@@ -8,7 +8,7 @@
+ #include "debuglink/dl_fmt.h"
+ #include "hal_time.h"
+ 
+-#if CONFIG_DEBUGLINK
++#if CONFIG_DEBUGLINK && CONFIG_DIAG
+ 
+ #ifdef DLOG_NO_RTOS	// host tests
+ #define LOCK()
+diff --git a/core/debuglink/dlog.h b/core/debuglink/dlog.h
+index b8bac20..7c118bd 100644
+--- a/core/debuglink/dlog.h
++++ b/core/debuglink/dlog.h
+@@ -3,7 +3,7 @@
+ // dlog(): printf-style log lines into a small RAM ring that the debug link reads (GET_LOG, docs/spec/debuglink.md).
+ // Cheap: formats with dl_fmt (no libc printf) into a line on the caller's stack (DLOG_LINE_MAX), then copies it into
+ // the ring under a short critical section. From tasks only, never from an interrupt. Each line gets the ms clock.
+-// When the ring is full the oldest lines are dropped (counted). Built without CONFIG_DEBUGLINK it compiles to nothing,
++// When the ring is full the oldest lines are dropped (counted). Built without CONFIG_DEBUGLINK or CONFIG_DIAG it compiles to nothing,
+ // so firmware code may call it unconditionally.
+ #ifndef DLOG_H
+ #define DLOG_H
+@@ -15,7 +15,7 @@
+ #define DLOG_LINE_MAX	80	// characters per line, longer lines are cut
+ #define DLOG_RING_BYTES	2048
+ 
+-#if CONFIG_DEBUGLINK
++#if CONFIG_DEBUGLINK && CONFIG_DIAG
+ void dlog(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+ // Take whole lines, oldest first, as "<ms> text\n", into buf (at most cap bytes). Returns the bytes taken; *more is
+ // set when lines remain. *dropped: lines lost to overflow since the last read (then zeroed)
+diff --git a/core/dmr/call/dmr_call.c b/core/dmr/call/dmr_call.c
+index 5145b0a..e078d9c 100644
+--- a/core/dmr/call/dmr_call.c
++++ b/core/dmr/call/dmr_call.c
+@@ -24,7 +24,7 @@
+ 
+ // RX trace into the debug link's log (see dmr_call.h). Host tests that don't link dlog build with DMR_RX_TRACE=0
+ #ifndef DMR_RX_TRACE
+-#define DMR_RX_TRACE	CONFIG_DEBUGLINK
++#define DMR_RX_TRACE	(CONFIG_DEBUGLINK && CONFIG_DIAG)
+ #endif
+ #if DMR_RX_TRACE
+ #include "debuglink/dlog.h"
+diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
+index 691a02f..d7586b8 100644
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -2086,7 +2086,7 @@ static void hotspot_key(const input_event_t *ev)
+ 		hostlink_hotspot_exit();
+ 		hs_diag = false;
+ 		ui_toast(TR(HOTSPOT_TOAST_STOPPED, "Hotspot stopped"));
+-	} else if (ev->action == ACT_QUICK && press) {
++	} else if (CONFIG_DIAG && ev->action == ACT_QUICK && press) {
+ 		hs_diag = !hs_diag;
+ 	} else if (press && !(hs_diag && ev->action == ACT_BACK)) {
+ 		ui_toast(TR(HOTSPOT_TOAST_ON_OK_STOPS, "Hotspot on: OK stops it"));
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index da35440..938b51f 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -7717,7 +7717,9 @@ static void tools_select(uint16_t row, bool hold)
+ 	case T_USB_NET: ui_push(SCR_INFO, INFO_USB_NET); break;
+ 	case T_SFR: ui_push(SCR_INFO, INFO_SFR); break;
+ 	case T_BATTERY: ui_push(SCR_INFO, INFO_BATTERY); break;
++#if CONFIG_DIAG
+ 	case T_DIAG: ui_push(SCR_DIAG, 0); break;
++#endif
+ 	case T_ROAM: ui_push(SCR_ROAM, 0); break;
+ 	case T_APRS: ui_push(SCR_APRS, 0); break;
+ 	case T_ZONE_OFFER: ui_push(SCR_OFFER, 0); break;
+@@ -9011,7 +9013,9 @@ static const set_item_t s_my_radio[] = {
+ static const set_item_t s_advanced[] = {
+ 	ACTION(TRN(TITLE_ABOUT, "About"), "firmware version license authors", SA_FIRMWARE),
+ 	ACTION(TRN(TITLE_CODEPLUG, "Codeplug"), NULL, SA_CODEPLUG),
++#if CONFIG_DIAG
+ 	ACTION(TRN(TITLE_DIAGNOSTICS, "Diagnostics"), "debug", SA_DIAG),
++#endif
+ #if CONFIG_BACKLIGHT_TEST
+ 	// Beside Diagnostics, so it moves the rows below it down one: the flows that reach them count the presses
+ 	// (tests/host/uiFlowTest.c ADV_BELOW_DIAG). Not ideal; rows found by name instead of position would end that
+@@ -9465,12 +9469,9 @@ static void group_select(uint16_t i, bool hold)
+ 		break;
+ 	case ST_ACTION:
+ 		switch (s->id) {
+-		case SA_DIAG:
+-			if (CONFIG_DIAG)
+-				ui_push(SCR_DIAG, 0);
+-			else
+-				ui_toast(TR(WHY_DIAGNOSTICS_NOT_IN_BUILD, "Diagnostics: not in this build"));
+-			break;
++#if CONFIG_DIAG
++		case SA_DIAG: ui_push(SCR_DIAG, 0); break;
++#endif
+ 		case SA_FIRMWARE: ui_push(SCR_ABOUT, 0); break;
+ 		case SA_CODEPLUG: ui_push(SCR_INFO, INFO_CODEPLUG); break;
+ 		case SA_MY_RADIO: ui_push(SCR_DMR_ID, 0); break;
+@@ -10062,9 +10063,11 @@ static const ui_scr_def_t home_screen = {
+ static const ui_scr_def_t quick_screen = {
+ 	.name = "quick", .flags = SF_FIELD, .key = ui_quick_key, .draw = ui_quick_draw, .enter = ui_quick_enter,
+ };
++#if CONFIG_DIAG
+ static const ui_scr_def_t diag_screen = {
+ 	.name = "diag", .flags = 0, .key = ui_diag_key, .draw = ui_diag_draw,
+ };
++#endif
+ static const ui_scr_def_t volume_screen = {
+ 	.name = "volume", .flags = SF_FIELD, .key = ui_volume_key, .draw = ui_volume_draw,
+ };
+@@ -10286,7 +10289,10 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ 	[SCR_RECENT] = &recent_screen, [SCR_ZONES] = &channels_screen, [SCR_ZONE] = &zone_screen,
+ 	[SCR_TOOLS] = &tools_screen, [SCR_SETTINGS] = &settings_screen, [SCR_GROUP] = &group_screen,
+ 	[SCR_PICKER] = &picker_screen, [SCR_INFO] = &info_screen, [SCR_CONFIRM] = &confirm_screen,
+-	[SCR_DIAG] = &diag_screen, [SCR_EMERGENCY] = &emergency_screen, [SCR_SCAN] = &scan_screen,
++#if CONFIG_DIAG
++	[SCR_DIAG] = &diag_screen,
++#endif
++	[SCR_EMERGENCY] = &emergency_screen, [SCR_SCAN] = &scan_screen,
+ 	[SCR_ROAM] = &roam_screen, [SCR_APRS] = &ui_aprs_screen, [SCR_APRS_HEARD] = &ui_aprs_heard_screen,
+ 	[SCR_APRS_STATION] = &ui_aprs_station_screen,
+ #if CONFIG_APRS_RX
+diff --git a/docs/spec/debuglink.md b/docs/spec/debuglink.md
+index 6c30472..0d0697e 100644
+--- a/docs/spec/debuglink.md
++++ b/docs/spec/debuglink.md
+@@ -308,7 +308,7 @@ time-out, hotspot mode). The PTT slot is separate from KEY's, so KEY presses wor
+ Firmware code logs with `dlog(fmt, ...)` (`core/debuglink/dlog.h`: `%d %i %u %x %X %s %c`, width, `0` flag; no
+ floats). Lines go into a 2 KB RAM ring as `<ms> text`; when it is full the oldest lines are dropped and counted.
+ GET_LOG takes whole lines, oldest first (the read removes them), and reports the lines dropped since the last read
+-and whether more remain. Built without the debug link, `dlog()` compiles to nothing.
++and whether more remain. With diagnostics disabled, GET_LOG returns an empty log. Logging compiles out when either diagnostics or the debug link is disabled.
+ 
+ The DMR stack's lines (`core/dmr/call/dmr_call.c`): `crx @<slot> ...` the RX trace (on by default;
+ `dmr_call_set_rx_trace`), and for each burst list sent without PTT `ctx <tag> n<bursts>` when it starts and

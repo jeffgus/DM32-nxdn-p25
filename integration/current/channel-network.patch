@@ -1,5 +1,5 @@
 diff --git a/core/codeplug/codeplug.c b/core/codeplug/codeplug.c
-index a855a702..a03236cb 100644
+index 1952d55a..8f57b2f7 100644
 --- a/core/codeplug/codeplug.c
 +++ b/core/codeplug/codeplug.c
 @@ -8,6 +8,7 @@
@@ -10,7 +10,7 @@ index a855a702..a03236cb 100644
  #include "board.h"
  #include "storage/storage.h"
  
-@@ -1255,6 +1256,11 @@ bool codeplug_delete_channel(uint16_t number)
+@@ -1285,6 +1286,11 @@ bool codeplug_delete_channel(uint16_t number)
  		serial++;
  	}
  	storage_unlock();
@@ -97,10 +97,10 @@ index 4ada8fed..9c863b2e 100644
  void net_bind_renamed(uint16_t ch, const char *old_name, const char *new_name);
  void net_bind_deleted(uint16_t ch);
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 95fe3508..b9daed6f 100644
+index 6112e815..4447fc07 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -2748,7 +2748,7 @@ static const ui_scr_def_t chlist_screen = {
+@@ -2762,7 +2762,7 @@ static const ui_scr_def_t chlist_screen = {
  // ======================= One channel's settings, edited in place (ui.md 2.1) =======================
  // Without CONFIG_CHANNEL_EDIT the rows are read only and OK goes to the channel
  
@@ -109,7 +109,7 @@ index 95fe3508..b9daed6f 100644
         CE_RX, CE_TX, CE_POWER, CE_RX_ONLY, CE_BW, CE_RX_TONE, CE_TX_TONE, CE_VOX,
         CE_BURST,
         CE_ANI, CE_ANI_SEND, CE_ANI_ID, CE_ANI_DECODE,	// an FM channel's signaling ID (MDC-1200): its type, when it is sent, the ID, decode
-@@ -2833,6 +2833,46 @@ static void ced_aes_set(int32_t id)
+@@ -2847,6 +2847,46 @@ static void ced_aes_set(int32_t id)
  static uint8_t ced_rows[CE_COUNT];
  static uint8_t ced_n;
  
@@ -156,7 +156,7 @@ index 95fe3508..b9daed6f 100644
  #if CONFIG_CHANNEL_EDIT
  #define CE_TOT_MAX	495
  #define CE_TOT_STEP	15
-@@ -2938,6 +2978,15 @@ static bool ced_changed(uint8_t r)
+@@ -2952,6 +2992,15 @@ static bool ced_changed(uint8_t r)
  	}
  	if (r >= CE_ZONES)
  		return false;
@@ -172,7 +172,7 @@ index 95fe3508..b9daed6f 100644
  #if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF || CONFIG_DSTAR
  	if (r == CE_CODE || r == CE_RATE || r == CE_DEST || r == CE_TRUNK || r == CE_NXDN_SCRAMBLER ||
  	    (r >= CE_URCALL && r <= CE_RPT2) ||
-@@ -3334,7 +3383,28 @@ static void ced_build(void)
+@@ -3348,7 +3397,28 @@ static void ced_build(void)
  #endif
  	bool nfm = board_nfm_rx_only(ced_ch.rx_hz);
  	ced_n = 0;
@@ -201,7 +201,7 @@ index 95fe3508..b9daed6f 100644
  		if (r == CE_AES && (!CONFIG_AIR_AES || into || !(p25 || nxdn)))
  			continue;
  #if CONFIG_P25
-@@ -3429,6 +3499,9 @@ static void chinfo_enter(void)
+@@ -3443,6 +3513,9 @@ static void chinfo_enter(void)
  		zone_copy_name(name, ced_ch.name);
  		strcpy(ced_ch.name, name);
  		ced_orig = ced_ch;
@@ -211,7 +211,7 @@ index 95fe3508..b9daed6f 100644
  		return;
  	}
  	ced_new = ced_new || ced_into;
-@@ -3439,6 +3512,10 @@ static void chinfo_enter(void)
+@@ -3453,6 +3526,10 @@ static void chinfo_enter(void)
  		ced_from_view();
  		ced_air_read(ced_src, &cv->ch);
  		ced_orig = ced_ch;
@@ -222,7 +222,7 @@ index 95fe3508..b9daed6f 100644
  		return;
  	}
  	ced_src = ced_num;
-@@ -3448,6 +3525,9 @@ static void chinfo_enter(void)
+@@ -3462,6 +3539,9 @@ static void chinfo_enter(void)
  	ced_air_read(ced_num, &ced_ch);
  #if CONFIG_CHANNEL_EDIT
  	ced_orig = ced_ch;
@@ -232,7 +232,7 @@ index 95fe3508..b9daed6f 100644
  #endif
  	radio_apply_nfm_rx(&ced_ch);
  }
-@@ -3601,7 +3681,8 @@ static const char *ced_dmr_privacy_name(uint8_t type)
+@@ -3615,7 +3695,8 @@ static const char *ced_dmr_privacy_name(uint8_t type)
  static void chinfo_item(uint16_t i, ui_item_t *it)
  {
  	static const tr_id_t labels[CE_COUNT] = { TRN(LABEL_NAME, "Name"), TRN(CHAN_LABEL_NUMBER, "Number"),
@@ -242,7 +242,7 @@ index 95fe3508..b9daed6f 100644
  		TRN(CHAN_LABEL_DEST, "Destination"), TRN(CHAN_LABEL_TRUNK, "Trunk"),
  		TRX(CHAN_LABEL_URCALL, "URCALL"), TRX(CHAN_LABEL_RPT1, "RPT1"), TRX(CHAN_LABEL_RPT2, "RPT2"),
  		TRX(CHAN_LABEL_RX, "RX"), TRX(CHAN_LABEL_TX, "TX"), TRN(LABEL_POWER, "Power"),
-@@ -3646,7 +3727,7 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+@@ -3660,7 +3741,7 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
  	sbuf_t b;
  	sb_init(&b, it->value, sizeof it->value);
  #if CONFIG_CHANNEL_EDIT
@@ -251,7 +251,7 @@ index 95fe3508..b9daed6f 100644
  			(r == CE_CODE && ced_is_p25(ch) && ced_len > 0))) {
  		// What has been typed so far: "446.07_", "3101_"
  		uint8_t mhz = ced_len == UI_ENTRY_MAX ? UI_ENTRY_GHZ_MHZ : UI_ENTRY_MHZ;
-@@ -3676,6 +3757,27 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+@@ -3690,6 +3771,27 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
  		sb_str(&b, *call ? call : r == CE_URCALL ? "CQCQCQ" : "DIRECT");
  		break;
  	}
@@ -279,7 +279,7 @@ index 95fe3508..b9daed6f 100644
  #endif
  	case CE_MODE:
  		// What the radio does with it: a listen band is AM or FM whatever the channel says
-@@ -4056,6 +4158,13 @@ static void ced_save(bool as_new)
+@@ -4072,6 +4174,13 @@ static void ced_save(bool as_new)
  		ui_toast(TR(TOAST_CANT_SAVE_NOW, "Couldn't save now: try again"));
  		return;
  	}
@@ -293,7 +293,7 @@ index 95fe3508..b9daed6f 100644
  	ced_num = num;
  	ced_src = num;
  	ui_frame()->arg = num;
-@@ -4205,6 +4314,7 @@ static void ced_digit(char d)
+@@ -4221,6 +4330,7 @@ static void ced_digit(char d)
  	case CE_TX:
  		ui_freq_entry_digit(ced_digits, &ced_len, d);
  		break;
@@ -301,7 +301,7 @@ index 95fe3508..b9daed6f 100644
  	case CE_ID:
  		if (ced_len >= CE_ID_DIGITS)
  			break;
-@@ -4359,6 +4469,12 @@ static void ced_commit(void)
+@@ -4375,6 +4485,12 @@ static void ced_commit(void)
  		}
  		break;
  	}
@@ -314,7 +314,7 @@ index 95fe3508..b9daed6f 100644
  	case CE_ID:
  #if CONFIG_NXDN
  		if (ced_len > 0 && ced_is_nxdn(c) && ced_val > (int32_t)NXDN_CP_UNIT_MAX) {
-@@ -4430,7 +4546,7 @@ static bool chinfo_key(const input_event_t *ev)
+@@ -4446,7 +4562,7 @@ static bool chinfo_key(const input_event_t *ev)
  	int dir = ev->action == ACT_NAV_UP ? 1 : ev->action == ACT_NAV_DOWN ? -1 :
  		ev->action == ACT_ENC_STEP ? (ev->value > 0 ? 1 : -1) : 0;
  	if (dir != 0 && ev->gesture != GESTURE_UP) {
@@ -323,7 +323,7 @@ index 95fe3508..b9daed6f 100644
  			ced_spin(dir);	// typed fields ignore the knob, so the focus can't move under them either
  		ui_dirty();
  		return true;
-@@ -4441,7 +4557,7 @@ static bool chinfo_key(const input_event_t *ev)
+@@ -4457,7 +4573,7 @@ static bool chinfo_key(const input_event_t *ev)
  		return true;
  	}
  	if (ev->action == ACT_BACK && ev->gesture == GESTURE_PRESS) {
@@ -332,7 +332,7 @@ index 95fe3508..b9daed6f 100644
  		     ced_edit == CE_TX_TONE || ced_edit == CE_ANI_ID || (ced_edit == CE_CODE && ced_is_p25(&ced_ch))) && ced_len > 0) {
  			ced_digits[--ced_len] = 0;	// takes the last digit back
  			if (ced_edit != CE_CODE && ced_edit != CE_ANI_ID)
-@@ -4508,6 +4624,20 @@ static void chinfo_select(uint16_t i, bool hold)
+@@ -4524,6 +4640,20 @@ static void chinfo_select(uint16_t i, bool hold)
  			ced_mode_step();
  		}
  		break;
@@ -353,7 +353,7 @@ index 95fe3508..b9daed6f 100644
  	case CE_DMR_PRIVACY:
  		ced_edit = r;
  		ced_val = c->dmr_privacy;
-@@ -4534,6 +4664,7 @@ static void chinfo_select(uint16_t i, bool hold)
+@@ -4550,6 +4680,7 @@ static void chinfo_select(uint16_t i, bool hold)
  	case CE_RX:
  	case CE_TX:
  	case CE_ID:
@@ -362,10 +362,10 @@ index 95fe3508..b9daed6f 100644
  		ced_edit = r;
  		ced_len = 0;
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index 3fc12d3b..fde823c5 100644
+index 2a1889bb..7e308ac8 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
-@@ -45,6 +45,7 @@ static bool ui_strip_fill;
+@@ -46,6 +46,7 @@ static bool ui_strip_fill;
  bool ui_net_link_on(const radio_view_t *v);
  const char *ui_net_air_name(const radio_view_t *v);
  #endif
@@ -373,7 +373,7 @@ index 3fc12d3b..fde823c5 100644
  static void sb_air_name(sbuf_t *b, const radio_view_t *v)
  {
  #if CONFIG_DMR_NETWORKS
-@@ -58,6 +59,7 @@ static void sb_air_name(sbuf_t *b, const radio_view_t *v)
+@@ -59,6 +60,7 @@ static void sb_air_name(sbuf_t *b, const radio_view_t *v)
  	(void)v;
  #endif
  }
@@ -382,7 +382,7 @@ index 3fc12d3b..fde823c5 100644
  #if CONFIG_UI_KAWAII
  #include "kawaii_photo.h"
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index f9ec07d7..76db4a81 100644
+index fd86c2b4..5ba640cb 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
 @@ -161,6 +161,21 @@ bool ui_svc_net_air_call(uint8_t what);
@@ -647,12 +647,12 @@ index e7f4db5a..64499ca3 100644
                "stale" not in r.stdout, f"show after: {r.stdout} {r.stderr}")
          with open(img, "rb") as f:
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index ace2c630..8c9f21e6 100644
+index 2415ed96..fc568ea7 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -48,6 +48,9 @@
- //   dlmode:fm|dmr|p25   the debug link sets the mode: the channel's for now, the VFO's own in the VFO
- //   hotspot:on|off      the host link enters / leaves hotspot mode
+@@ -51,6 +51,9 @@
+ //   hotspot:m17         ... enters it as an M17 hotspot (CONFIG_HOTSPOT_M17): the M17 mode holds the radio, the last
+ //                       call an RF one from OH6HL to ALL on CAN 0
  //   m17cmd:on|refuse|lost  an M17 gateway command is sent, refused, or never finishes (CONFIG_M17)
 +//   allmodes            the radio runs every mode of the build: the channel editor offers them all (p25, nxdn and
 +//                       dstar turn one on)
@@ -660,7 +660,7 @@ index ace2c630..8c9f21e6 100644
  //   net:bm|sx|fd|off|refuse|ok   the channel on view is a repeater on a network (CONFIG_DMR_NETWORKS): bm BrandMeister
  //                       (direct, default talkgroup 3100), sx SystemX through a hotspot with prefix 4 (dialed), fd
  //                       FreeDMR Dial-a-TG (dialed, the slot locked); off a classic channel again; refuse / ok whether
-@@ -984,6 +987,7 @@ bool codeplug_tag_rewrite(uint16_t number, const char *name, const codeplug_tag_
+@@ -1007,6 +1010,7 @@ bool codeplug_tag_rewrite(uint16_t number, const char *name, const codeplug_tag_
  }
  #endif
  
@@ -668,7 +668,7 @@ index ace2c630..8c9f21e6 100644
  #if CONFIG_P25
  static bool p25_radio;		// below: the "p25" token
  // A stored P25 channel's block (p25_codeplug.c): the defaults (NAC 293, normal squelch)
-@@ -1162,7 +1166,7 @@ void storage_unlock(void) { }
+@@ -1193,7 +1197,7 @@ int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
  static radio_view_t view;
  
  #if CONFIG_YSF
@@ -677,7 +677,7 @@ index ace2c630..8c9f21e6 100644
  void radio_ysf_settings(radio_ysf_settings_t *s)
  {
  	*s = (radio_ysf_settings_t){
-@@ -1181,7 +1185,7 @@ bool ysf_conv_load(uint16_t number, const channel_t *ch, ysf_conv_cfg_t *out)
+@@ -1212,7 +1216,7 @@ bool ysf_conv_load(uint16_t number, const channel_t *ch, ysf_conv_cfg_t *out)
  #endif
  
  #if CONFIG_M17
@@ -686,7 +686,7 @@ index ace2c630..8c9f21e6 100644
  void radio_m17_settings(radio_m17_settings_t *s)
  {
  	*s = (radio_m17_settings_t){ .can = view.m17.tx_can };
-@@ -1476,7 +1480,10 @@ enum { NET_SIM_NONE, NET_SIM_BM, NET_SIM_SX, NET_SIM_FD,
+@@ -1507,7 +1511,10 @@ enum { NET_SIM_NONE, NET_SIM_BM, NET_SIM_SX, NET_SIM_FD,
         NET_SIM_AIR,	// a hotspot's reflectors on a P25 or NXDN channel: direct, disconnect 9999, echo 10
         NET_SIM_DS };	// D-STAR reflectors and modules (net:ds on a D-STAR channel)
  static uint8_t net_sim_of[1025];	// by channel number
@@ -697,7 +697,7 @@ index ace2c630..8c9f21e6 100644
  static bool net_sim_keep;
  static uint32_t net_sim_tg[6];		// by network: the talkgroup in use, or the entry asked for
  static uint8_t net_sim_link[6];
-@@ -1646,8 +1653,7 @@ static void net_sim_apply(void)
+@@ -1677,8 +1684,7 @@ static void net_sim_apply(void)
  	view.dmr.net_n = k;
  	view.dmr.net_tg = net_sim_tg[k];
  	view.dmr.net_link = net_sim_link[k];
@@ -707,7 +707,7 @@ index ace2c630..8c9f21e6 100644
  	if (temp_target)
  		return;		// a target chosen for now, the echo number too, stays on top
  	if (k == NET_SIM_BM) {
-@@ -1665,6 +1671,49 @@ static void net_sim_apply(void)
+@@ -1696,6 +1702,49 @@ static void net_sim_apply(void)
  	view.dmr.target_manual = false;
  }
  
@@ -757,7 +757,7 @@ index ace2c630..8c9f21e6 100644
  bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
  {
  	uint8_t k = ch <= 1024 ? net_sim_of[ch] : NET_SIM_NONE;
-@@ -1674,8 +1723,7 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
+@@ -1705,8 +1754,7 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
  	if (out == NULL)
  		return true;
  	memset(out, 0, sizeof *out);
@@ -767,7 +767,7 @@ index ace2c630..8c9f21e6 100644
  	out->dialed = k != NET_SIM_BM && k != NET_SIM_AIR;
  	out->slot_locked = k == NET_SIM_FD;
  	out->has_status = k != NET_SIM_BM && k != NET_SIM_AIR;
-@@ -1687,7 +1735,7 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
+@@ -1718,7 +1766,7 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
  		out->fav_n = 0;
  		return true;
  	}
@@ -776,7 +776,7 @@ index ace2c630..8c9f21e6 100644
  	out->fav_n = net_sim_fav_n;
  	memcpy(out->fav, net_sim_fav, sizeof out->fav);
  	return true;
-@@ -3547,9 +3595,11 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+@@ -3591,9 +3639,11 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
  {
  #if CONFIG_DMR_NETWORKS
  	memset(net_sim_of, 0, sizeof net_sim_of);
@@ -789,7 +789,7 @@ index ace2c630..8c9f21e6 100644
  	ds_sim_ur[0] = ds_sim_text[0] = ds_sim_linked[0] = '\0';
  	ds_sim_serial = 0;
  	ds_sim_answer_at = 0;
-@@ -3649,6 +3699,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+@@ -3696,6 +3746,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
  	view.volume_src = RVOL_KNOB;
  	p25_radio = false;
  	nxdn_radio = false;
@@ -797,7 +797,7 @@ index ace2c630..8c9f21e6 100644
  #if CONFIG_DSTAR
  	dstar_radio = false;
  	memset(&dstar_received, 0, sizeof dstar_received);
-@@ -3917,6 +3968,10 @@ static bool check(const char *kv, char *err, size_t len)
+@@ -3965,6 +4016,10 @@ static bool check(const char *kv, char *err, size_t len)
  #if CONFIG_DMR_NETWORKS
  	else if (strcmp(key, "nettg") == 0) snprintf(got, sizeof got, "%u", (unsigned)view.dmr.net_tg);
  	else if (strcmp(key, "netlink") == 0) snprintf(got, sizeof got, "%u", view.dmr.net_link);
@@ -808,7 +808,7 @@ index ace2c630..8c9f21e6 100644
  	else if (strcmp(key, "netcalls") == 0) snprintf(got, sizeof got, "%u", sim_rec.net_calls);
  	else if (strcmp(key, "dsur") == 0) {	// the D-STAR command sent last, its spaces as dots
  		snprintf(got, sizeof got, "%s", ds_sim_ur);
-@@ -4868,7 +4923,12 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4916,7 +4971,12 @@ static bool run_token(char *t, char *err, size_t len)
  		ds_sim_silent = strcmp(arg, "off") == 0;
  		return true;
  	}
@@ -821,7 +821,7 @@ index ace2c630..8c9f21e6 100644
  		if (strcmp(arg, "refuse") == 0 || strcmp(arg, "ok") == 0) {
  			net_sim_refuse = arg[0] == 'r';
  			return true;
-@@ -4893,6 +4953,8 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4941,6 +5001,8 @@ static bool run_token(char *t, char *err, size_t len)
  			return false;
  		net_sim_of[view.channel_number] = strcmp(arg, "bm") == 0 ? NET_SIM_BM : strcmp(arg, "sx") == 0 ? NET_SIM_SX :
  			strcmp(arg, "fd") == 0 ? NET_SIM_FD : NET_SIM_NONE;
@@ -830,7 +830,7 @@ index ace2c630..8c9f21e6 100644
  		default_target();
  		changed();
  		advance(100);
-@@ -5063,6 +5125,13 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -5115,6 +5177,13 @@ static bool run_token(char *t, char *err, size_t len)
  		p25_radio = true;
  		return true;
  	}
@@ -845,10 +845,10 @@ index ace2c630..8c9f21e6 100644
  	if (strcmp(t, "dstarmessage") == 0 && arg != NULL) {
  		str_copy(view.dstar.source, sizeof view.dstar.source, "N0CALL");
 diff --git a/tests/host/sim/ui_sim.h b/tests/host/sim/ui_sim.h
-index bfc84a19..e51a3822 100644
+index f2908b0b..b227c6d8 100644
 --- a/tests/host/sim/ui_sim.h
 +++ b/tests/host/sim/ui_sim.h
-@@ -84,6 +84,7 @@ typedef struct {
+@@ -96,6 +96,7 @@ typedef struct {
  	uint32_t tx_id;			// the last transmission's target
  	bool tx_private;
  	uint32_t codeplug_writes;	// save to channel, make default
@@ -857,10 +857,10 @@ index bfc84a19..e51a3822 100644
  	uint8_t net_call_what;		// one's kind (0 a connect) and number
  	uint32_t net_call_number;
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 36773ebd..2e51ee51 100644
+index 90819cb6..d7bfd5d4 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -139,6 +139,37 @@ static const flow_t flows[] = {
+@@ -141,6 +141,37 @@ static const flow_t flows[] = {
  	{ "Net: the slot is fixed where the network says", "net:fd", "quick 2", "screen=quick shows=Slot_fixed", 2, false },
  	{ "Net: the slot changes elsewhere", "net:bm", "quick 2", "screen=quick hides=Slot_fixed", 2, false },
  	{ "Net: off again", "net:bm net:off", "quick", "hides=Link", 1, false },

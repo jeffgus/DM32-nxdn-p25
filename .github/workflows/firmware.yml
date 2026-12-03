@@ -80,7 +80,7 @@ jobs:
             radioCoreTest t3CodeplugTest t3PduTest t3MsTest t3AccessTest t3ViewTest
             nxdnTest nxdnCodeplugTest nxdnEngineTest nxdnEngineTestAes radioCoreTestNxdnScrambler ambeVoiceReplayTest radioFeaturesReplayTest
             aesTest ysfTest ysfEngineTest radioCoreTestYsf
-            radioCoreTestP25Nxdn radioCoreTestAirInterop fd6818Test m17Test m17VoiceTest radioCoreTestM17 radioCoreTestDstar
+            cpsFastTest radioCoreTestP25T radioCoreTestP25Nxdn radioCoreTestAirInterop fd6818Test m17Test m17VoiceTest radioCoreTestM17 radioCoreTestDstar
             ambeVoiceRxTrimTest p25CodeplugTest satelliteStoreTest satelliteChannelsTest satelliteOrbitTest satelliteServiceTest
             mmdvmTest codeplugEditTest codeplugEditTestDstar codeplugTagTest settingsTest uiFlowTest uiFlowTestReplay uiFlowTestDstar
             uiFlowTestM17 netCfgTest ysfGpsTest p25TestNoGps p25TestNoAlias radioCoreTestP25 radioCoreTestP25NoGps radioCoreTestP25NoAlias"
@@ -91,6 +91,9 @@ jobs:
           # The network loader against the simulated radio, and the P25 capture analyzer against its own test signal
           (cd "$T" && python3 netWriteTest.py)
           make -C tools/p25_sniff check
+
+      - name: Check Factory Classic color layout
+        run: make -C build/current/tests/host check-classic-ui
 
       - name: Check graphics, translations and split-duplex scheduling
         working-directory: build/current
@@ -159,7 +162,7 @@ jobs:
           make -C build/current/tests/host cpsSim gfxSplashTest
           (cd build/current/tests/host && ./gfxSplashTest)
           build/current/tests/host/cpsSim --populate --dump "$RFOUNDRY_SITE_FIXTURES/codeplug_sim.bin" </dev/null
-          node --test build/current/site/tests/{modes,csv,channel-aes,bootimage}.test.mjs
+          node --test build/current/site/tests/{modes,csv,channel-aes,bootimage,p25-lists}.test.mjs
 
       - name: Check the P25 and NXDN bench tools
         run: |
@@ -258,6 +261,9 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: pages
+
+      - name: Package the matching codeplug editor
+        run: python3 tools/package_cps.py
 
       - name: Keep as artifact
         uses: actions/upload-artifact@v4

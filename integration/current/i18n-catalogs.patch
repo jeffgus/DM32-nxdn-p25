@@ -1,5 +1,5 @@
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index fbef15b9..c287cad3 100644
+index ffbf111e..c53738c7 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
 @@ -27,7 +27,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
@@ -194,7 +194,7 @@ index fbef15b9..c287cad3 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_VALUE_TRUNK_ALL"
  msgid "All groups"
-@@ -2687,6 +2787,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+@@ -2692,6 +2792,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
  msgid "DCS codes use digits 0-7"
  msgstr "Códigos DCS: dígitos 0-7"
  
@@ -206,7 +206,7 @@ index fbef15b9..c287cad3 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_TOAST_NXDN_ID_MAX"
  msgid "NXDN IDs go up to 65519"
-@@ -3065,7 +3170,7 @@ msgstr "Hotspot"
+@@ -3070,7 +3175,7 @@ msgstr "Hotspot"
  #: core/ui/ui_menus.c
  msgctxt "TITLE_BATTERY"
  msgid "Battery"
@@ -215,7 +215,7 @@ index fbef15b9..c287cad3 100644
  
  #: core/ui/ui_menus.c
  msgctxt "TITLE_ABOUT"
-@@ -3110,7 +3215,7 @@ msgstr "Repetidor (estilo ERDM)"
+@@ -3115,7 +3220,7 @@ msgstr "Repetidor (estilo ERDM)"
  #: core/ui/ui_menus.c
  msgctxt "TITLE_SUPPLY"
  msgid "Supply"
@@ -224,7 +224,7 @@ index fbef15b9..c287cad3 100644
  
  #: core/ui/ui_menus.c
  msgctxt "POS_BODY_NO_GPS_OR_OFF"
-@@ -3900,7 +4005,7 @@ msgstr "Zonas/Can recibidos"
+@@ -3905,7 +4010,7 @@ msgstr "Zonas/Can recibidos"
  #: core/ui/ui_menus.c
  msgctxt "TOOLS_ROW_ZONE_SCAN_SPEED"
  msgid "Zone scan speed"
@@ -233,7 +233,7 @@ index fbef15b9..c287cad3 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_RX_PAST_BANDS"
-@@ -4402,6 +4507,16 @@ msgctxt "KEYFN_VALUE_MONITOR_TOGGLE"
+@@ -4407,6 +4512,16 @@ msgctxt "KEYFN_VALUE_MONITOR_TOGGLE"
  msgid "Monitor toggle"
  msgstr "Monitor fijo"
  
@@ -250,7 +250,7 @@ index fbef15b9..c287cad3 100644
  #: core/ui/ui_menus.c core/ui/ui_screens.c
  msgctxt "TITLE_EMERGENCY"
  msgid "Emergency"
-@@ -4435,7 +4550,7 @@ msgstr "RX doble vía"
+@@ -4440,7 +4555,7 @@ msgstr "RX doble vía"
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_EMPTY_CHANNEL_DWELL"
  msgid "Empty-channel dwell"
@@ -259,7 +259,7 @@ index fbef15b9..c287cad3 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
-@@ -4769,7 +4884,7 @@ msgstr "Posición fija"
+@@ -4774,7 +4889,7 @@ msgstr "Posición fija"
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_SEND_IN_DMR_CALLS"
@@ -268,7 +268,7 @@ index fbef15b9..c287cad3 100644
  msgstr "Enviar en llam. DMR"
  
  #: core/ui/ui_menus.c
-@@ -4782,11 +4897,6 @@ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
+@@ -4787,11 +4902,6 @@ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
  msgid "D-STAR TX message"
  msgstr "Mensaje TX D-STAR"
  
@@ -280,7 +280,7 @@ index fbef15b9..c287cad3 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_HOTSPOT_ALLOWED"
  msgid "Hotspot allowed"
-@@ -5247,80 +5357,165 @@ msgctxt "CPLUG_TITLE_OLD"
+@@ -5252,80 +5362,165 @@ msgctxt "CPLUG_TITLE_OLD"
  msgid "Old codeplug"
  msgstr "Codeplug anterior"
  
@@ -515,7 +515,7 @@ index fbef15b9..c287cad3 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_FOUR_HINT"
-@@ -6007,6 +6202,16 @@ msgctxt "CALL_HINT_MON_DMON"
+@@ -6012,6 +6207,16 @@ msgctxt "CALL_HINT_MON_DMON"
  msgid "MON: digital monitor"
  msgstr "MON: monitor digital"
  
@@ -532,7 +532,7 @@ index fbef15b9..c287cad3 100644
  #: core/ui/ui_screens.c
  msgctxt "HOME_AM_UNAVAILABLE"
  msgid "AM unavailable"
-@@ -6360,12 +6565,12 @@ msgstr "{Frec TX|FrecTX}"
+@@ -6365,12 +6570,12 @@ msgstr "{Frec TX|FrecTX}"
  #: core/ui/ui_screens.c
  msgctxt "QUICK_LABEL_CODE"
  msgid "Code"
@@ -547,7 +547,7 @@ index fbef15b9..c287cad3 100644
  
  #: core/ui/ui_screens.c
  msgctxt "QUICK_LABEL_TALKAROUND"
-@@ -6402,6 +6607,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
+@@ -6407,6 +6612,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
  msgid "6.25k"
  msgstr "6.25k"
  
@@ -559,7 +559,7 @@ index fbef15b9..c287cad3 100644
  #: core/ui/ui_screens.c
  msgctxt "QUICK_VALUE_ALL"
  msgid "All"
-@@ -6536,3 +6746,133 @@ msgstr "Zona no legible por esta radio"
+@@ -6541,3 +6751,133 @@ msgstr "Zona no legible por esta radio"
  msgctxt "SHARE_ERR_OFFER_GONE"
  msgid "The offer is gone"
  msgstr "La oferta ya no existe"
@@ -694,7 +694,7 @@ index fbef15b9..c287cad3 100644
 +msgid "OK connect  Hold: fav"
 +msgstr "OK conectar  Mant.: fav"
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index 7c132312..ac35957d 100644
+index b877a3aa..bd8b6afe 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
 @@ -27,7 +27,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
@@ -904,7 +904,7 @@ index 7c132312..ac35957d 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_VALUE_TRUNK_ALL"
  msgid "All groups"
-@@ -2687,6 +2787,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+@@ -2692,6 +2792,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
  msgid "DCS codes use digits 0-7"
  msgstr "Codes DCS: 0 à 7"
  
@@ -916,7 +916,7 @@ index 7c132312..ac35957d 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_TOAST_NXDN_ID_MAX"
  msgid "NXDN IDs go up to 65519"
-@@ -3065,7 +3170,7 @@ msgstr "Point d'accès"
+@@ -3070,7 +3175,7 @@ msgstr "Point d'accès"
  #: core/ui/ui_menus.c
  msgctxt "TITLE_BATTERY"
  msgid "Battery"
@@ -925,7 +925,7 @@ index 7c132312..ac35957d 100644
  
  #: core/ui/ui_menus.c
  msgctxt "TITLE_ABOUT"
-@@ -3110,7 +3215,7 @@ msgstr "Répéteur (ERDM)"
+@@ -3115,7 +3220,7 @@ msgstr "Répéteur (ERDM)"
  #: core/ui/ui_menus.c
  msgctxt "TITLE_SUPPLY"
  msgid "Supply"
@@ -934,7 +934,7 @@ index 7c132312..ac35957d 100644
  
  #: core/ui/ui_menus.c
  msgctxt "POS_BODY_NO_GPS_OR_OFF"
-@@ -3900,7 +4005,7 @@ msgstr "Zones/Canaux reçus"
+@@ -3905,7 +4010,7 @@ msgstr "Zones/Canaux reçus"
  #: core/ui/ui_menus.c
  msgctxt "TOOLS_ROW_ZONE_SCAN_SPEED"
  msgid "Zone scan speed"
@@ -943,7 +943,7 @@ index 7c132312..ac35957d 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_RX_PAST_BANDS"
-@@ -4402,6 +4507,16 @@ msgctxt "KEYFN_VALUE_MONITOR_TOGGLE"
+@@ -4407,6 +4512,16 @@ msgctxt "KEYFN_VALUE_MONITOR_TOGGLE"
  msgid "Monitor toggle"
  msgstr "Moniteur verrouillé"
  
@@ -960,7 +960,7 @@ index 7c132312..ac35957d 100644
  #: core/ui/ui_menus.c core/ui/ui_screens.c
  msgctxt "TITLE_EMERGENCY"
  msgid "Emergency"
-@@ -4435,7 +4550,7 @@ msgstr "RX double voie"
+@@ -4440,7 +4555,7 @@ msgstr "RX double voie"
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_EMPTY_CHANNEL_DWELL"
  msgid "Empty-channel dwell"
@@ -969,7 +969,7 @@ index 7c132312..ac35957d 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
-@@ -4769,7 +4884,7 @@ msgstr "Position fixe"
+@@ -4774,7 +4889,7 @@ msgstr "Position fixe"
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_SEND_IN_DMR_CALLS"
@@ -978,7 +978,7 @@ index 7c132312..ac35957d 100644
  msgstr "Pos. dans appels DMR"
  
  #: core/ui/ui_menus.c
-@@ -4782,11 +4897,6 @@ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
+@@ -4787,11 +4902,6 @@ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
  msgid "D-STAR TX message"
  msgstr "Message TX D-STAR"
  
@@ -990,7 +990,7 @@ index 7c132312..ac35957d 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_HOTSPOT_ALLOWED"
  msgid "Hotspot allowed"
-@@ -4890,12 +5000,12 @@ msgstr "Retirer le PIN de démarrage"
+@@ -4895,12 +5005,12 @@ msgstr "Retirer le PIN de démarrage"
  #: core/ui/ui_menus.c
  msgctxt "PIN_READ_SET"
  msgid "Set or change CPS read PIN"
@@ -1005,7 +1005,7 @@ index 7c132312..ac35957d 100644
  
  #: core/ui/ui_menus.c
  msgctxt "PIN_MENU_CPS_SETUP"
-@@ -5247,85 +5357,170 @@ msgctxt "CPLUG_TITLE_OLD"
+@@ -5252,85 +5362,170 @@ msgctxt "CPLUG_TITLE_OLD"
  msgid "Old codeplug"
  msgstr "Ancien codeplug"
  
@@ -1248,7 +1248,7 @@ index 7c132312..ac35957d 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_DIGIT_HINT"
-@@ -5355,7 +5550,7 @@ msgstr "PIN indisponible"
+@@ -5360,7 +5555,7 @@ msgstr "PIN indisponible"
  #: core/ui/ui_pin.c
  msgctxt "PIN_READ_OFF"
  msgid "CPS read PIN is off"
@@ -1257,7 +1257,7 @@ index 7c132312..ac35957d 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_NOT_SET"
-@@ -5370,7 +5565,7 @@ msgstr "Verrou CPS désactivé"
+@@ -5375,7 +5570,7 @@ msgstr "Verrou CPS désactivé"
  #: core/ui/ui_pin.c
  msgctxt "PIN_NEW_READ"
  msgid "New CPS read PIN"
@@ -1266,7 +1266,7 @@ index 7c132312..ac35957d 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_ENTER_NEW"
-@@ -5385,7 +5580,7 @@ msgstr "Répéter le nouveau PIN"
+@@ -5390,7 +5585,7 @@ msgstr "Répéter le nouveau PIN"
  #: core/ui/ui_pin.c
  msgctxt "PIN_READ_CURRENT"
  msgid "Current CPS read PIN"
@@ -1275,7 +1275,7 @@ index 7c132312..ac35957d 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_CPS_RELOCK"
-@@ -5430,7 +5625,7 @@ msgstr "Les PIN diffèrent"
+@@ -5435,7 +5630,7 @@ msgstr "Les PIN diffèrent"
  #: core/ui/ui_pin.c
  msgctxt "PIN_READ_ON"
  msgid "CPS read PIN is on"
@@ -1284,7 +1284,7 @@ index 7c132312..ac35957d 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_SET"
-@@ -6007,6 +6202,16 @@ msgctxt "CALL_HINT_MON_DMON"
+@@ -6012,6 +6207,16 @@ msgctxt "CALL_HINT_MON_DMON"
  msgid "MON: digital monitor"
  msgstr "MON: moniteur num."
  
@@ -1301,7 +1301,7 @@ index 7c132312..ac35957d 100644
  #: core/ui/ui_screens.c
  msgctxt "HOME_AM_UNAVAILABLE"
  msgid "AM unavailable"
-@@ -6360,12 +6565,12 @@ msgstr "{Fréq TX|FréqTX}"
+@@ -6365,12 +6570,12 @@ msgstr "{Fréq TX|FréqTX}"
  #: core/ui/ui_screens.c
  msgctxt "QUICK_LABEL_CODE"
  msgid "Code"
@@ -1316,7 +1316,7 @@ index 7c132312..ac35957d 100644
  
  #: core/ui/ui_screens.c
  msgctxt "QUICK_LABEL_TALKAROUND"
-@@ -6402,6 +6607,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
+@@ -6407,6 +6612,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
  msgid "6.25k"
  msgstr "6.25k"
  
@@ -1328,7 +1328,7 @@ index 7c132312..ac35957d 100644
  #: core/ui/ui_screens.c
  msgctxt "QUICK_VALUE_ALL"
  msgid "All"
-@@ -6536,3 +6746,133 @@ msgstr "Zone non lue radio"
+@@ -6541,3 +6751,133 @@ msgstr "Zone non lue radio"
  msgctxt "SHARE_ERR_OFFER_GONE"
  msgid "The offer is gone"
  msgstr "L'offre a expiré"
@@ -1463,7 +1463,7 @@ index 7c132312..ac35957d 100644
 +msgid "OK connect  Hold: fav"
 +msgstr "OK connecter  Long : fav"
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index 7654182b..7d638591 100644
+index 8c3acd97..dee5f97c 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
 @@ -27,7 +27,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
@@ -1673,7 +1673,7 @@ index 7654182b..7d638591 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_VALUE_TRUNK_ALL"
  msgid "All groups"
-@@ -2687,6 +2787,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+@@ -2692,6 +2792,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
  msgid "DCS codes use digits 0-7"
  msgstr "Codici DCS: cifre 0-7"
  
@@ -1685,7 +1685,7 @@ index 7654182b..7d638591 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_TOAST_NXDN_ID_MAX"
  msgid "NXDN IDs go up to 65519"
-@@ -3065,7 +3170,7 @@ msgstr "Hotspot"
+@@ -3070,7 +3175,7 @@ msgstr "Hotspot"
  #: core/ui/ui_menus.c
  msgctxt "TITLE_BATTERY"
  msgid "Battery"
@@ -1694,7 +1694,7 @@ index 7654182b..7d638591 100644
  
  #: core/ui/ui_menus.c
  msgctxt "TITLE_ABOUT"
-@@ -3110,7 +3215,7 @@ msgstr "Ripetitore (stile ERDM)"
+@@ -3115,7 +3220,7 @@ msgstr "Ripetitore (stile ERDM)"
  #: core/ui/ui_menus.c
  msgctxt "TITLE_SUPPLY"
  msgid "Supply"
@@ -1703,7 +1703,7 @@ index 7654182b..7d638591 100644
  
  #: core/ui/ui_menus.c
  msgctxt "POS_BODY_NO_GPS_OR_OFF"
-@@ -3900,7 +4005,7 @@ msgstr "Zone/Can. ricevuti"
+@@ -3905,7 +4010,7 @@ msgstr "Zone/Can. ricevuti"
  #: core/ui/ui_menus.c
  msgctxt "TOOLS_ROW_ZONE_SCAN_SPEED"
  msgid "Zone scan speed"
@@ -1712,7 +1712,7 @@ index 7654182b..7d638591 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_RX_PAST_BANDS"
-@@ -4402,6 +4507,16 @@ msgctxt "KEYFN_VALUE_MONITOR_TOGGLE"
+@@ -4407,6 +4512,16 @@ msgctxt "KEYFN_VALUE_MONITOR_TOGGLE"
  msgid "Monitor toggle"
  msgstr "Monitor fisso"
  
@@ -1729,7 +1729,7 @@ index 7654182b..7d638591 100644
  #: core/ui/ui_menus.c core/ui/ui_screens.c
  msgctxt "TITLE_EMERGENCY"
  msgid "Emergency"
-@@ -4435,7 +4550,7 @@ msgstr "RX doppia via"
+@@ -4440,7 +4555,7 @@ msgstr "RX doppia via"
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_EMPTY_CHANNEL_DWELL"
  msgid "Empty-channel dwell"
@@ -1738,7 +1738,7 @@ index 7654182b..7d638591 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
-@@ -4769,7 +4884,7 @@ msgstr "Posizione fissa"
+@@ -4774,7 +4889,7 @@ msgstr "Posizione fissa"
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_SEND_IN_DMR_CALLS"
@@ -1747,7 +1747,7 @@ index 7654182b..7d638591 100644
  msgstr "Invia in chiam. DMR"
  
  #: core/ui/ui_menus.c
-@@ -4782,11 +4897,6 @@ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
+@@ -4787,11 +4902,6 @@ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
  msgid "D-STAR TX message"
  msgstr "Messaggio TX D-STAR"
  
@@ -1759,7 +1759,7 @@ index 7654182b..7d638591 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_HOTSPOT_ALLOWED"
  msgid "Hotspot allowed"
-@@ -4890,12 +5000,12 @@ msgstr "Rimuovi il PIN di avvio"
+@@ -4895,12 +5005,12 @@ msgstr "Rimuovi il PIN di avvio"
  #: core/ui/ui_menus.c
  msgctxt "PIN_READ_SET"
  msgid "Set or change CPS read PIN"
@@ -1774,7 +1774,7 @@ index 7654182b..7d638591 100644
  
  #: core/ui/ui_menus.c
  msgctxt "PIN_MENU_CPS_SETUP"
-@@ -5247,85 +5357,170 @@ msgctxt "CPLUG_TITLE_OLD"
+@@ -5252,85 +5362,170 @@ msgctxt "CPLUG_TITLE_OLD"
  msgid "Old codeplug"
  msgstr "Codeplug precedente"
  
@@ -2017,7 +2017,7 @@ index 7654182b..7d638591 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_DIGIT_HINT"
-@@ -5355,7 +5550,7 @@ msgstr "PIN non disponibile"
+@@ -5360,7 +5555,7 @@ msgstr "PIN non disponibile"
  #: core/ui/ui_pin.c
  msgctxt "PIN_READ_OFF"
  msgid "CPS read PIN is off"
@@ -2026,7 +2026,7 @@ index 7654182b..7d638591 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_NOT_SET"
-@@ -5370,7 +5565,7 @@ msgstr "Blocco CPS disattivato"
+@@ -5375,7 +5570,7 @@ msgstr "Blocco CPS disattivato"
  #: core/ui/ui_pin.c
  msgctxt "PIN_NEW_READ"
  msgid "New CPS read PIN"
@@ -2035,7 +2035,7 @@ index 7654182b..7d638591 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_ENTER_NEW"
-@@ -5385,7 +5580,7 @@ msgstr "Ripeti il nuovo PIN"
+@@ -5390,7 +5585,7 @@ msgstr "Ripeti il nuovo PIN"
  #: core/ui/ui_pin.c
  msgctxt "PIN_READ_CURRENT"
  msgid "Current CPS read PIN"
@@ -2044,7 +2044,7 @@ index 7654182b..7d638591 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_CPS_RELOCK"
-@@ -5430,7 +5625,7 @@ msgstr "I PIN non coincidono"
+@@ -5435,7 +5630,7 @@ msgstr "I PIN non coincidono"
  #: core/ui/ui_pin.c
  msgctxt "PIN_READ_ON"
  msgid "CPS read PIN is on"
@@ -2053,7 +2053,7 @@ index 7654182b..7d638591 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_SET"
-@@ -6007,6 +6202,16 @@ msgctxt "CALL_HINT_MON_DMON"
+@@ -6012,6 +6207,16 @@ msgctxt "CALL_HINT_MON_DMON"
  msgid "MON: digital monitor"
  msgstr "MON: monitor digitale"
  
@@ -2070,7 +2070,7 @@ index 7654182b..7d638591 100644
  #: core/ui/ui_screens.c
  msgctxt "HOME_AM_UNAVAILABLE"
  msgid "AM unavailable"
-@@ -6360,12 +6565,12 @@ msgstr "{Freq. TX|FreqTX}"
+@@ -6365,12 +6570,12 @@ msgstr "{Freq. TX|FreqTX}"
  #: core/ui/ui_screens.c
  msgctxt "QUICK_LABEL_CODE"
  msgid "Code"
@@ -2085,7 +2085,7 @@ index 7654182b..7d638591 100644
  
  #: core/ui/ui_screens.c
  msgctxt "QUICK_LABEL_TALKAROUND"
-@@ -6402,6 +6607,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
+@@ -6407,6 +6612,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
  msgid "6.25k"
  msgstr "6.25k"
  
@@ -2097,7 +2097,7 @@ index 7654182b..7d638591 100644
  #: core/ui/ui_screens.c
  msgctxt "QUICK_VALUE_ALL"
  msgid "All"
-@@ -6536,3 +6746,133 @@ msgstr "Zona non leggibile qui"
+@@ -6541,3 +6751,133 @@ msgstr "Zona non leggibile qui"
  msgctxt "SHARE_ERR_OFFER_GONE"
  msgid "The offer is gone"
  msgstr "L'offerta non c'è più"
@@ -2232,7 +2232,7 @@ index 7654182b..7d638591 100644
 +msgid "OK connect  Hold: fav"
 +msgstr "OK connetti  Tieni: pref"
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index fa2ecaa0..1e07f724 100644
+index 06ea41da..e6a1bcad 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
 @@ -29,7 +29,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
@@ -2442,7 +2442,7 @@ index fa2ecaa0..1e07f724 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_VALUE_TRUNK_ALL"
  msgid "All groups"
-@@ -2689,6 +2789,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+@@ -2694,6 +2794,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
  msgid "DCS codes use digits 0-7"
  msgstr "DCS 码仅用 0-7"
  
@@ -2454,7 +2454,7 @@ index fa2ecaa0..1e07f724 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_TOAST_NXDN_ID_MAX"
  msgid "NXDN IDs go up to 65519"
-@@ -3067,7 +3172,7 @@ msgstr "热点"
+@@ -3072,7 +3177,7 @@ msgstr "热点"
  #: core/ui/ui_menus.c
  msgctxt "TITLE_BATTERY"
  msgid "Battery"
@@ -2463,7 +2463,7 @@ index fa2ecaa0..1e07f724 100644
  
  #: core/ui/ui_menus.c
  msgctxt "TITLE_ABOUT"
-@@ -3112,7 +3217,7 @@ msgstr "中继台（ERDM 式）"
+@@ -3117,7 +3222,7 @@ msgstr "中继台（ERDM 式）"
  #: core/ui/ui_menus.c
  msgctxt "TITLE_SUPPLY"
  msgid "Supply"
@@ -2472,7 +2472,7 @@ index fa2ecaa0..1e07f724 100644
  
  #: core/ui/ui_menus.c
  msgctxt "POS_BODY_NO_GPS_OR_OFF"
-@@ -3902,7 +4007,7 @@ msgstr "收到的区域/信道"
+@@ -3907,7 +4012,7 @@ msgstr "收到的区域/信道"
  #: core/ui/ui_menus.c
  msgctxt "TOOLS_ROW_ZONE_SCAN_SPEED"
  msgid "Zone scan speed"
@@ -2481,7 +2481,7 @@ index fa2ecaa0..1e07f724 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_RX_PAST_BANDS"
-@@ -4404,6 +4509,16 @@ msgctxt "KEYFN_VALUE_MONITOR_TOGGLE"
+@@ -4409,6 +4514,16 @@ msgctxt "KEYFN_VALUE_MONITOR_TOGGLE"
  msgid "Monitor toggle"
  msgstr "锁定监听"
  
@@ -2498,7 +2498,7 @@ index fa2ecaa0..1e07f724 100644
  #: core/ui/ui_menus.c core/ui/ui_screens.c
  msgctxt "TITLE_EMERGENCY"
  msgid "Emergency"
-@@ -4437,7 +4552,7 @@ msgstr "双路接收"
+@@ -4442,7 +4557,7 @@ msgstr "双路接收"
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_EMPTY_CHANNEL_DWELL"
  msgid "Empty-channel dwell"
@@ -2507,7 +2507,7 @@ index fa2ecaa0..1e07f724 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
-@@ -4771,7 +4886,7 @@ msgstr "固定位置"
+@@ -4776,7 +4891,7 @@ msgstr "固定位置"
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_SEND_IN_DMR_CALLS"
@@ -2516,7 +2516,7 @@ index fa2ecaa0..1e07f724 100644
  msgstr "DMR 通话带位置"
  
  #: core/ui/ui_menus.c
-@@ -4784,11 +4899,6 @@ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
+@@ -4789,11 +4904,6 @@ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
  msgid "D-STAR TX message"
  msgstr "D-STAR 发射消息"
  
@@ -2528,7 +2528,7 @@ index fa2ecaa0..1e07f724 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_HOTSPOT_ALLOWED"
  msgid "Hotspot allowed"
-@@ -4892,12 +5002,12 @@ msgstr "关闭开机 PIN"
+@@ -4897,12 +5007,12 @@ msgstr "关闭开机 PIN"
  #: core/ui/ui_menus.c
  msgctxt "PIN_READ_SET"
  msgid "Set or change CPS read PIN"
@@ -2543,7 +2543,7 @@ index fa2ecaa0..1e07f724 100644
  
  #: core/ui/ui_menus.c
  msgctxt "PIN_MENU_CPS_SETUP"
-@@ -5249,85 +5359,170 @@ msgctxt "CPLUG_TITLE_OLD"
+@@ -5254,85 +5364,170 @@ msgctxt "CPLUG_TITLE_OLD"
  msgid "Old codeplug"
  msgstr "旧电台频率"
  
@@ -2768,7 +2768,7 @@ index fa2ecaa0..1e07f724 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_DIGIT_HINT"
-@@ -5357,7 +5552,7 @@ msgstr "不能设置 PIN"
+@@ -5362,7 +5557,7 @@ msgstr "不能设置 PIN"
  #: core/ui/ui_pin.c
  msgctxt "PIN_READ_OFF"
  msgid "CPS read PIN is off"
@@ -2777,7 +2777,7 @@ index fa2ecaa0..1e07f724 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_NOT_SET"
-@@ -5372,7 +5567,7 @@ msgstr "CPS 锁已关"
+@@ -5377,7 +5572,7 @@ msgstr "CPS 锁已关"
  #: core/ui/ui_pin.c
  msgctxt "PIN_NEW_READ"
  msgid "New CPS read PIN"
@@ -2786,7 +2786,7 @@ index fa2ecaa0..1e07f724 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_ENTER_NEW"
-@@ -5387,7 +5582,7 @@ msgstr "再次输入 PIN"
+@@ -5392,7 +5587,7 @@ msgstr "再次输入 PIN"
  #: core/ui/ui_pin.c
  msgctxt "PIN_READ_CURRENT"
  msgid "Current CPS read PIN"
@@ -2795,7 +2795,7 @@ index fa2ecaa0..1e07f724 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_CPS_RELOCK"
-@@ -5432,7 +5627,7 @@ msgstr "PIN 不一致"
+@@ -5437,7 +5632,7 @@ msgstr "PIN 不一致"
  #: core/ui/ui_pin.c
  msgctxt "PIN_READ_ON"
  msgid "CPS read PIN is on"
@@ -2804,7 +2804,7 @@ index fa2ecaa0..1e07f724 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_SET"
-@@ -6009,6 +6204,16 @@ msgctxt "CALL_HINT_MON_DMON"
+@@ -6014,6 +6209,16 @@ msgctxt "CALL_HINT_MON_DMON"
  msgid "MON: digital monitor"
  msgstr "MON：数字监听"
  
@@ -2821,7 +2821,7 @@ index fa2ecaa0..1e07f724 100644
  #: core/ui/ui_screens.c
  msgctxt "HOME_AM_UNAVAILABLE"
  msgid "AM unavailable"
-@@ -6367,7 +6572,7 @@ msgstr ""
+@@ -6372,7 +6577,7 @@ msgstr ""
  #: core/ui/ui_screens.c
  msgctxt "QUICK_LABEL_DEST"
  msgid "{Destination|Dest}"
@@ -2830,7 +2830,7 @@ index fa2ecaa0..1e07f724 100644
  
  #: core/ui/ui_screens.c
  msgctxt "QUICK_LABEL_TALKAROUND"
-@@ -6404,6 +6609,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
+@@ -6409,6 +6614,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
  msgid "6.25k"
  msgstr "6.25k"
  
@@ -2842,7 +2842,7 @@ index fa2ecaa0..1e07f724 100644
  #: core/ui/ui_screens.c
  msgctxt "QUICK_VALUE_ALL"
  msgid "All"
-@@ -6538,3 +6748,133 @@ msgstr "本机无法识别该区域"
+@@ -6543,3 +6753,133 @@ msgstr "本机无法识别该区域"
  msgctxt "SHARE_ERR_OFFER_GONE"
  msgid "The offer is gone"
  msgstr "该邀请已失效"

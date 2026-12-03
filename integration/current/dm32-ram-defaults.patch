@@ -10,10 +10,13 @@ diff --git a/boards/dm32/config.mk b/boards/dm32/config.mk
  CONFIG_FONT_AA ?= y
  # FONT_BIG needs FONT_AA: off with it
  CONFIG_FONT_BIG ?= $(CONFIG_FONT_AA)
-@@ -33,6 +35,7 @@
+@@ -33,6 +35,10 @@
  # Keep two simultaneous TCP connections and omit optional IP services in the default DM-32UV image.
  TCP_CONNS ?= 2
  CONFIG_STARTUP_PIN ?= y
++# Omit the two-radio split repeater and over-the-air zone exchange from DM32 images.
++CONFIG_HOTSPOT_SPLIT ?= n
++CONFIG_ZONE_SHARE ?= n
 +CONFIG_NET_HTTP ?= n
  CONFIG_NET_WEBCTL ?= n
  CONFIG_NET_RIGCTL ?= n

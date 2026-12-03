@@ -1,0 +1,428 @@
+diff --git a/core/ui/ui_find.c b/core/ui/ui_find.c
+index 57d1c06..69c5a14 100644
+--- a/core/ui/ui_find.c
++++ b/core/ui/ui_find.c
+@@ -47,2 +47,5 @@ static const struct {
+ 	{ TRX(WORD_APRS, "APRS"), "beacon smartbeaconing symbol path kiss tnc gps", SCR_APRS },
++#if CONFIG_APRS_RX
++	{ TRN(APRS_ROW_STATIONS_HEARD, "Stations heard"), "heard", SCR_APRS_HEARD },
++#endif
+ #endif
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 64aa455..ec1a126 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -7458,4 +7458,3 @@ static bool mixed_rx_start(void)
+ 
+-// Every tool keeps its number on every radio and build, so a key path (OK 6 7: Diagnostics; tests/hil/test_ui.py and the
+-// user guide) is the same everywhere. Numbers 3, 4 and 5 are reserved in this firmware.
++// Internal tool IDs stay independent of the shortcuts assigned to visible rows.
+ enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_BATTERY, T_ZONE_OFFER,
+@@ -7504,3 +7503,3 @@ static bool tool_shown(uint16_t i)
+ 	if (i == T_ZONE_OFFER)
+-		return offer_waiting();	// 0 on the keypad: only while another radio's zone waits
++		return offer_waiting();
+ #endif
+@@ -7512,14 +7511,9 @@ static bool tool_shown(uint16_t i)
+ 
+-static uint16_t tools_last;	// the highest tool's number, found on each count (the list counts before the hint)
+-
+ static uint16_t tools_count(void)
+ {
+-	uint16_t n = 0, last = 0;
++	uint16_t n = 0;
+ 	for (uint16_t i = 0; i < T_COUNT; i++) {
+-		if (tool_shown(i)) {
++		if (tool_shown(i))
+ 			n++;
+-			last = (uint16_t)(i + 1u);
+-		}
+ 	}
+-	tools_last = last;
+ 	return n;
+@@ -7527,3 +7521,2 @@ static uint16_t tools_count(void)
+ 
+-// The hint names the last number ("1-9 open"): the highest tool this radio has, from the keys and the translated rest
+ static const char *tools_hint(void)
+@@ -7531,7 +7524,11 @@ static const char *tools_hint(void)
+ 	static char hint[24];
+-	uint16_t last = tools_last;
++	uint16_t n = tools_count();
+ 	sbuf_t b;
+ 	sb_init(&b, hint, sizeof hint);
+-	sb_str(&b, "1-");
+-	sb_chr(&b, (char)('0' + (last < 9 ? last : 9)));	// "1-9": the zone offer's 0 isn't named
++	if (n >= 10)
++		sb_str(&b, "1-9,0");
++	else {
++		sb_str(&b, "1-");
++		sb_u32(&b, n, 1);
++	}
+ 	sb_str(&b, TR(TOOLS_HINT_OPEN_BACK, " open  Back"));
+@@ -7580,3 +7577,3 @@ static void tools_item(uint16_t row, ui_item_t *it)
+ 		 tr(names[i]));
+-	item_num(it, (uint16_t)(i + 1u));	// the tool's own number, not its row (see the enum)
++	item_num(it, (uint16_t)(row + 1u));
+ 	sbuf_t b;
+diff --git a/docs/spec/ui.md b/docs/spec/ui.md
+index 5e05125..d11b34f 100644
+--- a/docs/spec/ui.md
++++ b/docs/spec/ui.md
+@@ -154,3 +154,3 @@ without its label, for the cursor's steps. With 1024 channels a key took 0.34 s
+ | DMR dial | `dmr-dial` | a digit or "Dial a number..." in the Talk target picker. The digits (1–16777214) give two rows, the group first and the private call second, with exact contact names if stored. PTT uses the focused destination once. OK uses it temporarily on a memory channel, even on a hold. In the VFO the target remains the VFO's own. The dial never saves a contact or changes the channel's default |
+-| Diagnostics | `diag` | Tools 7, Settings > Advanced |
++| Diagnostics | `diag` | Tools > Diagnostics, Settings > Advanced |
+ | Share | `zone_share` | without `CONFIG_ZONE_EDIT`: CONTEXT in a zone's channels (`zone`): Share zone to..., Share channel to... ([zone-share.md](zone-share.md) 7). With the zone editor these are rows of Zone options and Channel actions (2.2) |
+@@ -160,3 +160,3 @@ without its label, for the cursor's steps. With 1024 channels a key took 0.34 s
+ | Add to zone | `zone_offer_zone` | Import of a one-channel offer: the zone it goes in |
+-| Roaming | `roaming` | Tools 8 (7 without diagnostics): roaming on for this zone, roam now, lock to this site ([dmr-roaming.md](dmr-roaming.md) 6.2) |
++| Roaming | `roaming` | Tools > Roaming: roaming on for this zone, roam now, lock to this site ([dmr-roaming.md](dmr-roaming.md) 6.2) |
+ | Freq Trim | `freq-trim` | Settings > Advanced > Freq trim (radio-features.md 6.1): the trim in ppm (-10.0..+10.0) in large type, a slider under it from -10 to +10 (filled from 0 to the value; the -10 / 0 / +10 scale where there's room), then what it moves a carrier by at 440 MHz and at 144 MHz, in Hz ("At 440 MHz" where it fits beside -4400 Hz, else "@ 440 MHz"), and "+ to increase frequency" ("+ to increase freq" where the full line doesn't fit) above the hint where there's room. Up / Right / Down / Left (or the knob, one step a detent) step 0.1 ppm, 0.5 ppm a repeat while held, and are saved at once. A board that applies the trim when it tunes retunes once the value has held still for 400 ms
+@@ -708,3 +708,3 @@ HIL: `tests/hil/test_ui.py` (`tests/hil/README.md`) replays the main sequences o
+   list is in Settings.
+-- Long BACK on Home no longer opens diagnostics (P3: one meaning per key); they are in Tools 7. The firmware boots
++- Long BACK on Home no longer opens diagnostics (P3: one meaning per key); they are in Tools > Diagnostics when built. The firmware boots
+   into Home.
+diff --git a/tests/hil/test_ui.py b/tests/hil/test_ui.py
+index 44305f0..f8c8ede 100644
+--- a/tests/hil/test_ui.py
++++ b/tests/hil/test_ui.py
+@@ -195,4 +195,6 @@ def test_zones_and_channels_lists(home):
+ def test_diagnostics_page(home):
+-    """Diagnostics live in Tools (Hub 6, then 7); long BACK on Home no longer opens them."""
++    """Diagnostics live in Tools (Hub 6, then 4); long BACK on Home no longer opens them."""
+     r = home
++    if "DIAG" not in r.features():
++        skip("not_built", "built without CONFIG_DIAG")
+     r.press("ok")
+@@ -201,6 +203,4 @@ def test_diagnostics_page(home):
+     wait_screen(r, "tools", "Tools on 6")
+-    r.press("7")
+-    s = r.wait_for(lambda v: v.get("ui.screen") in ("diag", "tools"), sections=("link",), what="diagnostics")
+-    if s["ui.screen"] != "diag":
+-        skip("not_built", "built without CONFIG_DIAG")
++    r.press("4")
++    wait_screen(r, "diag", "Diagnostics on 4")
+     r.press("back")
+diff --git a/tests/host/sim/ui_sim.h b/tests/host/sim/ui_sim.h
+index b7e971f..cf79a8b 100644
+--- a/tests/host/sim/ui_sim.h
++++ b/tests/host/sim/ui_sim.h
+@@ -12,2 +12,13 @@
+ 
++// Keypad shortcuts on the simulator's Tools screen with a battery present.
++#if CONFIG_DIAG
++#define SIM_TOOLS_APRS "5"
++#define SIM_TOOLS_BATTERY "6"
++#define SIM_TOOLS_OFFER "7"
++#else
++#define SIM_TOOLS_APRS "4"
++#define SIM_TOOLS_BATTERY "5"
++#define SIM_TOOLS_OFFER "6"
++#endif
++
+ // Display classes (information-architecture.md, wireframes) and key maps (7.1 - 7.5)
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index 6a749e8..890c98d 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -271,5 +271,4 @@ static const flow_t flows[] = {
+ #endif
+-	{ "Tools shortcut 3 is reserved", "ok 6", "3", "screen=tools toast=No_item", 1, false },
+-	{ "Tools shortcut 4 is reserved", "ok 6", "4", "screen=tools toast=No_item usbnet=0", 1, false },
+-	{ "Tools shortcut 5 is reserved", "ok 6", "5", "screen=tools toast=No_item", 1, false },
++	{ "Tools shortcut 3 opens Roaming", "ok 6", "3", "screen=roaming", 1, false },
++	{ "Tools shortcut opens APRS", "ok 6", SIM_TOOLS_APRS, "screen=aprs", 1, false },
+ 	{ "2 zone 2 positions away", "", "ok 4 down down ok", "zone=2 screen=home", 5, false },
+@@ -305,3 +304,3 @@ static const flow_t flows[] = {
+ 	{ "zone offer banner hidden with Back on a menu", "zoneoffer:9991234 ok", "back", "banner=none screen=hub", 1, false },
+-	{ "zone offer banner goes when Tools opens the offer", "zoneoffer:9991234", "ok 6 0", "banner=none shows=Import", 3,
++	{ "zone offer banner goes when Tools opens the offer", "zoneoffer:9991234", "ok 6 " SIM_TOOLS_OFFER, "banner=none shows=Import", 3,
+ 	  false },
+@@ -937,13 +936,13 @@ static const flow_t flows[] = {
+ 	{ "S auto lock waits for keys", "ok 7 4 down down ok long:back", "wait:20000 up wait:20000", "locked=0", 1, false },
+-	// DMR repeater roaming (docs/spec/dmr-roaming.md 6.2): Tools 8
+-	{ "R roaming on for this zone", "", "ok 6 6 1", "roamzone=1 roam=1 toast=Roaming_on_for", 4, false },
+-	{ "R roaming off again", "ok 6 6 1", "1", "roamzone=0 roam=0 toast=Roaming_off", 1, false },
+-	{ "R roam now", "ok 6 6 1 long:back", "ok 6 6 2", "roams=1 screen=home toast=Moved_to", 4, false },
+-	{ "R lock to this site", "ok 6 6 1", "3", "roam=3 toast=Locked_to", 1, false },
+-	{ "R roam now ends the lock", "ok 6 6 1 3", "2", "roam=1 roams=1", 1, false },
+-	{ "R not on the VFO", "ok 4 up ok", "ok 6 6 1", "roamzone=0 toast=Roaming_works", 4, false },
++	// DMR repeater roaming (docs/spec/dmr-roaming.md 6.2): Tools > Roaming
++	{ "R roaming on for this zone", "", "ok 6 3 1", "roamzone=1 roam=1 toast=Roaming_on_for", 4, false },
++	{ "R roaming off again", "ok 6 3 1", "1", "roamzone=0 roam=0 toast=Roaming_off", 1, false },
++	{ "R roam now", "ok 6 3 1 long:back", "ok 6 3 2", "roams=1 screen=home toast=Moved_to", 4, false },
++	{ "R lock to this site", "ok 6 3 1", "3", "roam=3 toast=Locked_to", 1, false },
++	{ "R roam now ends the lock", "ok 6 3 1 3", "2", "roam=1 roams=1", 1, false },
++	{ "R not on the VFO", "ok 4 up ok", "ok 6 3 1", "roamzone=0 toast=Roaming_works", 4, false },
+ 	// The survey and beacon rows (set33 survey, set34 beacon interval, set36 wake probe): radio-wide, OK cycles
+-	{ "R site survey per site", "", "ok 6 6 4", "set33=2", 4, false },
+-	{ "R beacon interval", "", "ok 6 6 5", "set34=120 toast=Must_match", 4, false },
+-	{ "R wake probe on", "", "ok 6 6 7", "set36=1 toast=Wake_probe_on", 4, false },
++	{ "R site survey per site", "", "ok 6 3 4", "set33=2", 4, false },
++	{ "R beacon interval", "", "ok 6 3 5", "set34=120 toast=Must_match", 4, false },
++	{ "R wake probe on", "", "ok 6 3 7", "set36=1 toast=Wake_probe_on", 4, false },
+ 	{ "T22 Home and undo", "quick 2 back ok 6", "long:back back", "screen=home temporary=0", 2, false },
+@@ -1079,4 +1078,4 @@ static const flow_t flows[] = {
+ 	{ "S message failed text", "", "", "screen=home", 0, false },
+-	// APRS (docs/spec/aprs.md 10): Tools 9, one row each
+-	{ "A APRS page", "", "ok 6 8", "screen=aprs", 3, false },
++	// APRS (docs/spec/aprs.md 10): Tools > APRS, one row each
++	{ "A APRS page", "", "ok 6 " SIM_TOOLS_APRS, "screen=aprs", 3, false },
+ #if CONFIG_DMR_TRUNK
+@@ -1118,22 +1117,22 @@ static const flow_t flows[] = {
+ 	  "screen=home hides=TX_APRS hides=SENDING", 0, false },
+-	{ "A send position now", "", "ok 6 8 1", "aprs_sent=1 toast=Sending_position", 4, false },
+-	{ "A send without a callsign", "aprs:nocall", "ok 6 8 1", "aprs_sent=0 toast=Set_your_callsign", 4, false },
+-	{ "A beacons on", "", "ok 6 8 2", "aprs_auto=1 toast=Beacons_on", 4, false },
+-	{ "A beacons off again", "ok 6 8 2", "2", "aprs_auto=0 toast=Beacons_off", 1, false },
+-	{ "A next region", "", "ok 6 8 3", "aprs_region=1", 4, false },
+-	{ "A Brazil with an unset custom frequency", "ok 6 8 3 3 3 3 3", "3",
++	{ "A send position now", "", "ok 6 " SIM_TOOLS_APRS " 1", "aprs_sent=1 toast=Sending_position", 4, false },
++	{ "A send without a callsign", "aprs:nocall", "ok 6 " SIM_TOOLS_APRS " 1", "aprs_sent=0 toast=Set_your_callsign", 4, false },
++	{ "A beacons on", "", "ok 6 " SIM_TOOLS_APRS " 2", "aprs_auto=1 toast=Beacons_on", 4, false },
++	{ "A beacons off again", "ok 6 " SIM_TOOLS_APRS " 2", "2", "aprs_auto=0 toast=Beacons_off", 1, false },
++	{ "A next region", "", "ok 6 " SIM_TOOLS_APRS " 3", "aprs_region=1", 4, false },
++	{ "A Brazil with an unset custom frequency", "ok 6 " SIM_TOOLS_APRS " 3 3 3 3 3", "3",
+ 	  "aprs_region=7 shows=Brazil shows=145.57", 1, false },
+-	{ "A regions wrap after Brazil", "ok 6 8 3 3 3 3 3 3", "3", "aprs_region=0 shows=144.39", 1, false },
+-	{ "A regions with a custom frequency", "aprs:custom ok 6 8 3 3 3 3 3", "3", "aprs_region=6", 1, false },
+-	{ "A Brazil after a configured custom frequency", "aprs:custom ok 6 8 3 3 3 3 3 3", "3",
++	{ "A regions wrap after Brazil", "ok 6 " SIM_TOOLS_APRS " 3 3 3 3 3 3", "3", "aprs_region=0 shows=144.39", 1, false },
++	{ "A regions with a custom frequency", "aprs:custom ok 6 " SIM_TOOLS_APRS " 3 3 3 3 3", "3", "aprs_region=6", 1, false },
++	{ "A Brazil after a configured custom frequency", "aprs:custom ok 6 " SIM_TOOLS_APRS " 3 3 3 3 3 3", "3",
+ 	  "aprs_region=7 shows=Brazil shows=145.57", 1, false },
+-	{ "A power as the channel", "ok 6 8", "down down down", "shows=As_channel aprs_power=0", 3, false },
+-	{ "A power of its own", "", "ok 6 8 4", "aprs_power=1", 4, false },
+-	{ "A path shows the default", "ok 6 8", "down down down down", "shows=WIDE1-1,WIDE2-1 aprs_path=2", 4, false },
+-	{ "A path: the next choice", "", "ok 6 8 5", "aprs_path=3 shows=WIDE2-1", 4, false },
+-	{ "A path: WIDE2-2 then none", "ok 6 8 5 5", "5", "aprs_path=0 shows=None", 1, false },
+-	{ "A path wraps to WIDE1-1", "ok 6 8 5 5 5", "5", "aprs_path=1", 1, false },
+-	{ "A interval", "", "ok 6 8 6", "aprs_interval=60", 4, false },
+-	{ "A SmartBeaconing", "", "ok 6 8 7", "aprs_smart=1", 4, false },
+-	{ "A send via DMR", "", "ok 6 8 8", "aprs_via=1", 4, false },
++	{ "A power as the channel", "ok 6 " SIM_TOOLS_APRS, "down down down", "shows=As_channel aprs_power=0", 3, false },
++	{ "A power of its own", "", "ok 6 " SIM_TOOLS_APRS " 4", "aprs_power=1", 4, false },
++	{ "A path shows the default", "ok 6 " SIM_TOOLS_APRS, "down down down down", "shows=WIDE1-1,WIDE2-1 aprs_path=2", 4, false },
++	{ "A path: the next choice", "", "ok 6 " SIM_TOOLS_APRS " 5", "aprs_path=3 shows=WIDE2-1", 4, false },
++	{ "A path: WIDE2-2 then none", "ok 6 " SIM_TOOLS_APRS " 5 5", "5", "aprs_path=0 shows=None", 1, false },
++	{ "A path wraps to WIDE1-1", "ok 6 " SIM_TOOLS_APRS " 5 5 5", "5", "aprs_path=1", 1, false },
++	{ "A interval", "", "ok 6 " SIM_TOOLS_APRS " 6", "aprs_interval=60", 4, false },
++	{ "A SmartBeaconing", "", "ok 6 " SIM_TOOLS_APRS " 7", "aprs_smart=1", 4, false },
++	{ "A send via DMR", "", "ok 6 " SIM_TOOLS_APRS " 8", "aprs_via=1", 4, false },
+ 	// Settings > Location: what every position report sends (the position service; ui_position.c). The page opens on
+@@ -1163,13 +1162,13 @@ static const flow_t flows[] = {
+ 	{ "G GPS pages wrap", "ok 6 2", "up down", "shows=Status", 2, false },
+-	{ "A KISS on USB", "ok 6 8", "up up up ok", "aprs_kiss=1", 4, false },
++	{ "A KISS on USB", "ok 6 " SIM_TOOLS_APRS, "up up up ok", "aprs_kiss=1", 4, false },
+ 	// SSID: the last row (set once); OK steps up and wraps, a long OK steps back
+-	{ "A SSID shows the default", "ok 6 8", "up", "focus=SSID shows=7 aprs_ssid=7", 1, false },
+-	{ "A SSID: the next one", "ok 6 8 up", "ok ok", "aprs_ssid=9 shows=9", 2, false },
+-	{ "A SSID: long OK steps back", "ok 6 8 up", "long:ok", "aprs_ssid=6", 1, false },
+-	{ "A SSID wraps 15 to 0", "ok 6 8 up ok ok ok ok ok ok ok ok", "ok", "aprs_ssid=0", 1, false },
+-	{ "A stations heard", "", "ok 6 8 up up ok", "screen=aprs-heard count=2", 6, false },
+-	{ "A station message survives a newer packet", "ok 6 8 up up ok ok aprs:reorder", "ok",
++	{ "A SSID shows the default", "ok 6 " SIM_TOOLS_APRS, "up", "focus=SSID shows=7 aprs_ssid=7", 1, false },
++	{ "A SSID: the next one", "ok 6 " SIM_TOOLS_APRS " up", "ok ok", "aprs_ssid=9 shows=9", 2, false },
++	{ "A SSID: long OK steps back", "ok 6 " SIM_TOOLS_APRS " up", "long:ok", "aprs_ssid=6", 1, false },
++	{ "A SSID wraps 15 to 0", "ok 6 " SIM_TOOLS_APRS " up ok ok ok ok ok ok ok ok", "ok", "aprs_ssid=0", 1, false },
++	{ "A stations heard", "", "ok 6 " SIM_TOOLS_APRS " up up ok", "screen=aprs-heard count=2", 6, false },
++	{ "A station message survives a newer packet", "ok 6 " SIM_TOOLS_APRS " up up ok ok aprs:reorder", "ok",
+ 	  "screen=compose shows=Q4WABC-15", 1, false },
+-	{ "A station opens its Message action", "ok 6 8 up up ok", "ok", "screen=aprs-station shows=Message", 1, false },
+-	{ "A station Message fills its callsign", "ok 6 8 up up ok ok", "ok", "screen=compose shows=Q4WABC-15", 1, false },
++	{ "A station opens its Message action", "ok 6 " SIM_TOOLS_APRS " up up ok", "ok", "screen=aprs-station shows=Message", 1, false },
++	{ "A station Message fills its callsign", "ok 6 " SIM_TOOLS_APRS " up up ok ok", "ok", "screen=compose shows=Q4WABC-15", 1, false },
+ 	{ "A new APRS message appears independently of DMR format", "", "ok 2", "shows=New_APRS_message", 2, false },
+@@ -1189,3 +1188,3 @@ static const flow_t flows[] = {
+ 	  "sent=1 aprs_to=Q4WAB-9 text=OK", 1, false },
+-	{ "A not in this build", "aprs:off", "ok 6 8 2", "toast=APRS:_not aprs_auto=0", 4, false },
++	{ "A not in this build", "aprs:off", "ok 6 " SIM_TOOLS_APRS " 2", "toast=APRS:_not aprs_auto=0", 4, false },
+ 	// The crash log and its report (docs/spec/crash-log.md): Settings > Advanced > Crash log, after the restart
+@@ -1760,2 +1759,12 @@ static void crawl(const sim_geom_t *g, sim_map_t map, const char *mapname)
+ 	n_nodes = 1;
++#if CONFIG_APRS && CONFIG_APRS_RX
++	// Find's intermediate queries have the same screen/depth signature. Seed its real
++	// keypad route to Heard so the crawler also measures the short path to each station.
++	const char *heard = "7 8 2 8 4 6 6 7 ok";	// STATIONS on the keypad
++	if (replay(g, map, heard, &st) && strcmp(st.screen, "aprs-heard") == 0) {
++		snprintf(nodes[n_nodes].path, sizeof nodes[n_nodes].path, "%s", heard);
++		signature(&st, nodes[n_nodes].sig, sizeof nodes[n_nodes].sig);
++		n_nodes++;
++	}
++#endif
+ 	for (int i = 0; i < n_nodes; i++) {
+@@ -1824,3 +1833,13 @@ static void crawl(const sim_geom_t *g, sim_map_t map, const char *mapname)
+ 			snprintf(path, sizeof path, "%s back", nodes[i].path);
+-			if (replay(g, map, path, &s1) && s1.depth >= s0.depth && strcmp(s1.screen, s0.screen) == 0) {
++			bool reached = replay(g, map, path, &s1);
++			// The APRS addressee uses the same Back-to-delete editor as free text.
++			// Empty a prefilled callsign and check that the next Back leaves it.
++			if (reached && strcmp(s0.screen, "aprs-to") == 0) {
++				for (unsigned k = 0; k < sizeof("N0CALL-15") && strcmp(s1.screen, s0.screen) == 0; k++) {
++					if (!sim_run("back", err, sizeof err))
++						break;
++					ui_app_status(&s1);
++				}
++			}
++			if (reached && s1.depth >= s0.depth && strcmp(s1.screen, s0.screen) == 0) {
+ 				printf("FAIL crawl [%s] %s: BACK doesn't leave it (P4) via '%s'\n", mapname, s0.screen,
+@@ -1998,3 +2017,3 @@ static void heard_checks(void)
+ 			sim_reset(&sim_geoms[g], SIM_MAP_K);
+-			snprintf(buf, sizeof buf, "%sok 6 8 up up ok expect:screen=aprs-heard expect:shows=Q4WABC-15 "
++			snprintf(buf, sizeof buf, "%sok 6 " SIM_TOOLS_APRS " up up ok expect:screen=aprs-heard expect:shows=Q4WABC-15 "
+ 				 "expect:shows=QJ4XYZ expect:%s=14.5_km_NE", cases[i].setup,
+@@ -2010,3 +2029,3 @@ static void heard_checks(void)
+ 	sim_reset(&sim_geoms[0], SIM_MAP_K);
+-	if (!sim_run("wait:600000 ok 6 8 up up ok expect:shows=14.5_km_NE expect:shows=10m expect:hides=1m", err,
++	if (!sim_run("wait:600000 ok 6 " SIM_TOOLS_APRS " up up ok expect:shows=14.5_km_NE expect:shows=10m expect:hides=1m", err,
+ 		     sizeof err)) {
+@@ -2018,3 +2037,3 @@ static void heard_checks(void)
+ 	sim_reset(sim_geom_find("96x64m"), SIM_MAP_K);
+-	if (!sim_run("ok 6 8 up up ok expect:screen=aprs-heard expect:shows=Q4WABC-15 expect:hides=km", err, sizeof err)) {
++	if (!sim_run("ok 6 " SIM_TOOLS_APRS " up up ok expect:screen=aprs-heard expect:shows=Q4WABC-15 expect:hides=km", err, sizeof err)) {
+ 		printf("FAIL stations heard narrow [96x64m]: %s\n", err);
+@@ -2028,3 +2047,3 @@ static void station_checks(void)
+ 	static const struct { const char *name, *script; } cases[] = {
+-		{ "position", "wait:600000 ok 6 8 up up ok ok expect:screen=aprs-station expect:count=10 "
++		{ "position", "wait:600000 ok 6 " SIM_TOOLS_APRS " up up ok ok expect:screen=aprs-station expect:count=10 "
+ 		  "down expect:shows=14.5_km_NE down expect:shows=1m down expect:shows=Direct "
+@@ -2033,24 +2052,24 @@ static void station_checks(void)
+ 		  "ok expect:screen=aprs-station" },
+-		{ "no local position", "aprs:nopos ok 6 8 up up ok ok expect:count=8 down expect:shows=Heard" },
+-		{ "no speed", "aprs:nospeed ok 6 8 up up ok ok expect:count=7 down down down down expect:shows=/>" },
+-		{ "no station position", "ok 6 8 up up ok down ok expect:count=5 down down "
++		{ "no local position", "aprs:nopos ok 6 " SIM_TOOLS_APRS " up up ok ok expect:count=8 down expect:shows=Heard" },
++		{ "no speed", "aprs:nospeed ok 6 " SIM_TOOLS_APRS " up up ok ok expect:count=7 down down down down expect:shows=/>" },
++		{ "no station position", "ok 6 " SIM_TOOLS_APRS " up up ok down ok expect:count=5 down down "
+ 		  "expect:shows=Via_digipeater down expect:shows=At_home down expect:shows=Packets" },
+-		{ "speed unknown", "aprs:speedunknown ok 6 8 up up ok ok expect:count=8 "
++		{ "speed unknown", "aprs:speedunknown ok 6 " SIM_TOOLS_APRS " up up ok ok expect:count=8 "
+ 		  "down down down down expect:focus=Course expect:shows=40 expect:hides=Speed" },
+-		{ "course unknown", "aprs:courseunknown ok 6 8 up up ok ok expect:count=8 "
++		{ "course unknown", "aprs:courseunknown ok 6 " SIM_TOOLS_APRS " up up ok ok expect:count=8 "
+ 		  "down down down down expect:focus=Speed expect:shows=19_km/h down expect:focus=Symbol" },
+-		{ "known zero motion", "aprs:zero ok 6 8 up up ok ok expect:count=9 "
++		{ "known zero motion", "aprs:zero ok 6 " SIM_TOOLS_APRS " up up ok ok expect:count=9 "
+ 		  "down down down down expect:focus=Speed expect:shows=0_km/h down expect:focus=Course expect:shows=0" },
+-		{ "equal ages", "wait:600000 aprs:sameage ok 6 8 up up ok ok expect:count=9 "
++		{ "equal ages", "wait:600000 aprs:sameage ok 6 " SIM_TOOLS_APRS " up up ok ok expect:count=9 "
+ 		  "down down expect:focus=Heard expect:shows=1m down expect:focus=Direct down expect:focus=Speed" },
+-		{ "position lost while open", "wait:600000 ok 6 8 up up ok ok aprs:stationnopos down "
++		{ "position lost while open", "wait:600000 ok 6 " SIM_TOOLS_APRS " up up ok ok aprs:stationnopos down "
+ 		  "expect:count=6 expect:shows=Q4WABC-15 expect:focus=Heard expect:hides=km "
+ 		  "down expect:focus=Direct down expect:focus=Symbol" },
+-		{ "empty text and symbol", "aprs:emptytext ok 6 8 up up ok ok expect:count=7 "
++		{ "empty text and symbol", "aprs:emptytext ok 6 " SIM_TOOLS_APRS " up up ok ok expect:count=7 "
+ 		  "up expect:focus=Packets up expect:focus=Course" },
+-		{ "retained text", "aprs:longtext ok 6 8 up up ok ok up up "
++		{ "retained text", "aprs:longtext ok 6 " SIM_TOOLS_APRS " up up ok ok up up "
+ 		  "expect:focus=12345678901234567890123" },
+-		{ "reordered detail", "ok 6 8 up up ok ok aprs:reorder down expect:count=9 "
++		{ "reordered detail", "ok 6 " SIM_TOOLS_APRS " up up ok ok aprs:reorder down expect:count=9 "
+ 		  "expect:shows=Q4WABC-15 expect:shows=14.5_km_NE up ok expect:screen=compose expect:shows=Q4WABC-15" },
+-		{ "evicted", "ok 6 8 up up ok ok aprs:evict down expect:count=2 expect:shows=No_longer_in_list "
++		{ "evicted", "ok 6 " SIM_TOOLS_APRS " up up ok ok aprs:evict down expect:count=2 expect:shows=No_longer_in_list "
+ 		  "up ok expect:screen=compose expect:shows=Q4WABC-15" },
+@@ -2070,5 +2089,3 @@ static void station_checks(void)
+ // A radio without a battery (CAP_NO_BATTERY), at every display class: no percentage in the status strip, no battery
+-// warning, and no Battery page, Battery saver or Low battery warning in the lists (Tools keep their numbers, Battery
+-// is the last one; in Settings the other rows move up). With a
+-// battery they are all there
++// warning, and no Battery page, Battery saver or Low battery warning in the lists.
+ // A split DMR VFO on Home, at every display class: the whole TX frequency in the top row, or the whole offset among
+@@ -2118,2 +2135,27 @@ static void gps_format_checks(void)
+ 
++static void tools_shortcut_checks(void)
++{
++	static const char *const setups[] = { "ok 6", "nobattery ok 6", "extended-bands tone-search ok 6" };
++	const ui_scr_def_t *tools = ui_scr[SCR_TOOLS];
++	for (size_t i = 0; i < sizeof setups / sizeof setups[0]; i++) {
++		char err[128];
++		sim_reset(sim_geom_find("240x320"), SIM_MAP_K);
++		if (!sim_run(setups[i], err, sizeof err)) {
++			printf("FAIL Tools setup: %s\n", err);
++			fails++;
++			continue;
++		}
++		uint16_t count = tools->count();
++		for (uint16_t row = 0; row < count; row++) {
++			ui_item_t item = {0};
++			tools->item(row, &item);
++			char expected = row < 10 ? "1234567890"[row] : 0;
++			if (item.num != expected) {
++				printf("FAIL Tools shortcut for %s on row %u\n", item.label, (unsigned)row);
++				fails++;
++			}
++		}
++	}
++}
++
+ static void no_battery_checks(void)
+@@ -2124,8 +2166,10 @@ static void no_battery_checks(void)
+ 		{ "no warning", "nobattery battery:14", "banner=none" },
+-		{ "Tools with a battery", "ok 6 9", "screen=info shows=Battery" },
+-		{ "Battery voltage", "battery-mv:7600 ok 6 9", "screen=info shows=7.6_V" },
++		{ "Tools with a battery", "ok 6 " SIM_TOOLS_BATTERY, "screen=info shows=Battery" },
++		{ "Battery voltage", "battery-mv:7600 ok 6 " SIM_TOOLS_BATTERY, "screen=info shows=7.6_V" },
+ 		{ "Tools", "nobattery ok 6", "hides=Battery" },
+-		{ "Tools keep their numbers", "nobattery ok 6 7", "screen=diag" },
+-		{ "Tools: Roaming is 6", "nobattery ok 6 6", "screen=roaming" },
+-		{ "Tools: no Battery to open", "nobattery ok 6 9", "toast=No_item" },
++#if CONFIG_DIAG
++		{ "Tools: Diagnostics is 4", "nobattery ok 6 4", "screen=diag" },
++#endif
++		{ "Tools: Roaming is 3", "nobattery ok 6 3", "screen=roaming" },
++		{ "Tools: unused shortcut", "nobattery ok 6 0", "toast=No_item" },
+ 		{ "Power settings with a battery", "ok 7 7", "shows=Battery_saver shows=Low_battery" },
+@@ -2134,3 +2178,3 @@ static void no_battery_checks(void)
+ 		{ "Tools: Supply", "supply:13800 " TOOLS_LAST_EXISTING, "shows=Supply shows=13.8_V hides=Battery" },
+-		{ "Supply page", "supply:13800 ok 6 9", "screen=info shows=13.8_V hides=%" },
++		{ "Supply page", "supply:13800 ok 6 " SIM_TOOLS_BATTERY, "screen=info shows=13.8_V hides=%" },
+ 		{ "Supply: no warning", "supply:9000 battery:14", "banner=none hides=%" },
+@@ -2766,2 +2810,3 @@ int main(int argc, char **argv)
+ #endif
++	tools_shortcut_checks();
+ 	no_battery_checks();
+diff --git a/tests/host/uiSim.c b/tests/host/uiSim.c
+index 08b7c19..910e5c6 100644
+--- a/tests/host/uiSim.c
++++ b/tests/host/uiSim.c
+@@ -165,5 +165,6 @@ static const struct { const char *name, *script; } gallery[] = {
+ 	{ "gps_grid", "ok 6 2 4" },
+-	{ "hotspot_info", "ok 6 3" },
+-	{ "diagnostics", "ok 6 7" },
+-	{ "roaming", "ok 6 6 1 wait:4000" },
++#if CONFIG_DIAG
++	{ "diagnostics", "ok 6 4" },
++#endif
++	{ "roaming", "ok 6 3 1 wait:4000" },
+ 	{ "settings", "ok 7" },
+@@ -248,3 +249,3 @@ static const struct { const char *name, *script; } audit_extra[] = {
+ 	{ "codeplug", "ok 7 up ok down ok" },
+-	{ "battery", "ok 6 9" },
++	{ "battery", "ok 6 " SIM_TOOLS_BATTERY },
+ 	{ "my_radio", "ok 7 0 ok" },
+@@ -309,14 +310,12 @@ static const struct { const char *name, *script; } worst_screens[] = {
+ 	{ "w_hub_unread", "msg:9999999,OK msg:9998765,OK wait:9000 ok 6 1 ok" },
+-	{ "w_roaming", "ok 6 6 1 wait:4000" },
+-	{ "w_aprs", "ok 6 8" },
+-	{ "w_aprs_nocall", "aprs:nocall ok 6 8" },
++	{ "w_roaming", "ok 6 3 1 wait:4000" },
++	{ "w_aprs", "ok 6 " SIM_TOOLS_APRS },
++	{ "w_aprs_nocall", "aprs:nocall ok 6 " SIM_TOOLS_APRS },
+ 	{ "w_fixed_position", "ok 7 5 down down ok 1 3 3 7 4 9 0 ok 2 8 4 3 8 8 0 down ok wait:3000" },
+ 	{ "w_fixed_position_edit", "ok 7 5 down down ok 1 3 3 7" },
+-	{ "w_aprs_heard", "ok 6 8 up ok" },
+-	{ "w_aprs_station", "wait:600000 ok 6 8 up ok ok" },
+-	{ "w_aprs_station_text", "ok 6 8 up ok ok up up" },
+-	{ "w_aprs_station_evicted", "ok 6 8 up ok ok aprs:evict down" },
+-	{ "w_usb", "ok 6 4" },
+-	{ "w_sfr", "ok 6 5" },
+-	{ "w_battery", "battery:5 ok 6 9" },
++	{ "w_aprs_heard", "ok 6 " SIM_TOOLS_APRS " up ok" },
++	{ "w_aprs_station", "wait:600000 ok 6 " SIM_TOOLS_APRS " up ok ok" },
++	{ "w_aprs_station_text", "ok 6 " SIM_TOOLS_APRS " up ok ok up up" },
++	{ "w_aprs_station_evicted", "ok 6 " SIM_TOOLS_APRS " up ok ok aprs:evict down" },
++	{ "w_battery", "battery:5 ok 6 " SIM_TOOLS_BATTERY },
+ 	{ "w_my_radio", "ok 7 0 ok" },

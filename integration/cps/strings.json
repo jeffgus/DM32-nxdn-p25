@@ -1,0 +1,18 @@
+{
+  "es": {
+    "editor.pin.label": "Introduce el PIN de lectura CPS de seis dígitos configurado en esta radio. La lectura protegida omite las claves de cifrado. Conserva tu respaldo original de programación.",
+    "editor.connect.none": "Usa el cable de programación del DM-32UV. Cierra el flasher y cualquier aplicación que use el puerto, enciende el radio normalmente, reconecta el cable y selecciona su puerto en Chrome o Edge.",
+    "editor.col.crc_rejects": "Rechazos CRC",
+    "editor.crc.unchecked": "LC de voz sin verificar",
+    "editor.p25.list_scope": "Los contactos 33–64 son para P25 troncal",
+    "editor.m17.dest_help": "Indicativo, reflector o servicio M17 (por ejemplo, #PARROT). Máximo 9 caracteres. Vacío o ALL envía a todos."
+  },
+  "en": {
+    "editor.pin.label": "Enter the six-digit CPS read PIN set on this radio. Protected reads omit encryption keys. Keep your original programming backup.",
+    "editor.connect.none": "Use the DM-32UV programming cable. Close the flasher or other apps using the port, turn the radio on normally, reconnect the cable and select its serial port in Chrome or Edge.",
+    "editor.col.crc_rejects": "CRC rejects",
+    "editor.crc.unchecked": "Unchecked voice LC",
+    "editor.p25.list_scope": "Members 33–64 are for P25 trunking",
+    "editor.m17.dest_help": "Enter a call sign, reflector or M17 service such as #PARROT, up to 9 characters. Blank or ALL broadcasts."
+  }
+}
