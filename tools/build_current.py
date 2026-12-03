@@ -362,6 +362,9 @@ def prepare(tree, dstar=False):
 	# Settings > Display > Units: every distance, speed and altitude the radio shows in metric or imperial (miles,
 	# mph, feet); its own strings and their translations come with it
 	run('git', 'apply', '--binary', PATCH_DIR / 'units-setting.patch', cwd=tree)
+	# Tools > Caller details: the last station heard in any mode (its call sign or name, where its call went, its
+	# text, position, distance and movement), in place of the D-STAR-only Tools > D-STAR RX
+	run('git', 'apply', '--binary', PATCH_DIR / 'caller-details.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 

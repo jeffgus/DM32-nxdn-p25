@@ -24,7 +24,7 @@ SRCS=$(printf '%s\n' "$LINE" | tr ' ' '\n' | grep -E '\.c$' | grep -v -E '^uiSim
 DEFS=$(printf '%s\n' "$LINE" | grep -o -E "'-D[^']*'|-D[^ ]+" | tr '\n' ' ')
 mkdir -p out
 eval clang --target=wasm32-wasi -Wno-deprecated $SYSFLAG -O2 -std=gnu99 -Wall -Wextra \
-	-Wno-unused-parameter -I"$FW/core" -I"$FW/hal" -I"$T" -I"$T/out/gen" $DEFS \
+	-Wno-unused-parameter -I"$(pwd)/include" -I"$FW/core" -I"$FW/hal" -I"$T" -I"$T/out/gen" $DEFS \
 	-nostartfiles -nodefaultlibs -Wl,--no-entry -Wl,--strip-all -o out/ui_sim.wasm \
 	web_main.c rt.c $SRCS "$LIB/crt1-reactor.o" -L"$LIB" -lc -lm
 [ -f index.html ] && python3 pack.py index.html out/ui_sim.wasm out/index.html

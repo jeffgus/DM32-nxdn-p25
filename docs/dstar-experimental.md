@@ -56,7 +56,7 @@ are available in this build.
 - **Settings → Location → D-STAR TX message** sets an optional message of up to
   20 characters. Save an empty message to turn it off. The codeplug keeps the
   text across power cycles. The home screen shows complete incoming messages
-  during the call; **Tools → D-STAR RX** keeps the last received text available
+  during the call; **Tools → Caller details** keeps the last received text available
   afterward.
 - **Settings → Location → Send in calls**, the one switch every mode uses for its
   position, sends a GPS-A position report during a D-STAR transmission, with the
@@ -68,19 +68,19 @@ are available in this build.
 
 ### Reading received text and positions
 
-Open **Tools → D-STAR RX** to see the last station that supplied valid text or
-position data. Select **Message** and press **OK** to read all of the text on
+Open **Tools → Caller details** to see the last station heard, in any mode; for
+D-STAR, the last station that supplied valid text or position data. (It replaced
+the upstream's D-STAR-only **Tools → D-STAR RX**.) Select **Message** and press **OK** to read all of the text on
 its own page. **Up** and **Down** scroll the page; **Back** returns to the list.
 
 The list shows the station, message and its age, received latitude and longitude,
-and the age of the received position. It also shows the current local position
-and its actual source: GPS, Computer or Fixed, according to **Settings → Location
-→ Position source**. Coordinates are decimal degrees. When both positions are
-available, **Distance** shows their approximate surface distance in meters or
-kilometers. This uses the station's last report, so check **Position age** before
-treating the distance as current. A missing position or distance is shown as
-`--`; no position is substituted for a missing fix. A configured fixed position
-can provide the local reference when there is no GPS fix.
+and the age of the received position. When your own position is known (GPS,
+Computer or Fixed, from **Settings → Location → Position source**), **Distance**
+shows the approximate surface distance, in the units of **Settings → Display →
+Units**. This uses the station's last report, so check **Position age** before
+treating the distance as current. A row the station did not send is left out; no
+position is substituted for a missing fix. A configured fixed position can provide
+the local reference when there is no GPS fix.
 
 The receiver accepts GPS-A/D-PRS reports whose source matches the D-STAR caller
 and whose CRC is valid, and NMEA RMC/GGA sentences with valid checksums. Objects,
@@ -107,7 +107,7 @@ DV slow data alternates complete metadata bursts with repeats of the opening
 callsigns, routing flags, and header CRC. With text and D-PRS disabled, every
 superframe repeats the header. The receiver displays DV text and the transmitter
 sends GPS-A positions; received text and supported position reports are retained
-for **Tools → D-STAR RX**.
+for **Tools → Caller details**.
 The radio header, sync, and slow data follow JARL's
 [D-STAR specification](https://www.jarl.org/English/7_dstar/STD7_0_E.pdf),
 sections 4.1 and 6 and appendices 1–2. Microphone and speaker blocks go through
