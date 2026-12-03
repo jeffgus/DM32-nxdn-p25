@@ -38,8 +38,10 @@ tested on the computer only. DMR repeaters on a network, Fusion (Wires-X), P25 a
 D-STAR are built on the common Link screen. M17's gateway commands open from the same tile and key but keep their
 earlier screen.
 
-**Base:** rebuilt on the upstream fork's `main` of 2 December 2026 (`c15fa15`), with its D-STAR text and D-PRS, scan
-and M17 fixes, P25 trunking receive groups and the Monitor toggle and Scan skip side keys. Where the two overlapped,
+**Base:** rebuilt on the upstream fork's `main` of late 2 December 2026 (`f72c12b`), with its Factory Classic display style,
+the M17 high-fidelity Codec 2 decoder and `#` addresses, the Dec 2 radio and codeplug fixes (dPMR receive, per-channel
+DMR CRC, 64 P25 trunking receive groups, P25 TX calibration), automatic digital RX level and GPS + BeiDou by default,
+on top of its earlier D-STAR text and D-PRS and Monitor toggle and Scan skip side keys. Where the two overlapped,
 the upstream's code was kept and this branch's settings and screens put on top, so every mode works the same way
 (below). The patch series is in `integration/current/`, applied after the upstream's own by
 `tools/build_current.py`.
@@ -278,10 +280,23 @@ los cambios de esta rama en [`integration/current/base.patch`](integration/curre
 | DMR | Tier II convencional y Tier III troncal con RX y TX |
 | P25 | Fase 1 convencional y troncal con RX y TX |
 | NXDN48 | 4 800 bit/s, canal de 6.25 kHz, convencional y troncal Type-C |
+| dPMR | Recepción de voz convencional AMBE+2 de 6.25 kHz en memorias. Experimental, requiere una variante con NXDN |
 | NXDN96 | 9 600 bit/s, canal de 12.5 kHz, convencional y troncal Type-C |
 | M17 | Voz con Codec 2, selección de CAN y destino. Experimental |
 | YSF | System Fusion V/D-1, DN y VW |
 | D-STAR | DV simplex en el VFO y en memorias. Guardado verificado en software, con pruebas de RF pendientes |
+
+## Editor de codeplug DM-32UV
+
+Descarga [dm32-codeplug-editor.zip](https://github.com/donttellmeimcute/DM32-nxdn-p25/releases/latest/download/dm32-codeplug-editor.zip) de la misma versión que el firmware. Descomprime el ZIP, abre una terminal en esa carpeta y ejecuta `py -m http.server 8000 --bind 127.0.0.1` en Windows o `python3 -m http.server 8000 --bind 127.0.0.1` en Linux o macOS. Abre <http://localhost:8000/codeplug/> en Chrome o Edge. Enciende el radio normalmente, conecta el cable de programación de dos pines, cierra cualquier flasher o programa que use el puerto y selecciona el puerto serie del cable.
+
+**English.** Extract the editor ZIP from the matching release. Run the command above from the extracted folder, then open <http://localhost:8000/en/codeplug/> in Chrome or Edge. Start the radio normally, connect its two-pin programming cable, close the flasher and select the cable's serial port in the editor.
+
+- **P25 troncal.** Cada lista RX admite hasta 64 talkgroups. Los primeros 32 también se guardan en el formato compartido con otros modos.
+- **P25 en hotspot.** Si el SDR mide la portadora P25 500 Hz arriba de la frecuencia programada, selecciona `P25 TX offset` y prueba −500 Hz. El ajuste inicial es 0 Hz y solo afecta al transmisor P25.
+- **DMR.** El ajuste de canal `CRC rejects` tiene tres estados. `Unchecked` admite cabeceras de llamada de voz y entradas tardías con un CRC incorrecto.
+- **Protección de claves.** Activa `Settings → Security → Set or change CPS read PIN`. Las lecturas con ese PIN omiten las claves de tráfico y los índices Basic. Al devolver el archivo al mismo radio, el firmware conserva las claves instaladas. Guarda tu respaldo original para clonar un radio. El permiso completo de programación concedido en el equipo sigue dando acceso al respaldo completo.
+- **NRFB 01.050.** La base detecta la variante RF-B y el flasher reconoce su códec. Esta versión incorpora además las correcciones de RadioFoundry para AM en RF-B y para la ruta de audio APRS.
 
 ## Programación con CHIRP
 
@@ -372,6 +387,11 @@ que ofrece el flasher. La serie de parches anterior queda en `integration/radiof
 
 El NAC/RAN de **TX** debe coincidir con el del otro equipo; Pi-Star usa NAC 293 y RAN 1. NXDN 4800 es el «VN» de Icom
 (6,25 kHz). Si el hotspot necesita un offset de cientos de Hz, corrige la radio en **Ajustes › Avanzado › Ajuste frec**.
+
+La radio también funciona como hotspot M17 para un MMDVMHost con M17 y M17Gateway: el host codifica las tramas y la
+radio solo las transmite y devuelve lo que recibe. Un DM-32UV con el interruptor de encendido defectuoso o sin
+altavoz sirve como hotspot dedicado DMR o M17: ver [docs/radio-as-hotspot.md](docs/radio-as-hotspot.md) (puente
+entre los pads **BAT** y **SW** de la placa principal).
 
 Para cambiar el grupo sin editar el codeplug, abre **Menú rápido › TG** en el canal P25 o NXDN e introduce el ID con el teclado o las flechas; en YSF, **Menú rápido › Dest** edita el callsign de destino. **Menú rápido › Code** cambia NAC, RAN o DG-ID según el modo. Estos valores son temporales; usa **Guardar canal** si quieres conservarlos.
 

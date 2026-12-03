@@ -1,0 +1,1182 @@
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -233,6 +233,16 @@
+ 	}
+ }
+ 
++// Navigation never chooses a visual style. Recover the renderer's cached style
++// from the user's saved selection whenever a menu returns to Home.
++static void home_restore_style(void)
++{
++#if CONFIG_UI_KAWAII
++    if (sp == 0)
++        ui_visual_style_set((uint8_t)ui_svc_setting_get(UI_SET_CLASSIC_STYLE));
++#endif
++}
++
+ void ui_pop(void)
+ {
+ 	cp_question_gone(sp);
+@@ -245,6 +255,7 @@
+ 	ui_menus_resume();
+ #endif
+ 	ui_st.quick_edit = false;
++	home_restore_style();
+ 	update_focus_target();
+ 	dirty = true;
+ }
+@@ -256,6 +267,7 @@
+ 	sp = 0;
+ 	ui_st.quick_edit = false;
+ 	entry_cancel();
++	home_restore_style();
+ 	update_focus_target();
+ 	dirty = true;
+ }
+@@ -2245,6 +2257,9 @@
+ 
+ void ui_app_init(void)
+ {
++#if CONFIG_UI_KAWAII
++	ui_classic_recent_reset();
++#endif
+ #if CONFIG_RSSI_GRAPH
+ 	ui_rssi_reset();
+ #endif
+@@ -2999,6 +3014,9 @@
+ 	}
+ 	zone_queued = queued;
+ #endif
++#if CONFIG_UI_KAWAII
++	ui_classic_recent_update(v, now);
++#endif
+ #if CONFIG_YSF
+ 	ui_ysf_recent_update(v, now);
+ #endif
+--- a/core/ui/ui_dual.c
++++ b/core/ui/ui_dual.c
+@@ -13,6 +13,7 @@
+ #include "fmt.h"
+ #include "font.h"
+ #include "gfx.h"
++#include "board.h"
+ #include "i18n.h"
+ #include "codeplug/codeplug.h"
+ #include "codeplug/codeplug_modes.h"
+@@ -21,6 +22,15 @@
+ #endif
+ #if CONFIG_P25
+ #include "p25/p25_codeplug.h"
++#endif
++#if CONFIG_YSF
++#include "ysf/ysf_codeplug.h"
++#endif
++#if CONFIG_M17
++#include "m17/m17_codeplug.h"
++#endif
++#if CONFIG_DSTAR
++#include "dstar/dstar_codeplug.h"
+ #endif
+ 
+ #define START_GRACE_MS	500	// the radio view may still show no watch this soon after asking for one
+@@ -224,9 +234,10 @@
+ 	if (s->valid)
+ 		ch = s->ch;	// as the radio has it: changes for now included
+ 	p->mode = shown_mode(&ch);
+-#if CONFIG_P25 || CONFIG_NXDN
+-	sbuf_t target;
++#if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF || CONFIG_M17 || CONFIG_DSTAR
++	sbuf_t target, air_detail;
+ 	sb_init(&target, p->target, sizeof p->target);
++	sb_init(&air_detail, p->detail, sizeof p->detail);
+ #endif
+ #if CONFIG_P25
+ 	if (p->mode == RADIO_MODE_P25 && ch.kind != CODEPLUG_KIND_P25_TRUNK) {
+@@ -234,6 +245,7 @@
+ 		if (p->number && p25_conv_load(p->number, &ch, &cfg)) {
+ 			sb_str(&target, cfg.target_unit ? "ID " : "TG ");
+ 			sb_u32(&target, cfg.target, 1);
++            sb_str(&air_detail, "NAC "); sb_hex(&air_detail, cfg.conv.rx_nac, 3);
+ 		}
+ 	}
+ #endif
+@@ -243,10 +255,40 @@
+ 		if (p->number && nxdn_conv_load(p->number, &ch, &cfg)) {
+ 			sb_str(&target, cfg.target_unit ? "ID " : "TG ");
+ 			sb_u32(&target, cfg.target, 1);
+-		}
+-	}
++            sb_str(&air_detail, "RAN "); sb_u32(&air_detail, cfg.conv.rx_ran, 1);
++		}
++	}
++#endif
++#if CONFIG_YSF
++    if (p->mode == RADIO_MODE_YSF) {
++        ysf_conv_cfg_t cfg;
++        if (p->number && ysf_conv_load(p->number, &ch, &cfg)) {
++            sb_str(&target, cfg.conv.dest);
++            sb_str(&air_detail, "DG "); sb_u32(&air_detail, cfg.conv.tx_dgid, 2);
++        }
++    }
++#endif
++#if CONFIG_M17
++    if (p->mode == RADIO_MODE_M17) {
++        m17_conv_t cfg;
++        if (p->number && m17_conv_load(p->number, &ch, &cfg)) {
++            sb_str(&target, cfg.dest);
++            sb_str(&air_detail, "CAN "); sb_u32(&air_detail, cfg.can, 1);
++        }
++    }
++#endif
++#if CONFIG_DSTAR
++    if (p->mode == RADIO_MODE_DSTAR) {
++        dstar_route_t route;
++        if (p->number) {
++            dstar_channel_read(p->number, &ch, &route);
++            sb_str(&target, route.call[DSTAR_UR]);
++        }
++    }
+ #endif
+ 	p->rx_hz = ch.rx_hz;
++	p->tx_hz = ch.rx_only ? 0 : ch.tx_hz;
++	p->power = s->valid ? s->power : ch.power == CODEPLUG_POWER_DEFAULT ? board.power_default : ch.power;
+ 	p->tx_voice_lock = s->valid && s->tx_voice_lock;
+ 	p->tx_voice_clear = s->valid && s->tx_voice_clear;
+ 	if (p->mode == RADIO_MODE_P25 || p->mode == RADIO_MODE_NXDN || p->mode == RADIO_MODE_YSF || p->mode == RADIO_MODE_M17 ||
+@@ -281,6 +323,17 @@
+ 		sb_u32(&b, ch.color_code, 1);
+ 		return;
+ 	}
++#endif
++#if CONFIG_UI_KAWAII
++    if (ui_svc_setting_get(UI_SET_CLASSIC_STYLE) == UI_STYLE_FACTORY &&
++        (ch.rx_tone.type != TONE_NONE || ch.tx_tone.type != TONE_NONE)) {
++        sb_str(&b, "T");
++        if (ch.tx_tone.type == TONE_NONE) sb_chr(&b, '-'); else sb_tone(&b, &ch.tx_tone);
++        sb_str(&b, " R");
++        if (ch.rx_tone.type == TONE_NONE) sb_chr(&b, '-'); else sb_tone(&b, &ch.rx_tone);
++        sb_str(&b, ch.bw == RADIO_BW_25K ? " 25k" : " 12.5k");
++        return;
++    }
+ #endif
+ 	if (ch.rx_tone.type == TONE_NONE && ch.tx_tone.type == TONE_NONE) {
+ 		sb_str(&b, TR(CHIP_NO_TONE, "No tone"));
+@@ -1203,6 +1256,10 @@
+ 			const char *dst_name = "";
+ 			uint32_t dst = x->dst;
+ 			bool group = x->group;
++#if CONFIG_YSF
++            if (i == rx_tuned && mode == RADIO_MODE_YSF && (v->ysf.flags & RADIO_YSF_RX))
++                name = v->ysf.src;
++#endif
+ #if CONFIG_M17
+ 			if (i == rx_tuned && mode == RADIO_MODE_M17 && (v->m17.flags & RADIO_M17_RX))
+ 				name = v->m17.src;
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -64,6 +64,18 @@
+ 
+ #include "ui_pin.h"
+ 
++// Each selected function supplies text to the current synchronous draw only.
++// Keep its original capacity (including truncation behavior). Boards without a
++// splash retain their existing local static buffers. Never use for retained text.
++#if CONFIG_SPLASH_IMAGE
++#define RENDER_TEXT(name, cap) \
++	_Static_assert((cap) <= UI_RENDER_SCRATCH_BYTES, "render scratch too small"); \
++	char *const name = ui_render_scratch; enum { name##_capacity = (cap) }
++#else
++#define RENDER_TEXT(name, cap) static char name[cap]; enum { name##_capacity = (cap) }
++#endif
++
++
+ extern const ui_scr_def_t ui_find_screen;
+ #if CONFIG_DMR
+ extern const ui_scr_def_t ui_dmr_dial_screen;
+@@ -2023,9 +2035,9 @@
+ // "Zone Club, 24 channels, from Joe 9991234" and how many can't be received here
+ static const char *offer_body(void)
+ {
+-	static char body[128];
++	RENDER_TEXT(body, 128);
+ 	sbuf_t b;
+-	sb_init(&b, body, sizeof body);
++	sb_init(&b, body, body_capacity);
+ 	if (!offer_get())
+ 		return NULL;
+ 	sb_str(&b, offer.channel ? TR(SHARE_BODY_CHANNEL, "Channel ") : TR(SHARE_BODY_ZONE, "Zone "));
+@@ -4711,9 +4723,9 @@
+ {
+ 	if (discard_kind) {
+ 		// What goes, by its name on the Mode row: "P25 settings will be removed"
+-		static char ask[40];	// a kind's short name and the longest translation (27 bytes); cut to fit
++		RENDER_TEXT(ask, 40);	// a kind's short name and the longest translation (27 bytes); cut to fit
+ 		sbuf_t b;
+-		sb_init(&b, ask, sizeof ask);
++		sb_init(&b, ask, ask_capacity);
+ 		sb_str(&b, codeplug_kind_name(ced_orig.kind));
+ 		sb_str(&b, TR(DISCARD_ASK_KIND, " settings will be removed"));
+ 		return ask;
+@@ -5551,9 +5563,9 @@
+ 
+ static const char *info_body(void)
+ {
+-	static char t[200];
++	RENDER_TEXT(t, 200);
+ 	sbuf_t b;
+-	sb_init(&b, t, sizeof t);
++	sb_init(&b, t, t_capacity);
+ 	switch (ui_frame()->arg) {
+ 	case INFO_POSITION: {
+ 		ui_position_t p;
+@@ -5856,12 +5868,17 @@
+ }
+ 
+ // My Radio's and Data Services' text above the rows, one buffer (the two screens never show together)
++#if !CONFIG_SPLASH_IMAGE
+ static char id_body[48];
++#endif
+ 
+ static const char *dmr_id_body(void)
+ {
++#if CONFIG_SPLASH_IMAGE
++	RENDER_TEXT(id_body, 48);
++#endif
+ 	sbuf_t b;
+-	sb_init(&b, id_body, sizeof id_body);
++	sb_init(&b, id_body, 48);
+ 	sb_str(&b, TR(BODY_SAVED_IN_CODEPLUG, "Saved in the codeplug"));
+ 	sb_chr(&b, '\n');
+ 	sb_str(&b, TR(BODY_RADIO, "Radio: "));
+@@ -6083,8 +6100,11 @@
+ 
+ static const char *ds_body(void)
+ {
++#if CONFIG_SPLASH_IMAGE
++	RENDER_TEXT(id_body, 48);
++#endif
+ 	sbuf_t b;
+-	sb_init(&b, id_body, sizeof id_body);
++	sb_init(&b, id_body, 48);
+ 	sb_str(&b, TR(BODY_SAVED_IN_CODEPLUG, "Saved in the codeplug"));
+ #if CONFIG_DMR_ARS
+ 	static const tr_id_t states[] = { [UI_ARS_OFF] = TRN(VALUE_OFF, "Off"),
+@@ -6406,9 +6426,14 @@
+ 
+ static const char *about_text(void)
+ {
++#if CONFIG_SPLASH_IMAGE && ABOUT_TEXT_MAX <= UI_RENDER_SCRATCH_BYTES
++	RENDER_TEXT(t, ABOUT_TEXT_MAX);
++#else
+ 	static char t[ABOUT_TEXT_MAX];
++	enum { t_capacity = ABOUT_TEXT_MAX };
++#endif
+ 	sbuf_t b;
+-	sb_init(&b, t, sizeof t);
++	sb_init(&b, t, t_capacity);
+ 	// every line "Label: value" (ui_draw_text_page shows labels dim), each on its own line: "RadioFoundry v26.11" was
+ 	// wider than the display and the release wrapped without its label. A release: its name, then the commit it was
+ 	// built from; any other build: the commit alone
+@@ -6806,9 +6831,9 @@
+ 
+ static const char *roam_body(void)
+ {
+-	static char t[120];
++	RENDER_TEXT(t, 120);
+ 	sbuf_t b;
+-	sb_init(&b, t, sizeof t);
++	sb_init(&b, t, t_capacity);
+ #if CONFIG_DMR_ROAMING
+ 	const radio_view_t *v = ui_view();
+ 	const char *why = roam_why_not(v);
+@@ -7029,9 +7054,9 @@
+ 
+ static const char *crash_body(void)
+ {
+-	static char t[160];
++	RENDER_TEXT(t, 160);
+ 	sbuf_t b;
+-	sb_init(&b, t, sizeof t);
++	sb_init(&b, t, t_capacity);
+ 	ui_crash_t c;
+ 	if (!ui_svc_crash_get(&c)) {
+ 		sb_str(&b, TR(CRASH_BODY_NONE, "No crash recorded."));
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -385,8 +385,10 @@
+ 	L->channel_y = y;
+ 	y += L->large->h;
+ #if CONFIG_UI_KAWAII && CONFIG_FONT_AA && CONFIG_FONT_XL
+-	if (ui_style == UI_STYLE_FACTORY && ui_style_available() && ui_theme != UI_THEME_HIGH_CONTRAST && aa && L->large->h < 40)
++	if (ui_style == UI_STYLE_FACTORY && ui_style_available() && aa && L->large->h < 40)
+ 		y += 40 - L->large->h; // Reserve the larger Classic VFO row.
++	if (ui_style == UI_STYLE_FACTORY && ui_style_available() && aa && w >= 200 && h >= 300)
++		y += L->small->h; // Channel name above the same Classic frequency row.
+ #endif
+ 	L->talk_y = y;
+ 	y += L->medium->h;
+@@ -481,7 +483,7 @@
+ static bool factory_ui_enabled(void)
+ {
+ #if CONFIG_UI_KAWAII
+-    return ui_style == UI_STYLE_FACTORY && ui_style_available() && ui_theme != UI_THEME_HIGH_CONTRAST;
++    return ui_style == UI_STYLE_FACTORY && ui_style_available();
+ #else
+     return false;
+ #endif
+@@ -1211,8 +1213,9 @@
+ #define SPLASH_EDGE 64u
+ #define SPLASH_RECORD 0x2000u
+ 
+-// This buffer is used only by the UI task (normal startup and preview).
+-static uint8_t splash_pixels[SPLASH_EDGE * SPLASH_EDGE / 4u];
++// Shared only with transient menu text on the UI task; no RF or storage workspace.
++char ui_render_scratch[UI_RENDER_SCRATCH_BYTES];
++_Static_assert(UI_RENDER_SCRATCH_BYTES == SPLASH_EDGE * SPLASH_EDGE / 4u, "splash size");
+ 
+ static color_t shade(unsigned level)
+ {
+@@ -1275,12 +1278,12 @@
+ 
+ static bool draw_user_image(void)
+ {
+-	if (codeplug_kv_get(SPLASH_RECORD, splash_pixels, sizeof(splash_pixels)) != (int)sizeof(splash_pixels))
++	if (codeplug_kv_get(SPLASH_RECORD, ui_render_scratch, sizeof(ui_render_scratch)) != (int)sizeof(ui_render_scratch))
+ 		return false;
+ 	const hal_flash_map_t *map = storage_map();
+ 	if (gfx_bpp() >= 4 && map && map->openfw_eeprom + COLOR_SPLASH_ADDR + COLOR_SPLASH_BYTES <= board.flash->size) {
+ 		storage_lock();
+-		bool color = draw_color_splash(map->openfw_eeprom + COLOR_SPLASH_ADDR, storage_crc32(0, splash_pixels, sizeof(splash_pixels)));
++		bool color = draw_color_splash(map->openfw_eeprom + COLOR_SPLASH_ADDR, storage_crc32(0, ui_render_scratch, sizeof(ui_render_scratch)));
+ 		storage_unlock();
+ 		if (color)
+ 			return true;
+@@ -1296,7 +1299,7 @@
+ 		unsigned row = (unsigned)y * SPLASH_EDGE / (unsigned)edge;
+ 		for (int x = 0; x < edge; x++) {
+ 			unsigned col = (unsigned)x * SPLASH_EDGE / (unsigned)edge;
+-			uint8_t packed = splash_pixels[(row * SPLASH_EDGE + col) / 4u];
++			uint8_t packed = (uint8_t)ui_render_scratch[(row * SPLASH_EDGE + col) / 4u];
+ 			unsigned value = (packed >> (6u - 2u * (col % 4u))) & 3u;
+ 			if (value != 0)
+ 				gfx_pixel(left + x, top + y, pal[value]);
+@@ -1421,6 +1424,25 @@
+ #include "fonts/classic_digits.inc"
+ #endif
+ 
++// Shared by Home and the digital call screens; never truncate the numeric frequency.
++static int factory_frequency(uint32_t hz, int y, int limit, color_t color)
++{
++#if CONFIG_UI_KAWAII && CONFIG_FONT_AA && CONFIG_FONT_XL
++	if (factory_ui_enabled() && y + classic_digits.h <= limit) {
++		char buf[32];
++		sbuf_t b;
++		sb_init(&b, buf, sizeof buf);
++		sb_freq(&b, hz);
++		int w = gfx_width(), fw = gfx_text_width(&classic_digits, buf);
++		if (fw <= w) {
++			gfx_text(&classic_digits, (w - fw) / 2, y, buf, color);
++			return y + classic_digits.h + 3;
++		}
++	}
++#endif
++	return y;
++}
++
+ // The frequency being typed on Home: MHz digits, then decimals, with blanks for the next digits.
+ static void home_entry_text(const ui_state_t *s, char *buf, size_t len)
+ {
+@@ -1602,6 +1624,22 @@
+ 		if (L->zone_y < 0 && !s->entry)
+ 			gfx_text(L->small, w - 3 * L->small->w, base - L->small->ascent, "VFO", ui_col.dim);
+ 		return;
++	}
++
++	// On tall Classic digital Home screens show the channel name AND full frequency.
++	// Other visual styles and short displays keep their existing layout.
++	if (factory_ui_enabled() && v->ch.mode != RADIO_MODE_FM &&
++	    L->talk_y - y >= L->small->h + 40 && w >= 200 && gfx_height() >= 300) {
++		uint32_t hz = v->state == RS_TX ? radio_tx_frequency(v) : v->ch.rx_hz;
++		if (factory_frequency(hz, y + L->small->h, L->talk_y,
++		                      v->state == RS_TX ? ui_col.tx : ui_col.fg) != y + L->small->h) {
++			sb_init(&b, buf, sizeof buf);
++			if (show_number) { sb_u32(&b, v->channel_number, 1); sb_chr(&b, ' '); }
++			sb_str(&b, v->ch.name);
++			if (v->temporary) sb_str(&b, GLYPH_DOT);
++			call_line(L->small, y, buf, ui_col.fg);
++			return;
++		}
+ 	}
+ 
+ 	// Align the channel number and name baselines. Give the name the prefix's space when the number is hidden.
+@@ -1751,6 +1789,10 @@
+ 		// The destination call sign PTT calls
+ 		sb_str(&b, v->ysf.talk);
+ #endif
++#if CONFIG_DSTAR
++	} else if (v->ch.mode == RADIO_MODE_DSTAR && factory_ui_enabled() && v->dstar.destination[0]) {
++		sb_str(&b, v->dstar.destination);
++#endif
+ #if CONFIG_M17
+ 	} else if (v->ch.mode == RADIO_MODE_M17) {
+ 		sb_str(&b, v->m17.talk);	// the same for M17 ("ALL": broadcast)
+@@ -2681,7 +2723,8 @@
+ 		sb_freq(&b, v->ch.rx_hz);
+ 		sb_str(&b, " MHz");
+ 		const font_t *freq = gfx_text_width(L->large, buf) <= w ? L->large : L->medium;
+-		y = call_line(freq, y, buf, ui_col.rx) + 2;
++		int next = factory_frequency(v->ch.rx_hz, y, L->hint_y - 5 * L->small->h, ui_col.rx);
++		y = next != y ? next : call_line(freq, y, buf, ui_col.rx) + 2;
+ 	}
+ 	// Receiving: retain the whole database record, wrapping by pixel width instead of cutting it to one line.
+ 	sb_init(&b, buf, sizeof buf);
+@@ -3388,6 +3431,11 @@
+ 
+ static int digital_freq(const radio_view_t *v, int y, bool tx)
+ {
++	int next = factory_frequency(tx ? radio_tx_frequency(v) : v->ch.rx_hz, y,
++	                             ui_layout.hint_y - 5 * ui_layout.small->h,
++	                             tx ? ui_col.tx : ui_col.fg);
++	if (next != y)
++		return next;
+ 	char buf[32];
+ 	sbuf_t b;
+ 	sb_init(&b, buf, sizeof buf);
+@@ -3596,6 +3644,13 @@
+ 
+ 	gfx_clear(ui_col.bg);
+ 	int top = ui_draw_top(v, s, NULL, NULL);
++	if (v->ch.mode != RADIO_MODE_FM && gfx_width() >= 200 && gfx_height() >= 300) {
++		int next = factory_frequency(radio_tx_frequency(v), top + 2,
++		                             L->hint_y - L->large->h - L->medium->h - 3 * sm->h - 4 * gap,
++		                             ui_col.tx);
++		if (next != top + 2)
++			top = next;
++	}
+ 	sb_init(&b, timer, sizeof timer);
+ 	sb_mmss(&b, v->tx_elapsed_ms / 1000u);
+ 	if (v->tot_s) {
+@@ -3737,6 +3792,308 @@
+ 	ui_draw_bottom(s, hint);
+ }
+ 
++#if CONFIG_UI_KAWAII && (CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF || CONFIG_M17 || CONFIG_DSTAR)
++// One small UI-only last caller record per mode, keyed to the tuned channel.
++// Never share RF engine storage; never infer a caller from a configured destination.
++typedef struct {
++    uint32_t hz, ms;
++    uint16_t channel;
++    uint8_t vfo_index;
++    char caller[CODEPLUG_NAME_LEN + 12];
++} classic_recent_t;
++static classic_recent_t classic_recent[5];
++void ui_classic_recent_reset(void) { memset(classic_recent, 0, sizeof classic_recent); }
++
++static int classic_air_index(const radio_view_t *v)
++{
++    switch (v->ch.mode) {
++#if CONFIG_P25
++    case RADIO_MODE_P25: return 0;
++#endif
++#if CONFIG_NXDN
++    case RADIO_MODE_NXDN: return 1;
++#endif
++#if CONFIG_YSF
++    case RADIO_MODE_YSF: return 2;
++#endif
++#if CONFIG_M17
++    case RADIO_MODE_M17: return 3;
++#endif
++#if CONFIG_DSTAR
++    case RADIO_MODE_DSTAR: return 4;
++#endif
++    default: return -1;
++    }
++}
++
++static bool classic_air_caller(const radio_view_t *v, char *out, size_t size)
++{
++    sbuf_t b;
++    sb_init(&b, out, size);
++    if (v->state != RS_RX) return false;
++    switch (v->ch.mode) {
++#if CONFIG_P25
++    case RADIO_MODE_P25:
++        if (!(v->p25.flags & RADIO_P25_RX) || !v->p25.src) return false;
++        if (v->air_src_name[0]) { sb_str(&b, v->air_src_name); sb_chr(&b, ' '); }
++        sb_u32(&b, v->p25.src, 1); break;
++#endif
++#if CONFIG_NXDN
++    case RADIO_MODE_NXDN:
++        if (!(v->nxdn.flags & RADIO_NXDN_RX) || !v->nxdn.src) return false;
++        if (v->air_src_name[0]) { sb_str(&b, v->air_src_name); sb_chr(&b, ' '); }
++        sb_u32(&b, v->nxdn.src, 1); break;
++#endif
++#if CONFIG_YSF
++    case RADIO_MODE_YSF:
++        if (!(v->ysf.flags & RADIO_YSF_RX)) return false;
++        sb_str(&b, v->ysf.src); break;
++#endif
++#if CONFIG_M17
++    case RADIO_MODE_M17:
++        if (!(v->m17.flags & RADIO_M17_RX)) return false;
++        sb_str(&b, v->m17.src); break;
++#endif
++#if CONFIG_DSTAR
++    case RADIO_MODE_DSTAR:
++        if (!v->dstar.rx) return false;
++        sb_str(&b, v->dstar.source); break;
++#endif
++    default: return false;
++    }
++    return out[0] != 0;
++}
++
++void ui_classic_recent_update(const radio_view_t *v, uint32_t now)
++{
++    int i = classic_air_index(v);
++    if (i < 0 || v->hotspot || v->state != RS_RX) return;
++    classic_recent_t *r = &classic_recent[i];
++    char caller[sizeof r->caller];
++    if (!classic_air_caller(v, caller, sizeof caller)) return;
++    r->hz = v->ch.rx_hz;
++    r->channel = v->vfo ? 0 : v->channel_number;
++    r->vfo_index = v->vfo ? v->vfo_index : 0;
++    r->ms = now;
++    memcpy(r->caller, caller, strlen(caller) + 1);
++}
++
++// Display actual received destination and air parameters, otherwise the configured TX target.
++static void classic_air_fields(const radio_view_t *v, bool rx, bool tx, char *target, size_t tn, char *detail, size_t dn)
++{
++    sbuf_t b, d;
++    sb_init(&b, target, tn); sb_init(&d, detail, dn);
++    switch (v->ch.mode) {
++#if CONFIG_P25
++    case RADIO_MODE_P25:
++        sb_str(&b, (v->p25.flags & (rx ? RADIO_P25_UNIT : RADIO_P25_TALK_UNIT)) ? "ID " : "TG ");
++        sb_u32(&b, rx ? v->p25.dst : v->p25.talk, 1);
++        if (rx && v->air_dst_name[0]) { sb_chr(&b, ' '); sb_str(&b, v->air_dst_name); }
++        sb_str(&d, "NAC "); sb_hex(&d, rx ? v->p25.nac : tx ? v->p25.tx_nac : v->p25.rx_nac, 3);
++        if (rx && (v->p25.flags & RADIO_P25_ENC)) sb_str(&d, " ENC");
++        break;
++#endif
++#if CONFIG_NXDN
++    case RADIO_MODE_NXDN:
++        sb_str(&b, (v->nxdn.flags & (rx ? RADIO_NXDN_UNIT : RADIO_NXDN_TALK_UNIT)) ? "ID " : "TG ");
++        sb_u32(&b, rx ? v->nxdn.dst : v->nxdn.talk, 1);
++        if (rx && v->air_dst_name[0]) { sb_chr(&b, ' '); sb_str(&b, v->air_dst_name); }
++        sb_str(&d, "RAN "); sb_u32(&d, rx ? v->nxdn.ran : tx ? v->nxdn.tx_ran : v->nxdn.rx_ran, 1);
++        sb_str(&d, (v->nxdn.flags & RADIO_NXDN_9600) ? " 9600" : " 4800");
++        if (rx && (v->nxdn.flags & RADIO_NXDN_ENC)) sb_str(&d, " ENC");
++        break;
++#endif
++#if CONFIG_YSF
++    case RADIO_MODE_YSF:
++        sb_str(&b, rx ? v->ysf.dest : v->ysf.talk);
++        sb_str(&d, "DG-ID "); sb_u32(&d, rx ? v->ysf.dgid : tx ? v->ysf.tx_dgid : v->ysf.rx_dgid, 2);
++        sb_chr(&d, ' '); sb_str(&d, ysf_dt_name(rx ? v->ysf.dt : v->ysf.tx_dt));
++        sb_str(&d, (v->ysf.flags & RADIO_YSF_NARROW) ? " 6.25k" : " 12.5k");
++        break;
++#endif
++#if CONFIG_M17
++    case RADIO_MODE_M17:
++        sb_str(&b, rx ? v->m17.dst : v->m17.talk);
++        sb_str(&d, "CAN "); sb_u32(&d, rx ? v->m17.can : v->m17.tx_can, 1);
++        if (v->m17.flags & RADIO_M17_SLOW) sb_str(&d, " CPU slow");
++        break;
++#endif
++#if CONFIG_DSTAR
++    case RADIO_MODE_DSTAR:
++        sb_str(&b, v->dstar.destination); sb_str(&d, "D-STAR DV"); break;
++#endif
++    default: break;
++    }
++}
++
++static bool classic_air_portrait(const radio_view_t *v, const ui_state_t *s)
++{
++    int idx = classic_air_index(v);
++    if (!factory_ui_enabled() || (idx < 0 && v->ch.mode != RADIO_MODE_FM && v->ch.mode != RADIO_MODE_DMR) || gfx_width() < 200 || gfx_height() < 300 ||
++        v->hotspot) return false;
++    // Keep specialized call, network, and warning screens with their complete metadata.
++    if (v->am_unavailable || v->bcast) return false;
++#if CONFIG_DMR
++    if (v->ch.mode == RADIO_MODE_DMR && (s->dmr_off || v->dmr.sfr_role ||
++        v->dmr.focus_id || v->dmr.tx_privacy ||
++        (v->state == RS_RX && (v->dmr.call.emergency || v->dmr.call.encrypted ||
++        v->dmr.call.gps_valid || v->dmr.alias[0] || v->dmr.rx_privacy_blocked)))) return false;
++#endif
++#if CONFIG_DMR_TRUNK
++    if (v->ch.mode == RADIO_MODE_DMR && v->t3.sys) return false;
++#endif
++    // Trunk control/following has dedicated operational warnings; retain its existing display.
++#if CONFIG_P25
++    if (v->ch.mode == RADIO_MODE_P25 && v->p25.trunk) return false;
++#endif
++#if CONFIG_NXDN
++    if (v->ch.mode == RADIO_MODE_NXDN && v->nxdn.trunk) return false;
++#endif
++#if CONFIG_MONITOR_SCAN
++    if (v->monitor_scan.state != MC_OFF) return false;
++#endif
++    const ui_layout_t *L = &ui_layout;
++    const font_t *sm = L->small, *md = L->medium;
++    int w = gfx_width();
++    bool tx = v->state == RS_TX, receiving = v->state == RS_RX;
++    bool data = tx && (v->tx_auto || v->aprs_tx || sending_data(v));
++    bool denied = v->state == RS_TX_DENIED;
++    char buf[64], caller[CODEPLUG_NAME_LEN + 12], target[48], detail[48];
++    sbuf_t b;
++    bool rx = classic_air_caller(v, caller, sizeof caller);
++    classic_air_fields(v, rx, tx, target, sizeof target, detail, sizeof detail);
++    bool analog = v->ch.mode == RADIO_MODE_FM;
++    if (analog) {
++        sb_init(&b, detail, sizeof detail);
++        if (v->am) sb_str(&b, "AM");
++        else {
++            sb_str(&b, v->ch.bw == RADIO_BW_25K ? "25k" : "12.5k");
++            sb_str(&b, "  TX ");
++            if (v->ch.tx_tone.type == TONE_NONE) sb_str(&b, "--"); else sb_tone(&b, &v->ch.tx_tone);
++            sb_str(&b, "  RX ");
++            if (v->ch.rx_tone.type == TONE_NONE) sb_str(&b, "--"); else sb_tone(&b, &v->ch.rx_tone);
++        }
++        sb_init(&b, target, sizeof target);
++        sb_str(&b, "SQ "); sb_u32(&b, v->squelch, 1);
++    }
++#if CONFIG_DMR
++    if (v->ch.mode == RADIO_MODE_DMR) {
++        rx = receiving && v->dmr.active && (v->dmr.state == RDMR_RX || v->dmr.state == RDMR_RX_OTHER) && v->dmr.call.src;
++        if (rx) { sb_init(&b, caller, sizeof caller); sb_caller(&b, &v->dmr.call); }
++        sb_init(&b, target, sizeof target);
++        if (rx) sb_target(&b, v->dmr.call.dst, !v->dmr.call.group, v->dmr.call.dst_name);
++        else sb_target(&b, v->dmr.target_id, v->dmr.target_private, v->dmr.target_name);
++        sb_init(&b, detail, sizeof detail);
++        sb_str(&b, "CC "); sb_u32(&b, rx ? v->dmr.rx_cc : v->dmr.cc, 1);
++        bool monitor = v->dmr.hear_all || s->hear_all;
++        sb_str(&b, "  TS ");
++        if (rx && monitor && !v->dmr.rx_ts) sb_chr(&b, '-');
++        else sb_u32(&b, rx && v->dmr.rx_ts ? v->dmr.rx_ts : v->dmr.ts, 1);
++        if (monitor) { sb_str(&b, "  "); sb_str(&b, TR(HOME_CHIP_DMON, "DMon")); }
++    }
++#endif
++
++    gfx_clear(ui_col.bg);
++    int y = ui_draw_top(v, s, v->vfo ? "VFO" : NULL, v->vfo || s->home_no_zone ? NULL : v->zone_name) + 2;
++    if (!v->vfo) {
++        sb_init(&b, buf, sizeof buf); sb_u32(&b, v->channel_number, 1); sb_chr(&b, ' '); sb_str(&b, v->ch.name);
++        y = call_line(md, y, buf, ui_col.fg) + 2;
++    }
++    uint32_t hz = tx ? radio_tx_frequency(v) : v->ch.rx_hz;
++    int next = s->entry ? y : factory_frequency(hz, y, L->hint_y - 6 * sm->h, tx ? ui_col.tx : receiving ? ui_col.rx : ui_col.fg);
++    if (next == y) {
++        if (s->entry) home_entry_text(s, buf, sizeof buf);
++        else { sb_init(&b, buf, sizeof buf); sb_freq(&b, hz); sb_str(&b, " MHz"); }
++        next = call_line(md, y, buf, ui_col.fg) + 2;
++    }
++    y = next;
++    // Always reserve signal and power/air fields, not just after a decoded frame.
++    sb_init(&b, buf, sizeof buf);
++    int16_t dbm = receiving ? v->rssi_dbm : 0;
++    if (dbm) { sb_i32(&b, dbm); sb_str(&b, " dBm"); }
++    else sb_str(&b, "S0");
++    int tw = gfx_text_width(sm, buf);
++    gfx_text(sm, w - tw, y, buf, ui_col.fg);
++    draw_meter(0, y + sm->h / 4, w - tw - sm->w, sm->h / 2, dbm ? dbm : -140);
++    y += sm->h + 3;
++    sb_init(&b, buf, sizeof buf); sb_str(&b, mode_word(v)); sb_str(&b, "  ");
++    if (v->am || v->ch.rx_only) sb_str(&b, "RX only");
++    else sb_str(&b, ui_power_name(v->power, radio_tx_frequency(v)));
++#if CONFIG_DMR
++    if (v->ch.mode == RADIO_MODE_DMR && v->dmr.reply_active) {
++        sb_str(&b, " Reply "); sb_u32(&b, v->dmr.reply_s, 1); sb_chr(&b, 's');
++    }
++#endif
++    y = call_line(sm, y, buf, ui_col.dim);
++    y = call_line(sm, y, detail, ui_col.dim) + 2;
++    gfx_hline(0, y, w, ui_col.line); y += 3;
++    // Fixed target and caller rows: no movement as a call starts or ends.
++    sb_init(&b, buf, sizeof buf);
++    if (!analog) sb_str(&b, "To ");
++    sb_str(&b, target[0] ? target : "--");
++    y = call_line(md, y, buf, ui_col.fg) + 2;
++    if (denied) {
++        y = call_line(md, y, TR(ACTIVITY_STATE_CANT_TRANSMIT, "Can't transmit"), ui_col.warn);
++        y = call_line(sm, y, deny_reason(v, buf, sizeof buf), ui_col.warn);
++        call_line(sm, y, deny_action(v), ui_col.dim);
++    } else if (data) {
++        call_line(md, y, TR(STATE_SENDING, "SENDING"), ui_col.tx);
++    } else if (analog) {
++        sb_init(&b, buf, sizeof buf);
++        if (v->ch.rx_only || v->am || !v->ch.tx_hz) sb_str(&b, "RX only");
++        else { sb_str(&b, "TX "); sb_freq(&b, radio_tx_frequency(v)); }
++        y = call_line(sm, y, buf, ui_col.dim) + 2;
++        call_line(sm, y, tx ? "Transmitting" : receiving ? TR(STATE_RECEIVING, "Receiving") : "Idle", tx ? ui_col.tx : receiving ? ui_col.rx : ui_col.dim);
++    } else {
++        const char *last = NULL;
++        uint32_t age = 0;
++        char lastbuf[CODEPLUG_NAME_LEN + 12];
++        if (idx >= 0) {
++            const classic_recent_t *r = &classic_recent[idx];
++            if (r->caller[0] && r->hz == v->ch.rx_hz && r->channel == (v->vfo ? 0 : v->channel_number) &&
++                r->vfo_index == (v->vfo ? v->vfo_index : 0) && (int32_t)(s->now_ms - r->ms) >= 0) {
++                last = r->caller; age = s->now_ms - r->ms;
++            }
++        }
++#if CONFIG_DMR
++        else if (v->ch.mode == RADIO_MODE_DMR && v->dmr.last_ms) {
++            sb_init(&b, lastbuf, sizeof lastbuf); sb_caller(&b, &v->dmr.last);
++            last = lastbuf; age = s->now_ms - v->dmr.last_ms;
++        }
++#endif
++        y = call_line(sm, y, rx ? TR(STATE_RECEIVING, "Receiving") : tx ? "Transmitting" : "Last heard", rx ? ui_col.rx : tx ? ui_col.tx : ui_col.dim);
++        if (rx) y = call_line(md, y, caller, ui_col.rx);
++        else if (last) y = call_line(md, y, last, ui_col.fg);
++        else y = call_line(sm, y, receiving ? "Waiting for ID" : "No activity yet", ui_col.dim) + md->h - sm->h;
++        if (y + sm->h <= L->hint_y) {
++#if CONFIG_DSTAR
++            if (rx && v->ch.mode == RADIO_MODE_DSTAR && v->dstar.message[0]) call_line(sm, y, v->dstar.message, ui_col.rx);
++            else
++#endif
++#if CONFIG_DMR
++            if (rx && v->ch.mode == RADIO_MODE_DMR) {
++                sb_init(&b, buf, sizeof buf); sb_str(&b, "ID "); sb_u32(&b, v->dmr.call.src, 1);
++                call_line(sm, y, buf, ui_col.dim);
++            } else
++#endif
++            if (!rx && last) {
++                sb_init(&b, buf, sizeof buf);
++#if CONFIG_DMR
++                if (v->ch.mode == RADIO_MODE_DMR) { sb_str(&b, "ID "); sb_u32(&b, v->dmr.last.src, 1); sb_chr(&b, ' '); }
++#endif
++                sb_age(&b, age); call_line(sm, y, buf, ui_col.dim);
++            }
++        }
++    }
++    ui_draw_banner(s);
++    ui_draw_bottom(s, tx && !data ? TR(CALL_HINT_RELEASE_PTT, "Release PTT to stop") : home_hint(v, s));
++    return true;
++}
++#else
++void ui_classic_recent_update(const radio_view_t *v, uint32_t now) { (void)v; (void)now; }
++void ui_classic_recent_reset(void) {}
++#endif
++
+ static void draw_home(const radio_view_t *v, const ui_state_t *s)
+ {
+ #if CONFIG_DUAL_WATCH
+@@ -3744,6 +4101,9 @@
+ 		ui_draw_home_dual(v, s);
+ 		return;
+ 	}
++#endif
++#if CONFIG_UI_KAWAII && (CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF || CONFIG_M17 || CONFIG_DSTAR)
++	if (classic_air_portrait(v, s)) return;
+ #endif
+ #if CONFIG_YSF
+ 	if (portrait_calls() && v->ch.mode == RADIO_MODE_YSF && !v->hotspot && !v->tx_auto && !v->aprs_tx &&
+@@ -3923,7 +4283,7 @@
+ {
+ 	sbuf_t b;
+ 	sb_init(&b, buf, len);
+-	if (p->mode != RADIO_MODE_DMR || p->vfo) {
++	if ((p->mode != RADIO_MODE_DMR && (!factory_ui_enabled() || p->mode == RADIO_MODE_FM)) || p->vfo) {
+ 		sb_str(&b, p->detail);
+ 		return;
+ 	}
+@@ -4101,8 +4461,8 @@
+ 			sb_str(&b, p->caller[0] ? p->caller : TR(STATE_RECEIVING, "Receiving"));
+ 			c2 = ui_col.rx;
+ 		}
+-	} else if (p->mode == RADIO_MODE_DMR) {
+-		sb_str(&b, p->target[0] ? p->target : "DMR");
++	} else if (p->mode == RADIO_MODE_DMR || (factory_ui_enabled() && p->mode != RADIO_MODE_FM && p->target[0] && ft->detail != NULL)) {
++		sb_str(&b, p->target[0] ? p->target : ui_mode_name(p->mode));
+ 		if (ft->detail == NULL && !p->vfo)
+ 			sb_freq(&rb, p->rx_hz);
+ 		else if (ft->detail == NULL)
+@@ -4413,14 +4773,84 @@
+ 	gfx_text(l->small, 0, l->chips_y, fit, ui_col.dim);
+ }
+ 
++#if CONFIG_UI_KAWAII
++// Fixed factory rows, using the existing per-pane snapshot (no new RF state).
++static void factory_dual_pane(const radio_view_t *v, const ui_state_t *s, int i, int y, int h)
++{
++    const ui_dual_pane_t *p = &s->dual.pane[i];
++    const font_t *sm = ui_layout.small, *md = ui_layout.medium;
++    int w = gfx_width(), end = y + h;
++    bool sel = s->dual.sel == i, tx = sel && v->state == RS_TX, rx = !tx && p->rx;
++    color_t c = tx ? ui_col.tx : rx ? ui_col.rx : ui_col.fg;
++    char buf[64], fit[64]; sbuf_t b;
++    gfx_fill(0, y, sm->w + 4, sm->h, sel || rx ? c : ui_col.line);
++    gfx_text(sm, 2, y, i ? "B" : "A", sel || rx ? ui_col.bg : ui_col.fg);
++    sb_init(&b, buf, sizeof buf); sb_str(&b, ui_mode_name(p->mode));
++    sb_str(&b, tx ? " TX" : rx ? " RX" : sel ? " PTT" : p->busy ? " Busy" : "");
++    sb_chr(&b, ' ');
++    sb_str(&b, p->tx_hz ? ui_power_name(p->power, p->tx_hz) : "RX only");
++    int right = gfx_text_width(sm, buf), x = sm->w + 8;
++    gfx_text(sm, w - right, y, buf, c);
++    if (p->tx_voice_lock || (rx && p->rx_voice_lock)) x = draw_voice_lock(sm, x, y, ui_col.priv);
++    gfx_text_fit(sm, p->vfo ? "VFO" : p->name, w - right - x - 3, fit, sizeof fit);
++    gfx_text(sm, x, y, fit, ui_col.fg); y += sm->h + 1;
++    sb_init(&b, buf, sizeof buf);
++    if (!p->vfo) { sb_str(&b, "CH "); sb_u32(&b, p->number, 1); }
++    right = gfx_text_width(sm, buf);
++    if (right) gfx_text(sm, w - right, y, buf, ui_col.chnum);
++    if (!s->home_no_zone || p->vfo) {
++        gfx_text_fit(sm, p->zone, w - right - 4, fit, sizeof fit);
++        gfx_text(sm, 0, y, fit, ui_col.warn);
++    }
++    y += sm->h + 1;
++    uint32_t hz = tx ? radio_tx_frequency(v) : p->rx_hz;
++    bool entry = sel && p->vfo && s->entry;
++    sb_init(&b, buf, sizeof buf);
++    if (entry) home_entry_text(s, buf, sizeof buf); else sb_freq(&b, hz);
++    int next = sel && !entry ? factory_frequency(hz, y, end - 2 * sm->h - 3, c) : y;
++    if (next == y) {
++        const font_t *f = gfx_text_width(md, buf) <= w ? md : sm;
++        gfx_text(f, (w - gfx_text_width(f, buf)) / 2, y, buf, c); next = y + f->h + 1;
++    }
++    y = next;
++    sb_init(&b, buf, sizeof buf); sb_str(&b, p->detail);
++    if (p->target[0]) { if (buf[0]) sb_str(&b, "  "); sb_str(&b, p->target); }
++    gfx_text_fit(sm, buf, w, fit, sizeof fit); gfx_text(sm, 0, y, fit, ui_col.dim); y += sm->h;
++    const char *caller = NULL;
++    if (rx) caller = p->rx_privacy_blocked ? TR(CALL_WHY_ENCRYPTED, "Encrypted: not played") : p->caller;
++    else for (unsigned j = 0; j < s->dual.calls; ++j) if (s->dual.hist[j].pane == i && s->dual.ended[i]) { caller = s->dual.hist[j].caller; break; }
++    if (y + sm->h <= end - sm->h) {
++        sb_init(&b, buf, sizeof buf);
++        if (caller && caller[0]) { if (!rx) sb_str(&b, "LH "); sb_str(&b, caller); }
++        else if (rx) sb_str(&b, TR(STATE_RECEIVING, "Receiving"));
++        gfx_text_fit(sm, buf, w, fit, sizeof fit); gfx_text(sm, 0, y, fit, rx ? ui_col.rx : ui_col.dim);
++    }
++    int16_t dbm = !tx && (rx || p->busy) ? p->rssi_dbm : 0;
++    sb_init(&b, buf, sizeof buf);
++    if (dbm) sb_i32(&b, dbm); else sb_str(&b, "S0");
++    right = gfx_text_width(sm, buf);
++    int my = end - sm->h;
++    gfx_text(sm, w - right, my, buf, ui_col.dim);
++    draw_meter(0, my + 1, w - right - 4, sm->h - 2, dbm ? dbm : -140);
++}
++#endif
++
+ void ui_draw_home_dual(const radio_view_t *v, const ui_state_t *s)
+ {
+ 	const ui_layout_t *L = &ui_layout;
+ 	int w = gfx_width();
+ 	gfx_clear(ui_col.bg);
+ 	ui_draw_top(v, s, NULL, NULL);
+-	if (s->home_compact_dual) {
+-		dual_compact(s);
++	#if CONFIG_UI_KAWAII
++    if (factory_ui_enabled() && gfx_width() >= 200 && gfx_height() >= 300 && !s->home_compact_dual) {
++        int top = L->strip_h + 2, gap = 4, ph = (L->hint_y - top - gap) / 2;
++        factory_dual_pane(v, s, 0, top, ph);
++        gfx_hline(0, top + ph + gap / 2, w, ui_col.focus);
++        factory_dual_pane(v, s, 1, top + ph + gap, ph);
++    } else
++#endif
++    if (s->home_compact_dual) {
++        dual_compact(s);
+ 	} else if (s->large_text) {
+ 		dual_large(v, s);
+ 	} else {
+--- a/core/ui/ui_screens.h
++++ b/core/ui/ui_screens.h
+@@ -22,6 +22,14 @@
+ #define UI_QUICK_TILES	9
+ #define UI_TALL_PX	200	// displays at least this high keep the whole status strip above a screen's title row
+ #define UI_BANNER_TEXT	64	// two lines at the widest display class
++
++#if CONFIG_SPLASH_IMAGE
++// UI-task-only scratch. Splash rendering and menu text generation are synchronous,
++// never nested. Do not retain a pointer across a draw or use this for toasts/editors.
++#define UI_RENDER_SCRATCH_BYTES 1024u
++extern char ui_render_scratch[UI_RENDER_SCRATCH_BYTES];
++#endif
++
+ 
+ // Banners (information-architecture.md 3, "Banners and interruptions"): over any screen, no focus change
+ typedef enum {
+@@ -58,7 +66,8 @@
+ 	bool vfo;		// the VFO, not a channel
+ 	uint16_t number;	// codeplug channel number (0: the VFO)
+ 	uint8_t mode;		// radio_mode_t
+-	uint32_t rx_hz;
++	uint8_t power;		// effective configured power for this pane
++	uint32_t rx_hz, tx_hz;	// tx_hz = 0 when transmit is prohibited
+ 	char name[CODEPLUG_NAME_LEN + 1];
+ 	char zone[CODEPLUG_NAME_LEN + 1];	// the zone's name, "VFO" for the VFO
+ 	char target[32];	// what PTT talks to here on DMR: "TG 3100 USA" ("" on FM: Home shows the frequency)
+@@ -282,6 +291,8 @@
+ void ui_draw_splash(const char *board_name, const char *version, const char *line1, const char *line2);
+ void ui_draw_user_splash(const char *board_name, const char *version, const char *line1, const char *line2);
+ void ui_draw_home(const radio_view_t *v, const ui_state_t *s);
++void ui_classic_recent_reset(void);
++void ui_classic_recent_update(const radio_view_t *v, uint32_t now);
+ #if CONFIG_YSF
+ typedef struct {
+ 	uint32_t ms;
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -840,8 +840,13 @@
+ 
+ # Classic is an opt-in color style; test it using the same font options as the DM32.
+ .PHONY: check-classic-ui
++CLASSIC_DSTAR := $(wildcard $(CORE)/dstar/dstar_codeplug.c)
++CLASSIC_DSTAR_FLAGS := $(if $(CLASSIC_DSTAR),-DCONFIG_DSTAR=1,)
+ uiFlowTestClassic: uiFlowTest.c $(UIDEPS) $(CORE)/ui/factory_hub_art.inc
+-	$(CC) $(UIFLAGS) -DCONFIG_UI_KAWAII=1 -DCONFIG_FONT_AA=1 -DCONFIG_FONT_BIG=1 -DCONFIG_RSSI_GRAPH=1 -DCONFIG_M17=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
++	$(CC) $(UIFLAGS) -DCONFIG_UI_KAWAII=1 -DCONFIG_FONT_AA=1 -DCONFIG_FONT_BIG=1 -DCONFIG_RSSI_GRAPH=1 -DCONFIG_M17=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 $(CLASSIC_DSTAR_FLAGS) -o $@ uiFlowTest.c $(UIAPP) $(CLASSIC_DSTAR) $(if $(CLASSIC_DSTAR),$(CORE)/aprs/aprs_fmt.c,) -lz -lm
++# Use the real splash-enabled scratch configuration in the simulator, too.
++uiFlowTestClassicRam: uiFlowTest.c $(UIDEPS) $(CORE)/ui/factory_hub_art.inc
++	$(CC) $(UIFLAGS) -DCONFIG_SPLASH_IMAGE=1 -DCONFIG_UI_KAWAII=1 -DCONFIG_FONT_AA=1 -DCONFIG_FONT_BIG=1 -DCONFIG_RSSI_GRAPH=1 -DCONFIG_M17=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 $(CLASSIC_DSTAR_FLAGS) -o $@ uiFlowTest.c $(UIAPP) $(CLASSIC_DSTAR) $(if $(CLASSIC_DSTAR),$(CORE)/aprs/aprs_fmt.c,) -lz -lm
+ check-classic-ui: uiFlowTestClassic
+ 	./uiFlowTestClassic --classic
+ 
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -68,6 +68,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include "ui_sim.h"
++#include <zlib.h>
+ // The board is changed at run time here (display, key map): this file defines it writable, the UI sees it const
+ #define board board_as_declared
+ #include "board.h"
+@@ -1161,6 +1162,14 @@
+ }
+ void storage_lock(void) { }
+ void storage_unlock(void) { }
++#if CONFIG_SPLASH_IMAGE
++// The simulator has no user splash flash; the renderer must use its normal fallback.
++const hal_flash_map_t *storage_map(void) { return NULL; }
++uint32_t storage_crc32(uint32_t crc, const void *buf, uint32_t len) { return (uint32_t)crc32(crc, buf, len); }
++int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
++{ (void)key; (void)buf; (void)max; return -1; }
++#endif
++
+ 
+ static radio_view_t view;
+ 
+@@ -2323,11 +2332,18 @@
+ }
+ 
+ #if CONFIG_YSF
++static uint32_t wx_tx_due, wx_timeout_due;
+ bool ui_svc_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz)
+ {
+-	if (command != YSF_WX_LINK || room != 14 || rx_hz != view.ch.rx_hz)
++	if ((command != YSF_WX_DX && (command != YSF_WX_LINK || room != 14)) || rx_hz != view.ch.rx_hz ||
++	    view.state != RS_IDLE || view.ysf.wx_state == RADIO_WX_WAITING)
+ 		return false;
+ 	view.ysf.wx_state = RADIO_WX_WAITING;
++	view.state = RS_TX;
++	view.tx_auto = true;
++	view.tx_elapsed_ms = 0;
++	wx_tx_due = now_ms + 1500;
++	wx_timeout_due = now_ms + 6000;
+ 	changed();
+ 	return true;
+ }
+@@ -2863,6 +2879,19 @@
+ static void step(void)
+ {
+ 	now_ms += TICK_MS;
++#if CONFIG_YSF
++	if (wx_tx_due && now_ms >= wx_tx_due) {
++		wx_tx_due = 0;
++		view.tx_auto = false;
++		view.state = RS_IDLE;
++		changed();
++	}
++	if (wx_timeout_due && now_ms >= wx_timeout_due) {
++		wx_timeout_due = 0;
++		view.ysf.wx_state = RADIO_WX_TIMEOUT;
++		changed();
++	}
++#endif
+ 	if (view.state == RS_TX)
+ 		view.tx_elapsed_ms += TICK_MS;
+ 	if (ptt_up_at && now_ms >= ptt_up_at) {
+@@ -2992,6 +3021,9 @@
+ 	ptt_up_at = 0;
+ 	battery = 84;
+ 	now_ms = 1000;
++#if CONFIG_YSF
++	wx_tx_due = wx_timeout_due = 0;
++#endif
+ 	load_channel();
+ 	soft_volume = false;
+ 	view.volume = -1;	// no level passed on yet (power-up)
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -17,6 +17,7 @@
+ #include "ui/ui_svc.h"
+ #include "ui/ui_screens.h"
+ #include "ui/i18n.h"
++#include "ui/fmt.h"
+ #include "config.h"
+ 
+ // Settings > Advanced: Backlight tests (CONFIG_BACKLIGHT_TEST) sits under Diagnostics and moves the rows below it
+@@ -2449,6 +2450,123 @@
+     }
+ }
+ 
++// Assert actual 40-pixel Classic frequency glyphs, not just the saved style value.
++static bool classic_freq_check(bool tx)
++{
++    char f[32]; sbuf_t b;
++    sb_init(&b, f, sizeof f);
++    const radio_view_t *v = sim_view();
++    sb_freq(&b, tx ? radio_tx_frequency(v) : v->ch.rx_hz);
++    int height = sim_text_height(f);
++    if (height != 40) printf(" [freq %s height %d]", f, height);
++    return height == 40;
++}
++static void factory_digital_checks(void)
++{
++    static const char *const sizes[] = { "240x320", "240x320i10x5" };
++    static const struct { const char *mode, *rx; } modes[] = {
++        {"dmr", "rx:9991234,201,g expect:shows=9991234"},
++        {"p25", "p25rx:3101234,7 expect:shows=3101234"},
++        {"nxdn", "nxdnrx:22,3100 expect:shows=3100"},
++        {"ysf", "ysfrx:K1ABC expect:shows=K1ABC"},
++        {"m17", "m17rx:N0CALL,M17TEST,5 expect:shows=N0CALL expect:shows=M17TEST"},
++#if CONFIG_DSTAR
++        {"dstar", "dstarmessage:HELLO expect:shows=N0CALL expect:shows=HELLO"},
++#endif
++    };
++    for (unsigned g = 0; g < sizeof sizes / sizeof sizes[0]; ++g)
++        for (unsigned m = 0; m < sizeof modes / sizeof modes[0]; ++m) {
++            char err[240] = "", cmd[120], issues[1][160];
++            sim_reset(sim_geom_find(sizes[g]), SIM_MAP_K);
++            snprintf(cmd, sizeof cmd, "dlmode:%s battery:100", modes[m].mode);
++            if (!sim_run("ok 7 2 down down down down down down down down ok ok ok long:back wait:2000", err, sizeof err) ||
++                !sim_run(cmd, err, sizeof err)) { printf("FAIL Classic setup %s %s: %s\n", sizes[g], modes[m].mode, err); fails++; continue; }
++            if (m == 0 && !sim_run("expect:shows=S0 expect:shows=CC expect:shows=TS", err, sizeof err)) { printf("FAIL Classic DMR persistent fields: %s\n", err); fails++; }
++            if (m != 0) {
++                const char *fields[] = {"", "NAC", "RAN", "DG-ID", "CAN", "D-STAR"};
++                snprintf(cmd, sizeof cmd, "rssi:-84 expect:shows=S0 expect:shows=%s expect:shows=No_activity_yet", fields[m]);
++                if (!sim_run(cmd, err, sizeof err)) { printf("FAIL Classic idle information %s %s: %s\n", sizes[g], modes[m].mode, err); fails++; }
++            }
++            bool ok = classic_freq_check(false);
++            if (!ok || sim_layout_issues(issues, 1)) { printf("FAIL Classic idle %s %s: %s\n", sizes[g], modes[m].mode, ok ? issues[0] : "frequency"); fails++; }
++            else printf("# PASS Classic idle %s %s\n", sizes[g], modes[m].mode);
++            // Returning from either menu must keep the actual Classic home, not only the saved style.
++            for (unsigned nav = 0; nav < 3; ++nav) {
++                const char *paths[] = {"ok back", "quick back", "ok quick back back"};
++                if (!sim_run(paths[nav], err, sizeof err) ||
++                    !sim_run("expect:screen=home expect:shows=S0", err, sizeof err) ||
++                    ui_svc_setting_get(UI_SET_CLASSIC_STYLE) != UI_STYLE_FACTORY ||
++                    !classic_freq_check(false) || sim_layout_issues(issues, 1)) {
++                    printf("FAIL Classic menu return %s %s %s: %s\n", sizes[g], modes[m].mode, paths[nav], err); fails++;
++                } else printf("# PASS Classic menu return %s %s %s\n", sizes[g], modes[m].mode, paths[nav]);
++            }
++            if (m == 0) {
++                if (!sim_run("quick 5 back expect:screen=home expect:hearall=1 expect:shows=S0 expect:shows=DMon expect:shows=CC expect:shows=TS", err, sizeof err) || !classic_freq_check(false) || sim_layout_issues(issues, 1)) {
++                    printf("FAIL Classic DMR monitor quick return %s: %s\n", sizes[g], err); fails++;
++                } else printf("# PASS Classic DMR monitor quick return %s\n", sizes[g]);
++                if (!sim_run("rx:9991234,201,g expect:shows=9991234 expect:shows=DMon", err, sizeof err) || !classic_freq_check(false) || sim_layout_issues(issues, 1)) {
++                    printf("FAIL Classic DMR monitor RX %s: %s\n", sizes[g], err); fails++;
++                } else printf("# PASS Classic DMR monitor RX %s\n", sizes[g]);
++                if (!sim_run("rxend quick 5 back expect:hearall=0", err, sizeof err)) { printf("FAIL Classic DMR monitor reset: %s\n", err); fails++; }
++            }
++            if (!sim_run(modes[m].rx, err, sizeof err)) { printf("FAIL Classic RX metadata %s %s: %s\n", sizes[g], modes[m].mode, err); fails++; }
++            else if (!classic_freq_check(false)) { printf("FAIL Classic RX frequency %s %s\n", sizes[g], modes[m].mode); fails++; }
++            else if (sim_layout_issues(issues, 1)) { printf("FAIL Classic RX layout %s %s: %s\n", sizes[g], modes[m].mode, issues[0]); fails++; }
++            else printf("# PASS Classic RX %s %s\n", sizes[g], modes[m].mode);
++            if (m == 0) {
++                if (!sim_run("rxend expect:shows=S0 expect:shows=Last_heard expect:shows=9991234 expect:shows=CC expect:shows=TS", err, sizeof err) || sim_layout_issues(issues, 1)) {
++                    printf("FAIL Classic DMR last heard %s: %s\n", sizes[g], err); fails++;
++                } else printf("# PASS Classic DMR persistent last heard %s\n", sizes[g]);
++            }
++            if (m != 0) {
++                const char *ends[] = {"", "p25rxend", "fmrxend", "ysfrxend", "m17rxend", "dstarrxend"};
++                const char *callers[] = {"", "3101234", "15", "K1ABC", "N0CALL", "N0CALL"};
++                snprintf(cmd, sizeof cmd, "rssi:-84 expect:shows=-84 expect:shows=dBm %s expect:shows=Last_heard expect:shows=%s", ends[m], callers[m]);
++                if (!sim_run(cmd, err, sizeof err) || sim_layout_issues(issues, 1)) { printf("FAIL Classic signal/history %s %s: %s\n", sizes[g], modes[m].mode, err); fails++; }
++                else printf("# PASS Classic signal/history %s %s\n", sizes[g], modes[m].mode);
++            }
++            if (!sim_run("pttdown wait:300", err, sizeof err) || sim_view()->state != RS_TX || !classic_freq_check(true)) { printf("FAIL Classic TX %s %s: %s\n", sizes[g], modes[m].mode, err); fails++; }
++            else if (sim_layout_issues(issues, 1)) { printf("FAIL Classic TX layout %s %s: %s\n", sizes[g], modes[m].mode, issues[0]); fails++; }
++            else printf("# PASS Classic TX %s %s\n", sizes[g], modes[m].mode);
++        }
++}
++
++static void factory_wiresx_checks(void)
++{
++#if CONFIG_YSF
++    const char *sizes[] = {"240x320", "240x320i10x5"};
++    for (unsigned i = 0; i < 2; ++i) {
++        char err[256] = "", issues[1][160];
++        sim_reset(sim_geom_find(sizes[i]), SIM_MAP_K);
++        if (!sim_run("ok 7 2 down down down down down down down down ok ok ok long:back wait:2000 vfokey quick 4 4 back wait:4000", err, sizeof err)) {
++            printf("FAIL Classic WIRES-X setup %s: %s\n", sizes[i], err); fails++; continue;
++        }
++        const char *paths[] = {"quick 9 expect:screen=wiresx back back", "quick 9 expect:screen=wiresx ok expect:shows=Waiting_for_node back back", "quick 9 expect:screen=wiresx down ok 0 0 0 1 4 ok expect:shows=Waiting_for_node back back"};
++        for (unsigned j = 0; j < sizeof paths / sizeof paths[0]; ++j) {
++            if (!sim_run(paths[j], err, sizeof err) || !sim_run("expect:screen=home expect:shows=S0 expect:shows=DG-ID", err, sizeof err) ||
++                ui_svc_setting_get(UI_SET_CLASSIC_STYLE) != UI_STYLE_FACTORY || !classic_freq_check(sim_view()->state == RS_TX) || sim_layout_issues(issues, 1) ||
++                !sim_run("wait:7000 expect:screen=home expect:shows=S0 expect:shows=DG-ID", err, sizeof err) || !classic_freq_check(false)) {
++                printf("FAIL Classic WIRES-X return %s %u: %s\n", sizes[i], j, err); fails++; break;
++            } else printf("# PASS Classic WIRES-X return %s %u\n", sizes[i], j);
++        }
++    }
++#endif
++}
++
++static void factory_dual_zone_checks(void)
++{
++#if CONFIG_DUAL_WATCH
++    const char *sizes[] = {"240x320", "240x320i10x5"};
++    for (unsigned i = 0; i < 2; ++i) {
++        char err[256] = "", issues[1][160];
++        sim_reset(sim_geom_find(sizes[i]), SIM_MAP_K);
++        if (!sim_run("ok 7 2 down down down down down down down down ok ok ok long:back wait:2000 quick 7 ctx 1 zone+ wait:500 expect:dual=1 expect:shows=Local_repeaters expect:shows=Simplex expect:shows=453.625 expect:shows=146.520 expect:shows=S0", err, sizeof err) || sim_layout_issues(issues, 1)) {
++            printf("FAIL Classic two zones [%s]: %s %s\n", sizes[i], err, err[0] ? "" : issues[0]); fails++;
++        } else printf("# PASS Classic two zones, frequencies and idle meters [%s]\n", sizes[i]);
++    }
++#endif
++}
++
+ static void factory_classic_checks(void)
+ {
+     static const char *const sizes[] = { "240x320", "240x320i10x5" };
+@@ -2504,10 +2622,10 @@
+                         }
+ 
+                     }
+-                    if (!sim_run("rxend dlmode:fm fmrx wait:500", err, sizeof err)) { fails++; continue; }
++                    if (!sim_run("rxend dlmode:fm expect:shows=S0 expect:shows=TX expect:shows=RX expect:shows=SQ fmrx wait:500", err, sizeof err)) { fails++; continue; }
+                     for (unsigned j = 0; j < sizeof samples / sizeof samples[0]; ++j) {
+                         char cmd[96];
+-                        snprintf(cmd, sizeof cmd, "wait:100 expect:shows=%s", samples[j]+5);
++                        snprintf(cmd, sizeof cmd, "wait:100 expect:shows=%s", j == 6 ? "S0" : samples[j]+5);
+                         if (!sim_run(samples[j], err, sizeof err)) { fails++; continue; }
+                         ui_dirty();
+                         if (!sim_run(cmd, err, sizeof err) || sim_layout_issues(issues, 1) != 0) {
+@@ -2611,7 +2729,12 @@
+ #if CONFIG_UI_KAWAII
+ 			ui_visual_style_set(style);
+ #endif
+-			if (!sim_run("dlmode:m17 m17rx:N0CALL,M17TEST,5 expect:shows=N0CALL expect:shows=M17TEST expect:shows=CAN_5 m17rxend expect:hides=N0CALL", err, sizeof err)) {
++			const char *end = "expect:hides=N0CALL";
++#if CONFIG_UI_KAWAII
++            if (style == UI_STYLE_FACTORY) end = "expect:shows=Last_heard expect:shows=N0CALL";
++#endif
++            if (!sim_run("dlmode:m17 m17rx:N0CALL,M17TEST,5 expect:shows=N0CALL expect:shows=M17TEST expect:shows=CAN_5 m17rxend", err, sizeof err) ||
++                !sim_run(end, err, sizeof err)) {
+ 				printf("FAIL M17 metadata [%s style %u]: %s\n", sizes[g], style, err); fails++;
+ 			} else printf("# PASS M17 metadata [%s style %u]\n", sizes[g], style);
+ 
+@@ -2697,7 +2820,7 @@
+ {
+     (void)argc; (void)argv;
+ #if CONFIG_UI_KAWAII && CONFIG_UI_COLOR
+     if (argc > 1 && !strcmp(argv[1], "--menu-icons")) { factory_menu_icon_checks(); return fails != 0; }
+-    if (argc > 1 && !strcmp(argv[1], "--classic")) { factory_classic_checks(); factory_menu_icon_checks(); return fails != 0; }
++    if (argc > 1 && !strcmp(argv[1], "--classic")) { factory_classic_checks(); factory_menu_icon_checks(); factory_digital_checks(); factory_wiresx_checks(); factory_dual_zone_checks(); return fails != 0; }
+ #endif
+ 	scan_and_dv_checks();

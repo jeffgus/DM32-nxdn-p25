@@ -13,10 +13,10 @@ index 818c313c..9423a2e5 100644
  
  CONFIG_SPLASH_IMAGE ?= y
 diff --git a/config/features.mk b/config/features.mk
-index ab30d4f5..3eb0b6ae 100644
+index 21e8f46a..01d99e05 100644
 --- a/config/features.mk
 +++ b/config/features.mk
-@@ -347,8 +347,8 @@ CONFIG_M17 ?= n
+@@ -348,8 +348,8 @@ CONFIG_M17 ?= n
  # Experimental D-STAR DV (4800 baud GMSK; requires the software MBE voice core).
  CONFIG_DSTAR ?= n
  # A D-STAR caller's position on Home (docs/spec/position.md 8): from the D-PRS lines and NMEA sentences
@@ -28,10 +28,10 @@ index ab30d4f5..3eb0b6ae 100644
  # The caller's position in a P25 call's link control (docs/spec/p25.md 4.1, docs/spec/position.md 6.1): read from
  # the manufacturer-specific word (MFID 0x90) some radios alternate with the normal one, and shown as distance and
 diff --git a/core/config.h b/core/config.h
-index e9d47470..6abd6db1 100644
+index 2c1b0272..ffeb2280 100644
 --- a/core/config.h
 +++ b/core/config.h
-@@ -377,7 +377,7 @@
+@@ -378,7 +378,7 @@
  #define CONFIG_DSTAR			0
  #endif
  // A D-STAR caller's position on Home (docs/spec/position.md 8): from the lines core/dstar/dv_data.c reads (D-PRS and
@@ -76,10 +76,10 @@ index f7382dee..d8a1438c 100644
  		cmd_staged = false;
  		cmd_state = RADIO_M17_CMD_REFUSED;
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index 144df596..67045b8b 100644
+index 1fcc1ad4..9a6fe914 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
-@@ -7541,7 +7541,16 @@ static void heard_pos_tx(const radio_sm_t *sm, uint32_t now_ms)
+@@ -7544,7 +7544,16 @@ static void heard_pos_tx(const radio_sm_t *sm, uint32_t now_ms)
  #endif
  	}
  #endif
@@ -97,7 +97,7 @@ index 144df596..67045b8b 100644
  	(void)sm;
  	(void)now_ms;
  	(void)have;
-@@ -10629,7 +10638,7 @@ static void monitor_tick(radio_sm_t *sm, uint32_t now_ms)
+@@ -10652,7 +10661,7 @@ static void monitor_tick(radio_sm_t *sm, uint32_t now_ms)
  #endif
  #if CONFIG_AIR
  	if (air_running())
@@ -131,10 +131,10 @@ index cacadfd1..68b519cf 100644
  }
  
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 9c8cce5d..39fdb679 100644
+index 15e35db1..d2bde02c 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -9087,9 +9087,8 @@ static const set_item_t s_location[] = {
+@@ -9116,9 +9116,8 @@ static const set_item_t s_location[] = {
  #if CONFIG_DSTAR && CONFIG_CHANNEL_EDIT
  	ACTION(TRN(SET_LABEL_DSTAR_TX_MESSAGE, "D-STAR TX message"), "DV text", SA_DSTAR_MESSAGE),
  #endif
@@ -147,10 +147,10 @@ index 9c8cce5d..39fdb679 100644
  static const set_item_t s_connections[] = {
  	TOGGLE(TRN(SET_LABEL_HOTSPOT_ALLOWED, "Hotspot allowed"), "MMDVM", UI_SET_HOTSPOT_AUTO),
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index 18d4d408..60b8e2f7 100644
+index 2c9cab95..43742178 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
-@@ -3295,6 +3295,11 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
+@@ -3434,6 +3434,11 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
  	bool meter = v->state == RS_RX || (v->state == RS_IDLE && v->monitor && v->ch.mode != RADIO_MODE_DMR);
  	switch (meter ? RS_RX : v->state) {
  	case RS_RX: {
@@ -162,7 +162,7 @@ index 18d4d408..60b8e2f7 100644
  #if CONFIG_AIR
  		air_call_t ac;
  		bool air_rx = air_call(v, s, &ac);
-@@ -3738,7 +3743,14 @@ static void draw_ysf_portrait(const radio_view_t *v, const ui_state_t *s)
+@@ -3882,7 +3887,14 @@ static void draw_ysf_portrait(const radio_view_t *v, const ui_state_t *s)
  		gfx_text(L->small, w - tw, y, buf, ui_col.fg);
  		draw_meter(0, y + L->small->h / 4, w - tw - L->small->w, L->small->h / 2, v->rssi_dbm);
  		y += L->small->h + 2;
@@ -179,10 +179,10 @@ index 18d4d408..60b8e2f7 100644
  			sb_str(&b, "To ");
  			sb_str(&b, v->ysf.dest);
 diff --git a/docs/build-config.md b/docs/build-config.md
-index f8c5c271..3a6c6a68 100644
+index 4dfcb00f..5c682eb4 100644
 --- a/docs/build-config.md
 +++ b/docs/build-config.md
-@@ -148,7 +148,7 @@ below are for an STM32F4 radio.
+@@ -149,7 +149,7 @@ below are for an STM32F4 radio.
  | `CONFIG_NXDN_SCRAMBLER` | n, on in the DM‑32 build | Conventional NXDN 15-bit voice scrambler (TS 1-D), including keyring and channel programming. Needs `NXDN` |
  | `CONFIG_P25_GPS` | = P25 | The caller's position in a P25 voice call (`docs/spec/p25.md` 4.1): read from a manufacturer-specific link control word (MFID `0x90`) some radios send in every second LDU1, and shown on Home with distance and bearing. Receive only: nothing is sent. The format was learned from the air. Off, such calls are received as any other and the word is passed over. About 570 bytes of flash and 8 bytes of static RAM. Needs `P25` |
  | `CONFIG_P25_ALIAS` | = P25 | The caller's name in a P25 voice call (`docs/spec/p25.md` 4.2): read from a manufacturer-specific message some radios repeat in the low speed data of the LDUs, and shown on Home with the caller's ID, under the Show talker alias setting. Receive only: nothing is sent. The format was learned from the air and its check octets are not understood: a name is taken when two copies in a row agree. Off, such calls are received as any other and the low speed data are not read. About 840 bytes of flash and 48 bytes of static RAM. Needs `P25` |
@@ -190,7 +190,7 @@ index f8c5c271..3a6c6a68 100644
 +| `CONFIG_DSTAR_GPS` | = DSTAR | A D-STAR caller's position on Home (`docs/spec/position.md` 8): from the D-PRS lines and NMEA sentences `core/dstar/dv_data.c` reads, shown with distance and bearing and its speed, course and altitude; ours sent as a D-PRS line with them when Send in calls is on. Needs `DSTAR` |
  | `CONFIG_YSF_WIRESX` | = YSF | Wires-X node control on a YSF channel (`docs/spec/ysf.md` 9): the requests to a node (status, rooms, search, connect, disconnect) and its answers (`core/ysf/ysf_wiresx.c`), sent as Data FR transmissions the radio keys without PTT, and the Wires-X screens (`core/ui/ui_wiresx.c`). About 750 bytes of RAM for the answer being received |
  | `CONFIG_M17` | n | M17 stream mode voice (`docs/spec/m17.md`): the frames and their FEC, the engine on the air interface, the M17 channel mode in the radio core (the VFO's mode tile, the channel editor's Mode row, a stored M17 channel), M17 channels in the codeplug, and its voice codec, Codec 2 at 3200 bit/s (`core/codec2`, LGPL-2.1, vendored). No RAM of its own where the vocoder lends its code window (the HR_C7000 platform): the engine, the codec's state (about 31 KB) and its stack live there while M17 runs, and DMR voice is reloaded after. Codec 2 is floating point: real time on a core without an FPU is not measured. Needs `P25`, `NXDN` or `YSF` (the air interface it runs on). Off unless built with `CONFIG_M17=y` |
- | `CONFIG_AIR_AES` | `CONFIG_AIR` | AES-256 voice encryption of the air modes: a P25 or NXDN channel names a key of the radio's keyring (`core/crypto`, [air-encryption.md](spec/air-encryption.md)). Needs P25 or NXDN |
+ | `CONFIG_M17_HIFI_DEC` | = M17 | M17 receive through the high-fidelity Codec 2 decoder (`core/codec2/codec2_hifi_3200_dec.c`, `docs/spec/m17.md` 6.1): the reference decoder's steps in integers, matching the floating-point decoder's output to about 55 dB SNR. Off, the smaller fixed-point spectral synthesis decoder in `codec2_fixed_3200.c` decodes instead (about 6 dB SNR against the reference, 1.5 to 2 dB quieter, half the decode time). About 18 KB more flash and 11 KB more of the codec's arena (its lookup tables, copied to RAM), inside `M17_VOICE_ARENA`. The encoder is the same either way. Needs `M17` |
 diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
 index 5af2905a..2633b850 100644
 --- a/docs/spec/dmr-networks.md
@@ -248,7 +248,7 @@ index 4d4f1846..368ee115 100644
  | `tests/host/uiFlowTest.c` | the Settings > Location rows, the Fixed position page and its editor; a D-STAR caller's range on Home (`uiFlowTestDstar`); the caller line's turns in YSF, M17 (`uiFlowTestM17`) and D-STAR: the speed in its turn, the range again, the line unchanged when nothing is said, no course when standing still |
  | `tests/host/ysfGpsTest.c`, `m17Test.c` | the YSF message's speed and course bytes (hand-made, ours there and back, the unknown forms); the M17 GNSS data with and without its valid bits |
 diff --git a/docs/spec/ui.md b/docs/spec/ui.md
-index ed821bce..20c5755d 100644
+index dbabb045..7d590e69 100644
 --- a/docs/spec/ui.md
 +++ b/docs/spec/ui.md
 @@ -495,11 +495,10 @@ position in the list is its role. Each role has a press and a long press, and ea
@@ -291,10 +291,23 @@ index 1a76d003..2db2c707 100644
  	ACT_COUNT
  } input_action_t;
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 5d581f6a..1e8e157e 100644
+index d2f82e44..279ae868 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -891,8 +891,8 @@ uiSimDstar: uiSim.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/aprs/aprs_f
+@@ -919,10 +919,10 @@ uiFlowTestReplay: uiFlowTest.c $(UIDEPS)
+ CLASSIC_DSTAR := $(wildcard $(CORE)/dstar/dstar_codeplug.c)
+ CLASSIC_DSTAR_FLAGS := $(if $(CLASSIC_DSTAR),-DCONFIG_DSTAR=1,)
+ uiFlowTestClassic: uiFlowTest.c $(UIDEPS) $(CORE)/ui/factory_hub_art.inc
+-	$(CC) $(UIFLAGS) -DCONFIG_UI_KAWAII=1 -DCONFIG_FONT_AA=1 -DCONFIG_FONT_BIG=1 -DCONFIG_RSSI_GRAPH=1 -DCONFIG_M17=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 $(CLASSIC_DSTAR_FLAGS) -o $@ uiFlowTest.c $(UIAPP) $(CLASSIC_DSTAR) $(if $(CLASSIC_DSTAR),$(CORE)/aprs/aprs_fmt.c,) -lz -lm
++	$(CC) $(UIFLAGS) -DCONFIG_UI_KAWAII=1 -DCONFIG_FONT_AA=1 -DCONFIG_FONT_BIG=1 -DCONFIG_RSSI_GRAPH=1 -DCONFIG_M17=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_YSF_WIRESX=1 $(CLASSIC_DSTAR_FLAGS) -o $@ uiFlowTest.c $(UIAPP) $(CLASSIC_DSTAR) $(if $(CLASSIC_DSTAR),$(CORE)/aprs/aprs_fmt.c,) -lz -lm
+ # Use the real splash-enabled scratch configuration in the simulator, too.
+ uiFlowTestClassicRam: uiFlowTest.c $(UIDEPS) $(CORE)/ui/factory_hub_art.inc
+-	$(CC) $(UIFLAGS) -DCONFIG_SPLASH_IMAGE=1 -DCONFIG_UI_KAWAII=1 -DCONFIG_FONT_AA=1 -DCONFIG_FONT_BIG=1 -DCONFIG_RSSI_GRAPH=1 -DCONFIG_M17=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 $(CLASSIC_DSTAR_FLAGS) -o $@ uiFlowTest.c $(UIAPP) $(CLASSIC_DSTAR) $(if $(CLASSIC_DSTAR),$(CORE)/aprs/aprs_fmt.c,) -lz -lm
++	$(CC) $(UIFLAGS) -DCONFIG_SPLASH_IMAGE=1 -DCONFIG_UI_KAWAII=1 -DCONFIG_FONT_AA=1 -DCONFIG_FONT_BIG=1 -DCONFIG_RSSI_GRAPH=1 -DCONFIG_M17=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_YSF_WIRESX=1 $(CLASSIC_DSTAR_FLAGS) -o $@ uiFlowTest.c $(UIAPP) $(CLASSIC_DSTAR) $(if $(CLASSIC_DSTAR),$(CORE)/aprs/aprs_fmt.c,) -lz -lm
+ check-classic-ui: uiFlowTestClassic
+ 	./uiFlowTestClassic --classic
+ 
+@@ -937,8 +937,8 @@ uiSimDstar: uiSim.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/aprs/aprs_f
  	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_P25=1 -DCONFIG_NXDN=1 -DCONFIG_DSTAR=1 -o $@ uiSim.c $(UIAPP) $(CORE)/dstar/dstar_codeplug.c $(CORE)/aprs/aprs_fmt.c $(CJK) -lz -lm
  
  # uiSim with every mode's screens, to try the UI by hand: uiSimAll --live (tools/ui_live.py is its window)
@@ -306,10 +319,10 @@ index 5d581f6a..1e8e157e 100644
  uiFlowTestNxdnScrambler: uiFlowTest.c $(UIDEPS)
  	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_YSF_WIRESX=1 -DCONFIG_NXDN_SCRAMBLER=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index 13fc257c..3af71c1c 100644
+index 7999e1a7..46107681 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -9411,7 +9411,7 @@ static void test_nxdn_tx(void)
+@@ -9451,7 +9451,7 @@ static void test_nxdn_tx(void)
  
  #if CONFIG_DMR_NETWORKS
  	// A command call to a hotspot's gateway: a call to group 9999 the radio keys and ends itself. It is silence:
@@ -318,7 +331,7 @@ index 13fc257c..3af71c1c 100644
  	{
  		radio_req_t r = { RREQ_AIR_NET_CMD, 9999, 800 };
  		uint8_t starts = nfar_heard.starts, ends = nfar_heard.ends;
-@@ -9422,13 +9422,13 @@ static void test_nxdn_tx(void)
+@@ -9462,13 +9462,13 @@ static void test_nxdn_tx(void)
  		CHECK(sm.view.state == RS_TX && hw.keyed && hw.tx_calls == keys + 1);
  		run(700);
  		CHECK(nfar_heard.starts == starts + 1 && nfar_heard.call.vcall.dst == 9999 &&
@@ -334,7 +347,7 @@ index 13fc257c..3af71c1c 100644
  		req(RREQ_PTT, 0);
  		run(500);
  		CHECK(sm.view.state == RS_IDLE && !hw.keyed);
-@@ -13619,6 +13619,7 @@ static void test_ysf_wiresx(void)
+@@ -13659,6 +13659,7 @@ static void test_ysf_wiresx(void)
  	CHECK(ui_svc_wx_fav_toggle(7, &in) && !in && ui_svc_wx_favs(favs) == 2 && favs[0] == 20021 && favs[1] == 45678);
  	// Kept in their own keyed record (0xD0F2), not in the settings: id + 1 in 17 bits, bit 16 apart
  	uint8_t sfav[16];
@@ -342,7 +355,7 @@ index 13fc257c..3af71c1c 100644
  	CHECK(codeplug_kv_get(0xD0F2, sfav, sizeof sfav) == 16);
  	CHECK(sfav[0] == (uint8_t)20022 && sfav[1] == (uint8_t)(20022 >> 8) && sfav[14] == 0 && sfav[4] == 0);
  	for (uint32_t k = 1; k <= 5; k++)
-@@ -13626,8 +13627,10 @@ static void test_ysf_wiresx(void)
+@@ -13666,8 +13667,10 @@ static void test_ysf_wiresx(void)
  	CHECK(ui_svc_wx_favs(favs) == 7 && !ui_svc_wx_fav_toggle(30007, &in));	// full
  	CHECK(ui_svc_wx_fav_toggle(99999, &in) == false);
  	CHECK(ui_svc_wx_fav_toggle(30005, &in) && !in && ui_svc_wx_fav_toggle(99999, &in) && in);	// bit 16 of id + 1
@@ -353,7 +366,7 @@ index 13fc257c..3af71c1c 100644
  	CHECK(codeplug_kv_get(0xD0F2, sfav, sizeof sfav) == 16 && sfav[14] == 0x20);
  	CHECK(ui_svc_wx_fav_toggle(99999, &in) && !in);
  	for (uint32_t k = 2; k <= 4; k++)
-@@ -14100,6 +14103,13 @@ static void test_m17(void)
+@@ -14141,6 +14144,13 @@ static void test_m17(void)
  	      !sm.air_tx);
  	sm.set.tx_inhibit = false;
  	radio_m17_cmd_cancel();
@@ -367,7 +380,7 @@ index 13fc257c..3af71c1c 100644
  	CHECK(m17_engine_tx_prepare(&m17_far_eng) && m17_engine_tx_go(&m17_far_eng));
  	run(600);
  	CHECK(sm.view.state == RS_RX);
-@@ -14458,14 +14468,14 @@ static void test_dstar_memory(void)
+@@ -14512,14 +14522,14 @@ static void test_dstar_memory(void)
  		char text[21];
  		radio_req_t r = { RREQ_DSTAR_CMD, 0, 0 };
  		static const char link[8] = { 'R', 'E', 'F', '0', '0', '1', 'C', 'L' };
@@ -385,7 +398,7 @@ index 13fc257c..3af71c1c 100644
  		{
  			// The decoder alone: a message is whole after its four blocks; a half lost on the air loses its block
  			// only; blocks of another type and filler are passed over; what is not printable is a space
-@@ -14515,7 +14525,7 @@ static void test_dstar_memory(void)
+@@ -14569,7 +14579,7 @@ static void test_dstar_memory(void)
  		dstar_far_text = "LINKED TO REF001 C";
  		CHECK(dstar_engine_prime(&far, &reply) && air_session_tx_go(&far.session));
  		run(1500);
@@ -394,7 +407,7 @@ index 13fc257c..3af71c1c 100644
  		dstar_engine_stop(&far);
  		run(500);
  		// A later call's message replaces it; a call without one leaves it
-@@ -14523,7 +14533,7 @@ static void test_dstar_memory(void)
+@@ -14577,7 +14587,7 @@ static void test_dstar_memory(void)
  		dstar_far_text = "NOT LINKED";
  		CHECK(dstar_engine_prime(&far, &reply) && air_session_tx_go(&far.session));
  		run(1500);
@@ -403,7 +416,7 @@ index 13fc257c..3af71c1c 100644
  		dstar_engine_stop(&far);
  		run(500);
  		air_session_tx_clear(&far.session);
-@@ -14535,6 +14545,8 @@ static void test_dstar_memory(void)
+@@ -14589,6 +14599,8 @@ static void test_dstar_memory(void)
  		dstar_engine_stop(&far);
  		run(500);
  		CHECK(!sm.view.dstar.rx);
@@ -412,7 +425,7 @@ index 13fc257c..3af71c1c 100644
  	}
  #endif
  	dstar_engine_close(&far);
-@@ -15073,26 +15085,20 @@ static void dpos_call(dstar_engine_t *far, const dstar_header_t *h, const char *
+@@ -15127,26 +15139,20 @@ static void dpos_call(dstar_engine_t *far, const dstar_header_t *h, const char *
  	CHECK(!sm.view.dstar.rx);
  }
  
@@ -448,7 +461,7 @@ index 13fc257c..3af71c1c 100644
  // sign or from NMEA sentences (dv_data.h), is in the view with the distance and bearing from us, with its speed,
  // course and altitude, and gone with the next call that has none
  static void test_dstar_position(void)
-@@ -15102,8 +15108,7 @@ static void test_dstar_position(void)
+@@ -15156,8 +15162,7 @@ static void test_dstar_position(void)
  		.tx_slow = dpos_tx };
  	static dstar_engine_t far;
  	dstar_header_t from = { .flags = { 0 } };
@@ -458,7 +471,7 @@ index 13fc257c..3af71c1c 100644
  
  	memset(&dpos, 0, sizeof dpos);
  	memcpy(from.rpt2, "DIRECT  ", 8);
-@@ -15115,6 +15120,9 @@ static void test_dstar_position(void)
+@@ -15169,6 +15174,9 @@ static void test_dstar_position(void)
  	cp_radio_name = "xe1abc";
  	add(3, "DV simplex", 446100000, RADIO_MODE_DMR, false, 2);
  	chans[3].kind = CODEPLUG_KIND_DSTAR;
@@ -468,7 +481,7 @@ index 13fc257c..3af71c1c 100644
  	start();
  	req(RREQ_ZONE_POS, 2);
  	run(100);
-@@ -15124,17 +15132,18 @@ static void test_dstar_position(void)
+@@ -15178,17 +15186,18 @@ static void test_dstar_position(void)
  	aud.feed = aud.feed_signal = true;
  	air_clock_step = 18000;
  
@@ -492,7 +505,7 @@ index 13fc257c..3af71c1c 100644
  	req(RREQ_PTT, 1);
  	run(3000);
  	req(RREQ_PTT, 0);
-@@ -15162,11 +15171,11 @@ static void test_dstar_position(void)
+@@ -15216,11 +15225,11 @@ static void test_dstar_position(void)
  		      dpos.lines == lines);
  	}
  #endif
@@ -506,7 +519,7 @@ index 13fc257c..3af71c1c 100644
  	dpos_call(&far, &from, line, "HELLO THERE");
  	CHECK(!strcmp(sm.view.dstar.source, "N0CALL") && sm.view.heard.valid && sm.view.heard.range);
  	CHECK(labs((long)sm.view.heard.lat - 482300000) < 1700 && labs((long)sm.view.heard.lon - 116750000) < 1700);
-@@ -15177,7 +15186,7 @@ static void test_dstar_position(void)
+@@ -15231,7 +15240,7 @@ static void test_dstar_position(void)
  	CHECK(sm.view.heard.speed_kmh == 35 && sm.view.heard.course == 90 && sm.view.heard.alt_m == 519);
  	// A line that says neither; then, in the same call, the speed and course, and a higher speed: each reaches the
  	// view with the position as it was
@@ -515,7 +528,7 @@ index 13fc257c..3af71c1c 100644
  	air_session_tx_clear(&far.session);
  	dpos.tx = line;
  	dpos.tx_text = NULL;
-@@ -15187,15 +15196,15 @@ static void test_dstar_position(void)
+@@ -15241,15 +15250,15 @@ static void test_dstar_position(void)
  	CHECK(sm.view.dstar.rx && sm.view.heard.valid && sm.view.heard.speed_kmh == 0xFFFFu &&
  	      sm.view.heard.course == 0xFFFFu && sm.view.heard.alt_m == INT32_MIN);
  	{
@@ -534,7 +547,7 @@ index 13fc257c..3af71c1c 100644
  		dpos.tx = line;
  		run(2500);
  		CHECK(sm.view.heard.speed_kmh == 72 && sm.view.heard.course == 90 && sm.view.heard.lat == la);
-@@ -15224,11 +15233,11 @@ static void test_dstar_position(void)
+@@ -15278,11 +15287,11 @@ static void test_dstar_position(void)
  	      labs((long)sm.view.heard.lon + 1512091667) < 2 && sm.view.heard.dist_m > 16000000);
  	CHECK(sm.view.heard.speed_kmh == 41 && sm.view.heard.course == 84 && sm.view.heard.alt_m == 545);
  	// Another station's line in the caller's stream (a gateway can send those): not the caller's position
@@ -549,10 +562,10 @@ index 13fc257c..3af71c1c 100644
  	line[bad] ^= 1;
  	dpos_call(&far, &from, line, NULL);
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index d4114982..ab5d3704 100644
+index 98910105..fc3f06a4 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -211,7 +211,7 @@ static const flow_t flows[] = {
+@@ -213,7 +213,7 @@ static const flow_t flows[] = {
  	// A YSF call on Home: the caller's call sign, and its range when it sends its position (ysf.md 10)
  	{ "YSF home: the caller", "dlmode:ysf", "csrx:XE1XYZ,ALL", "screen=home shows=XE1XYZ shows=ALL", 0, false },
  	{ "YSF home: a Yaesu's group call", "dlmode:ysf", "csrx:XE1XYZ,**********", "shows=XE1XYZ shows=ALL hides=***", 0, false },
@@ -561,7 +574,7 @@ index d4114982..ab5d3704 100644
  	{ "YSF home: the caller's range", "dlmode:ysf", "csrx:XE1XYZ,ALL,850,270", "shows=XE1XYZ shows=850_m_W", 0, false },
  	// A caller that says how it moves: the line shows that every other 3 s, in turn with where it is (position.md 6.1).
  	// A YSF message has a speed and a course, no altitude. Nothing said: the line stays as it is
-@@ -223,7 +223,7 @@ static const flow_t flows[] = {
+@@ -225,7 +225,7 @@ static const flow_t flows[] = {
  	  "shows=XE1XYZ shows=850_m_W hides=km/h", 0, false },
  	{ "YSF home: standing still has no course", "dlmode:ysf csrx:XE1XYZ,ALL,850,270 csmove:0,123,x", "wait:3000",
  	  "shows=0_km/h hides=123", 0, false },
@@ -570,3 +583,13 @@ index d4114982..ab5d3704 100644
  	{ "YSF Quick: two-digit DG-ID 99", "dlmode:ysf", "quick 2 9 9 ok", "screen=quick shows=DG-ID aircode=99 temporary=1", 5, false },
  	{ "YSF Quick: DG-ID 00", "dlmode:ysf", "quick 2 0 0 ok", "screen=quick shows=00 aircode=0 temporary=1", 5, false },
  	{ "YSF Quick: destination", "dlmode:ysf", "quick 8 back back back back back back ok",
+@@ -2943,7 +2943,8 @@ static void factory_wiresx_checks(void)
+         if (!sim_run("ok 7 2 down down down down down down down down ok ok ok long:back wait:2000 vfokey quick 4 4 back wait:4000", err, sizeof err)) {
+             printf("FAIL Classic WIRES-X setup %s: %s\n", sizes[i], err); fails++; continue;
+         }
+-        const char *paths[] = {"quick 9 expect:screen=wiresx back back", "quick 9 expect:screen=wiresx ok expect:shows=Waiting_for_node back back", "quick 9 expect:screen=wiresx down ok 0 0 0 1 4 ok expect:shows=Waiting_for_node back back"};
++        // Link (tile 9, ui_wiresx.c): open and leave; Status asks the node; a room from the directory connects it
++        const char *paths[] = {"quick 9 expect:screen=wiresx back back", "quick 9 expect:screen=wiresx 1 expect:shows=not_connected back back", "quick 9 expect:screen=wiresx 2 ok down down ok expect:shows=ROOM-3 back back"};
+         for (unsigned j = 0; j < sizeof paths / sizeof paths[0]; ++j) {
+             if (!sim_run(paths[j], err, sizeof err) || !sim_run("expect:screen=home expect:shows=S0 expect:shows=DG-ID", err, sizeof err) ||
+                 ui_svc_setting_get(UI_SET_CLASSIC_STYLE) != UI_STYLE_FACTORY || !classic_freq_check(sim_view()->state == RS_TX) || sim_layout_issues(issues, 1) ||

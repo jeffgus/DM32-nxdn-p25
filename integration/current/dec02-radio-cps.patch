@@ -1,0 +1,2136 @@
+diff --git a/boards/dm32/dm32.h b/boards/dm32/dm32.h
+index d5db264..9b42020 100644
+--- a/boards/dm32/dm32.h
++++ b/boards/dm32/dm32.h
+@@ -48,4 +48,5 @@ void dm32_lcdbus_unlock(void);
+ // DMR PCM to the speaker instead of the FM path (radio_dm32.c; the hal_audio_t speaker_pcm hook of hrc_audio_pcm)
+ void dm32_speaker_pcm(bool on);
++uint8_t dm32_vox_level(void);
+ void dm32_bcast_audio(bool on);	// the broadcast receiver's audio path (CONFIG_BCAST_FM)
+ 
+diff --git a/boards/dm32/power_dm32.c b/boards/dm32/power_dm32.c
+index 3e5fac8..fef0a1f 100644
+--- a/boards/dm32/power_dm32.c
++++ b/boards/dm32/power_dm32.c
+@@ -80,4 +80,6 @@ const hal_power_t dm32_power = {
+ 	.switch_on = switch_on,
+ 	.led = led,
+-	.mic_level = HRC_MIC_LEVEL,
++#if CONFIG_VOX && CONFIG_DMR
++	.mic_level = dm32_vox_level,
++#endif
+ };
+diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
+index f9b5137..3177954 100644
+--- a/boards/dm32/radio_dm32.c
++++ b/boards/dm32/radio_dm32.c
+@@ -80,11 +80,19 @@ static const pa_keyup_cfg_t keyup_cfg[2] = {
+ #define RF_PROBE_HZ		145000000u	// in band on both sections
+ #define RF_LOCK_MS		20u		// the probe's wait for the lock bit after the tune
+-#define FD_REG_TX_AUX		0x50u		// set-up B: around each switch to TX
+-#define FD_TX_AUX_FM_PRE	0xBB20u		// FM, before the switch
+-#define FD_TX_AUX_FM		0x3B20u		// FM, after
+-#define FD_TX_AUX_DMR		0x3B18u		// DMR burst, after
+ #define FD_REG_CSS_A		0x2Eu		// set-up B: two words by the receive sub-audio type
+ #define FD_REG_CSS_B		0x2Fu
+-#define FD_REG40_BASE		0x3480u		// set-up B, FM transmit: 0x40 = this + the calibration byte
++// Set-up B on this board, on top of the shared tables: 0x7D (b12:8 receive digital gain 9, the low byte the analog
++// mic step; the step set-up A's 0xE35E uses), FD6818 GPIO 5 as function 1 (0x33 b9 and b1 clear, 0x34 b7:4), and
++// 0x28 b8 set while the FM audio is wanted (rx_gate)
++#define FD_REG_7D		0x7Du
++#define FD_7D_B			0xE92Cu
++#define FD_REG_GPIO_DIR		0x33u
++#define FD_REG_GPIO_FN		0x34u
++#define FD_GPIO5_DIR		0x0202u
++#define FD_GPIO5_FN_MASK	0x00F0u
++#define FD_GPIO5_FN		0x0010u
++#define FD_REG_RX_GATE		0x28u
++#define FD_RX_GATE_CLOSED	0x0A40u
++#define FD_RX_GATE_OPEN		0x0B40u
+ #define C7_RF_MODE_RX_INVERT	(1u << 15)	// HR_C7000 RF_MODE: RX IQ invert, off on the newer section
+ 
+@@ -129,4 +137,5 @@ static bool afsk_tx;		// APRS tones play through the prompt FIFO into the modula
+ 
+ static void speaker_source(void);
++static void rx_gate(void);
+ static void ring_play(void);
+ static void amp(uint8_t who, bool on);
+@@ -236,7 +245,5 @@ static void burst_switch(void)
+ 	lna(tx_hz, false);
+ 	fd6818_dmr_burst_at(&fd, true, fd.variant->bw_dmr, synth_hz(tx_hz));
+-	if (rf_b) {
+-		fd6818_write(&fd, FD_REG_TX_AUX, FD_TX_AUX_DMR);
+-	}
++	fd6818_tx_audio(&fd, true);
+ }
+ 
+@@ -369,4 +376,8 @@ static void rf_detect(void)
+ 	fd6818_set_state(&fd, FD6818_STATE_IDLE);
+ 	if (rf_b) {
++		fd6818_write(&fd, FD_REG_7D, FD_7D_B);
++		fd6818_write(&fd, FD_REG_GPIO_DIR, (uint16_t)(fd6818_read(&fd, FD_REG_GPIO_DIR) & ~FD_GPIO5_DIR));
++		fd6818_write(&fd, FD_REG_GPIO_FN,
++			(uint16_t)((fd6818_read(&fd, FD_REG_GPIO_FN) & ~FD_GPIO5_FN_MASK) | FD_GPIO5_FN));
+ 		hrc7000_wr(&modem, C7_RF_MODE, hrc7000_rd(&modem, C7_RF_MODE) & ~C7_RF_MODE_RX_INVERT);
+ 	}
+@@ -411,10 +422,10 @@ static void wake(void)
+ }
+ 
+-// Set-up B's two receive sub-audio words: CTCSS one pair, DCS and no tone the other
+-static void css_words(bool ctcss)
++// Set-up B's two receive sub-audio words: DCS one pair, CTCSS and no tone the other
++static void css_words(bool dcs)
+ {
+ 	if (rf_b) {
+-		fd6818_write(&fd, FD_REG_CSS_A, ctcss ? 0x8608u : 0x9608u);
+-		fd6818_write(&fd, FD_REG_CSS_B, ctcss ? 0x1890u : 0x9890u);
++		fd6818_write(&fd, FD_REG_CSS_A, dcs ? 0x9608u : 0x8608u);
++		fd6818_write(&fd, FD_REG_CSS_B, dcs ? 0x9890u : 0x1890u);
+ 	}
+ }
+@@ -448,5 +459,5 @@ static void set_mode(radio_mode_t m)
+ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am, bool keep)
+ {
+-	if (!board_in_band(hz, false) || (am && (mode != RADIO_MODE_FM || rf_b))) {	// AM: not worked out on set-up B
++	if (!board_in_band(hz, false) || (am && mode != RADIO_MODE_FM)) {
+ 		return false;
+ 	}
+@@ -479,5 +490,5 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am,
+ 		// FD6818 plays FM to the speaker (hardware-dm32.md 8.4)
+ 		fd6818_set_rx_tone(&fd, fd_tone(tone != NULL ? tone->type : TONE_NONE), tone != NULL ? tone->value : 0);
+-		css_words(tone != NULL && tone->type == TONE_CTCSS);
++		css_words(tone != NULL && (tone->type == TONE_DCS || tone->type == TONE_DCS_INV));
+ #if CONFIG_AM_RX
+ 		fd6818_set_am(&fd, am);	// every AM tune: full gain again for the new channel; FM: AM off
+@@ -489,4 +500,5 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am,
+ 	have_rx = true;
+ 	transmitting = false;
++	rx_gate();
+ 	speaker_source();
+ 	return true;
+@@ -509,6 +521,6 @@ static bool rx_am(uint32_t hz, radio_bw_t bw)
+ static bool rx_am_vfo_ok(uint32_t hz)
+ {
+-	// Set-up A and the normal VHF/UHF front-end ranges; the extended and bench ranges need RF validation.
+-	return !rf_b && !rf_unlocked && board_in_band(hz, true) && !board_manual_fm_tx_only(hz);
++	// Both locked variants implement AM. Keep the existing front-end and bench limits.
++	return !rf_unlocked && board_in_band(hz, true) && !board_manual_fm_tx_only(hz);
+ }
+ #endif
+@@ -588,4 +600,5 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
+ 	hrc_dac_b_power(true);
+ 	transmitting = true;
++	rx_gate();	// closed before the FD6818 switches to TX
+ 	if (mode == RADIO_MODE_DMR) {
+ 		// 8.5 "Enter DMR TX": the PA select and drive wait for each burst's sequence. Between bursts the radio
+@@ -604,8 +617,8 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
+ 		fd6818_set_rx_tone(&fd, FD6818_TONE_NONE, 0);	// 0x51's enable would add the FD6818's tone to the C7000's
+ 		fd6818_fm_tx_prepare(&fd);
+-		if (rf_b && bf_cal_valid()) {
+-			// The band's calibration byte; without calibration the power-on word stays. The next rx() puts the
++		if (bf_cal_valid()) {
++			// The band's calibration byte; without calibration the variant's word stays. The next rx() puts the
+ 			// band word back (fd6818_set_freq)
+-			fd6818_write(&fd, FD6818_REG_BAND_B, (uint16_t)(FD_REG40_BASE + bf_cal_tx_byte(hz, BF_ROW_REG40)));
++			fd6818_fm_tx_cal(&fd, bf_cal_tx_byte(hz, BF_ROW_REG40));
+ 		}
+ 		tx_wide = bw == RADIO_BW_25K;
+@@ -615,10 +628,7 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
+ 		hrc_pin_write(PIN_MIC_PATH, true);
+ 		fd6818_set_bandwidth(&fd, fm_bw_reg(bw));
+-		if (rf_b) {
+-			fd6818_write(&fd, FD_REG_TX_AUX, FD_TX_AUX_FM_PRE);
+-		}
+ 		fd6818_set_state(&fd, FD6818_STATE_TX);
++		fd6818_tx_audio(&fd, true);
+ 		if (rf_b) {
+-			fd6818_write(&fd, FD_REG_TX_AUX, FD_TX_AUX_FM);
+ 			hal_delay_ms(1);
+ 		}
+@@ -638,4 +648,5 @@ static void tx_end(bool keep)
+ 	dmr_disarm();
+ 	pa_off();
++	fd6818_tx_audio(&fd, false);
+ #if CONFIG_APRS_AFSK
+ 	if (afsk_tx) {
+@@ -761,4 +772,17 @@ static void status(radio_status_t *st)
+ // gets, squelch open or not), so PTB15 stays 0 and an open squelch plays FM through the HR_C7000's own FM playback
+ // (AUDIO_CONTROL b6) and the codec instead
++#if CONFIG_VOX && CONFIG_DMR
++uint8_t dm32_vox_level(void)
++{
++	// While listening for VOX the codec needs the physical microphone, even before the first PTT.
++	// FM TX, received audio and the APRS demodulator own their respective routes.
++	if (!transmitting && (mode != RADIO_MODE_FM || rx_audio || aprs_listen || pcm_on))
++		return 0;
++	if (!transmitting)
++		hrc_pin_write(PIN_MIC_PATH, false);
++	return hrc_audio_pcm_mic_level();
++}
++#endif
++
+ static void speaker_source(void)
+ {
+@@ -782,6 +806,7 @@ static void speaker_source(void)
+ static void aprs_listen_route(bool on)
+ {
+-	uint32_t s = hrc_irq_save();	// dm32_speaker_pcm runs speaker_source from the audio task
+ 	aprs_listen = on;
++	rx_gate();	// before the source switch, as in audio()
++	uint32_t s = hrc_irq_save();	// dm32_speaker_pcm runs speaker_source from the audio task
+ 	if (rx_audio) {
+ 		amp(AMP_RADIO, false);	// the source changes under an open squelch: no click
+@@ -804,7 +829,17 @@ static void amp(uint8_t who, bool on)
+ }
+ 
++// RF-B routes FM audio to the demodulator even with the speaker squelched during APRS.
++static void rx_gate(void)
++{
++	if (rf_b && mode == RADIO_MODE_FM) {
++		bool open = !transmitting && (rx_audio || aprs_listen);
++		fd6818_write(&fd, FD_REG_RX_GATE, open ? FD_RX_GATE_OPEN : FD_RX_GATE_CLOSED);
++	}
++}
++
+ static void audio(bool on)
+ {
+ 	rx_audio = on;
++	rx_gate();
+ 	if (!on) {
+ 		amp(AMP_RADIO, false);	// before the source switch, so the switch doesn't click
+diff --git a/core/codeplug/codeplug.c b/core/codeplug/codeplug.c
+index a855a70..1952d55 100644
+--- a/core/codeplug/codeplug.c
++++ b/core/codeplug/codeplug.c
+@@ -336,4 +336,31 @@ static uint32_t channel_addr(uint16_t number)
+ }
+ 
++bool codeplug_basic_keys(uint32_t addr, uint8_t *sector, bool restore)
++{
++	for (unsigned bank = 0; bank < CH_BANKS; bank++) {
++		uint32_t base = bank_bitmap(bank) + 16u;
++		if (addr >= base + CH_PER_BANK * CH_SIZE || addr + STORAGE_SECTOR <= base)
++			continue;
++		for (unsigned i = 0; i < CH_PER_BANK; i++) {
++			uint32_t p = base + i * CH_SIZE + CH_DMR_PRIV;
++			// Each marker and its key fit in one aligned eight-byte group.
++			if (p >= addr && p + 2 < addr + STORAGE_SECTOR &&
++			    le16(sector + (p - addr)) == CH_DMR_PRIV_BASE + CP_DMR_PRIV_BASIC) {
++				uint8_t *index = sector + (p - addr) + 2;
++				if (!restore) {
++					*index = 0;
++				} else if (!*index) { // a public snapshot has no Basic index
++					uint8_t old[3];
++					if (!flash_read(p, old, sizeof old))
++						return false;
++					if (le16(old) == CH_DMR_PRIV_BASE + CP_DMR_PRIV_BASIC)
++						*index = old[2];
++				}
++			}
++		}
++	}
++	return true;
++}
++
+ static bool is_used(uint16_t number)
+ {
+@@ -822,6 +849,8 @@ static bool openfw_channel(uint16_t number, channel_t *out)
+ 		return false;
+ 	}
+-	out->dmr_crc_diag = out->mode == RADIO_MODE_DMR &&
+-			    (r[CH_FLAG3] & FLAG3_CRC_DIAG_MASK) == FLAG3_CRC_DIAG_ON;
++	if (out->mode == RADIO_MODE_DMR) {
++		uint8_t bits = r[CH_FLAG3] & FLAG3_CRC_DIAG_MASK;
++		out->dmr_crc_diag = bits == 0x10u ? CP_CRC_UNCHECKED : bits == FLAG3_CRC_DIAG_ON ? CP_CRC_COUNT : CP_CRC_OFF;
++	}
+ 	uint16_t privacy = le16(&r[CH_DMR_PRIV]);
+ 	if (out->mode == RADIO_MODE_DMR && privacy > CH_DMR_PRIV_BASE && privacy <= CH_DMR_AES128_TX) {
+@@ -1168,6 +1197,7 @@ bool codeplug_set_channel(uint16_t number, const channel_t *ch)
+ 		codeplug_openfw_encode(ch, r);
+ 		if (ch->mode == RADIO_MODE_DMR && ch->kind == CODEPLUG_KIND_NONE && ch->dmr_crc_diag) {
+-			r[CH_FLAG3] = (uint8_t)((r[CH_FLAG3] & ~FLAG3_CRC_DIAG_MASK) | FLAG3_CRC_DIAG_ON);
+-		} else if ((r[CH_FLAG3] & FLAG3_CRC_DIAG_MASK) == FLAG3_CRC_DIAG_ON) {
++			r[CH_FLAG3] = (uint8_t)((r[CH_FLAG3] & ~FLAG3_CRC_DIAG_MASK) |
++				(ch->dmr_crc_diag == CP_CRC_UNCHECKED ? 0x10u : FLAG3_CRC_DIAG_ON));
++		} else if ((r[CH_FLAG3] & FLAG3_CRC_DIAG_MASK) != FLAG3_CRC_DIAG_MASK) {
+ 			r[CH_FLAG3] &= (uint8_t)~FLAG3_CRC_DIAG_MASK;
+ 		}
+diff --git a/core/codeplug/codeplug.h b/core/codeplug/codeplug.h
+index 84461c5..c12429c 100644
+--- a/core/codeplug/codeplug.h
++++ b/core/codeplug/codeplug.h
+@@ -19,4 +19,6 @@
+ #define CODEPLUG_DMR_ID_MAX	16776415u	// a radio's own ID; the IDs above it are the system's (gateways, all call)
+ 
++enum { CP_CRC_OFF, CP_CRC_COUNT, CP_CRC_UNCHECKED };
++
+ typedef struct {
+ 	char name[CODEPLUG_NAME_LEN + 1];
+@@ -45,5 +47,5 @@ typedef struct {
+ 	bool roam;		// a roaming site (the open-firmware Roaming flag; docs/spec/dmr-roaming.md 5.2), read only
+ 	bool accept_bad_crc;
+-	bool dmr_crc_diag;	// count RX checksum rejects on this saved DMR channel
++	uint8_t dmr_crc_diag;	// CP_CRC_* on a saved conventional DMR channel
+ 	bool tone_burst;	// FM: the 1750 Hz access burst at each PTT key-up (repeaters that need it)
+ 	// SFR (docs/spec/sfr.md 4): flag 1 bit 1 and the two SFR bytes as stored, for sfrChannelDecode(); read only
+@@ -144,4 +146,6 @@ uint16_t codeplug_channel_count(void);
+ bool codeplug_channel(uint16_t number, channel_t *out);
+ // Coordinates from the existing CPS location flag/fields, signed degrees x 1e7.
++// Hide channel Basic Privacy key numbers in a complete, sector-aligned public CPS read.
++bool codeplug_basic_keys(uint32_t addr, uint8_t *sector, bool restore);
+ bool codeplug_channel_location(uint16_t number, int32_t *lat, int32_t *lon);
+ // Reads of a used channel that failed (flash read or record decode), since start-up
+diff --git a/core/codeplug/codeplug_kv.c b/core/codeplug/codeplug_kv.c
+index 07cc4e3..8612d85 100644
+--- a/core/codeplug/codeplug_kv.c
++++ b/core/codeplug/codeplug_kv.c
+@@ -227,4 +227,33 @@ codeplug_kv_state_t codeplug_kv_info(uint16_t *length, uint16_t *entries)
+ }
+ 
++static bool private_key(uint16_t key)
++{
++	return (key >= CODEPLUG_KEY_SYS_KEY && key < CODEPLUG_KEY_CH_TAG) ||
++	       (key >= CODEPLUG_KEY_TRAFFIC && key < CODEPLUG_KEY_ZONE_TAG);
++}
++
++void codeplug_kv_public_sector(uint8_t *sector)
++{
++	if (codeplug_kv_check(sector) != CODEPLUG_KV_VALID) {
++		memset(sector, 0xFF, STORAGE_SECTOR);
++		return;
++	}
++	uint32_t at = sector[5], end = at + get16(sector + 6), out = CODEPLUG_KV_HDR;
++	while (at < end) {
++		uint16_t key = get16(sector + at);
++		uint32_t size = ENTRY_HDR + get16(sector + at + 2);
++		if (!private_key(key)) {
++			memmove(sector + out, sector + at, size);
++			out += size;
++		}
++		at += size;
++	}
++	memset(sector + out, 0xFF, STORAGE_SECTOR - out);
++	memcpy(sector + 12, "PUB1", 4);
++	sector[5] = CODEPLUG_KV_HDR;
++	put16(sector + 6, out - CODEPLUG_KV_HDR);
++	put32(sector + 8, storage_crc32(0, sector + CODEPLUG_KV_HDR, out - CODEPLUG_KV_HDR));
++}
++
+ bool codeplug_kv_keep(uint32_t addr, const uint8_t *sector)
+ {
+@@ -240,7 +269,54 @@ bool codeplug_kv_keep(uint32_t addr, const uint8_t *sector)
+ }
+ 
+-bool codeplug_kv_commit(uint32_t addr, const uint8_t *sector)
++// A restricted snapshot omits key material. When an owner writes it back, carry over the
++// installed keys. The journal receives a complete sector only after every old record fits.
++static bool restore_private_keys(uint32_t addr, uint8_t *sector)
++{
++	uint32_t data, crc;
++	uint16_t length, count;
++	uint8_t probe[CODEPLUG_KV_HDR];
++	if (!board.flash->read(addr, probe, sizeof probe))
++		return false;
++	codeplug_kv_state_t state = check_flash(&data, &length, &count, &crc);
++	if (state != CODEPLUG_KV_VALID && (state != CODEPLUG_KV_EMPTY || get32(probe) != UINT32_MAX))
++		return false;
++	uint32_t hdr = sector[5], end = hdr + get16(sector + 6);
++	for (uint32_t at = hdr; at < end; at += ENTRY_HDR + get16(sector + at + 2))
++		if (private_key(get16(sector + at)))
++			return false; // edit keys using an owner backup, never mix key sets
++	for (uint32_t at = 0; state == CODEPLUG_KV_VALID && at < length; ) {
++		uint8_t entry[ENTRY_HDR];
++		if (!board.flash->read(data + at, entry, sizeof entry))
++			return false;
++		uint32_t size = ENTRY_HDR + get16(entry + 2);
++		if (private_key(get16(entry))) {
++			if (size > STORAGE_SECTOR - end || !board.flash->read(data + at, sector + end, size))
++				return false;
++			end += size;
++		}
++		at += size;
++	}
++	memset(sector + 12, 0, 4);
++	put16(sector + 6, end - hdr);
++	put32(sector + 8, storage_crc32(0, sector + hdr, end - hdr));
++	return true;
++}
++
++bool codeplug_kv_commit(uint32_t addr, uint8_t *sector)
+ {
+-	return codeplug_kv_keep(addr, sector) || storage_sector_write(addr, sector);
++	uint32_t area;
++	if (codeplug_kv_keep(addr, sector))
++		return true;
++	storage_lock();
++	bool ok;
++	if (area_addr(&area) && addr == area) {
++		ok = memcmp(sector + 12, "PUB1", 4) != 0 ||
++		     (codeplug_kv_check(sector) == CODEPLUG_KV_VALID && restore_private_keys(addr, sector));
++	} else {
++		ok = codeplug_basic_keys(addr, sector, true);
++	}
++	ok = ok && storage_sector_write(addr, sector);
++	storage_unlock();
++	return ok;
+ }
+ 
+diff --git a/core/codeplug/codeplug_kv.h b/core/codeplug/codeplug_kv.h
+index 385d671..bbb11a2 100644
+--- a/core/codeplug/codeplug_kv.h
++++ b/core/codeplug/codeplug_kv.h
+@@ -42,4 +42,6 @@
+ #define CODEPLUG_KEY_ZONE_TAG	0x1D00u		// reserved: per-zone mode records, 0x1D00 + zone (0x1D00-0x1DFF)
+ 
++#define CODEPLUG_KEY_P25_LIST 0x1F00u	// optional P25 members 33 through 64, one record per RX list
++
+ // How a key's value is encoded (docs/spec/codeplug-settings.md 3.1): the encoding, never a width. A type is never
+ // redefined, only grown by appending bytes
+@@ -166,8 +168,10 @@ codeplug_kv_state_t codeplug_kv_check(const uint8_t *sector);
+ // sectors (CPS shim, fast CPS, TFTP): the sector is written through the journal unless codeplug_kv_keep says the
+ // radio's stays, which counts as written. False only when the write failed
+-bool codeplug_kv_commit(uint32_t addr, const uint8_t *sector);
++bool codeplug_kv_commit(uint32_t addr, uint8_t *sector);
+ // Whether a raw write of sector (STORAGE_SECTOR bytes) at flash address addr must leave the radio's sector as it is
+ // (docs/spec/codeplug-settings.md 6): addr is the area's sector and the radio's area is CODEPLUG_KV_NEWER, or
+ // CODEPLUG_KV_VALID while sector isn't, so a file without the area never erases the radio's keys
++// Produce a read-only export in place, excluding secret families, stale padding and unrecognized formats.
++void codeplug_kv_public_sector(uint8_t *sector);
+ bool codeplug_kv_keep(uint32_t addr, const uint8_t *sector);
+ // Moves on whenever the keys may read differently: a write through codeplug_kv_write, and every change of
+diff --git a/core/codeplug/codeplug_modes.h b/core/codeplug/codeplug_modes.h
+index 26cad5d..7976048 100644
+--- a/core/codeplug/codeplug_modes.h
++++ b/core/codeplug/codeplug_modes.h
+@@ -65,4 +65,5 @@ bool radio_dstar_fits(void);
+ 	X(4, NXDN, "NXDN", CODEPLUG_RUNS_NXDN)	/* NXDN conventional: the radio core runs it (core/radio/radio_nxdn.c) */ \
+ 	X(5, AM, "AM", CONFIG_AM_RX)	/* AM, receive only, on any frequency the receiver tunes; a board whose receiver can't parks it (radio_sm.c) */ \
++	X(10, DPMR, "dPMR", CODEPLUG_RUNS_NXDN)	/* conventional voice RX */ \
+ 	X(6, YSF, "YSF", CODEPLUG_RUNS_YSF)	/* YSF conventional: the radio core runs it (core/radio/radio_ysf.c) */ \
+ 	X(7, M17, "M17", CODEPLUG_RUNS_M17)	/* M17 stream mode voice: the radio core runs it (core/radio/radio_m17.c) */ \
+diff --git a/core/cps/cps_fast.c b/core/cps/cps_fast.c
+index 399dbf4..f14dd7c 100644
+--- a/core/cps/cps_fast.c
++++ b/core/cps/cps_fast.c
+@@ -165,4 +165,22 @@ static bool block_ok(uint32_t off)
+ }
+ 
++// An authenticated read PIN grants a public codeplug view only. Compute its checksum from exactly the
++// bytes returned, never from the private block. Unrestricted backup requires a local programming grant.
++static bool read_view(uint32_t off, uint8_t *buf, bool public_only)
++{
++	if (!fread_(phys(off), buf, CPSF_BLOCK))
++		return false;
++	cps_openfw_vfo_overlay(phys(off), buf, CPSF_BLOCK);
++	if (public_only) {
++		if (codeplug_foreign())
++			return false;
++		if (off == CODEPLUG_KV_ADDR)
++			codeplug_kv_public_sector(buf);
++		else
++			(void)codeplug_basic_keys(phys(off), buf, false);
++	}
++	return true;
++}
++
+ // A block's CRC-32 and whether it is all 0xFF, as the image shows it (the live VFO in VFO A)
+ static bool block_hash(uint32_t off, uint32_t *crc, bool *blank)
+@@ -320,5 +338,5 @@ static size_t op_info(uint8_t *out)
+ }
+ 
+-static size_t op_sums(const uint8_t *a, uint16_t len, uint8_t *out)
++static size_t op_sums(const uint8_t *a, uint16_t len, uint8_t *out, bool public_only)
+ {
+ 	if (len != 5 || a[4] == 0 || a[4] > CPSF_SUMS_MAX) {
+@@ -337,5 +355,17 @@ static size_t op_sums(const uint8_t *a, uint16_t len, uint8_t *out)
+ 		uint32_t crc;
+ 		bool blank;
+-		if (!block_hash(addr + i * CPSF_BLOCK, &crc, &blank)) {
++		if (public_only) {
++			uint8_t *buf = storage_buffer_acquire();
++			if (!buf)
++				return status_only(out, DL_ST_BUSY);
++			bool ok = read_view(addr + i * CPSF_BLOCK, buf, true);
++			crc = ok ? storage_crc32(0, buf, CPSF_BLOCK) : 0;
++			blank = ok;
++			for (unsigned j = 0; blank && j < CPSF_BLOCK; j++)
++				blank = buf[j] == 0xFF;
++			storage_buffer_release();
++			if (!ok)
++				return refuse(out, CPSF_R_FLASH);
++		} else if (!block_hash(addr + i * CPSF_BLOCK, &crc, &blank)) {
+ 			return refuse(out, CPSF_R_FLASH);
+ 		}
+@@ -349,5 +379,5 @@ static size_t op_sums(const uint8_t *a, uint16_t len, uint8_t *out)
+ // One window of a block's stream: the radio encodes the block again for every window (a few hundred microseconds),
+ // so a READ is stateless and a lost reply is simply asked for again
+-static size_t op_read(const uint8_t *a, uint16_t len, uint8_t *out, size_t cap)
++static size_t op_read(const uint8_t *a, uint16_t len, uint8_t *out, size_t cap, bool public_only)
+ {
+ 	if (len != 6 || cap < READ_HDR + CPSF_READ_MAX) {
+@@ -362,7 +392,7 @@ static size_t op_read(const uint8_t *a, uint16_t len, uint8_t *out, size_t cap)
+ 		return status_only(out, DL_ST_BUSY);	// a block being written, or a CPS sector pending
+ 	}
+-	bool ok = fread_(phys(addr), buf, CPSF_BLOCK);
+-	if (ok) {
+-		cps_openfw_vfo_overlay(phys(addr), buf, CPSF_BLOCK);
++	if (!read_view(addr, buf, public_only)) {
++		storage_buffer_release();
++		return refuse(out, CPSF_R_FLASH);
+ 	}
+ 	uint32_t crc = storage_crc32(0, buf, CPSF_BLOCK);
+@@ -373,7 +403,4 @@ static size_t op_read(const uint8_t *a, uint16_t len, uint8_t *out, size_t cap)
+ 	uint32_t total = blank ? 0 : cps_lz4_encode(buf, CPSF_BLOCK, out + READ_HDR, offset, CPSF_READ_MAX);
+ 	storage_buffer_release();
+-	if (!ok) {
+-		return refuse(out, CPSF_R_FLASH);
+-	}
+ 	if (offset > total) {
+ 		return status_only(out, DL_ST_BAD_ARG);
+@@ -603,4 +630,5 @@ static size_t op_status(uint8_t *out)
+ size_t cps_fast_cmd(const uint8_t *req, uint16_t len, uint8_t *out, size_t cap, uint32_t now_ms)
+ {
++	bool public_only = false;
+ #if CONFIG_STARTUP_PIN
+ 	// An authenticated read never grants a general programming session. Every block is
+@@ -610,4 +638,5 @@ size_t cps_fast_cmd(const uint8_t *req, uint16_t len, uint8_t *out, size_t cap,
+ 		    !settings_read_pin_authorize(req + 1, now_ms))
+ 			return status_only(out, DL_ST_REFUSED);
++		public_only = true;
+ 		req += 7;
+ 		len -= 7;
+@@ -631,7 +660,7 @@ size_t cps_fast_cmd(const uint8_t *req, uint16_t len, uint8_t *out, size_t cap,
+ 		return op_info(out);
+ 	case CPSF_OP_SUMS:
+-		return op_sums(a, n, out);
++		return op_sums(a, n, out, public_only);
+ 	case CPSF_OP_READ:
+-		return op_read(a, n, out, cap);
++		return op_read(a, n, out, cap, public_only);
+ 	case CPSF_OP_BEGIN:
+ 		return op_begin(a, n, out, now_ms);
+diff --git a/core/dmr/call/dmr_call.c b/core/dmr/call/dmr_call.c
+index e078d9c..04c7dde 100644
+--- a/core/dmr/call/dmr_call.c
++++ b/core/dmr/call/dmr_call.c
+@@ -1214,6 +1214,13 @@ static bool rx_header_lc(const dmr_burst_t *b, uint8_t mask, uint8_t lc[DMR_LC_B
+ {
+ 	// The LC from the burst's own info bits (the modem's LC buffer may still hold the previous call, gotcha 1.4)
+-	if (b->len >= DMR_LC_FULL_BYTES)
+-		return dmr_lc_decode_full(b->payload, mask, lc) >= 0 || dmr_lc_decode_full(b->payload, 0, lc) >= 0;
++	if (b->len >= DMR_LC_FULL_BYTES) {
++		if (dmr_lc_decode_full(b->payload, mask, lc) >= 0 || dmr_lc_decode_full(b->payload, 0, lc) >= 0)
++			return true;
++		if (s.cfg.unchecked_voice && mask == DMR_RS_MASK_VOICE_HEADER && dmr_lc_is_voice(b->payload)) {
++			memcpy(lc, b->payload, DMR_LC_BYTES);
++			return true;
++		}
++		return false;
++	}
+ 	if (b->lc_valid && b->crc_ok) {
+ 		memcpy(lc, b->lc, DMR_LC_BYTES);
+@@ -2233,4 +2240,5 @@ static void modem_config(dmr_config_t *mc)
+ 	mc->recheck_headers = s.cfg.recheck_headers;
+ 	mc->voice_no_lc = s.cfg.listen.any_cc;
++	mc->unchecked_voice = s.cfg.unchecked_voice;
+ }
+ 
+@@ -2250,5 +2258,5 @@ static void modem_apply(void)
+ 	// repeater) keeps the modem's sync: a restart would search again and miss the call's start
+ 	if (!s.mc_ok || mc.own_id != s.mc.own_id || mc.cc != s.mc.cc || mc.access != s.mc.access ||
+-	    mc.repeater != s.mc.repeater || mc.voice_no_lc != s.mc.voice_no_lc || mc.recheck_headers != s.mc.recheck_headers) {
++	    mc.repeater != s.mc.repeater || mc.unchecked_voice != s.mc.unchecked_voice || mc.voice_no_lc != s.mc.voice_no_lc || mc.recheck_headers != s.mc.recheck_headers) {
+ 		s.modem->configure(&mc);
+ 		s.mc = mc;
+diff --git a/core/dmr/call/dmr_call.h b/core/dmr/call/dmr_call.h
+index 0716e67..b5e5ec3 100644
+--- a/core/dmr/call/dmr_call.h
++++ b/core/dmr/call/dmr_call.h
+@@ -144,4 +144,5 @@ typedef struct {
+ 	// Receive both slots through a repeater (rmo): a trunked control channel (CONFIG_DMR_TRUNK). The stack still
+ 	// takes calls on ts only; the other slot reaches the RX tap (dmr_call_set_rx_tap)
++	bool unchecked_voice;	// conventional voice setup and late entry only
+ 	bool recheck_headers;
+ 	bool both_slots;
+diff --git a/core/hostlink/build_info.c b/core/hostlink/build_info.c
+index 0ce6719..5a314ac 100644
+--- a/core/hostlink/build_info.c
++++ b/core/hostlink/build_info.c
+@@ -11,4 +11,5 @@
+ #if CONFIG_NXDN
+ #include "radio/radio_nxdn.h"
++#include "hal_air.h"
+ #endif
+ #if CONFIG_YSF
+@@ -239,5 +240,5 @@ static const char features[] =
+ const char *build_modes_now(void)
+ {
+-	static char modes[64];
++	static char modes[72];
+ 	modes[0] = '\0';
+ #if CONFIG_P25
+@@ -248,4 +249,5 @@ const char *build_modes_now(void)
+ 	if (radio_nxdn_fits()) {
+ 		strcat(modes, "NXDN,");
++		if (radio_nxdn_fit(false) & AIR_FIT_RX) strcat(modes, "DPMR,");
+ #if CONFIG_NXDN_SCRAMBLER
+ 		strcat(modes, "NXDN_SCRAMBLER,");
+diff --git a/core/m17/m17_engine.c b/core/m17/m17_engine.c
+index 0ccd980..023bf79 100644
+--- a/core/m17/m17_engine.c
++++ b/core/m17/m17_engine.c
+@@ -119,4 +119,19 @@ static void call_end(m17_engine_t *e)
+ }
+ 
++// ECD (unencrypted META subtype 2) carries the originator before the optional second address.
++// Keep the primary RF address as a fallback; do not interpret encrypted or other META types.
++static bool original_caller(const m17_lsf_t *l, char out[M17_CALLSIGN_LEN + 1])
++{
++	if (M17_TYPE_ENC(l->type) != 0 || ((l->type >> 5) & 3u) != 2u)
++		return false;
++	uint64_t a = 0;
++	for (unsigned i = 0; i < 6; ++i)
++		a = (a << 8) | l->meta[i];
++	if (!a || a > M17_ADDR_MAX)
++		return false;
++	m17_addr_decode(a, out);
++	return out[0] != '\0';
++}
++
+ static void call_lsf(m17_engine_t *e, const uint8_t lsf[M17_LSF_BYTES], bool late)
+ {
+@@ -130,4 +145,7 @@ static void call_lsf(m17_engine_t *e, const uint8_t lsf[M17_LSF_BYTES], bool lat
+ 	e->call.type = l.type;
+ 	m17_addr_decode(l.src, e->call.src);
++	char caller[M17_CALLSIGN_LEN + 1];
++	if (original_caller(&l, caller))
++		strcpy(e->call.src, caller);
+ 	m17_addr_decode(l.dst, e->call.dst);
+ 	if (!wanted(e)) {
+@@ -171,5 +189,5 @@ static void rx_frame(const air_frame_t *f, void *ctx)
+ 		call_begin(e);
+ 		call_lsf(e, e->acc, false);
+-		e->acc_mask = 0x3F;	// nothing more to rebuild
++		e->acc_mask = 0;	// META may change on later LICH cycles
+ 		return;
+ 	}
+@@ -181,15 +199,27 @@ static void rx_frame(const air_frame_t *f, void *ctx)
+ 	e->view.rx_frames++;
+ 	view_end(e);
+-	if (e->st.lich_ok && e->acc_mask != 0x3F) {
+-		// Late entry: the LSF rebuilt from the six LICH chunks
++	if (e->st.lich_ok) {
++		// Collect complete cycles, including after acquisition: gateways can rotate META.
+ 		uint8_t cnt = (uint8_t)(e->st.lich[5] >> 5);
+-
++		if (cnt == 0 || (e->acc_mask & (1u << cnt)))
++			e->acc_mask = 0;
+ 		memcpy(e->acc + 5 * cnt, e->st.lich, 5);
+ 		e->acc_mask |= (uint8_t)(1u << cnt);
+ 		if (e->acc_mask == 0x3F) {
+-			if (m17_crc(e->acc, M17_LSF_BYTES) == 0)
++			e->acc_mask = 0;
++			if (!e->call.have_lsf) {
+ 				call_lsf(e, e->acc, true);
+-			else
+-				e->acc_mask = 0;	// a chunk was wrong: collect them again
++			} else if (!memcmp(e->acc, e->lsf, 12)) {
++				// Same on-air source and destination; accept only CRC-valid clear ECD.
++				// Preserve the caller through ordinary text/GNSS cycles; never restart audio.
++				m17_lsf_t l;
++				char caller[M17_CALLSIGN_LEN + 1];
++				if (m17_lsf_unpack(e->acc, &l) &&
++				    ((l.type ^ e->call.type) & (uint16_t)~0x60u) == 0 &&
++				    original_caller(&l, caller) && strcmp(caller, e->call.src)) {
++					strcpy(e->call.src, caller);
++					view_call(e);
++				}
++			}
+ 		}
+ 	}
+diff --git a/core/nxdn/nxdn_engine.c b/core/nxdn/nxdn_engine.c
+index f2bef3b..14f3eb9 100644
+--- a/core/nxdn/nxdn_engine.c
++++ b/core/nxdn/nxdn_engine.c
+@@ -4,4 +4,5 @@
+ // NXDN conventional voice on a channel (nxdn_engine.h).
+ #include "nxdn_engine.h"
++#include "hal_radio.h"
+ #if CONFIG_NXDN_SCRAMBLER
+ #include "nxdn_scramble.h"
+@@ -133,4 +134,80 @@ static void on_end(void *ctx)
+ }
+ 
++// ETSI TS 102 658 §§7.1–7.5, 11.1. Each 80 ms traffic frame carries six shortened
++// Hamming(12,8) words, column-interleaved and whitened with PN9, followed by four AMBE+2 frames.
++static bool dpmr_voice_cch(const uint8_t *air, uint8_t *fn)
++{
++	static const uint8_t syndrome[12] = {14,7,10,5,11,12,6,3,8,4,2,1};
++	uint16_t words[6] = {0}, pn = 0x1FF;
++	uint8_t data[6], crc = 0;
++	for (unsigned i = 0; i < 72; i++) {
++		unsigned bit = ((air[i / 8] >> (7 - i % 8)) ^ pn) & 1u;
++		pn = (uint16_t)((pn >> 1) | (((pn ^ (pn >> 4)) & 1u) << 8));
++		words[i % 6] = (uint16_t)((words[i % 6] << 1) | bit);
++	}
++	for (unsigned i = 0; i < 6; i++) {
++		uint8_t err = 0;
++		for (unsigned j = 0; j < 12; j++)
++			if (words[i] & (0x800u >> j))
++				err ^= syndrome[j];
++		if (err) {
++			unsigned j = 0;
++			while (j < 12 && syndrome[j] != err) j++;
++			if (j == 12) return false;
++			words[i] ^= 0x800u >> j;
++		}
++		data[i] = (uint8_t)(words[i] >> 4);
++		for (unsigned j = 0; j < 8; j++) {
++			bool feedback = ((crc >> 6) ^ (data[i] >> (7 - j))) & 1u;
++			crc = (uint8_t)(((crc << 1) & 0x7Fu) ^ (feedback ? 0x09u : 0u));
++		}
++	}
++	*fn = data[0] >> 6;
++	unsigned mode = ((data[1] & 3u) << 1) | (data[2] >> 7);
++	return crc == 0 && mode <= 1 && (data[2] & 0x60u) == 0; // standard voice or voice with slow data
++}
++
++static uint16_t dpmr_head(const air_frame_t *f, void *ctx)
++{
++	uint8_t fn;
++	(void)ctx;
++	return dpmr_voice_cch(f->hard + 3, &fn) && !(fn & 1u) ? 384 : 0;
++}
++
++static void dpmr_frame(const air_frame_t *f, void *ctx)
++{
++	nxdn_engine_t *e = ctx;
++	uint8_t fn;
++	if (f->nsyms != 192 || !dpmr_voice_cch(f->hard + 3, &fn) ||
++	    (f->offset ? fn != e->dpmr_next_fn : (fn & 1u) != 0)) {
++		on_end(e);
++		return;
++	}
++	e->dpmr_next_fn = (uint8_t)((fn + 1u) & 3u);
++	if (!e->played) {
++		view_begin(e);
++		e->view.rx_active = e->view.rx_played = true;
++		e->view.rx_calls++;
++		view_end(e);
++		e->played = true;
++		if (e->hooks.rx_start)
++			e->hooks.rx_start(&e->view.rx, e->ctx);
++	}
++	if (e->hooks.rx_voice) {
++		for (unsigned i = 0; i < 4; i++)
++			e->hooks.rx_voice(f->hard + 12 + i * NXDN_EHR_BYTES, e->ctx);
++	}
++}
++
++// FS2 recurs every two 80 ms traffic frames. Cut each pair at the existing 192-symbol buffer boundary.
++const air_mode_t dpmr_rx_mode = {
++	.name = "dPMR", .frame_syms = 384, .head_syms = 48, .lost_frames = 1,
++	.profile = { .sym_rate = 2400, .levels = 4, .shape = AIR_SHAPE_RRC, .shape_param = 20,
++		.dev_outer_hz = 1050, .timing = AIR_TIMING_CONTINUOUS, .bw = RADIO_BW_12K5,
++		.sync_any_syms = 384, .nsyncs = 1,
++		.sync = { { .nsyms = 12, .max_errs = 1, .syms = {0x5F, 0xF7, 0x7D} } } },
++	.head = dpmr_head, .rx_frame = dpmr_frame, .rx_lost = on_end,
++};
++
+ static const nxdn_call_sink_t sink = { on_start, on_update, on_voice, on_end };
+ 
+@@ -212,4 +289,10 @@ bool nxdn_engine_begin(nxdn_engine_t *e, const hal_air_t *air, const nxdn_engine
+ 	e->hooks = *hooks;
+ 	e->ctx = ctx;
++	if (cfg->dpmr_rx) {
++		e->mode = &dpmr_rx_mode;
++		if (!(air_session_fit(air, e->mode) & AIR_FIT_RX))
++			return false;
++		return air_session_open(&e->session, air, e->mode, e, e->frame, e->soft, NXDN_FRAME_SYMS, &ops, e);
++	}
+ 	e->mode = nxdn_engine_mode(cfg->rate9600);
+ 	nxdn_call_rx_init(&e->rx, cfg->rx_ran, &sink, e);
+@@ -248,5 +331,5 @@ void nxdn_engine_set(nxdn_engine_t *e, const nxdn_engine_cfg_t *cfg)
+ bool nxdn_engine_tx_prepare(nxdn_engine_t *e)
+ {
+-	if (!air_session_is_open(&e->session) || !(e->session.fit & AIR_FIT_TX) || !e->cfg.silence)
++	if (e->cfg.dpmr_rx || !air_session_is_open(&e->session) || !(e->session.fit & AIR_FIT_TX) || !e->cfg.silence)
+ 		return false;
+ 	if (air_session_tx_state(&e->session) == AIR_TX_IDLE) {
+@@ -303,5 +386,5 @@ bool nxdn_engine_tx_prepare(nxdn_engine_t *e)
+ bool nxdn_engine_tx_burst(nxdn_engine_t *e, const uint8_t *msg)
+ {
+-	if (!air_session_is_open(&e->session) || !(e->session.fit & AIR_FIT_TX) ||
++	if (e->cfg.dpmr_rx || !air_session_is_open(&e->session) || !(e->session.fit & AIR_FIT_TX) ||
+ 	    air_session_tx_state(&e->session) != AIR_TX_IDLE)
+ 		return false;
+diff --git a/core/nxdn/nxdn_engine.h b/core/nxdn/nxdn_engine.h
+index 3ad78a7..9e8dfaf 100644
+--- a/core/nxdn/nxdn_engine.h
++++ b/core/nxdn/nxdn_engine.h
+@@ -38,4 +38,5 @@ typedef struct {
+ 
+ typedef struct {
++	bool dpmr_rx;		// standard dPMR conventional voice on a dedicated receive-only memory
+ 	bool rate9600;		// 9600 bit/s, 12.5 kHz (EHR voice); else 4800 bit/s, 6.25 kHz
+ 	uint8_t rx_ran;		// NXDN_RAN_ANY: every system's calls
+@@ -84,4 +85,5 @@ typedef struct {
+ 	volatile bool tx_stop;		// the radio core let go: end at the next frame boundary
+ 	bool tx_ended;			// ... and the call layer knows
++	uint8_t dpmr_next_fn;	// odd numbered CCH expected after the last FS2
+ 	bool played;			// the call in hand passes the squelch
+ 	volatile bool recheck;		// nxdn_engine_set changed what passes it
+@@ -92,4 +94,6 @@ typedef struct {
+ } nxdn_engine_t;
+ 
++extern const air_mode_t dpmr_rx_mode;
++
+ // The mode for a rate
+ const air_mode_t *nxdn_engine_mode(bool rate9600);
+diff --git a/core/radio/radio.h b/core/radio/radio.h
+index 38e569c..99d370e 100644
+--- a/core/radio/radio.h
++++ b/core/radio/radio.h
+@@ -124,4 +124,5 @@ typedef struct {
+ 	// VOX (CONFIG_VOX)
+ 	uint8_t vox;		// radio_vox_t
++	int8_t p25_tx_offset_steps;	// P25 RF transmit only, in 50 Hz steps
+ 	uint8_t vox_level;	// sensitivity 1 (needs a loud voice) .. 10
+ 	uint16_t vox_tail_ms;	// stays keyed this long after the voice stops
+diff --git a/core/radio/radio_nxdn.c b/core/radio/radio_nxdn.c
+index 52a7da9..fe86bf9 100644
+--- a/core/radio/radio_nxdn.c
++++ b/core/radio/radio_nxdn.c
+@@ -144,6 +144,8 @@ bool radio_nxdn_fits(void)
+ bool radio_nxdn_take(channel_t *ch)
+ {
+-	if (!nxdn_cp_kind(ch->kind) || !codeplug_kind_built(ch->kind) || radio_listen_band(ch->rx_hz))
++	if ((!nxdn_cp_kind(ch->kind) && ch->kind != CODEPLUG_KIND_DPMR) || !codeplug_kind_built(ch->kind) || radio_listen_band(ch->rx_hz))
+ 		return false;
++	if (ch->kind == CODEPLUG_KIND_DPMR)
++		ch->rx_only = true;
+ 	ch->mode = RADIO_MODE_NXDN;
+ 	ch->bw = RADIO_BW_12K5;
+@@ -153,4 +155,6 @@ bool radio_nxdn_take(channel_t *ch)
+ bool radio_nxdn_receives(const channel_t *ch, uint16_t number)
+ {
++	if (ch->kind == CODEPLUG_KIND_DPMR)
++		return (air_session_fit(board.air, &dpmr_rx_mode) & AIR_FIT_RX) != 0;
+ 	uint32_t slow = radio_nxdn_fit(false) & AIR_FIT_RX, fast = radio_nxdn_fit(true) & AIR_FIT_RX;
+ 	nxdn_conv_cfg_t cc;
+@@ -271,4 +275,8 @@ static void params_channel(const channel_t *ch, uint16_t number, nxdn_engine_cfg
+ 
+ 	memset(c, 0, sizeof(*c));
++	if (ch->kind == CODEPLUG_KIND_DPMR) {
++		c->dpmr_rx = true;
++		return;
++	}
+ 	c->silence = dmr_ambe_silence;
+ #if CONFIG_NXDN_SCRAMBLER
+@@ -525,5 +533,5 @@ bool radio_nxdn_begin(const channel_t *ch, uint16_t number)
+ 	radio_nxdn_end();
+ 	stats.begins++;
+-	trunked = trunk_cfg(ch, number, &tcfg);
++	trunked = ch->kind != CODEPLUG_KIND_DPMR && trunk_cfg(ch, number, &tcfg);
+ 	params(ch, number, &cfg);
+ 	eng = mem_get();
+@@ -601,5 +609,5 @@ void radio_nxdn_apply(const channel_t *ch, uint16_t number)
+ 		return;
+ 	nxdn_trunk_cfg_t tcfg;
+-	bool want = trunk_cfg(ch, number, &tcfg);
++	bool want = ch->kind != CODEPLUG_KIND_DPMR && trunk_cfg(ch, number, &tcfg);
+ 
+ 	if (want != trunked || (want && tcfg.cc_hz != trunk.cfg.cc_hz)) {
+@@ -614,5 +622,5 @@ void radio_nxdn_apply(const channel_t *ch, uint16_t number)
+ 		trunk.cfg = tcfg;	// the group, the plan, digital monitor, what PTT calls
+ 	params(ch, number, &cfg);
+-	if (cfg.rate9600 != eng->cfg.rate9600) {
++	if (cfg.rate9600 != eng->cfg.rate9600 || cfg.dpmr_rx != eng->cfg.dpmr_rx) {
+ 		radio_nxdn_begin(ch, number);	// the mode is the session's: a new rate is a new session
+ 		return;
+@@ -748,5 +756,5 @@ bool radio_nxdn_poll(radio_nxdn_view_t *v)
+ static bool nxdn_no_tx(void)
+ {
+-	return eng != NULL && ((eng->session.fit & AIR_FIT_TX) == 0 || (trunked && !trunk.cfg.tx));
++	return eng != NULL && (eng->cfg.dpmr_rx || (eng->session.fit & AIR_FIT_TX) == 0 || (trunked && !trunk.cfg.tx));
+ }
+ 
+diff --git a/core/radio/radio_p25.c b/core/radio/radio_p25.c
+index bc30dcf..8daee33 100644
+--- a/core/radio/radio_p25.c
++++ b/core/radio/radio_p25.c
+@@ -24,4 +24,8 @@
+ #include "hal_time.h"
+ #include "p25/p25_follow.h"
++#include "codeplug/codeplug_kv.h"
++#include "codeplug/codeplug_tag.h"
++
++#define P25_GROUPS_MAX (2u * CODEPLUG_LIST_LEN)
+ 
+ // A trunked channel's follower (docs/spec/p25-trunking.md 7) and what it runs on. The provider's task hands it units
+@@ -30,5 +34,5 @@ typedef struct {
+ 	p25_follow_t f;
+ 	p25_follow_cfg_t cfg;
+-	uint16_t groups[CODEPLUG_LIST_LEN];
++	uint16_t groups[P25_GROUPS_MAX];
+ 	p25_follow_cc_t cc[P25_CP_CTL_MAX];
+ 	p25_follow_iden_t iden[P25_FOLLOW_IDENS];
+@@ -380,5 +384,16 @@ static bool trunk_send(uint32_t hz, const uint8_t blk[P25_TSBK_BYTES], void *ctx
+ static const p25_follow_hooks_t follow_hooks = { trunk_tune, NULL, trunk_send };	// no fallback yet (p25-trunking.md 7)
+ 
+-static uint8_t trunk_groups(uint16_t index, uint16_t groups[CODEPLUG_LIST_LEN])
++static void trunk_group_add(uint16_t index, uint16_t *groups, uint8_t *count)
++{
++	contact_t contact;
++	if (!codeplug_contact(index, &contact))
++		return;
++	if (contact.type == CONTACT_ALL_CALL)
++		groups[(*count)++] = P25_CP_TG_ALL;
++	else if (contact.type == CONTACT_GROUP && contact.id >= 1 && contact.id <= UINT16_MAX)
++		groups[(*count)++] = (uint16_t)contact.id;
++}
++
++static uint8_t trunk_groups(uint16_t index, uint16_t groups[P25_GROUPS_MAX])
+ {
+ 	listen_list_t list;
+@@ -386,12 +401,17 @@ static uint8_t trunk_groups(uint16_t index, uint16_t groups[CODEPLUG_LIST_LEN])
+ 		return 0;
+ 	uint8_t n = 0;
++	uint16_t check = codeplug_name_check(list.name);
+ 	for (uint8_t i = 0; i < list.count && i < CODEPLUG_LIST_LEN; i++) {
+-		contact_t contact;
+-		if (!codeplug_contact(list.contacts[i], &contact))
+-			continue;
+-		if (contact.type == CONTACT_ALL_CALL)
+-			groups[n++] = P25_CP_TG_ALL;
+-		else if (contact.type == CONTACT_GROUP && contact.id >= 1 && contact.id <= UINT16_MAX)
+-			groups[n++] = (uint16_t)contact.id;
++		trunk_group_add(list.contacts[i], groups, &n);
++		check = (uint16_t)(31u * check + list.contacts[i]);
++	}
++	if (list.count == CODEPLUG_LIST_LEN) {
++		uint8_t extra[2 + CODEPLUG_LIST_LEN * 2];
++		int len = codeplug_kv_get(CODEPLUG_KEY_P25_LIST + index - 1u, extra, sizeof(extra));
++		if (len >= 4 && len <= (int)sizeof(extra) && !(len & 1) &&
++		    (extra[0] | (extra[1] << 8)) == check) {
++			for (int i = 2; i < len; i += 2)
++				trunk_group_add((uint16_t)(extra[i] | (extra[i + 1] << 8)), groups, &n);
++		}
+ 	}
+ 	return n;
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 9efd393..3f0c8b7 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -2100,6 +2100,9 @@ static void dmr_configure(radio_sm_t *sm)
+ 	dmr_call_config_default(&cfg);
+ #if CONFIG_DMR_CRC_DIAG
+-	if (!sm->view.vfo && ch->kind == CODEPLUG_KIND_NONE && ch->dmr_crc_diag)
+-		cfg.crc_diag_channel = sm->view.channel_number;
++	if (!sm->view.vfo && ch->kind == CODEPLUG_KIND_NONE) {
++		cfg.unchecked_voice = ch->dmr_crc_diag == CP_CRC_UNCHECKED;
++		if (ch->dmr_crc_diag == CP_CRC_COUNT)
++			cfg.crc_diag_channel = sm->view.channel_number;
++	}
+ #endif
+ 	cfg.own_id = ch->dmr_id != 0 ? ch->dmr_id : sm->own_id;
+@@ -7495,4 +7498,17 @@ static void air_permit_poll(radio_sm_t *sm, uint32_t now_ms)
+ }
+ 
++static bool key_air_tx(const radio_sm_t *sm, uint32_t hz, const subtone_t *tone)
++{
++#if CONFIG_P25
++	if (sm->view.ch.mode == RADIO_MODE_P25 && sm->set.p25_tx_offset_steps != 0) {
++		uint32_t tuned = (uint32_t)((int32_t)hz + 50 * sm->set.p25_tx_offset_steps);
++		if (!tx_limit_allows(hz) || !board_in_band(tuned, true) || radio_listen_band(tuned))
++			return false;
++		hz = tuned;
++	}
++#endif
++	return key_tx(sm, hz, RADIO_BW_12K5, sm->view.power, tone);
++}
++
+ // PTT on an air mode's channel, tx_check passed: the header queued, the transmitter keyed at the channel's power, the
+ // provider started (hal_air.h: it keys only inside that). A refusal after the engine began ends at its AIR_TX_DONE
+@@ -7541,5 +7557,5 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
+ 	sm->tx_start_ms = now_ms;
+ 	outputs(sm);
+-	if (!key_tx(sm, hz, RADIO_BW_12K5, sm->view.power, &none)) {
++	if (!key_air_tx(sm, hz, &none)) {
+ 		o->tx_abort();
+ 		deny(sm, board_refusal());
+@@ -7637,5 +7653,5 @@ static void p25t_burst(radio_sm_t *sm, const trunk_ops_t *tk, uint32_t hz)
+ 	}
+ 	sm->air_tx = true;
+-	if (!key_tx(sm, hz, RADIO_BW_12K5, sm->view.power, &none)) {
++	if (!key_air_tx(sm, hz, &none)) {
+ 		o->tx_abort();			// AIR_TX_DONE follows: air_tick clears it
+ 		return;
+@@ -8063,4 +8079,7 @@ static void ptt_release(radio_sm_t *sm, bool roger, uint32_t now_ms)
+ #endif
+ 	sm->ptt = false;
++#if CONFIG_VOX
++	sm->vox_release_ms = now_ms ? now_ms : 1;
++#endif
+ 	activity(sm, now_ms);
+ #if CONFIG_FM && CONFIG_BEEP
+@@ -8880,4 +8899,6 @@ static void clamp_settings(radio_settings_t *s)
+ 		s->beep_level = 100;
+ 	}
++	if (s->p25_tx_offset_steps < -20 || s->p25_tx_offset_steps > 20)
++		s->p25_tx_offset_steps = 0;
+ 	if (s->vox_level > 10) {
+ 		s->vox_level = 10;
+@@ -8997,4 +9018,5 @@ static void settings_to_radio(const settings_t *st, radio_settings_t *s)
+ 	s->beep_level = st->rs_beep_level;
+ 	s->vox = st->rs_vox;
++	s->p25_tx_offset_steps = st->p25_tx_offset_steps;
+ 	s->vox_level = st->rs_vox_level;
+ 	s->vox_tail_ms = st->rs_vox_tail_ms;
+@@ -9033,4 +9055,5 @@ static void radio_to_settings(const radio_settings_t *s, uint32_t now_ms)
+ 	st->rs_fm_mdc_when = s->fm_mdc_when;
+ 	st->rs_vox = s->vox;
++	st->p25_tx_offset_steps = s->p25_tx_offset_steps;
+ 	st->rs_vox_level = s->vox_level;
+ 	st->rs_vox_tail_ms = s->vox_tail_ms;
+@@ -11643,4 +11666,5 @@ static bool vox_enabled(const radio_sm_t *sm)
+ static void vox_poll(radio_sm_t *sm, uint32_t now_ms)
+ {
++	unsigned trigger = 68u - 4u * sm->set.vox_level;
+ 	if (!sm->vox_keyed) {
+ 		if (sm->ptt || sm->view.state != RS_IDLE || !vox_enabled(sm)) {
+@@ -11654,5 +11678,6 @@ static void vox_poll(radio_sm_t *sm, uint32_t now_ms)
+ #endif
+ 		uint8_t level = board.power->mic_level();
+-		if (rx_audio || level < 100u - 8u * sm->set.vox_level) {
++		if (rx_audio || (sm->vox_release_ms && now_ms - sm->vox_release_ms < RADIO_VOX_TX_GUARD_MS) ||
++		    level < trigger) {
+ 			sm->vox_count = 0;
+ 			return;
+@@ -11678,5 +11703,5 @@ static void vox_poll(radio_sm_t *sm, uint32_t now_ms)
+ #endif
+ 	uint8_t level = vox_enabled(sm) ? board.power->mic_level() : 0;
+-	if (level >= 100u - 8u * sm->set.vox_level) {
++	if (level + 4u >= trigger) {
+ 		sm->vox_quiet_ms = 0;
+ 		return;
+@@ -11699,5 +11724,6 @@ static void vox_poll(radio_sm_t *sm, uint32_t now_ms)
+ static int16_t rssi_held(radio_sm_t *sm, int16_t rssi_dbm)
+ {
+-	if (!sm->dmr_running && !sm->sfr_rpt) {
++	if ((!sm->dmr_running && !sm->sfr_rpt) || rssi_dbm >= 0) {
++		sm->rssi_ring_pos = 0;
+ 		sm->rssi_ring_n = 0;
+ 		return rssi_dbm;
+diff --git a/core/radio/radio_sm.h b/core/radio/radio_sm.h
+index e70a166..329884f 100644
+--- a/core/radio/radio_sm.h
++++ b/core/radio/radio_sm.h
+@@ -133,7 +133,8 @@
+ #define RADIO_SUBTONE_TAIL_MS	300
+ 
+-// VOX: the mic level counts as voice at or above 100 - 8 x sensitivity; keyed after RADIO_VOX_ATTACK_POLLS polls of
++// VOX: the mic level counts as voice at or above 68 - 4 x sensitivity; keyed after RADIO_VOX_ATTACK_POLLS polls of
+ // voice, never while received audio plays or for RADIO_VOX_RX_GUARD_MS after (the speaker would key it)
+-#define RADIO_VOX_ATTACK_POLLS	2
++#define RADIO_VOX_ATTACK_POLLS	4
++#define RADIO_VOX_TX_GUARD_MS	250
+ #define RADIO_VOX_RX_GUARD_MS	500
+ 
+@@ -493,4 +494,5 @@ typedef struct {
+ 	bool vox_keyed;
+ 	uint8_t vox_count;		// polls in a row above (or below, while keyed) the threshold
++	uint32_t vox_release_ms;	// PTT release: suppress the RF/audio switching transient
+ 	uint32_t vox_quiet_ms;		// keyed: when the voice stopped, 0 = still talking
+ #endif
+diff --git a/core/settings/settings.h b/core/settings/settings.h
+index a8281c0..d637c9b 100644
+--- a/core/settings/settings.h
++++ b/core/settings/settings.h
+@@ -274,5 +274,6 @@ typedef struct {
+ 	uint8_t rs_fm_mdc_when;	// default FM MDC-1200 PTT timing, zero when off
+ 	uint8_t dstar_dprs;	// opt-in position on D-STAR PTT
+-	uint8_t reserved_fm_mdc[2];
++	int8_t p25_tx_offset_steps;	// signed 50 Hz steps, zero on older settings
++	uint8_t reserved_fm_mdc;
+ } settings_t;
+ 
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index e2f6c17..ffbf111 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -2623,4 +2623,9 @@ msgid "Start and end"
+ msgstr "Inicio y final"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_VALUE_CRC_UNCHECKED"
++msgid "Unchecked"
++msgstr "Sin verificar"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_VALUE_SCAN_SKIPPED"
+@@ -4918,4 +4923,9 @@ msgid "Crash log"
+ msgstr "Log de fallos"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_ROW_P25_TX_OFFSET"
++msgid "P25 TX offset"
++msgstr "Desvío TX P25"
++
+ #: core/ui/ui_menus.c
+ msgctxt "SET_ROW_FREQ_TRIM"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index 6818c55..b877a3a 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -2623,4 +2623,9 @@ msgid "Start and end"
+ msgstr "Début et fin"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_VALUE_CRC_UNCHECKED"
++msgid "Unchecked"
++msgstr "Sans contrôle"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_VALUE_SCAN_SKIPPED"
+@@ -4918,4 +4923,9 @@ msgid "Crash log"
+ msgstr "Journal plantages"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_ROW_P25_TX_OFFSET"
++msgid "P25 TX offset"
++msgstr "Décalage TX P25"
++
+ #: core/ui/ui_menus.c
+ msgctxt "SET_ROW_FREQ_TRIM"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index 276aa7d..8c3acd9 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -2623,4 +2623,9 @@ msgid "Start and end"
+ msgstr "Inizio e fine"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_VALUE_CRC_UNCHECKED"
++msgid "Unchecked"
++msgstr "Non verificato"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_VALUE_SCAN_SKIPPED"
+@@ -4918,4 +4923,9 @@ msgid "Crash log"
+ msgstr "Log crash"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_ROW_P25_TX_OFFSET"
++msgid "P25 TX offset"
++msgstr "Offset TX P25"
++
+ #: core/ui/ui_menus.c
+ msgctxt "SET_ROW_FREQ_TRIM"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index 3a9764a..06ea41d 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -2625,4 +2625,9 @@ msgid "Start and end"
+ msgstr "开始和结束"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_VALUE_CRC_UNCHECKED"
++msgid "Unchecked"
++msgstr "不检查"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_VALUE_SCAN_SKIPPED"
+@@ -4920,4 +4925,9 @@ msgid "Crash log"
+ msgstr "崩溃日志"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_ROW_P25_TX_OFFSET"
++msgid "P25 TX offset"
++msgstr "P25 发射频偏"
++
+ #: core/ui/ui_menus.c
+ msgctxt "SET_ROW_FREQ_TRIM"
+diff --git a/core/ui/ui_dual.c b/core/ui/ui_dual.c
+index 4a2b857..9dbeac6 100644
+--- a/core/ui/ui_dual.c
++++ b/core/ui/ui_dual.c
+@@ -183,4 +183,6 @@ static uint8_t shown_mode(const channel_t *c)
+ 	if (!codeplug_kind_built(c->kind))
+ 		return c->mode;
++	if (c->kind == CODEPLUG_KIND_DPMR)
++		return RADIO_MODE_NXDN;
+ 	// The kinds a build runs: P25 (trunked too), NXDN and YSF
+ 	if (c->kind == CODEPLUG_KIND_DSTAR)
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index ec1a126..daa6697 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -3914,5 +3914,7 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+ 	case CE_CRC_DIAG: {
+ 		uint32_t count;
+-		if (ch->dmr_crc_diag && !ui_view()->vfo && ui_view()->channel_number == ced_num &&
++		if (ch->dmr_crc_diag == CP_CRC_UNCHECKED)
++			sb_str(&b, TR(CHAN_VALUE_CRC_UNCHECKED, "Unchecked"));
++		else if (ch->dmr_crc_diag && !ui_view()->vfo && ui_view()->channel_number == ced_num &&
+ 		    board.dmr->rx_crc_rejected(ced_num, &count))
+ 			sb_u32(&b, count, 1);
+@@ -4635,5 +4637,5 @@ static void chinfo_select(uint16_t i, bool hold)
+ 	case CE_DMO: c->dmo = !c->dmo; break;
+ #if CONFIG_DMR_CRC_DIAG
+-	case CE_CRC_DIAG: c->dmr_crc_diag = !c->dmr_crc_diag; break;
++	case CE_CRC_DIAG: c->dmr_crc_diag = (uint8_t)((c->dmr_crc_diag + 1u) % 3u); break;
+ #endif
+ 	case CE_BEEP: c->no_beep = !c->no_beep; break;
+@@ -9028,4 +9030,8 @@ static const set_item_t s_advanced[] = {
+ 	TOGGLE(TRN(SET_LABEL_RX_PAST_BANDS, "RX past bands"), "extended out of band receive range", UI_SET_RX_EXT),
+ #endif
++#if CONFIG_P25
++	NUMBER(TRN(SET_ROW_P25_TX_OFFSET, "P25 TX offset"), "P25 transmit frequency calibration", UI_SET_P25_TX_OFFSET,
++	       -1000, 1000, 50, " Hz"),
++#endif
+ #if CONFIG_REF_TRIM
+ 	NUMBER(TRN(SET_ROW_FREQ_TRIM, "Freq trim"), "frequency offset reference oscillator calibration ppm",
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index a86e523..0401261 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -509,4 +509,5 @@ static __attribute__((noinline)) void factory_battery(int x, int y, int w, int h
+ static uint8_t rssi_bars(int16_t dbm)
+ {
++	if (dbm >= 0) return 0;	// unavailable RSSI
+ 	if (dbm >= -88) return 4;
+ 	if (dbm >= -98) return 3;
+@@ -521,5 +522,5 @@ static __attribute__((noinline)) void factory_signal(int x, int y, int w, int h,
+                                         int16_t dbm, color_t fg, color_t on, color_t off)
+ {
+-    uint8_t lit = dbm == 0 ? 0 : rssi_bars(dbm);
++    uint8_t lit = rssi_bars(dbm);
+     if (w < 13 || h < 6) {
+         gfx_icon_bars(x, y, w, h, 4, lit, on, off);
+@@ -5354,5 +5355,5 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+ 			sb_chr(&lb, (char)('1' + tile));
+ 			sb_str(&lb, TR(QUICK_NXDN_RATE, "NXDN rate"));
+-			sb_str(&b, v->nxdn.flags & RADIO_NXDN_9600 ? "NXDN96" : "NXDN48");
++			sb_str(&b, v->ch.kind == CODEPLUG_KIND_DPMR ? "dPMR" : v->nxdn.flags & RADIO_NXDN_9600 ? "NXDN96" : "NXDN48");
+ 			return true;
+ 		}
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index 5d4d51e..3fab2c4 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -507,4 +507,5 @@ typedef enum {
+ 	UI_SET_FM_MDC_WHEN, UI_SET_DSTAR_DPRS,
+ 	UI_SET_VOX_LEVEL, UI_SET_VOX_TAIL_MS,
++	UI_SET_P25_TX_OFFSET,
+ 	UI_SET_COUNT
+ } ui_setting_t;
+diff --git a/core/ui/ui_svc_radio.c b/core/ui/ui_svc_radio.c
+index 2f93663..8ec8f94 100644
+--- a/core/ui/ui_svc_radio.c
++++ b/core/ui/ui_svc_radio.c
+@@ -718,4 +718,9 @@ void ui_svc_apply(uint8_t id, int32_t value)
+ 		apply_mic_gain(value, ui_svc_setting_get(UI_SET_MIC_AGC) != 0);
+ 		return;
++#if CONFIG_P25
++	case UI_SET_P25_TX_OFFSET:
++		rs.p25_tx_offset_steps = (int8_t)((value < -1000 ? -1000 : value > 1000 ? 1000 : value) / 50);
++		break;
++#endif
+ 	case UI_SET_REF_TRIM:		// the board's reference, receive and transmit (radio/ref_trim.h)
+ 		if (radio_set_ref_trim(value))
+diff --git a/core/ui/ui_svc_storage.c b/core/ui/ui_svc_storage.c
+index e48cdad..9fe84c3 100644
+--- a/core/ui/ui_svc_storage.c
++++ b/core/ui/ui_svc_storage.c
+@@ -247,4 +247,9 @@ int32_t ui_svc_setting_get(uint8_t id)
+ 		settings_read(&st);
+ 		return digital_rx_trim_db(st.digital_rx_trim);
++#endif
++#if CONFIG_P25
++	case UI_SET_P25_TX_OFFSET:
++		radio_get_settings(&rs);
++		return 50 * rs.p25_tx_offset_steps;
+ #endif
+ 	case UI_SET_REF_TRIM:
+@@ -533,4 +538,7 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
+ 	case UI_SET_ROAM_BEACON_LEN:
+ 	case UI_SET_ROAM_PROBE:
++#endif
++#if CONFIG_P25
++	case UI_SET_P25_TX_OFFSET:
+ #endif
+ 		return true;	// ui_svc_apply hands it to the radio core, which saves it
+diff --git a/docs/spec/channel-modes.md b/docs/spec/channel-modes.md
+index 4cfc162..8e4a1fb 100644
+--- a/docs/spec/channel-modes.md
++++ b/docs/spec/channel-modes.md
+@@ -153,4 +153,5 @@ Ids are only appended and never reused. A kind and a system type that belong tog
+ | 4 | NXDN conventional | NXDN | `CONFIG_NXDN` and a board whose air interface carries NXDN (`radio_nxdn_fits`) | [nxdn-codeplug.md](nxdn-codeplug.md) |
+ | 5 | AM, receive only, on any frequency the receiver tunes | AM | `CONFIG_AM_RX`; a board whose receiver does not do AM parks the channel | [airband-and-broadcast.md](airband-and-broadcast.md) 3.1 |
++| 10 | dPMR conventional voice reception | dPMR | `CONFIG_NXDN` and a 2400-symbol/s receiver | ETSI TS 102 658 standard voice with or without slow data, no parameters, receive only. |
+ | 6 | YSF conventional | YSF | `CONFIG_YSF` and a board whose air interface carries YSF (`radio_ysf_fits`) | [ysf-codeplug.md](ysf-codeplug.md) |
+ | 7 | M17 stream mode voice | M17 | `CONFIG_M17` and a board whose air interface carries M17 (`radio_m17_fits`) | [m17.md](m17.md) 5 |
+diff --git a/docs/spec/dmr-modem.md b/docs/spec/dmr-modem.md
+index d5db92c..377dd72 100644
+--- a/docs/spec/dmr-modem.md
++++ b/docs/spec/dmr-modem.md
+@@ -323,5 +323,5 @@ The CC fields are defined by TS 102 361-1 9.1.2 (EMB), 9.1.3 (slot type) and 9.3
+   and a manufacturer FID; the AMBE bits of each burst are XORed with a key-derived pattern that depends on the burst
+   position (A-F). The modem must give the stack the raw 27-byte AMBE before decoding and take raw AMBE for
+-  transmission, with the burst position. The EMB PI bit is set on voice bursts of an encrypted call.
++  transmission, with the burst position. The EMB PI bit stays zero for embedded signalling on this logical channel, including encrypted voice. Privacy is signalled by the voice LC and PI headers.
+ - **Receivers without the key**: drop bursts with PI set (do not play them).
+ - **Enhanced / AES schemes**: need a PI header (DT 0) before the voice and the per-superframe privacy information in
+diff --git a/docs/spec/modem-hrc7000.md b/docs/spec/modem-hrc7000.md
+index a9c1430..268314b 100644
+--- a/docs/spec/modem-hrc7000.md
++++ b/docs/spec/modem-hrc7000.md
+@@ -138,5 +138,5 @@ repeated LC).
+ | 0x380 | CRC8_INIT | 0 | short LC CRC-8 init |
+ | 0x384 | LOCAL_CC | color code in b3:0; b9:8 cc_opt: 0 = deframe only on matching CC, 1 = deframe any CC; b16 encryption type | cc_opt 0 and the filter's code with a CC filter; cc_opt 1 without one (RF_MODE b12 must then be 0). Channel TX code after slot lock, receive code restored after TX |
+-| 0x388 | VOICE_EMB_CTRL | 0 at init, **2** when entering DMR receive | b1 = burst F EMB from the chip's own RC encoder; b0 = PI bit for bursts B–E and burst F. With a CPU-supplied same-channel single block in F, keep the call's PI on B–E but write 0 for F: SB uses even-parity BPTC rows, whereas PI 1 selects odd-parity RC decoding |
++| 0x388 | VOICE_EMB_CTRL | 0 at init, **2** when entering DMR receive | b1 = burst F EMB from the chip's own RC encoder; b0 = PI bit for bursts B–E and burst F. B–E carry same-channel LC with PI 0, including privacy calls. A CPU-supplied same-channel single block in F also uses PI 0 |
+ | 0x38C | SCRAMBLE_REG | 0 | built-in simple voice scrambler keys (RX in b31:16, TX in b15:0); unused |
+ 
+diff --git a/docs/spec/radio-features.md b/docs/spec/radio-features.md
+index bbafa2c..2299d8a 100644
+--- a/docs/spec/radio-features.md
++++ b/docs/spec/radio-features.md
+@@ -297,11 +297,9 @@ checks apply to the frequency in use.
+ ### 3.4 VOX (CONFIG_VOX; the `vox` setting is off by default)
+ 
+-On FM channels (all, or those with the codeplug VOX flag) the microphone level (`mic_level()`, 0-100 logarithmic) at
+-or above `100 - 8 x vox_level` for 2 polls (50 ms) keys up; below it for `vox_tail_ms` unkeys (with the roger beep
+-if on). Received audio, MONITOR, and 500 ms after a reception never key VOX (the speaker into the microphone). PTT
+-works as usual and wins. The level comes from the board's `board.power->mic_level` hook; a board without it has no
+-VOX. Boards put their reading on the hal's scale with `miclevel_log()` in `drivers/audio/miclevel/miclevel.h` (100 / 12
+-steps per bit, about 0.72 dB per step), so a threshold `100 - 8 x vox_level` sits `(8 x vox_level) x 0.72` dB below
+-the top of the scale: about 6 dB at sensitivity 1, 29 dB at 5, 58 dB at 10.
++On eligible FM channels the microphone level must reach `68 - 4 × vox_level` for four consecutive
++25 ms polls. During transmission the release threshold is four steps lower. A quiet interval of
++`vox_tail_ms` releases PTT. Received audio, MONITOR, the 500 ms after reception and the first 250 ms
++after PTT release inhibit a new VOX trigger. The DM-32 switches the microphone to the codec for idle
++metering before the first PTT. Manual FM TX uses its normal analog microphone path.
+ 
+ | Board kind | Where the level comes from | Checked |
+diff --git a/drivers/modem/hrc7000/hrc7000_dmr.c b/drivers/modem/hrc7000/hrc7000_dmr.c
+index f740063..95d8e9c 100644
+--- a/drivers/modem/hrc7000/hrc7000_dmr.c
++++ b/drivers/modem/hrc7000/hrc7000_dmr.c
+@@ -435,8 +435,7 @@ static void arm(hrc7000_dmr_t *e, const dmr_tx_burst_t *b)
+ 			write_tx_ram(e, buf10, 10);
+ 		}
+-		// B-E carry the call's privacy indication. F is different when the CPU supplies a same-channel
+-		// single block: that block's BPTC rows use even parity, so F needs PI 0 or receivers try the
+-		// odd-parity RC decoder. Program it for each burst, not once for the whole superframe
+-		uint32_t emb = (e->call_lc[2] & DMR_SVC_PRIVACY) != 0 ? 1u : 0u;
++		// TS 102 361-1 9.3.2: our embedded LC and burst-F single block describe this same channel.
++		// Encryption is signalled by the voice LC service options and the dedicated privacy header.
++		uint32_t emb = 0;
+ 		if (e->emb_filler_set) {
+ 			if (idx == 0) {
+@@ -445,6 +444,4 @@ static void arm(hrc7000_dmr_t *e, const dmr_tx_burst_t *b)
+ 					e->dev->buf[C7_TX_RAM + TXRAM_BURST_F_EMB + i] = e->emb_filler[i];
+ 			}
+-			if (idx == 5)
+-				emb = 0;
+ 		} else {
+ 			emb |= 2u;	// F uses the chip's RC encoder
+@@ -878,5 +875,5 @@ static void rx_burst(hrc7000_dmr_t *e)
+ 				}
+ 			}
+-			if (!recovered_lc) {
++			if (!recovered_lc && !(e->cfg.unchecked_voice && voice_header && !(rti & RTI_GOLAY))) {
+ #if CONFIG_DMR_CRC_DIAG
+ 				// A Golay-only failure of the slot type is separate from CRC-16 and voice LC parity.
+@@ -1030,5 +1027,7 @@ void hrc7000_dmr_isr_sys(hrc7000_dmr_t *e)
+ 			uint32_t info = r(e, C7_RX_TYPE_INFO);
+ 			uint8_t cs = (uint8_t)((info >> 19) & 1u);
+-			if ((info & RTI_CS) == 0) {
++			uint8_t flco = e->dev->buf[C7_RX_RAM] & 0x3Fu;
++			bool voice = flco == DMR_FLCO_GROUP_VOICE || flco == DMR_FLCO_UNIT_VOICE;
++			if ((info & RTI_CS) == 0 || (e->cfg.unchecked_voice && voice)) {
+ 				for (uint8_t i = 0; i < 9; i++) {
+ 					e->emb_rx[cs][i] = e->dev->buf[C7_RX_RAM + i];
+diff --git a/drivers/rf/fd6818/fd6818.c b/drivers/rf/fd6818/fd6818.c
+index efc0564..6eaac76 100644
+--- a/drivers/rf/fd6818/fd6818.c
++++ b/drivers/rf/fd6818/fd6818.c
+@@ -87,4 +87,5 @@ const fd6818_variant_t fd6818_variant_default = {
+ 	.band_words = fd6818_band_words,
+ 	.park_10hz = 14400000u,
++	.r40_tx = 0x3400u,
+ 	.am_af_gain = FD6818_AF_GAIN_AM,
+ };
+@@ -129,4 +130,6 @@ void fd6818_attach_variant(fd6818_t *dev, rfbus_t *bus, const fd6818_variant_t *
+ 	dev->bw_reg = 0;
+ 	dev->state = 0;
++	dev->r24 = 0;
++	dev->r24_held = false;
+ #if CONFIG_AM_RX
+ 	dev->am = false;
+@@ -271,4 +274,8 @@ void fd6818_set_state(fd6818_t *dev, uint16_t state)
+ 	}
+ 	if (state == FD6818_STATE_RX) {
++		if (dev->r24_held) {
++			fd6818_write(dev, FD6818_REG_DEC_IN, dev->r24);	// the tone detector's input, cleared for FM transmit
++			dev->r24_held = false;
++		}
+ 		write_table(dev, v->rx, v->rx_n);
+ 	} else if (state == FD6818_STATE_TX) {
+@@ -282,4 +289,22 @@ void fd6818_fm_tx_prepare(fd6818_t *dev)
+ {
+ 	write_table(dev, dev->variant->fm_tx_prepare, dev->variant->fm_tx_prepare_n);
++	if (!dev->r24_held) {	// a second key-up before any receive would save the 0 written here
++		dev->r24 = fd6818_read(dev, FD6818_REG_DEC_IN);
++		dev->r24_held = true;
++	}
++	fd6818_write(dev, FD6818_REG_DEC_IN, 0x0000);
++}
++
++void fd6818_fm_tx_cal(fd6818_t *dev, uint8_t cal)
++{
++	fd6818_write(dev, FD6818_REG_BAND_B, (uint16_t)(dev->variant->r40_tx + cal));
++}
++
++#define TX_AUDIO_ON	0x3B18u
++#define TX_AUDIO_MUTED	0xBB18u
++
++void fd6818_tx_audio(fd6818_t *dev, bool on)
++{
++	fd6818_write(dev, FD6818_REG_TX_AUDIO, on ? TX_AUDIO_ON : TX_AUDIO_MUTED);
+ }
+ 
+diff --git a/drivers/rf/fd6818/fd6818.h b/drivers/rf/fd6818/fd6818.h
+index dcd5f89..2b193cf 100644
+--- a/drivers/rf/fd6818/fd6818.h
++++ b/drivers/rf/fd6818/fd6818.h
+@@ -51,4 +51,5 @@ typedef struct {
+ 	// AM audio gain in 0x48 where the board's own AM set-up documents it; 0 keeps the variant's FM word
+ 	uint16_t am_af_gain;
++	uint16_t r40_tx;		// FM TX reg 0x40 base for the factory calibration byte
+ } fd6818_variant_t;
+ 
+@@ -73,4 +74,6 @@ typedef struct {
+ 	uint16_t bw_reg;	// last 0x43 value
+ 	uint16_t state;		// last 0x30 value
++	uint16_t r24;		// 0x24 as it was before FM transmit cleared it, written back at the next RX state
++	bool r24_held;		// 0x24 is cleared and r24 holds the receive word
+ #if CONFIG_AM_RX
+ 	bool am;		// the AM set-up is on (fd6818_set_am)
+@@ -92,4 +95,5 @@ typedef struct {
+ #define FD6818_REG_FREQ_LO	0x38	// 10 Hz units, low 16 bits
+ #define FD6818_REG_FREQ_HI	0x39
++#define FD6818_REG_DEC_IN	0x24	// the chip's tone decoders' input selects; 0 while transmitting FM, back at RX
+ #define FD6818_REG_BAND_B	0x40
+ #define FD6818_REG_BANDWIDTH	0x43
+@@ -98,4 +102,5 @@ typedef struct {
+ #define FD6818_REG_AM_4A	0x4A	// FD6818_AM_4A in AM, else the variant's init word (if any); meaning not known
+ #define FD6818_REG_SQ_NOISE	0x4F	// squelch noise thresholds: noise_sq_th_out 14:8, noise_sq_th_in 6:0 (guide, squelch)
++#define FD6818_REG_TX_AUDIO	0x50	// TX audio: b15 mute, b9:0 the limit (fd6818_tx_audio)
+ #define FD6818_REG_SUBAUDIO	0x51
+ #define FD6818_REG_CSS_THRESH	0x52
+@@ -211,6 +216,11 @@ bool fd6818_pll_locked(fd6818_t *dev, uint32_t timeout_ms);
+ uint8_t fd6818_detect(fd6818_t *dev, rfbus_t *bus, const fd6818_variant_t *const *v, uint8_t n, uint32_t hz,
+ 		      uint32_t timeout_ms);
+-// Analog TX preparation writes (0x3F, 0x40, 0x37) before switching to TX (8.3, FM only)
++// Analog TX preparation writes before switching to TX (the variant's table, then 0x24 = 0; FM only). The next
++// fd6818_set_state(RX) puts 0x24 back, so the receive tone detector hears the demodulated audio again
+ void fd6818_fm_tx_prepare(fd6818_t *dev);
++// FM transmit 0x40: the variant's r40_tx plus the band's calibration byte, after fd6818_fm_tx_prepare
++void fd6818_fm_tx_cal(fd6818_t *dev, uint8_t cal);
++// 0x50 TX audio: unmuted after each switch to TX (FM and every DMR burst), muted when the transmission ends
++void fd6818_tx_audio(fd6818_t *dev, bool on);
+ // TX CTCSS from the FD6818 (hz_x10 = 0: sub-audio off)
+ void fd6818_set_tx_ctcss(fd6818_t *dev, uint16_t hz_x10);
+diff --git a/drivers/rf/fd6818/fd6818_setup_b.c b/drivers/rf/fd6818/fd6818_setup_b.c
+index 309749b..6bba85e 100644
+--- a/drivers/rf/fd6818/fd6818_setup_b.c
++++ b/drivers/rf/fd6818/fd6818_setup_b.c
+@@ -54,5 +54,6 @@ static const fd6818_regval_t burst_rx[] = { { 0x30, 0xBFF1 } };
+ static const fd6818_regval_t burst_tx[] = { { 0x52, 0x028F }, { 0x30, 0xC1FE } };
+ 
+-// 5.2: no 0x1A word; 0x40 is 0x3480 plus a calibration byte (the power-on value, 0x70, until the calibration is read)
++// 5.2: no 0x1A word. 0x40 is 0x3480 plus a calibration byte: the power-on 0x70 here, the band's byte in FM transmit
++// (r40_tx, fd6818_fm_tx_cal)
+ static bool band_words(uint32_t freq_10hz, uint16_t *r1a, uint16_t *r40)
+ {
+@@ -75,5 +76,6 @@ static bool band_words(uint32_t freq_10hz, uint16_t *r1a, uint16_t *r40)
+ 	/* hardware-dm32.md 8.10: the receiver's sleep words */ \
+ 	.sleep_fm = 0x9D17u, .sleep_dmr = 0x9D00u, .sleep_wake = 0x9D1Fu, \
+-	.band_words = band_words
++	.band_words = band_words, \
++	.r40_tx = 0x3480u
+ 
+ const fd6818_variant_t fd6818_variant_b = { SETUP_B(dmr_table) };
+diff --git a/hal/hal_dmr_modem.h b/hal/hal_dmr_modem.h
+index 3ea0d6e..03bd9b0 100644
+--- a/hal/hal_dmr_modem.h
++++ b/hal/hal_dmr_modem.h
+@@ -104,4 +104,5 @@ typedef struct {
+ 	dmr_access_t access;
+ 	bool repeater;		// RMO framing (BS sync expected) vs DMO
++	bool unchecked_voice;	// conventional voice setup and late entry only
+ 	bool recheck_headers;	// send flagged Tier III CSBK and voice LC to their software decoders
+ 	bool voice_no_lc;	// digital monitor: voice whose LC never checks out (a RAS repeater's) is wanted too
+diff --git a/site/i18n/en.json b/site/i18n/en.json
+index bd0be24..f268c82 100644
+--- a/site/i18n/en.json
++++ b/site/i18n/en.json
+@@ -1,3 +1,6 @@
+ {
++ "editor.p25.list_scope": "Members 33–64 are for P25 trunking",
++ "editor.col.crc_rejects": "CRC rejects",
++ "editor.crc.unchecked": "Unchecked voice LC",
+  "_about": "English strings for the site (site/i18n/README in docs/dev/website.md). Keys are grouped by page; {name} placeholders are filled in by the generator or the scripts.",
+  "site.tagline": "Open-source multi-mode firmware for digital radios.",
+diff --git a/site/i18n/es.json b/site/i18n/es.json
+index 1e1e603..5141ce6 100644
+--- a/site/i18n/es.json
++++ b/site/i18n/es.json
+@@ -1,3 +1,6 @@
+ {
++ "editor.p25.list_scope": "Los contactos 33–64 son para P25 troncal",
++ "editor.col.crc_rejects": "Rechazos CRC",
++ "editor.crc.unchecked": "LC de voz sin verificar",
+  "_about": "Cadenas en español del sitio (site/i18n/README en docs/dev/website.md). Las claves se agrupan por página; el generador o los scripts rellenan los marcadores {name}.",
+  "site.tagline": "Firmware multimodo de código abierto para radios digitales.",
+diff --git a/site/i18n/it.json b/site/i18n/it.json
+index 25c7255..0d1e705 100644
+--- a/site/i18n/it.json
++++ b/site/i18n/it.json
+@@ -1,3 +1,6 @@
+ {
++ "editor.p25.list_scope": "I contatti 33–64 sono per P25 trunking",
++ "editor.col.crc_rejects": "Scarti CRC",
++ "editor.crc.unchecked": "LC voce senza verifica",
+  "_about": "Stringhe italiane per il sito (site/i18n/README in docs/dev/website.md). Le chiavi sono raggruppate per pagina; i segnaposto {name} sono compilati dal generatore o dagli script.",
+  "site.tagline": "Firmware multimodo open source per radio digitali.",
+diff --git a/site/i18n/zh.json b/site/i18n/zh.json
+index 16e8e88..6e862e4 100644
+--- a/site/i18n/zh.json
++++ b/site/i18n/zh.json
+@@ -1,3 +1,6 @@
+ {
++ "editor.p25.list_scope": "第 33–64 个联系人用于 P25 集群",
++ "editor.col.crc_rejects": "CRC 拒绝",
++ "editor.crc.unchecked": "不校验语音 LC",
+  "_about": "本站点的简体中文文案（site/i18n/README 见 docs/dev/website.md）。键按页面分组；{name} 等占位符由生成器或脚本填入。",
+  "site.tagline": "适用于数字电台的开源多模固件。",
+diff --git a/site/static/js/codeplug/channelmodes.js b/site/static/js/codeplug/channelmodes.js
+index f50320d..4e9dd5b 100644
+--- a/site/static/js/codeplug/channelmodes.js
++++ b/site/static/js/codeplug/channelmodes.js
+@@ -20,5 +20,5 @@ import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea, KV_ADDR,
+ import { BOOT_IMAGE_KEY, bootImageValid } from "./bootimage.js";
+ import { getName, putName } from "./fields.js";
+-import { redactDmrBasicKeys, aniByte } from "./records.js";
++import { redactDmrBasicKeys, aniByte, LIMITS } from "./records.js";
+ import { KINDS, kindRow, typeRow, radioRuns } from "./modes.js";
+ import { u16, u32, put16, put32, sameBytes, sameValue, nameCheck } from "./modebytes.js";
+@@ -32,4 +32,10 @@ export const SHARE = { off: 0, identity: 1, whole: 2 };
+ const TAG_HDR = 5, TAG_FB = 4, SYS_HDR = 28, ENTRY_HDR = 4;
+ 
++const P25_LIST_BASE = 0x1F00;
++const contactNumber = (contact) => typeof contact === "object" ? contact?.number : contact;
++function listCheck(name, numbers) {
++	return numbers.slice(0, LIMITS.baseListContacts).reduce((h, n) => (31 * h + n) & 0xFFFF, nameCheck(name));
++}
++
+ const inFamily = (key, base, count) => key >= base && key < base + count;
+ const find = (list, n) => list.find((x) => x.number === n) || n;
+@@ -111,4 +117,11 @@ export function decodeModes(m, b) {
+ 	const area = decodeArea(b);
+ 	const entries = area.state === "valid" ? dedupe(area.entries) : [];
++	for (const l of m.rxLists ?? []) {
++		if (l.contacts.length !== LIMITS.baseListContacts) continue;
++		const v = getValue(entries, P25_LIST_BASE + l.number - 1);
++		if (!v || v.length < 4 || v.length > 66 || v.length % 2 ||
++			u16(v, 0) !== listCheck(l.name, l.contacts.map(contactNumber))) continue;
++		for (let i = 2; i < v.length; i += 2) l.contacts.push(find(m.contacts, u16(v, i)));
++	}
+ 	m.systems = [];
+ 	m.orphanEntries = [];
+@@ -286,4 +299,18 @@ export function modeEntries(m, entries, baseNames = () => new Map()) {
+ 		if (getValue(out, key)) out = deleteValue(out, key);
+ 	};
++	const lists = new Map((m.rxLists ?? []).map((l) => [l.number, l]));
++	for (let n = 1; n <= LIMITS.rxLists; n++) {
++		const key = P25_LIST_BASE + n - 1, list = lists.get(n);
++		const members = list?.contacts.map(contactNumber).filter(Boolean) ?? [];
++		const extra = members.slice(LIMITS.baseListContacts, LIMITS.rxListContacts);
++		if (!extra.length) {
++			del(key);
++			continue;
++		}
++		const v = new Uint8Array(2 + extra.length * 2);
++		put16(v, 0, listCheck(list.name, members));
++		extra.forEach((id, i) => put16(v, 2 + i * 2, id));
++		set(key, v);
++	}
+ 	const systems = (m.systems ?? []).filter((s) => s.number >= 1 && s.number <= MODE_LIMITS.systems);
+ 
+@@ -502,8 +529,10 @@ export function validateModes(m, err, warn, { features = null, baseNames } = {})
+ 	if (!m.base) return;
+ 	const state = decodeArea(m.base.bytes).state;
+-	const any = systems.length || m.channels.some((c) => c.kind);
++	const extendedLists = (m.rxLists ?? []).some((l) => l.contacts.length > LIMITS.baseListContacts);
++	const any = extendedLists || systems.length || m.channels.some((c) => c.kind);
+ 	if (state === "newer") {
+ 		if (any) warn(S, null, null, "mode_area_newer");
+ 		if (m.general?.bootImage) err("general", null, "bootImage", "mode_area_newer");
++		if (extendedLists) err("rxLists", null, "contacts", "mode_area_newer");
+ 		return;
+ 	}
+diff --git a/site/static/js/codeplug/csv.js b/site/static/js/codeplug/csv.js
+index 5e6ce28..644e3bc 100644
+--- a/site/static/js/codeplug/csv.js
++++ b/site/static/js/codeplug/csv.js
+@@ -168,4 +168,5 @@ const asWord = (words, dflt, lo, hi) => (s) => {
+ 
+ const POWER = { ...POWER_NAMES };
++const CRC_REJECTS = ["Off", "On", "Unchecked"];
+ const powerText = (n) => POWER_NAMES[n] || String(n);
+ const MODES = { fm: "FM", dmr: "DMR" };
+@@ -180,4 +181,5 @@ const YSF_FORMATS = { [DT_VD1]: "V/D-1", [DT_DATA_FR]: "Data FR", [DT_VD2]: "DN"
+ const asChannelMode = (s) => {
+ 	const v = s.trim().toLowerCase().replace(/[_-]/g, " ").replace(/\s+/g, " ");
++	if (v === "dpmr") return { kind: 10 };
+ 	if (v === "dmr tier iii" || v === "dmr tier 3" || v === "t3") return { kind: T3_KIND };
+ 	if (["ysf", "c4fm", "fusion", "system fusion", "yaesu system fusion"].includes(v)) return { kind: YSF_KIND };
+@@ -191,4 +193,5 @@ const asChannelMode = (s) => {
+ };
+ const channelModeText = (r) => {
++	if (r.kind === 10) return "dPMR";
+ 	if (r.kind === T3_KIND) return "DMR Tier III";
+ 	if (r.kind === YSF_KIND) return "YSF";
+@@ -217,4 +220,8 @@ const setRxOnly = (r, s) => {
+ 	const v = asBool(s);
+ 	if (r.kind === T3_KIND && !s.trim()) return;
++	if (r.kind === 10) {
++		r.rxOnly = true;
++		return;
++	}
+ 	if (r.kind === T3_KIND || usesTagTx(r)) r.tagTx = !v;
+ 	else r.rxOnly = v;
+@@ -473,4 +480,9 @@ export const TABLES = {
+ 					r.acceptBadCrc = (r.sfrB & 0x30) === 0x20;
+ 				} },
++			{ header: "CRC Rejects", key: "crcRejects", aliases: [],
++				get: (r) => r.mode === "dmr" && !r.kind ? CRC_REJECTS[r.crcRejects ?? 0] : "",
++				set: (r, s) => {
++					if (s.trim()) r.crcRejects = asWord(CRC_REJECTS, 0, 0, 2)(s);
++				} },
+ 			{ header: "Accept Invalid CRC", key: "acceptBadCrc", aliases: [],
+ 				get: (r) => yesNo(r.acceptBadCrc),
+diff --git a/site/static/js/codeplug/detect.js b/site/static/js/codeplug/detect.js
+index 995286b..fb0e49c 100644
+--- a/site/static/js/codeplug/detect.js
++++ b/site/static/js/codeplug/detect.js
+@@ -68,5 +68,5 @@ export function openfwEvidence(b) {
+ 		const count = b[LIST_COUNTS + n - 1];
+ 		if (count === 0 || count === 0xFF) continue;
+-		if (count > LIMITS.rxListContacts + 1) bad++;
++		if (count > LIMITS.baseListContacts + 1) bad++;
+ 		else named(latinName(b, a, 16));
+ 	}
+diff --git a/site/static/js/codeplug/model.js b/site/static/js/codeplug/model.js
+index 23bb38f..e2804d8 100644
+--- a/site/static/js/codeplug/model.js
++++ b/site/static/js/codeplug/model.js
+@@ -141,5 +141,5 @@ const CHANNEL_KEYS = [
+ 	"name", "rxHz", "txHz", "mode", "power", "tot", "rxTone", "txTone", "bw", "rxOnly", "allSkip", "zoneSkip", "vox",
+ 	"squelch", "colorCode", "timeslot", "contact", "rxList", "aprs", "dmrId", "dmrPrivacy", "dmrPrivacyKey", "noBeep", "noEco", "dmo", "roam",
+-	"aliasTs1", "aliasTs2", "useLocation", "lat", "lon", "sfr", "sfrA", "sfrB", "toneBurst", "acceptBadCrc",
++	"aliasTs1", "aliasTs2", "useLocation", "lat", "lon", "sfr", "sfrA", "sfrB", "toneBurst", "acceptBadCrc", "crcRejects",
+ 	"aniType", "aniSend", "aniDecode", "aniId",
+ ];
+@@ -210,5 +210,5 @@ export function encode(m) {
+ 			continue;
+ 		}
+-		const want = { name: l.name, contacts: l.contacts.map(refNumber).filter((x) => x).slice(0, 32) };
++		const want = { name: l.name, contacts: l.contacts.map(refNumber).filter((x) => x).slice(0, LIMITS.baseListContacts) };
+ 		const have = count !== 0 && count !== 0xFF ? decodeList(r, count) : null;
+ 		if (!have || have.name !== want.name || have.contacts.join() !== want.contacts.join()) {
+diff --git a/site/static/js/codeplug/modes.js b/site/static/js/codeplug/modes.js
+index d6c94af..b4f7b83 100644
+--- a/site/static/js/codeplug/modes.js
++++ b/site/static/js/codeplug/modes.js
+@@ -24,4 +24,5 @@ export const KINDS = [
+ 	{ id: 4, token: "NXDN", short: "NXDN", feature: "NXDN", module: nxdnKind },
+ 	{ id: 5, token: "AM", short: "AM", feature: "AM_RX", module: amKind },
++	{ id: 10, token: "DPMR", short: "dPMR", feature: "DPMR", module: { ...amKind, id: 10, feature: "DPMR" } },
+ 	{ id: 6, token: "YSF", short: "YSF", feature: "YSF", module: ysfKind },
+ 	{ id: 7, token: "M17", short: "M17", feature: "M17", module: m17Kind },
+diff --git a/site/static/js/codeplug/records.js b/site/static/js/codeplug/records.js
+index 716dc68..a81c2f1 100644
+--- a/site/static/js/codeplug/records.js
++++ b/site/static/js/codeplug/records.js
+@@ -14,5 +14,5 @@ import { BOOT_IMAGE_KEY, bootImageValid, decodeBootColor } from "./bootimage.js"
+ 
+ export const LIMITS = {
+-	channels: 1024, zones: 68, zoneChannels: 80, contacts: 1024, rxLists: 76, rxListContacts: 32,
++	channels: 1024, zones: 68, zoneChannels: 80, contacts: 1024, rxLists: 76, rxListContacts: 64, baseListContacts: 32,
+ 	dtmfContacts: 63, aprs: 8, name: 16, radioName: 8, bootText: 16, aprsName: 8, aprsComment: 23, dtmfCode: 16,
+ };
+@@ -120,4 +120,5 @@ export function decodeChannel(r, memory = false) {
+ 		sfrA: r[0x25],
+ 		sfrB: r[0x2A] & ~0x40,
++		...(memory && r[0x18] === 1 ? { crcRejects: [0, 1, 2, 0][(r[0x32] >> 3) & 3] } : {}),
+ 		acceptBadCrc: (r[0x2A] & 0x30) === 0x20,
+ 		toneBurst: r[0x2A] !== 0xFF && (r[0x2A] & 0x40) !== 0,	// FM: SFR byte B bit 6, read without the SFR flag (7.3.3); 0xFF = not set
+@@ -133,4 +134,11 @@ export function encodeChannel(c, r, memory = false) {
+ 	r[0x18] = c.mode === "dmr" ? 1 : 0;
+ 	// Named DMR memory extension used by the DM32 firmware; the VFO uses these bytes for offset/step.
++	if (memory && !c.kind && c.mode === "dmr" && c.crcRejects !== undefined) {
++		const stored = (r[0x32] >> 3) & 3;
++		if ((stored === 3 ? 0 : stored) !== c.crcRejects)
++			r[0x32] = (r[0x32] & ~0x18) | ((c.crcRejects & 3) << 3);
++	} else if (memory && (c.kind || c.mode !== "dmr") && (r[0x32] & 0x18) !== 0x18) {
++		r[0x32] &= ~0x18;
++	}
+ 	const priv = c.dmrPrivacy ?? (c.dmrAesKid ? DMR_PRIV.aes : DMR_PRIV.default);
+ 	const aes128 = memory && !c.kind && c.mode === "dmr" && priv === DMR_PRIV.aes128;
+diff --git a/site/static/js/editor/app.js b/site/static/js/editor/app.js
+index bd57672..d5762e0 100644
+--- a/site/static/js/editor/app.js
++++ b/site/static/js/editor/app.js
+@@ -32,4 +32,5 @@ import { initReporting, reportedLine } from "../report.js";
+ import { updateFor } from "../flasher/version.js";
+ 
++// Keep common adapters for reconnect, and let the user select any vendor on first connection.
+ const CABLES = [0x0403, 0x1A86, 0x10C4, 0x067B].map((usbVendorId) => ({ usbVendorId }));
+ const TABS = ["radio", "channels", "zones", "contacts", "rxLists", "dtmfContacts", "aprs", "systems", "iddb", "problems"];
+@@ -377,5 +378,5 @@ function openRecord(tab, r) {
+ 			(c) => `${c.number} · ${c.name}`, (list) => change(t("editor.undo.edit"), () => (r.channels = list)));
+ 	} else if (tab === "rxLists") {
+-		membersDialog(t("editor.rx_list_title", { name: r.name }), r.contacts, S.model.contacts.filter((c) => c.type === "group"), LIMITS.rxListContacts, t,
++		membersDialog(t("editor.rx_list_title", { name: r.name }) + " · " + t("editor.p25.list_scope"), r.contacts, S.model.contacts.filter((c) => c.type === "group"), LIMITS.rxListContacts, t,
+ 			(c) => `${c.name} (${c.id})`, (list) => change(t("editor.undo.edit"), () => (r.contacts = list)));
+ 	}
+@@ -621,5 +622,5 @@ async function connect() {
+ 		if (!port) {
+ 			try {
+-				port = await serialApi().requestPort({ filters: [RFOUNDRY_USB, ...CABLES] });
++				port = await serialApi().requestPort({});
+ 			} catch (e) {
+ 				if (e?.name !== "NotFoundError") throw e;
+diff --git a/site/static/js/editor/views.js b/site/static/js/editor/views.js
+index c85adfd..f292a99 100644
+--- a/site/static/js/editor/views.js
++++ b/site/static/js/editor/views.js
+@@ -457,4 +457,6 @@ export function channelForm(m, t, { features = null } = {}) {
+ 		dmr(txt("dmrId", "editor.col.channel_id", dmrId(t), (v) => (v ? String(v) : ""))),
+ 		{ ...chk("acceptBadCrc", "editor.col.t3_crc_recheck"), show: (r) => r.kind === 1 },
++		sel("crcRejects", "editor.col.crc_rejects", () => [[0, t("editor.general.off")], [1, t("editor.general.on")], [2, t("editor.crc.unchecked")]],
++			{ show: plainDmr, get: (r) => r.crcRejects || 0 }),
+ 		dmr(chk("dmo", "editor.col.dmo")),
+ 		sel("dmrPrivacy", "editor.col.dmr_privacy", () => [
+diff --git a/site/tests/p25-lists.test.mjs b/site/tests/p25-lists.test.mjs
+new file mode 100644
+index 0000000..e6a7287
+--- /dev/null
++++ b/site/tests/p25-lists.test.mjs
+@@ -0,0 +1,60 @@
++// SPDX-License-Identifier: MIT
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { empty, encode, decode, newChannel, newContact } from "../static/js/codeplug/model.js";
++import { exportTable, importTable } from "../static/js/codeplug/csv.js";
++import { LIST_COUNTS } from "../static/js/codeplug/records.js";
++import { setKind } from "../static/js/codeplug/channelmodes.js";
++
++test("members 33 to 64 round-trip without altering the adjacent legacy list", () => {
++	const m = empty();
++	for (let i = 1; i <= 64; i++) m.contacts.push(newContact({ name: "TG" + i, id: i, type: "group" }));
++	m.rxLists.push({ number: 1, name: "County", contacts: m.contacts.slice() },
++		{ number: 2, name: "Neighbor", contacts: [m.contacts[0]] });
++	for (const n of [32, 33, 64, 32]) {
++		m.rxLists[0].contacts = m.contacts.slice(0, n);
++		const image = encode(m), out = decode(image);
++		assert.equal(image.bytes[LIST_COUNTS], 33);
++		assert.deepEqual(out.rxLists[0].contacts.map(c => c.id), m.contacts.slice(0, n).map(c => c.id));
++		assert.deepEqual(out.rxLists[1].contacts.map(c => c.id), [1]);
++		m.base = image;
++	}
++});
++
++test("CRC reject modes survive a CPS write and reread", () => {
++	const m = empty();
++	m.channels.push(newChannel({ name: "DMR", mode: "dmr", rxHz: 438000000, txHz: 438000000 }));
++	for (const mode of [0, 1, 2, 0]) {
++		m.channels[0].crcRejects = mode;
++		const image = encode(m);
++		assert.equal(decode(image).channels[0].crcRejects, mode);
++		m.base = image;
++	}
++});
++
++test("dPMR memories round-trip with transmit disabled", () => {
++	const m = empty();
++	const ch = newChannel({ name: "dPMR", rxHz: 446150000 });
++	m.channels.push(ch);
++	setKind(m, ch, 10);
++	const saved = decode(encode(m)).channels[0];
++	assert.equal(saved.kind, 10);
++	assert.equal(saved.rxOnly, true);
++	assert.equal(saved.tagTx, false);
++});
++
++test("CSV preserves all CRC modes, existing values in partial files and dPMR memories", () => {
++	const m = empty();
++	for (let i = 0; i < 3; i++)
++		m.channels.push(newChannel({ name: "DMR" + i, mode: "dmr", crcRejects: i }));
++	const d = newChannel({ name: "dPMR" });
++	m.channels.push(d);
++	setKind(m, d, 10);
++	const dest = empty();
++	assert.deepEqual(importTable(dest, exportTable(m, "channels"), "channels").problems, []);
++	assert.deepEqual(dest.channels.slice(0, 3).map(c => c.crcRejects), [0, 1, 2]);
++	assert.equal(dest.channels[3].kind, 10);
++	assert.equal(dest.channels[3].rxOnly, true);
++	assert.deepEqual(importTable(dest, "Name,Mode,RX Frequency\nDMR2,DMR,446.1\n", "channels").problems, []);
++	assert.equal(dest.channels.find(c => c.name === "DMR2").crcRejects, 2);
++});
+diff --git a/tests/host/codeplugEditTest.c b/tests/host/codeplugEditTest.c
+index 63de75a..4b04dbe 100644
+--- a/tests/host/codeplugEditTest.c
++++ b/tests/host/codeplugEditTest.c
+@@ -222,5 +222,8 @@ static void test_dmr_crc_diag_channel(void)
+ 	CHECK(codeplug_set_channel(10, &ch));
+ 	CHECK(codeplug_init() == CODEPLUG_OPENFW);
+-	CHECK(codeplug_channel(10, &back) && back.dmr_crc_diag && !back.accept_bad_crc);
++	CHECK(codeplug_channel(10, &back) && back.dmr_crc_diag == CP_CRC_COUNT && !back.accept_bad_crc);
++	ch.dmr_crc_diag = CP_CRC_UNCHECKED;
++	CHECK(codeplug_set_channel(10, &ch) && codeplug_channel(10, &back));
++	CHECK(back.dmr_crc_diag == CP_CRC_UNCHECKED && !back.accept_bad_crc);
+ 
+ 	ch.dmr_crc_diag = false;
+diff --git a/tests/host/cpsFastTest.c b/tests/host/cpsFastTest.c
+index f1782f0..d17cbf8 100644
+--- a/tests/host/cpsFastTest.c
++++ b/tests/host/cpsFastTest.c
+@@ -103,8 +103,15 @@ static void boot(const hal_flash_map_t *m, bool fresh)
+ // --- requests ---
+ 
++static bool use_read_pin;
+ static uint8_t call(const uint8_t *req, size_t len)
+ {
+ 	memset(rep, 0xEE, sizeof(rep));
+-	rep_len = cps_fast_cmd(req, (uint16_t)len, rep, sizeof(rep), now);
++	if (use_read_pin && len <= 7 && (req[0] == CPSF_OP_READ || req[0] == CPSF_OP_SUMS)) {
++		uint8_t auth[14] = { CPSF_OP_PIN_READ, '0','0','1','2','3','4' };
++		memcpy(auth + 7, req, len);
++		rep_len = cps_fast_cmd(auth, (uint16_t)(7 + len), rep, sizeof(rep), now);
++	} else {
++		rep_len = cps_fast_cmd(req, (uint16_t)len, rep, sizeof(rep), now);
++	}
+ 	now += 1;
+ 	return rep[0];
+@@ -986,4 +993,31 @@ static void test_fast_programming_lock(void)
+ 	uint8_t auth[] = { CPSF_OP_PIN_READ, '0','0','1','2','3','4', CPSF_OP_INFO };
+ 	CHECK(op(CPSF_OP_INFO) == DL_ST_REFUSED && call(auth, sizeof auth) == DL_ST_OK);
++	// Protected snapshots keep ordinary settings, omit both secret families and hash only the public bytes.
++	const uint8_t sentinel[] = {0xDE,0xAD,0xBE,0xEF};
++	static uint8_t public_block[BLOCK], ordinary[BLOCK];
++	CHECK(codeplug_kv_set_u32(CODEPLUG_KEY_ARS_SERVER, 12345));
++	memcpy(ordinary, sim_flash_data + CODEPLUG_KV_ADDR, BLOCK);
++	CHECK(codeplug_kv_set(CODEPLUG_KEY_SYS_KEY, sentinel, sizeof sentinel));
++	CHECK(codeplug_kv_set(CODEPLUG_KEY_TRAFFIC + 1023, sentinel, sizeof sentinel));
++	uint8_t format;
++	unsigned requests;
++	use_read_pin = true;
++	CHECK(read_block(CODEPLUG_KV_ADDR, public_block, &format, &requests));
++	CHECK(codeplug_kv_check(public_block) == CODEPLUG_KV_VALID);
++	CHECK(g16(public_block + 6) == g16(ordinary + 6));
++	CHECK(!memcmp(public_block + CODEPLUG_KV_HDR, ordinary + CODEPLUG_KV_HDR, g16(ordinary + 6)));
++	CHECK(sums(CODEPLUG_KV_ADDR, 1) == DL_ST_OK && g32(rep + 8) == storage_crc32(0, public_block, BLOCK));
++	CHECK(codeplug_kv_commit(CODEPLUG_KV_ADDR, public_block));
++	uint8_t key[sizeof sentinel];
++	CHECK(codeplug_kv_get(CODEPLUG_KEY_TRAFFIC + 1023, key, sizeof key) == sizeof key &&
++	      !memcmp(key, sentinel, sizeof key));
++	CHECK(codeplug_kv_get(CODEPLUG_KEY_SYS_KEY, key, sizeof key) == sizeof key &&
++	      !memcmp(key, sentinel, sizeof key));
++	uint8_t *basic = sim_flash_data + 0x3790 + 0x34;
++	p16(basic, 0x5AA6u);
++	basic[2] = 158;
++	CHECK(read_block(0x3000, public_block, &format, &requests) && public_block[0x7C6] == 0 && basic[2] == 158);
++	CHECK(codeplug_kv_commit(0x3000, public_block) && basic[2] == 158);
++	use_read_pin = false;
+ 	auth[7] = CPSF_OP_BEGIN;
+ 	CHECK(call(auth, sizeof auth) == DL_ST_REFUSED);
+diff --git a/tests/host/fd6818Test.c b/tests/host/fd6818Test.c
+index a1cedd4..d3028f3 100644
+--- a/tests/host/fd6818Test.c
++++ b/tests/host/fd6818Test.c
+@@ -778,6 +778,47 @@ static void test_detect(void)
+ }
+ 
++// FM transmit on both set-ups: 0x24 = 0 after the variant's table, 0x40 from the set-up's base plus the calibration
++// byte, and the 0x50 TX audio words
++static void test_fm_tx(void)
++{
++	fd6818_t dev;
++	reset_chip();
++	fd6818_attach(&dev, bus());
++	chip.regs[0x24] = 0x8C7E;
++	fd6818_fm_tx_prepare(&dev);
++	CHECK(chip.log[chip.n - 1].reg == 0x24 && chip.regs[0x24] == 0);
++	fd6818_fm_tx_cal(&dev, 0xE9);
++	CHECK(chip.regs[0x40] == 0x34E9);
++	fd6818_tx_audio(&dev, true);
++	CHECK(chip.regs[0x50] == 0x3B18);
++	fd6818_tx_audio(&dev, false);
++	CHECK(chip.regs[0x50] == 0xBB18);
++
++	reset_chip();
++	fd6818_attach_variant(&dev, bus(), &fd6818_variant_b);
++	chip.regs[0x24] = 0x8C7E;
++	fd6818_fm_tx_prepare(&dev);
++	CHECK(chip.n == 1 && chip.regs[0x24] == 0);	// set-up B has no table of its own
++	fd6818_fm_tx_cal(&dev, 0x90);
++	CHECK(chip.regs[0x40] == 0x3510);		// 0x3480 + 0x90: a sum, the carry reaches bit 8
++	CHECK(fd6818_variant_b_dmr6943.r40_tx == fd6818_variant_b.r40_tx);
++	// A second key-up before any receive keeps the receive word; the RX state puts it back, once
++	fd6818_set_state(&dev, FD6818_STATE_TX);
++	fd6818_fm_tx_prepare(&dev);
++	fd6818_set_state(&dev, FD6818_STATE_RX);
++	CHECK(chip.regs[0x24] == 0x8C7E);
++	int n = chip.n;
++	fd6818_set_state(&dev, FD6818_STATE_RX);
++	bool rewritten = false;
++	for (int i = n; i < chip.n; i++) {
++		rewritten |= chip.log[i].reg == 0x24;
++	}
++	CHECK(!rewritten);
++	CHECK(chip.protocol_errors == 0);
++}
++
+ int main(void)
+ {
++	test_fm_tx();
+ 	test_setup_b();
+ 	test_detect();
+diff --git a/tests/host/hrc7000DmrTest.c b/tests/host/hrc7000DmrTest.c
+index 3b073bd..9e3647b 100644
+--- a/tests/host/hrc7000DmrTest.c
++++ b/tests/host/hrc7000DmrTest.c
+@@ -197,4 +197,12 @@ static void test_crc_diagnostics(void)
+ 	CHECK(count_kind(DMR_EV_BURST_RX, NULL) == 0 && eng.st.rx_crc_rejected > count);
+ 
++	eng.cfg.unchecked_voice = true;
++	deframe(header);
++	CHECK(count_kind(DMR_EV_BURST_RX, NULL) == 1);
++	deframe(header | (1u << 29));
++	CHECK(count_kind(DMR_EV_BURST_RX, NULL) == 0);
++	deframe(csbk | (1u << 26));
++	CHECK(count_kind(DMR_EV_BURST_RX, NULL) == 0);
++	eng.cfg.unchecked_voice = false;
+ 	hrc7000_dmr_set_rx_crc_diag(&eng, 8);
+ 	CHECK(!hrc7000_dmr_rx_crc_rejected(&eng, 7, &count));
+@@ -542,5 +550,5 @@ static void test_tx_color_code(void)
+ 			if (REG(C7_LAYER2_SEND_TYPE) == 0x08) {
+ 				voice_armed = true;
+-				CHECK(REG(C7_VOICE_EMB_CTRL) == 3);
++				CHECK(REG(C7_VOICE_EMB_CTRL) == 2);
+ 			}
+ 		}
+@@ -561,7 +569,5 @@ static void test_tx_color_code(void)
+ }
+ 
+-// Burst F with a same-channel single block is not reverse channel: its BPTC rows use even parity, so only F clears
+-// PI on a privacy call; B-E keep it. The four already-encoded bytes go to the chip unchanged. The no-filler path
+-// above keeps its RC encoder and privacy PI (VOICE_EMB_CTRL == 3).
++// Same-channel LC in B-E and the CPU-supplied single block in F both use PI=0, including encrypted calls.
+ static void test_tx_single_block_pi(void)
+ {
+@@ -590,5 +596,5 @@ static void test_tx_single_block_pi(void)
+ 				if (REG(C7_LAYER2_SEND_TYPE) == types[v]) {
+ 					seen |= (uint8_t)(1u << v);
+-					CHECK(REG(C7_VOICE_EMB_CTRL) == (v == 5 ? 0u : 1u));
++					CHECK(REG(C7_VOICE_EMB_CTRL) == 0);
+ 					if (v == 5)
+ 						CHECK(memcmp(&buf[C7_TX_RAM + 0x29], sb, sizeof sb) == 0);
+diff --git a/tests/host/m17Test.c b/tests/host/m17Test.c
+index 4f4db5a..a9aa478 100644
+--- a/tests/host/m17Test.c
++++ b/tests/host/m17Test.c
+@@ -297,4 +297,5 @@ typedef struct {
+ 	unsigned starts, ends;
+ 	m17_call_t call;
++	char final_src[M17_CALLSIGN_LEN + 1];
+ 	uint8_t voice[VMAX][M17_STREAM_BYTES];
+ 	unsigned nvoice;
+@@ -304,5 +305,5 @@ static radio_t r[2];
+ 
+ static void h_start(const m17_call_t *c, void *ctx) { radio_t *x = ctx; x->starts++; x->call = *c; }
+-static void h_end(void *ctx) { radio_t *x = ctx; x->ends++; }
++static void h_end(void *ctx) { radio_t *x = ctx; x->ends++; strcpy(x->final_src, x->e.call.src); }
+ static void h_voice(const uint8_t d[M17_STREAM_BYTES], void *ctx)
+ {
+@@ -583,4 +584,15 @@ static void soft_modem(void)
+ 		air[air_n++] = air_sym_get(syms, i);
+ 	for (unsigned f = 0; f < SM_FRAMES; f++) {
++		// A hotspot starts with its own address, then sends the originator in ECD.
++		if (f == 6) {
++			m17_lsf_t ecd = l;
++			ecd.type |= (2u << 5);
++			uint64_t a = m17_addr_encode("DH5YM");
++			for (int j = 5; j >= 0; --j, a >>= 8)
++				ecd.meta[j] = (uint8_t)a;
++			m17_lsf_pack(&ecd, lsf);
++		}
++		if (f == 18)
++			m17_lsf_pack(&l, lsf); // ordinary metadata must not erase caller
+ 		pattern(f, d);
+ 		m17_stream_frame(lsf, (uint8_t)(f % 6), (uint16_t)(f | (f == SM_FRAMES - 1 ? 0x8000u : 0)), d, syms);
+@@ -615,6 +627,9 @@ static void soft_modem(void)
+ 			printf("m17 soft modem: RRC %.1f, noise %3.0f counts: calls %u (late %d), frames %u/%u in order, ends %u\n",
+ 			       alphas[a], sigmas[si], rx.starts, rx.call.late, good, SM_FRAMES, rx.ends);
+-			if (si < 2)
++			if (si < 2) {
+ 				CHECK(rx.starts == 1 && !rx.call.late && good == SM_FRAMES && rx.ends == 1);
++				CHECK(strcmp(rx.call.src, "XE1POC") == 0);
++				CHECK(strcmp(rx.final_src, "DH5YM") == 0);
++			}
+ 		}
+ 	}
+diff --git a/tests/host/nxdnEngineTest.c b/tests/host/nxdnEngineTest.c
+index 227ac57..7e8a583 100644
+--- a/tests/host/nxdnEngineTest.c
++++ b/tests/host/nxdnEngineTest.c
+@@ -113,5 +113,5 @@ static void step(uint8_t i)
+ static uint32_t p_fit(const air_profile_t *pr)
+ {
+-	return (pr->sym_rate == 2400 || pr->sym_rate == 4800) && pr->nsyncs == 2 ? AIR_FIT_RX | AIR_FIT_TX | AIR_FIT_SOFT : 0;
++	return (pr->sym_rate == 2400 || pr->sym_rate == 4800) && (pr->nsyncs == 2 || (pr->nsyncs == 1 && pr->sync[0].nsyms == 12)) ? AIR_FIT_RX | AIR_FIT_TX | AIR_FIT_SOFT : 0;
+ }
+ static bool p_open(uint8_t i, const air_profile_t *pr, air_event_cb_t cb, void *ctx)
+@@ -977,4 +977,30 @@ static void testMmdvmEcho(const char *path)
+ }
+ 
++static void testDpmrReceive(void)
++{
++	// ETSI TS 102 658 CCH air vectors: FN0 voice, FN1 voice and FN0 data.
++	static const uint8_t cch[][9] = { {0xFF, 0x83, 0xDF, 0x17, 0x32, 0x09, 0x4E, 0xD1, 0xE7}, {0xFD, 0x83, 0xDE, 0x13, 0x22, 0x08, 0x4C, 0xD9, 0xC6}, {0xDF, 0x83, 0xDF, 0x17, 0x22, 0x18, 0x6A, 0x47, 0xB6} };
++	nxdn_engine_cfg_t cfg = base_cfg(false);
++	cfg.dpmr_rx = true;
++	begin(0, &cfg, &hooks);
++	CHECK(!nxdn_engine_tx_prepare(&r[0].e) && !nxdn_engine_tx_burst(&r[0].e, NULL), "dPMR receive only");
++	for (unsigned half = 0; half < 4; half++) {
++		uint8_t frame[48] = {0x5F, 0xF7, 0x7D};
++		if (half & 1u)
++			memset(frame, 0x55, 3); // channel code between the two CCHs
++		memcpy(frame + 3, cch[half < 2 ? half : 2], 9);
++		if (!half) frame[3] ^= 0x10; // one correctable bit
++		for (unsigned i = 12; i < sizeof frame; i++)
++			frame[i] = (uint8_t)(i + half);
++		for (unsigned pos = 0; pos < sizeof frame; pos += 12)
++			deliver(&prov[0], frame + pos, 48);
++	}
++	CHECK(r[0].starts == 1 && r[0].nvoice == 8, "dPMR plays both voice halves and rejects data");
++	for (unsigned i = 0; i < 8; i++)
++		for (unsigned j = 0; j < 9; j++)
++			CHECK(r[0].voice[i][j] == 12 + (i % 4) * 9 + i / 4 + j, "dPMR AMBE order");
++	nxdn_engine_end(&r[0].e);
++}
++
+ int main(int argc, char **argv)
+ {
+@@ -984,4 +1010,5 @@ int main(int argc, char **argv)
+ 		return failures ? 1 : 0;
+ 	}
++	testDpmrReceive();
+ 	testCall(false);
+ 	testCall(true);
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index ce70ca8..83db77a 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -928,8 +928,14 @@ bool dmr_iddb_lookup(uint32_t id, char *out, size_t len)
+ bool codeplug_listen_list(uint16_t index, listen_list_t *out)
+ {
+-	if (index != 1 && index != 2) {
++	if (index < 1 || index > 3)
+ 		return false;
+-	}
+ 	memset(out, 0, sizeof(*out));
++	if (index == 3) {
++		strcpy(out->name, "Extended");
++		out->count = CODEPLUG_LIST_LEN;
++		for (unsigned i = 0; i < out->count; i++)
++			out->contacts[i] = 1;
++		return true;
++	}
+ 	if (index == 2) {		// a private contact first: no talk target, the default skips it
+ 		strcpy(out->name, "Joe first");
+@@ -6524,4 +6530,11 @@ static void test_dmr_rssi_hold(void)
+ 	run(RADIO_RSSI_HOLD_MS + RADIO_POLL_MS);
+ 	CHECK(sm.view.rssi_dbm == -125);
++	hw.st.rssi_dbm = -60;
++	run(RADIO_POLL_MS);
++	hw.st.rssi_dbm = 0;
++	run(RADIO_POLL_MS);
++	hw.st.rssi_dbm = -120;
++	run(RADIO_POLL_MS);
++	CHECK(sm.view.rssi_dbm == -120);
+ 	burst_rssi = -85;
+ 
+@@ -7307,6 +7320,10 @@ static void test_p25_tx(void)
+ 	CHECK(st.tx_calls == 1 && st.tx_underruns == 0 && st.tx_syms > 0);
+ 
++	// A measured transmitter 500 Hz high can be corrected without moving the channel or RX.
++	sm.set.p25_tx_offset_steps = -10;
+ 	// Pressed again while the last one ends: keyed again once it is done
+ 	req(RREQ_PTT, 1);
++	CHECK(hw.tx_hz == sm.view.ch.tx_hz - 500 && hw.rx_hz == sm.view.ch.rx_hz);
++	sm.set.p25_tx_offset_steps = 0;
+ 	run(400);
+ 	req(RREQ_PTT, 0);
+@@ -8522,4 +8539,26 @@ static void test_p25_trunk(void)
+ 	run(600);
+ 	CHECK(hw.rx_hz == TS_CC1 && v->trunk == RADIO_P25_TRUNK_CONTROL);
++	// A 64-member list: only its last position references TG 9. A stale binding must not admit it.
++	uint8_t extra[66] = {0};
++	uint16_t check = codeplug_name_check("Extended");
++	for (unsigned i = 0; i < CODEPLUG_LIST_LEN; i++) {
++		check = (uint16_t)(31u * check + 1u);
++		extra[2 + 2*i] = i == CODEPLUG_LIST_LEN - 1 ? 3 : 1;
++	}
++	extra[0] = (uint8_t)(check ^ 1u);
++	extra[1] = (uint8_t)(check >> 8);
++	chans[3].listen_list = 3;
++	kv_t3_set(CODEPLUG_KEY_P25_LIST + 2, extra, sizeof extra);
++	req(RREQ_ZONE_POS, 0);
++	req(RREQ_ZONE_POS, 2);
++	site.grant_tg = 9;
++	run(1500);
++	CHECK(hw.rx_hz == TS_CC1 && v->trunk == RADIO_P25_TRUNK_CONTROL);
++	extra[0] ^= 1;
++	kv_t3_set(CODEPLUG_KEY_P25_LIST + 2, extra, sizeof extra);
++	req(RREQ_ZONE_POS, 0);
++	req(RREQ_ZONE_POS, 2);
++	site.grant_tg = 0;
++	run(1500);
+ 	far_begin(TS_NAC, 1001, false, 9);
+ 	site.grant_tg = 9;
+diff --git a/tests/host/radioFeaturesTest.c b/tests/host/radioFeaturesTest.c
+index 888b411..64a35d2 100644
+--- a/tests/host/radioFeaturesTest.c
++++ b/tests/host/radioFeaturesTest.c
+@@ -3878,5 +3878,5 @@ static void test_vox(void)
+ 	run(200);
+ 	CHECK(sm.view.state == RS_IDLE);
+-	hw.mic = 70;				// threshold 100 - 8 x 5 = 60
++	hw.mic = 50;				// normal sensitivity opens on moderate speech
+ 	run(100);
+ 	CHECK(sm.view.state == RS_TX && sm.view.vox_keyed);
+@@ -3891,4 +3891,7 @@ static void test_vox(void)
+ 	run(200);
+ 	CHECK(sm.view.state == RS_IDLE && !sm.view.vox_keyed);
++	hw.mic = 90;
++	run(150);
++	CHECK(sm.view.state == RS_IDLE && hw.tx_off_calls == 1);
+ 	// Not keyed by received audio, nor just after it
+ 	signal_on(0, 146520000, 30, no_tone);

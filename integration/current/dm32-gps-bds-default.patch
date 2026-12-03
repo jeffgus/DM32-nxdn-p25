@@ -1,0 +1,172 @@
+diff --git a/boards/dm32/board.c b/boards/dm32/board.c
+index 43bd26e..8c5dd79 100644
+--- a/boards/dm32/board.c
++++ b/boards/dm32/board.c
+@@ -275,9 +275,7 @@ static const hrc_gps_cfg_t gps_cfg = {
+ 	.irq = IRQ_UART1,
+ 	.power_pin = PIN_GPS_POWER,
+ 	.power_on_level = GPS_POWER_ON_LEVEL,
+-#if CONFIG_GPS_BDS
+-	.txd_mux_clear = 1u << 10,	// UART1 TXD on PTA10. The trace to the GNSS module still needs confirmation.
+-#endif
++	.txd_mux_clear = 1u << 10,	// UART1 TXD on PTA10 (module connection unverified)
+ };
+ #endif
+ 
+diff --git a/config/features.mk b/config/features.mk
+index f23e751..63c241b 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -251,8 +251,6 @@ CONFIG_VIBRATE ?= n
+ # radio has no GPS: DMR_GPS, LRRP and APRS send the fixed position when one is set (core/position), else none. Off
+ # where the radio has none
+ CONFIG_GPS ?= y
+-# Bench option for boards with an ATGM336H: request GPS + BeiDou over the receiver command input.
+-CONFIG_GPS_BDS ?= n
+ # air band AM receive: FM channels and the VFO in 108-137 MHz are received in AM, receive only, on radios whose
+ # receiver does AM (CAP_AM_RX; needs FM; docs/spec/airband-and-broadcast.md). Off where the receiver can't
+ CONFIG_AM_RX ?= $(CONFIG_FM)
+@@ -379,7 +377,7 @@ FEATURES := USB_SERIAL_REQUEST FM SUBTONE TONE_SCAN DMR DMR_CRC_DIAG DMR_PRIVACY
+ # The panel's width in pixels: the display class the board's board.toml names (hardware.gallery = "160x128", the width
+ # first). Empty when it names none, which counts as a narrow panel
+ PANEL_W := $(shell sed -n 's/^gallery = "\([0-9][0-9]*\)x.*/\1/p' boards/$(BOARD)/board.toml 2>/dev/null)
+-FEATURES += SIG_TONES TALKAROUND GPS_BDS
++FEATURES += SIG_TONES TALKAROUND
+ # M17 receive through the high-fidelity Codec 2 decoder (core/codec2/codec2_hifi_3200_dec.c, docs/spec/m17.md 6): the
+ # reference decoder's steps in integers, close to its output, instead of the smaller and faster fixed-point spectral
+ # synthesis of core/codec2/codec2_fixed_3200.c. About 18 KB more flash and 11 KB more of the codec's arena (lookup
+diff --git a/core/config.h b/core/config.h
+index 3632560..e901888 100644
+--- a/core/config.h
++++ b/core/config.h
+@@ -292,9 +292,6 @@
+ #ifndef CONFIG_GPS
+ #define CONFIG_GPS			1
+ #endif
+-#ifndef CONFIG_GPS_BDS
+-#define CONFIG_GPS_BDS			0
+-#endif
+ #ifndef CONFIG_AUDIO_PROBE
+ #define CONFIG_AUDIO_PROBE		(CONFIG_DEBUGLINK && CONFIG_DMR)
+ #endif
+diff --git a/docs/build-config.md b/docs/build-config.md
+index 6cf243c..1bb9a50 100644
+--- a/docs/build-config.md
++++ b/docs/build-config.md
+@@ -103,7 +103,6 @@ below are for an STM32F4 radio.
+ | `CONFIG_APRS_AFSK` | = APRS and FM | APRS on FM: position, status and message packets as AX.25 / Bell 202 AFSK through `board.afsk`, a KISS TNC on the host port. Off, APRS goes over DMR only and nothing of AX.25 is built |
+ | `CONFIG_APRS_DMR` | = APRS and DMR | APRS over DMR: positions as LRRP or UDT reports to a gateway ID. It builds the DMR data core. Off, APRS is FM only |
+ | `CONFIG_APRS_RX` | = APRS_AFSK (n where no receive audio is written) | APRS receive: the AFSK demodulator on the board's received audio, station list, messages to us with acks, the digipeater. Useful only where the board can sample received audio: its own AFSK receive path, or FM receive audio on the PCM stream (`docs/spec/aprs.md` 5.3). About 6 KB RAM more |
+-| `CONFIG_GPS_BDS` | n | bench option: request GPS + BeiDou when the board supplies a UART TX pad for an ATGM336H (needs GPS) |
+ | `CONFIG_GPS_SKY` | = GPS | the GPS screen under Tools > Position: satellites on a sky plot and signal bars, fix quality, grid locator (`core/position/nmea_sky.c`, `core/ui/ui_gps.c`; `docs/spec/ui.md` 2.3). Off, that page is text |
+ | `CONFIG_GPS_UTM` | = GPS_SKY | WGS 84 UTM projection on the GPS Status page, as a Position format choice |
+ | `CONFIG_MDC1200` | n | MDC-1200 PTT ID on FM channels (`core/mdc`, `docs/spec/radio-features.md` 3.8): a channel sends its ID when a transmission starts, ends or both, and can decode the IDs it receives. Needs APRS_AFSK: the burst goes out through the AFSK sender and borrows its idle transmit buffer, and the decoder borrows the idle APRS demodulator's memory (APRS_RX for decoding). Off unless built with `CONFIG_MDC1200=y` |
+diff --git a/docs/spec/hardware-dm32.md b/docs/spec/hardware-dm32.md
+index 609b311..4daaa88 100644
+--- a/docs/spec/hardware-dm32.md
++++ b/docs/spec/hardware-dm32.md
+@@ -1353,7 +1353,7 @@ line framing `drivers/gps/nmea_line`:
+ 
+ **Settings > Location > GPS** switches the module's power through `hal_gps_t.enable` ([position.md](position.md) 2); the probe-then-setting rule is `drivers/gps/gps_rx/gps_power`.
+ 
+-A bench build with `CONFIG_GPS_BDS=y` (`tools/build_current.py --with gps-bds`) enables UART1 TXD after the first valid NMEA sentence and sends the [CASIC GPS + BeiDou command](https://www.espruino.com/files/CASIC_en.pdf) once per power session. The normal firmware leaves PTA10 in GPIO mode. Verify the UART connection and look for BeiDou satellites in **Tools > Position > Sky** before using a time-to-first-fix comparison with the factory firmware.
++The firmware enables UART1 TXD after the first valid NMEA sentence and sends the [CASIC GPS + BeiDou command](https://www.espruino.com/files/CASIC_en.pdf) once per power session. **Settings > Location > GPS** controls power for both constellations. Verify that the command reaches the module and look for BeiDou satellites in **Tools > Position > Sky** before comparing time to first fix with the factory firmware.
+ 
+ ---
+ 
+diff --git a/docs/testing/dm32-bringup.md b/docs/testing/dm32-bringup.md
+index a23d4dd..24f8587 100644
+--- a/docs/testing/dm32-bringup.md
++++ b/docs/testing/dm32-bringup.md
+@@ -173,8 +173,8 @@ keying.
+ 
+ No fix needed: the module talks from about 1 s after power-up, indoors too.
+ 
+-The ATGM336H supports GPS and BeiDou. The standard image listens for NMEA. The `--with gps-bds` bench image
+-adds a GPS + BeiDou command on UART1 TXD. Confirm the command reaches the module and check for both systems in
++The standard image sends the ATGM336H a GPS + BeiDou command on UART1 TXD after the first valid NMEA sentence.
++Confirm the command reaches the module and check for both systems in
+ **Tools > Position > Sky**. For an acquisition comparison with stock, use the same radio position and orientation
+ outdoors, the same power-off interval, and several starts per build. Record elapsed time to the first fix, which
+ systems are reported, and the GPS diagnostics line.
+diff --git a/platform/hrc7000/gps_hrc.c b/platform/hrc7000/gps_hrc.c
+index aa1db4b..d55f5ed 100644
+--- a/platform/hrc7000/gps_hrc.c
++++ b/platform/hrc7000/gps_hrc.c
+@@ -32,12 +32,10 @@ static const hrc_gps_cfg_t *cfg;
+ static volatile bool present;
+ static gps_power_t power;		// the probe, then the setting (gps_enable)
+ static TaskHandle_t task;
+-#if CONFIG_GPS_BDS
+ // CASIC Multimode Satellite Navigation Receiver Protocol 1.6.5, GPS + BeiDou. Volatile configuration only.
+ static const char gps_bds_cmd[] = "$PCAS04,3*1A\r\n";
+ static const char *gps_cmd_next;
+ static bool gps_session_heard;
+-#endif
+ 
+ static void rx_char(uint8_t c, bool flagged)
+ {
+@@ -59,10 +57,8 @@ static void uart_isr(void)
+ static void gps_on(bool on)
+ {
+ 	if (on) {
+-#if CONFIG_GPS_BDS
+-		gps_cmd_next = gps_bds_cmd;
++		gps_cmd_next = cfg->txd_mux_clear ? gps_bds_cmd : NULL;
+ 		gps_session_heard = false;
+-#endif
+ 		hrc_pin_write(cfg->power_pin, cfg->power_on_level);
+ 		hrc_uart_rx_clear(cfg->uart_base);
+ 		hrc_uart_rx_irq(cfg->uart_base, true);
+@@ -70,20 +66,16 @@ static void gps_on(bool on)
+ 	} else {
+ 		hrc_irq_enable(cfg->irq, false);
+ 		hrc_uart_rx_irq(cfg->uart_base, false);
+-#if CONFIG_GPS_BDS
+ 		if (cfg->txd_mux_clear) {
+ 			IO_DIPLEX0 |= cfg->txd_mux_clear;
+ 		}
+-#endif
+ 		hrc_pin_write(cfg->power_pin, !cfg->power_on_level);
+ 	}
+ }
+ 
+ static void sentence(const char *s, uint8_t len, uint32_t now_ms)
+ {
+-#if CONFIG_GPS_BDS
+ 	gps_session_heard = true;
+-#endif
+ #if CONFIG_GPS
+ 	position_nmea(s, len, true, now_ms);
+ #else
+@@ -117,15 +109,13 @@ static void gps_task(void *arg)
+ 		if (gps_power_step(&power)) {
+ 			gps_on(power.on);
+ 		}
+-#if CONFIG_GPS_BDS
+ 		// The first checksum-valid NMEA sentence confirms the module has booted. Send once per powered session.
+-		if (power.on && gps_session_heard && cfg->txd_mux_clear && *gps_cmd_next) {
++		if (power.on && gps_session_heard && gps_cmd_next && *gps_cmd_next) {
+ 			IO_DIPLEX0 &= ~cfg->txd_mux_clear;
+ 			while (*gps_cmd_next && hrc_uart_try_tx(cfg->uart_base, (uint8_t)*gps_cmd_next)) {
+ 				gps_cmd_next++;
+ 			}
+ 		}
+-#endif
+ 	}
+ }
+ 
+diff --git a/platform/hrc7000/platform.h b/platform/hrc7000/platform.h
+index b466c87..6ef1b6f 100644
+--- a/platform/hrc7000/platform.h
++++ b/platform/hrc7000/platform.h
+@@ -402,9 +402,7 @@ typedef struct {
+ 	uint8_t power_pin;	// GPIO that switches the module's supply
+ 	bool power_on_level;	// the level on power_pin that powers the module
+ 	uint32_t rxd_mux_clear;	// IO_DIPLEX0 bits cleared to give the RXD pad to the UART; 0 = the board's io init has
+-#if CONFIG_GPS_BDS
+ 	uint32_t txd_mux_clear;	// UART TXD to an ATGM336H command input; 0 for a receive-only board
+-#endif
+ } hrc_gps_cfg_t;
+ void hrc_gps_init(const hrc_gps_cfg_t *cfg);
+ extern const hal_gps_t hrc_gps;	// board_t.gps: once heard, the module's power follows the setting

@@ -1,0 +1,132 @@
+diff --git a/core/ui/ui_dual.c b/core/ui/ui_dual.c
+index 93adc64..8797353 100644
+--- a/core/ui/ui_dual.c
++++ b/core/ui/ui_dual.c
+@@ -53,7 +53,7 @@ static uint32_t off_ms;		// the UI stopped the watch (the radio view may still s
+ // quick settings show it (its changes for now included) while the receiver is on the other one
+ typedef struct {
+ 	bool valid;
+-	bool vfo, temporary, am, vox_on, tx_voice_lock, tx_voice_clear;
++	bool vfo, temporary, am, vfo_am, vox_on, tx_voice_lock, tx_voice_clear;
+ 	uint16_t zone_index, zone_pos, zone_size, channel_number, tot_s;
+ 	char zone_name[CODEPLUG_NAME_LEN + 1];
+ 	channel_t ch;
+@@ -309,6 +309,7 @@ static void snap_take(uint8_t i, const radio_view_t *v)
+ 	s->vfo = v->vfo;
+ 	s->temporary = v->temporary;
+ 	s->am = v->am;
++	s->vfo_am = v->vfo_am;
+ 	s->vox_on = v->vox_on;
+ 	s->zone_index = v->zone_index;
+ 	s->zone_pos = v->zone_pos;
+@@ -361,6 +362,7 @@ static void snap_put(uint8_t i, radio_view_t *v)
+ 	v->vfo = s->vfo;
+ 	v->temporary = s->temporary;
+ 	v->am = s->am;
++	v->vfo_am = s->vfo_am;	// the VFO's manual AM RX, not the other channel's: the mode tile steps from it
+ 	v->vox_on = s->vox_on;
+ 	v->zone_index = s->zone_index;
+ 	v->zone_pos = s->zone_pos;
+diff --git a/tests/host/radioListenBandsTest.c b/tests/host/radioListenBandsTest.c
+index 829205c..60dd8b8 100644
+--- a/tests/host/radioListenBandsTest.c
++++ b/tests/host/radioListenBandsTest.c
+@@ -607,6 +607,36 @@ static void test_manual_am(void)
+ 	ptt(true);
+ 	CHECK(sm.view.state == RS_TX && hw.tx_calls == 1 && hw.tx_hz == 435000000);
+ 	ptt(false);
++
++#if CONFIG_DUAL_WATCH
++	// Dual watch, the VFO in manual AM selected: the view has vfo_am only while the receiver is on it, so the UI keeps
++	// its own copy for the hops (ui_dual.c's snapshot). A request made from the other channel acts on the VFO
++	radio_sm_request(&sm, &am, now);
++	CHECK(sm.view.vfo_am && sm.view.am);
++	const radio_dual_ref_t a = { true, 0, sm.view.vfo_index }, b = { false, 0, 2 };
++	radio_req_t r = { RREQ_DUAL, (int32_t)radio_dual_arg(&a, true), radio_dual_arg(&b, false) };
++	radio_sm_request(&sm, &r, now);
++	int home = 0, away = 0;
++	for (int i = 0; i < 300; i++) {
++		run(10);
++		if (sm.view.vfo) {
++			home++;
++			CHECK(sm.view.vfo_am && sm.view.am && sm.view.ch.mode == RADIO_MODE_FM);
++		} else {
++			away++;
++			CHECK(!sm.view.vfo_am && sm.view.scan != 0);
++		}
++	}
++	CHECK(home > 10 && away > 10);
++	for (int i = 0; i < 100 && sm.view.vfo; i++)
++		run(10);
++	CHECK(!sm.view.vfo && !sm.view.vfo_am);
++	req(RREQ_MODE, RADIO_MODE_FM);		// the step after AM RX: on the VFO, and AM ends there
++	CHECK(sm.view.vfo && !sm.view.vfo_am && !sm.view.am && sm.view.ch.mode == RADIO_MODE_FM && !sm.view.ch.rx_only);
++	r = (radio_req_t){ RREQ_DUAL, 0, 0 };
++	radio_sm_request(&sm, &r, now);
++	run(50);
++#endif
+ }
+ 
+ static void test_vfo_steps(void)
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index ff4d2c3..1455905 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -2373,11 +2373,23 @@ bool ui_svc_mode(uint8_t mode)
+ 	}
+ 	return true;
+ }
++// Manual AM RX is each VFO's own (radio_sm.c's vfo_am_mask): the view has it only while the receiver is on that VFO
++static uint8_t sim_am_mask;
++static void sim_am_view(void)
++{
++	if (board.radio != &manual_am_radio)
++		return;
++	view.vfo_am = view.vfo && (sim_am_mask & (1u << view.vfo_index)) != 0;
++	view.am = view.vfo_am;
++}
+ bool ui_svc_vfo_mode(uint8_t mode, uint8_t variant)
+ {
+ 	if (board.radio == &manual_am_radio) {
+-		view.vfo_am = view.vfo && mode == RADIO_MODE_FM && variant == VFO_VARIANT_AM;
+-		view.am = view.vfo_am;
++		retune();	// dual watch: the change is made on the selected channel
++		sim_am_mask &= (uint8_t)~(1u << view.vfo_index);
++		if (view.vfo && mode == RADIO_MODE_FM && variant == VFO_VARIANT_AM)
++			sim_am_mask |= (uint8_t)(1u << view.vfo_index);
++		sim_am_view();
+ 		view.ch.rx_only = view.vfo_am;
+ 	}
+ 	if (mode == RADIO_MODE_NXDN)
+@@ -2621,6 +2633,7 @@ static void sim_tune(int pane)
+ 		default_target();
+ 		changed();
+ 	}
++	sim_am_view();
+ }
+ // receivers:2 makes the radio one with a receiver per dual watch channel; rxa: / rxb: then start a call on A's or
+ // B's own receiver (the first call is the one heard), rxaend / rxbend end it
+@@ -3055,6 +3068,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+ 	sim_at = 0xFF;
+ 	sim_keep_ok[0] = sim_keep_ok[1] = false;
+ #endif
++	sim_am_mask = 0;
+ 	memset(&crash_sim, 0, sizeof crash_sim);
+ 	memset(&zs_sim, 0, sizeof zs_sim);
+ 	ptt_blocked = false;
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index 677f956..81442da 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -995,6 +995,11 @@ static const flow_t flows[] = {
+ 	  "toast=VFO:_AM_RX shows=AM_RX mode=fm vfo=1", 4, false },
+ 	{ "S VFO manual AM cycles back to FM", "amvfo vfokey quick 4 4 4", "4",
+ 	  "toast=VFO:_FM mode=fm vfo=1", 1, false },
++	// Dual watch: manual AM is the selected VFO's, also while the receiver is on the other channel (#166)
++	{ "S VFO manual AM shown over a dual watch hop", "amvfo vfokey quick 4 4 4 back quick 7 expect:avfo=1 tune:b", "quick",
++	  "dual=1 sel=A vfo=0 shows=AM_RX", 1, false },
++	{ "S VFO manual AM cycles back to FM over a dual watch hop",
++	  "amvfo vfokey quick 4 4 4 back quick 7 expect:avfo=1 tune:b", "quick 4", "toast=VFO:_FM mode=fm vfo=1", 2, false },
+ 	{ "S Copy to VFO key", "", "copykey", "vfo=1 screen=home toast=Copied_to_VFO", 1, false },
+ 	{ "S Copy to VFO key, long press", "", "long:copykey", "vfo=1 toast=Copied_to_VFO", 1, false },
+ 	{ "S Copy to VFO key in the VFO", "ok 4 up ok", "copykey", "vfo=1 toast=Already_in_VFO", 1, false },

@@ -60,6 +60,14 @@ loop in this version is the corrected one. It has been checked on the host and i
 listened to on a radio**. If it still sounds saturated, [am-strong-signal.md](am-strong-signal.md) says what to compare
 and what the next change would be; the history is in [am-regression.md](am-regression.md).
 
+## Tools keypad shortcuts
+
+Open Tools from the main menu with **6**. The visible tools are numbered in order.
+Press the displayed digit to open its row. The tenth row uses **0**. Reach additional
+rows with Up or Down and **OK**. In the standard DM32 image the first five shortcuts
+are **1** Scan, **2** Position, **3** Roaming, **4** APRS and **5** Battery.
+With APRS reception enabled, **Stations heard** also appears in Find.
+
 ## No diagnostics page
 
 The image is built without the diagnostics page (Tools > Diagnostics), which saves 1.4 KB of RAM and 4 KB of flash. The
