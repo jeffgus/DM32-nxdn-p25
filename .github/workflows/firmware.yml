@@ -74,11 +74,12 @@ jobs:
       - name: Build firmware
         run: python3 tools/build_current.py --jobs 4
 
+      # Without the MMDVM hotspot, as the release image: the hotspot goes first when flash is short (the owner's rule)
       - name: Build D-STAR with transmit EQ disabled
         run: |
           make -C build/current -j4 BOARD=dm32 CROSS="$GITHUB_WORKSPACE/toolchain/bin/csky-elf-" \
             BUILD=build/dm32-no-dstar-tx-eq CONFIG_DSTAR=y CONFIG_DSTAR_TX_EQ=n CONFIG_M17=y \
-            CONFIG_MDC1200=y CONFIG_NET_HTTP=n CONFIG_SFR=n all stack-check
+            CONFIG_MDC1200=y CONFIG_NET_HTTP=n CONFIG_SFR=n CONFIG_HOTSPOT=n all stack-check
 
       - name: Check digital voice and the MMDVM modem interface
         run: |
