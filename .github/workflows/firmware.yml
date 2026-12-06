@@ -141,16 +141,16 @@ jobs:
       - name: Check the D-STAR stream receiver
         run: |
           set -eu
-          cc -std=c11 -Wall -Wextra -Werror -Isrc/dstar -Ibuild/current/core \
-            src/dstar/dv_frame.c src/dstar/dv_stream.c src/dstar/ambe_wire.c \
+          cc -std=c11 -Wall -Wextra -Werror -Ibuild/current/core/dstar -Ibuild/current/core \
+            build/current/core/dstar/dv_frame.c build/current/core/dstar/dv_stream.c build/current/core/dstar/ambe_wire.c \
             build/current/core/dmr/ambe/ambeFec.c tests/test_dstar_stream.c -o "$RUNNER_TEMP/dstar-stream"
           "$RUNNER_TEMP/dstar-stream"
 
       - name: Check D-STAR GPS-A and NMEA reception
         run: |
           set -eu
-          cc -std=c11 -O2 -Wall -Wextra -Werror -Isrc/dstar -Ibuild/current/core \
-            src/dstar/dv_data.c src/dstar/dv_frame.c \
+          cc -std=c11 -O2 -Wall -Wextra -Werror -Ibuild/current/core/dstar -Ibuild/current/core \
+            build/current/core/dstar/dv_data.c build/current/core/dstar/dv_frame.c \
             build/current/core/aprs/aprs_fmt.c build/current/core/position/nmea.c \
             tests/test_dstar_data.c -o "$RUNNER_TEMP/dstar-data"
           "$RUNNER_TEMP/dstar-data"
@@ -159,8 +159,8 @@ jobs:
         run: |
           set -eu
           cc -std=c11 -O2 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -Wl,--gc-sections \
-            -Isrc/dstar -Ibuild/current/core -Ibuild/current/hal \
-            src/dstar/dv_frame.c src/dstar/dv_stream.c src/dstar/dv_engine.c \
+            -Ibuild/current/core/dstar -Ibuild/current/core -Ibuild/current/hal \
+            build/current/core/dstar/dv_frame.c build/current/core/dstar/dv_stream.c build/current/core/dstar/dv_engine.c \
             build/current/core/air/air_softmodem.c tests/test_dstar_gmsk.c -o "$RUNNER_TEMP/dstar-gmsk"
           "$RUNNER_TEMP/dstar-gmsk"
 

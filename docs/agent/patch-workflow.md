@@ -16,7 +16,9 @@ any patch; this branch's D-STAR edits are `dstar-series.patch`, applied after th
    ../../integration/current/<name>.patch`, and add a `run('git', 'apply', ...)` line at the end of `prepare()`.
 4. D-STAR sources: `src/dstar/` stays as the fork has it. Our edits to `core/dstar` go in `dstar-series.patch`
    (regenerate it as the diff of `core/dstar` between the tree before it and after it); every other patch of ours
-   excludes `core/dstar`.
+   excludes `core/dstar`. The CI's D-STAR checks in `.github/workflows/firmware.yml` compile from
+   `build/current/core/dstar` (the patched copy), never from `src/dstar`; the fork's workflow uses `src/dstar`, so
+   keep ours on a merge.
 5. Verify: `python3 tools/build_current.py` rebuilds from a clean tree; `git add -A && git write-tree` in
    `build/current` must equal your tree id.
 
