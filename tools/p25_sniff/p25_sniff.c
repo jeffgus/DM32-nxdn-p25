@@ -479,7 +479,7 @@ static void print_lc(const char *kind, const uint8_t lc[P25_LC_BYTES], int rs, d
 }
 
 // The name some radios repeat in the low speed data (docs/p25-in-call-data.md 3.1), collected over a transmission by
-// the firmware's own collector (core/p25/p25_lsd.c): it takes a name when two copies of the message in a row agree
+// the firmware's own collector (core/p25/p25_lsd.c): it takes a name from one whole copy whose check octets are right
 static struct {
 	p25_lsd_name_t s;
 	char name[P25_LSD_NAME_MAX + 1];
@@ -518,7 +518,7 @@ static void print_lsd(const uint8_t *unit, uint8_t duid, double t)
 	if (p25_lsd_name_put(&lsd_name.s, lsd, lsd_name.name)) {
 		// (the collector holds the copy it just took: the name padded to eight, then the check octets)
 		note("LSD name", lsd_name.s.last, P25_LSD_NAME_MAX + 2, t);
-		out("      LSD name \"%s\": the message 02 08, the name, check octets %02X %02X, twice in a row\n", lsd_name.name,
+		out("      LSD name \"%s\": the message 02 08, the name, check octets %02X %02X, right\n", lsd_name.name,
 		    lsd_name.s.last[P25_LSD_NAME_MAX], lsd_name.s.last[P25_LSD_NAME_MAX + 1]);
 	}
 }

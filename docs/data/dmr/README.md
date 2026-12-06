@@ -3,6 +3,7 @@
 | File | Rows | Columns (`;` separated) | Source |
 |---|---|---|---|
 | `brandmeister-talkgroups.txt` | 1,850 | number, option (0 talkgroup, 1 reflector, 2 private call), name, description | `TGList_BM.txt` from `pistar.uk/downloads`, file dated 2026-11-25; its header names `api.brandmeister.network/v2/talkgroup` as the source |
+| `TGList_TGIF.txt` | 3,320 | number, name (`,` separated, two `#` comment lines on top) | `TGList_TGIF.txt` from `pistar.uk/downloads`, fetched 2026-12-05; sorted by number and its HTML escapes (`&amp;`) decoded. No hotspot prefix: a prefix belongs to the repeater binding. 133 talkgroups have 7 digits, beyond what prefix digit + 6 digits can reach |
 
 Notes:
 

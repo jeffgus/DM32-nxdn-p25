@@ -365,6 +365,13 @@ def prepare(tree, dstar=False):
 	# Tools > Caller details: the last station heard in any mode (its call sign or name, where its call went, its
 	# text, position, distance and movement), in place of the D-STAR-only Tools > D-STAR RX
 	run('git', 'apply', '--binary', PATCH_DIR / 'caller-details.patch', cwd=tree)
+	# P25 Soft ID: the caller's name taken from one RS-checked copy, and our radio name sent in the low speed data on a
+	# channel whose Talker alias row is on (CONFIG_P25_ALIAS); its own string and translations come with it
+	run('git', 'apply', '--binary', PATCH_DIR / 'p25-alias-tx.patch', cwd=tree)
+	# Network fixes (GitHub issues #1, #2): the channel editor's binding waits for its channel's write; stored P25 and
+	# NXDN channels get Link and the directory; the radio core takes a changed binding once; the list loader keeps one
+	# separator per file and warns about lines it leaves out
+	run('git', 'apply', '--binary', PATCH_DIR / 'network-bugfixes.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 

@@ -81,7 +81,7 @@ grep -q "15 2A 00  x1 " out/summary.txt || ok=0
 # The second call: its low speed data, and the name read from them, once
 grep -q "00 00 00 00 12 34 74 CB B2  x7 .*group call" out/summary.txt || ok=0
 grep -q "02 08  x3 " out/summary.txt || ok=0
-grep -q '4E 30 43 41 4C 4C 20 20 3C D7  x1 .*"N0CALL"' out/summary.txt || ok=0
+grep -q '4E 30 43 41 4C 4C 20 20 63 B7  x1 .*"N0CALL"' out/summary.txt || ok=0
 if [ "$ok" -eq 1 ]; then
 	echo "ok    --summary lists the link control words, the low speed data, the name in them and the packet's SAP"
 else

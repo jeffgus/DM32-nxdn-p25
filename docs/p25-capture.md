@@ -159,7 +159,7 @@ What to look for, comparing `02-on-a` with `01-off` (the two `--summary` files s
 - Lines that say `position of the sender`: the word found with this procedure, read by the firmware's decoder.
   Compare the place it prints with the second GPS.
 - `LSD` values other than `00 00`, and lines that say `LSD name "..."`: a name read from them by the firmware's
-  collector, printed where two copies of the name message in a row agreed
+  collector, printed where a whole copy of the name message came in with its check octets right
   ([p25-in-call-data.md](p25-in-call-data.md) 3.1).
 - `TSDU` records and records with an unknown DUID.
 

@@ -190,8 +190,13 @@ the octet `02` would contribute to the remainder, so adding it only took octet 0
 | Other lengths | Only `08` was seen: the formula is confirmed for the 12-octet message only |
 
 What this allows: accept a name from one copy whose check holds, correct one bad octet, and send a name another
-radio accepts. None of the three is built: the firmware still accepts a name when two successive copies agree
-(section 5.1).
+radio accepts. The first and the third are built (section 5); correcting is not: a copy with a bad octet is
+dropped and the next one is used.
+
+**A receiving radio shows it.** The owner saw two Motorola portables show each other's name on a direct (simplex)
+channel. **Confirmed** by the owner, by eye; models and firmware versions are still to be added here. That the name
+came from this message is **likely**, not checked on those calls: on a direct channel there is no infrastructure to
+add a name, and the recordings above, also on a direct channel, carried the name only here.
 
 ### 3.2 The short message
 
@@ -228,7 +233,7 @@ On the repeater channel the same radio sent a different stream, with a period of
 | Position word (2.2) | Read, behind `CONFIG_P25_GPS`: the caller's distance and bearing on the call line. The flag is ignored. Host tested; not yet tried on a radio |
 | Sending a position | Not built. The format is known well enough; which flag value to send, and service options bit 2, are open |
 | Name message (3.1) | Read, behind `CONFIG_P25_ALIAS` (section 5.1): the caller's name on the call line. Host tested; not yet tried on a radio |
-| Sending a name | Not built. The check octets are known now (3.1) |
+| Sending a name | Built, behind `CONFIG_P25_ALIAS`: the radio name in this message, on a stored conventional channel whose talker alias bit is set, off by default, never in an encrypted call (tree's `docs/spec/p25.md` 4.2). Host tested; not yet tried on the air |
 | Short message (3.2), terminator word (2.5) | Ignored, as before. The short message is told apart from the name message by its first octets and gives no name |
 
 ### 5.1 How the name is read
@@ -237,20 +242,21 @@ The firmware's side is specified in the tree's `docs/spec/p25.md` 4.2. In short:
 
 | Point | What the firmware does |
 |---|---|
-| Collector | `core/p25/p25_lsd.c`, 13 bytes of state. It takes the two low speed data octets of each LDU in order and looks for `02 08`, eight characters and two check octets, starting at any octet (a late entry, or a repeater's output that starts in the middle of a copy) |
-| Acceptance | All eight characters printable ASCII (`0x20` to `0x7E`), not all spaces, and two whole copies directly one after the other the same in all their octets, check octets included. Agreement of two copies stands in for the check (its formula was found later, 3.1, and is not used yet) |
-| Time to a name | Two copies are 12 LDUs: 2.16 s from the header, up to 3.2 s after a late entry. A shorter transmission shows no name |
+| Collector | `core/p25/p25_lsd.c`, 11 bytes of state. It takes the two low speed data octets of each LDU in order and looks for `02 08`, eight characters and two check octets, starting at any octet (a late entry, or a repeater's output that starts in the middle of a copy) |
+| Acceptance | All eight characters printable ASCII (`0x20` to `0x7E`), not all spaces, and one whole copy whose check octets are right (computed again from octets 1 to 9 as in 3.1: a zero syndrome). Until 2026-12 it took two agreeing copies instead |
+| Time to a name | One copy is 6 LDUs: 1.08 s from the header, up to 2.1 s after a late entry. A shorter transmission shows no name |
 | Bad or missing octets | Low speed data that failed their own code are not used. They, and a lost LDU (seen as two LDUs of one kind in a row), drop what was collected, and the search starts again. A name already accepted stays |
 | Whose name | The current call's source, as with the position: held until the call's own link control named the source, cleared when the next call starts, kept with the last call heard |
 | Blank name (eight spaces), zeros, the short message | No name |
 | Encrypted and trunked calls | The same: the low speed data are in the clear and the call layer is shared. An encrypted call that is not played shows why on the screen, not who; the name is still in the radio's view of the call |
 | On the screen | Before the ID: "N0CALL ID 3101234 > TG 7", with a position "N0CALL ID 1234 > TG 7 12.3 km NE". Where the line is too narrow for all of it, its forms take turns of 3 s (the name first, then the ID, then where the call goes if neither had room), so nothing is dropped for good. Settings > Talk & listen > Show talker alias turns it off |
-| Contact names | This firmware does not look P25 unit IDs up in the contact list, so the heard name has nothing stored to rank against. On DMR the contact names the caller and the talker alias is shown beside it; a stored P25 name would be treated the same way |
+| Contact names | The caller's unit ID is also looked up in the contact list. With both, the line shows the sent name first and the contact's name in the ID's place ("N0CALL Joe > TG 7"), as DMR shows a talker alias beside the contact; with no name sent, or Show talker alias off, the contact alone |
 | `tools/p25_sniff` | Prints `LSD name "..."` with the check octets at the LDU where the firmware's collector accepts a name, and lists each name once under `LSD name` in `--summary` |
 
-Not verified on the air: the collector was tested with made-up names and check octets. The first check against a
-real radio is to run a recording with a name through `tools/p25_sniff` and compare the line it prints with the
-name programmed in the radio.
+Not verified on the air: the collector was tested with made-up names and their computed check octets. The first
+check against a real radio is to run a recording with a name through `tools/p25_sniff` and compare the line it
+prints with the name programmed in the radio. For sending, the check is the reverse: a Motorola radio on the
+channel shows our name.
 
 ## 6. What would close the open points
 
@@ -364,13 +370,19 @@ The repeater's terminator word of section 2.5 (`0F 90 ...`) is not one of these 
 
 ### 7.5 The standard
 
+**Doubtful (2026-12).** RadioFoundry pull request #977 decodes link control `0x15` and `0x17` under manufacturer ID
+`0x90` as the Motorola multi-block alias of 7.4, and treats as "the standard" alias a two-part form under `0xA4`
+(opcodes `0x32` to `0x35`), not anything under a standard manufacturer ID. That contradicts the "Opcodes of the
+standard alias" row below. Neither side has read the standard's text. See
+[p25-soft-id-pr977-review.md](p25-soft-id-pr977-review.md) 3.
+
 | Document | What it is | Standing |
 |---|---|---|
 | TIA-102.AABF-D-2, "Link Control Word Formats and Messages, Addendum 2, User Alias" (2023, 14 pages) | "Adds new messages in support of the User Alias functionality": a standard name in link control. A companion addendum adds the trunking procedures | Documented that it exists. Its content was not read |
 | TIA-102.AABF-D-1, "... Addendum 1", Location on PTT (2023) | "Adds new messages in support of the Location on PTT" | The same |
 | TIA-102.AABF-E | A new edition of the link control standard, announced as started in January 2026 | Documented |
 | TIA-102.BAJB | Tier 1 location service: the data packet Kenwood's NX-5000 sends | Documented by Kenwood's manual |
-| Opcodes of the standard alias | One write-up gives `0x15` (header: character set and length), `0x16` and `0x17` (two fragments) under the standard manufacturer ID, and another says Motorola systems do not use the standard form | Reported, and the sources do not agree with each other |
+| Opcodes of the standard alias | One write-up gives `0x15` (header: character set and length), `0x16` and `0x17` (two fragments) under the standard manufacturer ID, and another says Motorola systems do not use the standard form | Reported, and the sources do not agree with each other. **Doubtful**: #977 reads `0x15`/`0x17` under `0x90`, not a standard ID (see above) |
 | Whether any radio sends the standard forms | | Not found. No maker's document read here claims it |
 
 Before 2023 the standard had no in-call name or position at all, which is why each maker has its own. The

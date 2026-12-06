@@ -98,7 +98,7 @@ Which modes carry a caller's position, by which standard, and what is not built:
 
 ### A caller's name on P25 (2026-11-30)
 
-A caller's name read from a message some Motorola radios repeat in the low speed data of the voice (12 octets: `02 08`, eight ASCII characters, two check octets, Reed-Solomon parity, found later and not used yet), and shown on Home before the caller's ID. Accepted when two copies in a row agree. Learned from the owner's recordings ([p25-in-call-data.md](p25-in-call-data.md)); receive only, nothing sent. Host tested only. In the tree: `p25.md` 4.2, `CONFIG_P25_ALIAS`.
+A caller's name read from a message some Motorola radios repeat in the low speed data of the voice (12 octets: `02 08`, eight ASCII characters, two check octets, Reed-Solomon parity), and shown on Home before the caller's ID. Accepted from one copy whose check octets are right. Learned from the owner's recordings ([p25-in-call-data.md](p25-in-call-data.md)). Our own radio name is sent the same way on a stored P25 channel whose talker alias bit is set (off by default, never in encrypted calls). Host tested only. In the tree: `p25.md` 4.2, `CONFIG_P25_ALIAS`.
 
 ## YSF (System Fusion)
 

@@ -12,7 +12,8 @@
 //   a second packet whose two data blocks are in the rate 3/4 code (the firmware's trellis encoder, called here)
 //   a one-block inbound trunking unit (the firmware's p25_isp_unit) and a unit with a data unit ID nobody knows
 //   a second voice call, from a radio that repeats its name in the low speed data (docs/p25-in-call-data.md 3.1):
-//     HDU, thirteen LDUs, TDU. The name is made up ("N0CALL"), and so are its two check octets
+//     HDU, thirteen LDUs, TDU. The name is made up ("N0CALL"); its two check octets are the firmware's
+//     (p25_lsd_name_message)
 //
 // shaped as C4FM (raised cosine 0.2 with the inverse sinc shaper, +-1800 / +-600 Hz at 4800 symbols a second) and
 // written as rtl_sdr would (unsigned 8-bit I/Q with a frequency offset and noise) and as rtl_fm would (signed 16-bit
@@ -35,9 +36,7 @@
 #define SRC		7654321u
 #define SRC_NAMED	7654322u
 #define NAME		"N0CALL"
-#define NAME_K1		0x3C		// the check octets' formula is not known: any two do for a reader
-#define NAME_K2		0xD7
-#define NAMED_LDUS	13		// two whole copies of the name message are twelve
+#define NAMED_LDUS	13		// one whole copy of the name message is six LDUs; two copies and one more LDU
 #define PDU_SAP		0x2A
 #define PDU_LLID	0x00BEEFu
 #define UNKNOWN_DUID	0x9
@@ -193,7 +192,7 @@ static void make_call(void)
 }
 
 // The second call: every LDU carries the next two octets of the name message, from the first LDU1 on, as the radio
-// that was heard does. The tool must print the name with the twelfth LDU, where the second copy ends
+// that was heard does. The tool must print the name with the sixth LDU, where the first copy ends
 static void make_named_call(void)
 {
 	static p25_call_tx_t t;
@@ -203,7 +202,7 @@ static void make_named_call(void)
 	uint16_t first, n;
 
 	memset(silence, 0x5A, sizeof silence);
-	p25_lsd_name_build(NAME, NAME_K1, NAME_K2, msg);
+	p25_lsd_name_message(NAME, msg);
 	lead(6);
 	p25_call_tx_begin(&t, NAC, &lc, P25_SS_UNKNOWN);
 	for (int guard = 0; guard < 100000 && !p25_call_tx_done(&t); guard++) {
@@ -234,8 +233,8 @@ static void make_named_call(void)
 	fprintf(expect, "group call, TG %u, source %u\n", TGID, SRC_NAMED);
 	for (int i = 0; i < P25_LSD_NAME_BYTES; i += 2)
 		fprintf(expect, "LSD %02X %02X\n", msg[i], msg[i + 1]);
-	fprintf(expect, "LSD name \"%s\": the message 02 08, the name, check octets %02X %02X, twice in a row\n", NAME, NAME_K1,
-		NAME_K2);
+	fprintf(expect, "LSD name \"%s\": the message 02 08, the name, check octets %02X %02X, right\n", NAME, msg[10],
+		msg[11]);
 }
 
 static void make_packet(void)

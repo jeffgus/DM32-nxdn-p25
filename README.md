@@ -164,14 +164,16 @@ one, with as much as the mode carries (course, speed and altitude where it can).
 | Mode | Caller's name | Caller's position | Ours sent |
 |---|---|---|---|
 | DMR | Talker alias, or the stored contact | GPS Info in the call | Position |
-| P25 | The name Motorola radios send ("Soft ID"), or the stored contact | The position Motorola radios send in the call | Not built |
+| P25 | The name Motorola radios send ("Soft ID"), and the stored contact | The position Motorola radios send in the call | Our name (Soft ID), per channel, off by default |
 | Fusion (YSF) | The call sign | From the call's data | Position, course, speed |
 | M17 | The call sign | GNSS META | Position, course, speed, altitude |
 | D-STAR | The call sign | D-PRS or NMEA in the slow data | Position, course, speed, altitude |
 | NXDN | The stored contact | Not built | Not built |
 
 The P25 name and position were worked out from over-the-air recordings of the owner's own Motorola radios
-([docs/p25-in-call-data.md](docs/p25-in-call-data.md)); receive only.
+([docs/p25-in-call-data.md](docs/p25-in-call-data.md)). The position is receive only. Our own name is sent the same
+way on a P25 channel whose **Talker alias** row is set to On; whether a Motorola radio shows it has not been tried on
+the air yet.
 
 | P25: the caller's name | With its range | The line's next turn | A range without a name |
 |---|---|---|---|
