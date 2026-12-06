@@ -1,0 +1,316 @@
+diff --git a/static/js/codeplug/bundled.js b/static/js/codeplug/bundled.js
+new file mode 100644
+index 0000000..5bdaaad
+--- /dev/null
++++ b/static/js/codeplug/bundled.js
+@@ -0,0 +1,47 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 Jeff Gustafson
++// Talkgroup lists that come with the editor (DM32-nxdn-p25 docs/data/dmr, packaged into ./lists/ by
++// tools/package_cps.py and refreshed there by a monthly job): one click puts a network's list in place, adding the
++// network's definition when the codeplug has none (as docs/channel-networks.md's example defines it).
++
++import { readList, newReport, KINDS } from "./netdir.js";
++import { newNetwork, NET_MAX } from "./networks.js";
++
++// network: the definition added when no network has the tag (networks.js fields)
++export const BUNDLED = [
++	{ id: "brandmeister", name: "BrandMeister", tag: "BM", file: "brandmeister-talkgroups.txt", nameCol: 2,
++		network: { name: "BrandMeister", tag: "BM", kind: KINDS.talkgroups, modes: 1, disconnect: 4000, echo: 9990 } },
++	{ id: "tgif", name: "TGIF", tag: "TGIF", file: "TGList_TGIF.txt", nameCol: 1,
++		network: { name: "TGIF", tag: "TGIF", kind: KINDS.talkgroups, modes: 1 } },
++];
++
++// The list file's text and the lists' index ({id: {updated, count, source}}); fetchImpl for tests
++export async function bundledText(item, fetchImpl = (u) => fetch(u)) {
++	const r = await fetchImpl(new URL(`./lists/${item.file}`, import.meta.url).href);
++	if (!r.ok) throw new Error(`HTTP ${r.status}`);
++	return r.text();
++}
++export async function bundledIndex(fetchImpl = (u) => fetch(u)) {
++	try {
++		const r = await fetchImpl(new URL("./lists/lists.json", import.meta.url).href);
++		return r.ok ? await r.json() : {};
++	} catch {
++		return {};
++	}
++}
++
++// A list's records, as net_write.py reads it with the definition's columns
++export function bundledRecords(item, text) {
++	const report = newReport();
++	return { records: readList(text, { nameCol: item.nameCol, report }), report };
++}
++
++// What loading item does to model m: the network that gets the list (an existing one with the tag, else a new one), and
++// whether it is added. null when a new network wouldn't fit (32 at most) or its name is taken by another tag
++export function bundledPlan(m, item) {
++	const have = (m.networks ?? []).find((n) => n.tag === item.tag);
++	if (have) return { network: have, add: false };
++	if ((m.networks ?? []).length >= NET_MAX) return null;
++	if ((m.networks ?? []).some((n) => n.name === item.network.name)) return null;
++	return { network: newNetwork({ ...item.network }), add: true };
++}
+diff --git a/static/js/codeplug/sources/radioid.js b/static/js/codeplug/sources/radioid.js
+index b955caf..de1e495 100644
+--- a/static/js/codeplug/sources/radioid.js
++++ b/static/js/codeplug/sources/radioid.js
+@@ -15,6 +15,8 @@ export const ID = "radioid";
+ export const API = "https://database.radioid.net/api/dmr/user/";
+ export const DOWNLOAD = "https://radioid.net/static/user.csv";
+ export const SITE = "https://radioid.net/";
++// RadioID's NXDN list (a CSV like user.csv: RADIO_ID, CALLSIGN, FIRST_NAME, ...); NXDN IDs are numbered apart from DMR
++export const NXDN_CSV = "https://radioid.net/static/nxdn.csv";
+ export const PER_PAGE = 200;
+ // Above this many pages a selection is better served by user.csv (about 5 s a page through the proxy)
+ export const MAX_PAGES = 40;
+@@ -175,6 +177,29 @@ export class RadioIdApi {
+ 		}
+ 	}
+ 
++	// A whole file's text (nxdn.csv): directly, else through the proxies as a page is
++	async text(url, signal) {
++		let last = null;
++		const proxies = this.good ? [this.good, ...this.proxies.filter((p) => p !== this.good)] : this.proxies;
++		for (let pass = 0; pass < 2; pass++) {
++			if (pass) await this.wait(2000);
++			for (const p of [...(this.direct && !pass ? [{ name: "direct" }] : []), ...proxies]) {
++				const direct = p.name === "direct";
++				try {
++					const text = direct ? await this.get(url, signal) : p.unwrap(await this.get(p.url(url), signal));
++					this.via = direct ? "direct" : "proxy";
++					if (!direct) this.good = p;
++					return text;
++				} catch (e) {
++					if (signal?.aborted) throw e;
++					if (direct) this.direct = false;
++					last = e;
++				}
++			}
++		}
++		throw new SourceError("api_failed", { error: last?.message || String(last) });
++	}
++
+ 	// How many users a region has (its first page, kept for fetch())
+ 	async count(region, signal) {
+ 		const d = await this.page(region, 1, signal);
+diff --git a/static/js/editor/dirsview.js b/static/js/editor/dirsview.js
+index d7cfbf1..c44ba56 100644
+--- a/static/js/editor/dirsview.js
++++ b/static/js/editor/dirsview.js
+@@ -6,6 +6,8 @@
+ // to the radio with a write; a codeplug file doesn't carry them.
+ 
+ import { readList, readNxdnIds, newReport, withDirectory, findDir, dirsUse, textOf, moduleText, DirError, KINDS, NXDN_ID_TAG, DIR_MAX } from "../codeplug/netdir.js";
++import { BUNDLED, bundledText, bundledIndex, bundledRecords, bundledPlan } from "../codeplug/bundled.js";
++import { RadioIdApi, NXDN_CSV } from "../codeplug/sources/radioid.js?v=c16ffd9bbf";
+ 
+ const KIND_NAMES = Object.keys(KINDS);
+ const PREVIEW = 3;
+@@ -97,6 +99,8 @@ export function directoriesPanel(api) {
+ 	return h("section", { class: "ed-dirs" },
+ 		h("h3", {}, t("editor.dirs.title")),
+ 		h("p", { class: "small" }, t("editor.dirs.lead")),
++		h("div", { class: "rid-row" }, h("span", { class: "small" }, t("editor.dirs.bundled")),
++			...BUNDLED.map((item) => button(t("editor.dirs.load", { name: item.name }), () => loadBundled(api, item)))),
+ 		rows.length ? h("div", { class: "table-wrap" }, h("table", { class: "data" },
+ 			h("thead", {}, h("tr", {}, ...head.map((k) => h("th", {}, k ? t(k) : "")))),
+ 			h("tbody", {}, ...rows))) : h("p", { class: "small muted" }, t("editor.dirs.none_tagged")),
+@@ -105,11 +109,18 @@ export function directoriesPanel(api) {
+ 
+ // A list file for tag: read as net_write.py reads it, shown, then put in place of the tag's directory
+ export function importList(api, tag, kind) {
+-	const { t, h, dialog, model: m } = api;
+ 	pickFile(".txt,.csv,.tsv,*", (fileName, text) => {
+ 		const report = newReport();
+-		const modules = kind === KINDS.modules;
+-		const records = readList(text, { modules, report });
++		const records = readList(text, { modules: kind === KINDS.modules, report });
++		listDialog(api, tag, kind, fileName, records, report);
++	});
++}
++
++// What a list puts in tag's place, shown before it is taken; onTake: instead of the plain replace (the bundled lists add
++// their network with it)
++function listDialog(api, tag, kind, fileName, records, report, { lead = null, onTake = null } = {}) {
++	const { t, h, dialog, model: m } = api;
++	{
+ 		const kindName = t(`editor.net.kind.${KIND_NAMES[kind] ?? "talkgroups"}`);
+ 		if (!records.length) {
+ 			return dialog(t("editor.dirs.import_title", { tag }), [h("p", { class: "notice bad" }, t("editor.dirs.import_none", { file: fileName })),
+@@ -123,11 +134,46 @@ export function importList(api, tag, kind) {
+ 			had ? h("p", { class: "small muted" }, t("editor.dirs.replace", { n: had.records.length })) : null,
+ 			m.dirs ? null : h("p", { class: "notice warn small" }, t("editor.dirs.unknown")),
+ 		];
++		if (lead) body.unshift(h("p", {}, lead));
+ 		dialog(t("editor.dirs.import_title", { tag }), body.filter(Boolean), t("editor.net.import"), (close) => {
+ 			close();
+-			apply(api, t("editor.dirs.undo_import"), tag, { kind, strings: 1, records });
++			if (onTake) onTake(records);
++			else apply(api, t("editor.dirs.undo_import"), tag, { kind, strings: 1, records });
+ 		});
+-	});
++	}
++}
++
++// A list that comes with the editor: fetched, shown, then put in place, with its network when the codeplug has none
++async function loadBundled(api, item) {
++	const { t, say, change, model: m } = api;
++	const plan = bundledPlan(m, item);
++	if (!plan) return say(t("editor.dirs.bundled_no_room", { name: item.name }), "bad");
++	let text, index;
++	try {
++		[text, index] = await Promise.all([bundledText(item), bundledIndex()]);
++	} catch (e) {
++		return say(t("editor.dirs.bundled_failed", { name: item.name, error: e.message }), "bad");
++	}
++	const { records, report } = bundledRecords(item, text);
++	const info = index[item.id] ?? {};
++	const lead = [t("editor.dirs.bundled_about", { name: item.name, updated: info.updated ?? "?", source: info.source ?? "" }),
++		plan.add ? t("editor.dirs.bundled_adds", { name: item.network.name, tag: item.tag }) : t("editor.dirs.bundled_into", { name: plan.network.name, tag: item.tag })].join(" ");
++	listDialog(api, item.tag, item.network.kind, item.file, records, report, { lead, onTake: (recs) => {
++		let next;
++		try {
++			next = withDirectory(m.dirs, item.tag, { kind: item.network.kind, strings: 1, records: recs });
++		} catch (e) {
++			if (!(e instanceof DirError)) throw e;
++			return say(dirError(t, e), "bad");
++		}
++		change(t("editor.dirs.undo_import"), () => {
++			if (plan.add) {
++				m.networks.push(plan.network);
++				api.numberAll(m);
++			}
++			m.dirs = next;
++		});
++	} });
+ }
+ 
+ // The networks table's Directory column: the entries of the network's tag
+@@ -143,7 +189,34 @@ export function directoryColumn(m, t) {
+ export function nxdnSection(api) {
+ 	const { t, h, button, dialog, model: m } = api;
+ 	const d = findDir(m.dirs, NXDN_ID_TAG);
+-	const pick = () => pickFile(".csv,.txt", (fileName, text) => {
++	const pick = () => pickFile(".csv,.txt", (fileName, text) => nxdnDialog(api, d, fileName, text));
++	const download = async () => {
++		api.say(t("editor.nxdn.downloading"), "info");
++		try {
++			const text = await new RadioIdApi().text(NXDN_CSV);
++			nxdnDialog(api, d, "radioid.net nxdn.csv", text);
++		} catch (e) {
++			api.say(t("editor.nxdn.download_failed", { error: e.params?.error ?? e.message }), "bad");
++		}
++	};
++	return h("section", { class: "ed-nxdn" },
++		h("h3", {}, t("editor.nxdn.title")),
++		h("p", { class: "small" }, t("editor.nxdn.lead")),
++		h("p", {}, d ? t("editor.nxdn.count", { n: d.records.length }) : h("span", { class: "muted" }, t("editor.nxdn.none")),
++			d ? h("span", { class: "small muted" }, ` · ${preview(d)}`) : null),
++		h("div", { class: "rid-row" },
++			button(t("editor.nxdn.download"), download, { primary: true }),
++			button(t("editor.nxdn.choose"), pick),
++			h("a", { href: NXDN_CSV, target: "_blank", rel: "noopener", class: "small" }, t("editor.nxdn.csv_link")),
++			d ? button(t("editor.dirs.remove"), () => apply(api, t("editor.nxdn.undo_remove"), NXDN_ID_TAG, null), { quiet: true, danger: true }) : null),
++		h("p", { class: "small muted" }, t("editor.nxdn.download_help")),
++		...status(api));
++}
++
++// The NXDN ID list a file holds, shown before it is taken
++function nxdnDialog(api, d, fileName, text) {
++	const { t, h, dialog, model: m } = api;
++	{
+ 		const report = newReport();
+ 		const records = readNxdnIds(text, { report });
+ 		if (!records.length) {
+@@ -161,14 +234,5 @@ export function nxdnSection(api) {
+ 			close();
+ 			apply(api, t("editor.nxdn.undo_import"), NXDN_ID_TAG, { kind: 0, strings: 1, records });
+ 		});
+-	});
+-	return h("section", { class: "ed-nxdn" },
+-		h("h3", {}, t("editor.nxdn.title")),
+-		h("p", { class: "small" }, t("editor.nxdn.lead")),
+-		h("p", {}, d ? t("editor.nxdn.count", { n: d.records.length }) : h("span", { class: "muted" }, t("editor.nxdn.none")),
+-			d ? h("span", { class: "small muted" }, ` · ${preview(d)}`) : null),
+-		h("div", { class: "rid-row" },
+-			button(t("editor.nxdn.choose"), pick),
+-			d ? button(t("editor.dirs.remove"), () => apply(api, t("editor.nxdn.undo_remove"), NXDN_ID_TAG, null), { quiet: true, danger: true }) : null),
+-		...status(api));
++	}
+ }
+diff --git a/tests/bundled-lists.test.mjs b/tests/bundled-lists.test.mjs
+new file mode 100644
+index 0000000..1abc3d3
+--- /dev/null
++++ b/tests/bundled-lists.test.mjs
+@@ -0,0 +1,69 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 Jeff Gustafson
++// The talkgroup lists that come with the editor (codeplug/bundled.js; packaged into codeplug/lists/ by
++// tools/package_cps.py) and RadioID's NXDN list downloaded as a file (sources/radioid.js RadioIdApi.text).
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { readFileSync } from "node:fs";
++import { empty } from "../static/js/codeplug/model.js";
++import { newNetwork, NET_MAX } from "../static/js/codeplug/networks.js";
++import { BUNDLED, bundledText, bundledRecords, bundledPlan } from "../static/js/codeplug/bundled.js";
++import { RadioIdApi, NXDN_CSV } from "../static/js/codeplug/sources/radioid.js";
++import { readNxdnIds, withDirectory, encodeDirs } from "../static/js/codeplug/netdir.js";
++
++const file = (name) => readFileSync(new URL(`../static/js/codeplug/lists/${name}`, import.meta.url), "utf8");
++const bm = BUNDLED.find((x) => x.id === "brandmeister"), tgif = BUNDLED.find((x) => x.id === "tgif");
++
++test("the packaged lists read with their columns: every row, names not options", () => {
++	const index = JSON.parse(file("lists.json"));
++	const b = bundledRecords(bm, file(bm.file)).records, g = bundledRecords(tgif, file(tgif.file)).records;
++	assert.equal(b.length, index.brandmeister.count);
++	assert.equal(g.length, index.tgif.count);
++	const name = (recs, n) => String.fromCharCode(...recs.find((r) => r[0] === n)[1]);
++	assert.equal(name(b, 91), "WORLD-WIDE");	// column 2, never the option column's "0"
++	assert.equal(name(g, 101), "Tac-101");
++	// both fit one directory file together
++	let dirs = withDirectory(null, "BM", { kind: 0, strings: 1, records: b }, 1);
++	dirs = withDirectory(dirs, "TGIF", { kind: 0, strings: 1, records: g }, 1);
++	assert.ok(encodeDirs(dirs.list, 1).length <= 384 * 1024);
++});
++
++test("loading a list adds its network when the codeplug has none with the tag, else fills that network's", () => {
++	const m = empty();
++	const plan = bundledPlan(m, bm);
++	assert.equal(plan.add, true);
++	assert.deepEqual([plan.network.name, plan.network.tag, plan.network.disconnect, plan.network.echo, plan.network.modes], ["BrandMeister", "BM", 4000, 9990, 1]);
++	m.networks.push(newNetwork({ name: "My BM", tag: "BM" }));
++	assert.equal(bundledPlan(m, bm).network.name, "My BM");
++	assert.equal(bundledPlan(m, bm).add, false);
++	m.networks.push(newNetwork({ name: "TGIF", tag: "TG2" }));	// the name taken by another tag
++	assert.equal(bundledPlan(m, tgif), null);
++	const full = empty();
++	for (let i = 0; i < NET_MAX; i++) full.networks.push(newNetwork({ name: `N${i}`, tag: `T${i}` }));
++	assert.equal(bundledPlan(full, tgif), null);
++});
++
++test("a list file is fetched beside the module", async () => {
++	let asked = null;
++	const text = await bundledText(tgif, async (u) => { asked = u; return { ok: true, text: async () => "1,One" }; });
++	assert.equal(text, "1,One");
++	assert.match(asked, /\/codeplug\/lists\/TGList_TGIF\.txt$/);
++	await assert.rejects(bundledText(tgif, async () => ({ ok: false, status: 404 })), /404/);
++});
++
++test("RadioID's nxdn.csv: directly, else through a proxy; read as the NXDN ID list", async () => {
++	const csv = "RADIO_ID,CALLSIGN,FIRST_NAME\n2001,QX2NX,Ann\n";
++	const asked = [];
++	const fetchImpl = async (u) => {
++		asked.push(u);
++		if (u === NXDN_CSV) throw new TypeError("Failed to fetch");	// no CORS for this site
++		return { ok: true, text: async () => JSON.stringify({ contents: csv }) };
++	};
++	const api = new RadioIdApi({ fetchImpl, proxies: [{ name: "p", url: (u) => `https://proxy.example/?${encodeURIComponent(u)}`, unwrap: (t) => JSON.parse(t).contents }], wait: async () => {} });
++	const text = await api.text(NXDN_CSV);
++	assert.equal(text, csv);
++	assert.equal(api.via, "proxy");
++	assert.deepEqual(readNxdnIds(text).map((r) => r[0]), [2001]);
++	const dead = new RadioIdApi({ fetchImpl: async () => { throw new Error("down"); }, proxies: [], wait: async () => {} });
++	await assert.rejects(dead.text(NXDN_CSV), (e) => e.code === "api_failed");
++});

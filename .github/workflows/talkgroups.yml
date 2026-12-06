@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Refreshes the talkgroup lists the web codeplug editor loads with one click (docs/data/dmr: BrandMeister and TGIF,
+# from Pi-Star's published lists; tools/refresh_tglists.py). Monthly, or by hand (Actions > Talkgroup lists). When a
+# list changed it commits to the default branch and starts the Firmware workflow, whose release carries the editor
+# package the web flasher site installs.
+name: Talkgroup lists
+
+on:
+  schedule:
+    - cron: "17 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: talkgroup-lists
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Refresh
+        id: refresh
+        run: |
+          set -eu
+          python3 tools/refresh_tglists.py --self-test
+          python3 tools/refresh_tglists.py | tee "$RUNNER_TEMP/changes.txt"
+          if git diff --quiet -- docs/data/dmr; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Commit and build
+        if: steps.refresh.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -eu
+          git add docs/data/dmr
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Talkgroup lists: refresh from Pi-Star ($(date -u +%Y-%m-%d))" -m "$(cat "$RUNNER_TEMP/changes.txt")"
+          git push origin "HEAD:$BRANCH"
+          gh workflow run firmware.yml --ref "$BRANCH"

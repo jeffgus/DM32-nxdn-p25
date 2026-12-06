@@ -25,7 +25,8 @@ to use on the networks amateurs actually use:
 and [the firmware flasher](https://jeffgus.github.io/dm32-web-cps-flasher/en/flash/) (Chrome or Edge on a computer,
 the programming cable; [site](https://jeffgus.github.io/dm32-web-cps-flasher/), a fork of
 [donttellmeimcute's](https://github.com/donttellmeimcute/dm32-web-cps-flasher)). The editor matches this branch's
-latest release: channels by mode, networks and their talkgroup lists, every radio setting. `#sim` after the
+latest release: channels by mode, networks and their talkgroup lists (BrandMeister and TGIF in one click),
+RadioID's NXDN list, every radio setting. `#sim` after the
 address tries it with a simulated radio.
 
 | Document | What it is |

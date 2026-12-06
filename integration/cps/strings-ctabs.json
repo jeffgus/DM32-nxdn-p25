@@ -22,7 +22,19 @@
     "editor.net.none_defined": "Ninguna (aún no hay redes)",
     "editor.net.none_reflectors": "Ninguna (aún no hay listas)",
     "editor.net.col.reflectors": "Lista de reflectores",
-    "editor.net.network_help": "El sistema al que se enlaza este repetidor o hotspot: elige su lista de grupos. Las redes se definen en la pestaña Redes."
+    "editor.net.network_help": "El sistema al que se enlaza este repetidor o hotspot: elige su lista de grupos. Las redes se definen en la pestaña Redes.",
+    "editor.dirs.bundled": "Incluidas con el editor:",
+    "editor.dirs.load": "Cargar grupos de {name}",
+    "editor.dirs.bundled_about": "La lista de grupos de {name} que trae este editor, actualizada el {updated} ({source}).",
+    "editor.dirs.bundled_adds": "Añade con ella la red {name} (directorio {tag}).",
+    "editor.dirs.bundled_into": "Pasa a ser la lista de {name} (directorio {tag}).",
+    "editor.dirs.bundled_no_room": "No se puede añadir la red {name}: el codeplug tiene 32 redes, u otra red tiene ese nombre.",
+    "editor.dirs.bundled_failed": "No se pudo cargar la lista de {name}: {error}",
+    "editor.nxdn.download": "Descargar de RadioID",
+    "editor.nxdn.downloading": "Descargando la lista NXDN de RadioID…",
+    "editor.nxdn.download_failed": "No se pudo descargar la lista NXDN de RadioID ({error}). Descarga nxdn.csv tú mismo y elígelo.",
+    "editor.nxdn.csv_link": "nxdn.csv en radioid.net",
+    "editor.nxdn.download_help": "La descarga consulta radioid.net directamente; cuando RadioID no responde a este sitio, pasa por un sitio de reenvío público, como la descarga de IDs DMR."
   },
   "en": {
     "editor.ctab.label": "Channels by mode",
@@ -47,6 +59,18 @@
     "editor.net.none_defined": "None (no networks yet)",
     "editor.net.none_reflectors": "None (no lists yet)",
     "editor.net.col.reflectors": "Reflector list",
-    "editor.net.network_help": "The system this repeater or hotspot links to: picks its talkgroup list. Networks are defined on the Networks tab."
+    "editor.net.network_help": "The system this repeater or hotspot links to: picks its talkgroup list. Networks are defined on the Networks tab.",
+    "editor.dirs.bundled": "Included with the editor:",
+    "editor.dirs.load": "Load {name} talkgroups",
+    "editor.dirs.bundled_about": "The {name} talkgroup list that comes with this editor, updated {updated} ({source}).",
+    "editor.dirs.bundled_adds": "Adds the network {name} (directory {tag}) with it.",
+    "editor.dirs.bundled_into": "It becomes the list of {name} (directory {tag}).",
+    "editor.dirs.bundled_no_room": "Can't add the network {name}: the codeplug holds 32 networks, or another network has that name.",
+    "editor.dirs.bundled_failed": "Couldn't load the {name} list: {error}",
+    "editor.nxdn.download": "Download from RadioID",
+    "editor.nxdn.downloading": "Downloading RadioID's NXDN list…",
+    "editor.nxdn.download_failed": "Couldn't download RadioID's NXDN list ({error}). Download nxdn.csv yourself and choose it.",
+    "editor.nxdn.csv_link": "nxdn.csv at radioid.net",
+    "editor.nxdn.download_help": "The download asks radioid.net directly; when RadioID doesn't answer this site, it goes through a public relay site, as the DMR ID download does."
   }
 }

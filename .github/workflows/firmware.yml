@@ -68,6 +68,9 @@ jobs:
           sh tools/bootstrap_newlib.sh
 
       # RadioFoundry at its pinned commit plus integration/current/base.patch (tools/build_current.py)
+      - name: Check the talkgroup list refresh rules
+        run: python3 tools/refresh_tglists.py --self-test
+
       - name: Check signal tools in release profiles
         run: python3 tools/test_signal_tools_defaults.py
 

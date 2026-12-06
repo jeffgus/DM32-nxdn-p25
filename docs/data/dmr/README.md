@@ -12,3 +12,9 @@ Notes:
 - The loader (`build/current/tools/net_write.py`) reads it with the name in the third column. `tools/ui_live.py`
   loads it into the UI simulator's BrandMeister network.
 - The list goes stale. Download it again before relying on a row.
+
+The web codeplug editor carries both lists (packaged by `tools/package_cps.py`, with `lists.json`: date, source,
+count): its Networks tab loads either with one click, adding the network when the codeplug has none with its tag.
+`.github/workflows/talkgroups.yml` refreshes them monthly from Pi-Star with `tools/refresh_tglists.py` (names'
+trailing spaces dropped, HTML escapes decoded; a list under half the size of the one it replaces is refused) and,
+when one changed, commits it and starts a firmware build so the next release's editor has it.

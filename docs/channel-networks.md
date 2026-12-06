@@ -196,9 +196,12 @@ The codeplug editor each release of this branch packages (`dm32-codeplug-editor.
 
 Differences from the radio's own editor, left for now: a channel whose mode changes keeps its binding (the radio drops it; the editor warns, and the radio never applies it); networks are offered on a DMR channel in a listen band and on a trunked NXDN channel, which the radio does not offer.
 
-**Directories** (the talkgroup and reflector names): under the Networks table, each directory tag has "Import list…"
-(the same list files and rules as `net_write.py`) and "Remove". The ID databases tab imports radioid.net's
-`nxdn.csv` as the NXDN ID list. Reading the radio reads its directory file; Write to Radio writes the pages that
+**Directories** (the talkgroup and reflector names): under the Networks table, "Load BrandMeister talkgroups" and
+"Load TGIF talkgroups" put the lists that come with the editor (`docs/data/dmr`, refreshed monthly) in place in one
+click, adding the network when the codeplug has none with that tag; each directory tag has "Import list…"
+(the same list files and rules as `net_write.py`) and "Remove". The ID databases tab's "Download from RadioID" fetches radioid.net's
+`nxdn.csv` as the NXDN ID list (directly, else through a public relay site as the DMR ID download does), or imports
+one you downloaded. Reading the radio reads its directory file; Write to Radio writes the pages that
 changed, header page last. A codeplug file doesn't carry the directories (they would make it about 8 MB); the
 browser's draft does. After New or Open file the radio's directories are unknown and a write leaves them alone,
 unless you import or remove a list, which then replaces the radio's whole set (the page warns).
