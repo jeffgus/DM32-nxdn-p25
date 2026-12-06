@@ -30,7 +30,7 @@ Open in Chrome or Edge. Use the programming cable with the radio booted normally
 def package(out, source=URL, firmware_dir=ROOT / "dist"):
     strings = json.loads((ASSETS / "strings.json").read_text())
     # Later files override earlier ones (strings-dirs.json renames the ID database tab)
-    for extra in ("strings-dirs.json", "strings-settings.json"):
+    for extra in ("strings-dirs.json", "strings-settings.json", "strings-ctabs.json"):
         more = json.loads((ASSETS / extra).read_text())
         for lang in strings:
             strings[lang].update(more[lang])
@@ -56,6 +56,8 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         git("apply", str(ASSETS / "directories.patch"))
         # Every radio-wide setting as a codeplug key, in a Settings area with sub-tabs; the side keys; the D-STAR message
         git("apply", str(ASSETS / "settings-editor.patch"))
+        # The Channels tab's mode tabs (All, DMR, P25, NXDN, YSF, M17, D-STAR, FM), P25 Soft ID and NXDN Type-C trunking
+        git("apply", str(ASSETS / "channel-tabs.patch"))
         # No donation links or outside counters in this branch's editor (the jeffgus site's choice; see its
         # tools/debrand.py): support.js becomes inert, the supporter list and visit counter go
         (tree / "static/js/support.js").write_text("// SPDX-License-Identifier: MIT\n// No donation link after a write.\n"
@@ -107,7 +109,8 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         ysf_test.write_bytes((ROOT / "build/current/site/tests" / ysf_test.name).read_bytes())
         subprocess.run(["node", "--test", str(test_path), str(write_test), str(transfer_test), str(ysf_test), str(tools_test),
                         str(tree / "generator/optional-read-pin.test.mjs"), str(tree / "tests/networks.test.mjs"),
-                        str(tree / "tests/netdir.test.mjs"), str(tree / "tests/settings-keys.test.mjs")], check=True)
+                        str(tree / "tests/netdir.test.mjs"), str(tree / "tests/settings-keys.test.mjs"),
+                        str(tree / "tests/channel-tabs.test.mjs")], check=True)
         paths = ["LICENSE", "NOTICE", "codeplug/index.html", "en/codeplug/index.html", "manifest.webmanifest"]
         for directory in ("static", "data"):
             paths.extend(p.relative_to(tree).as_posix() for p in sorted((tree / directory).rglob("*")) if p.is_file())

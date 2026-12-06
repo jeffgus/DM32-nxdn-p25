@@ -75,7 +75,8 @@ python3 build/current/tools/net_write.py --port /dev/ttyUSB0 put my-networks.tom
   **Prefix**, **Width**, **Default TG** and **Sends** columns and form rows. It imports your TOML definitions file and
   a Pi-Star `DMRGateway` file, and writes them with the rest of the codeplug, with the talkgroup and reflector lists
   and radioid.net's NXDN list ([section 4.2](docs/channel-networks.md#42-in-the-web-codeplug-editor)). Its Settings
-  area has every radio-wide setting, in tabs.
+  area has every radio-wide setting, in tabs, and its Channels table has a tab per mode (All, DMR, P25, NXDN, YSF,
+  M17, D-STAR, FM), each with that mode's own columns; channels are reordered on All.
 
 ### Choosing a talkgroup (DMR)
 
