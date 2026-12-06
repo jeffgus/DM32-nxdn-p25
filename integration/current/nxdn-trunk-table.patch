@@ -1,0 +1,706 @@
+diff --git a/core/codeplug/codeplug_kv.h b/core/codeplug/codeplug_kv.h
+index bbb11a2..94378f2 100644
+--- a/core/codeplug/codeplug_kv.h
++++ b/core/codeplug/codeplug_kv.h
+@@ -35,6 +35,7 @@
+ #define CODEPLUG_KEY_SYS_KEY	0x0300u		// a system's own secret, key = 0x0300 + system (0x0300-0x03FF)
+ #define CODEPLUG_KEY_CH_TAG	0x0400u		// channel tags, 0x0400 + channel - 1 (0x0400-0x07FF)
+ #define CODEPLUG_KEY_MODE_SET	0x0A00u		// a kind's radio-wide record, key = 0x0A00 + kind (0x0A00-0x0AFF)
++#define CODEPLUG_KEY_NXDN_CHMAP	0x0B00u		// NXDN trunk channel tables: 0x0B00 + channel - 1, the VFO's 0x0F00 (0x0B00-0x0FFF)
+ #define CODEPLUG_KEY_TARGET	0x1000u		// call targets the contact record can't hold (0x1000-0x17FF)
+ #define CODEPLUG_KEY_TLIST	0x1800u		// receive lists of call targets (0x1800-0x18FF)
+ #define CODEPLUG_KEY_TRAFFIC	0x1900u		// traffic keys, each a system's (0x1900-0x1CFF)
+diff --git a/core/nxdn/nxdn_codeplug.h b/core/nxdn/nxdn_codeplug.h
+index bafc8d3..4556618 100644
+--- a/core/nxdn/nxdn_codeplug.h
++++ b/core/nxdn/nxdn_codeplug.h
+@@ -6,6 +6,7 @@
+ #ifndef RFOUNDRY_NXDN_CODEPLUG_H
+ #define RFOUNDRY_NXDN_CODEPLUG_H
+ 
++#include "codeplug/codeplug_kv.h"
+ #include <stdint.h>
+ #include <stdbool.h>
+ #include "codeplug/codeplug.h"
+@@ -74,6 +75,54 @@ typedef struct {
+ // Channel number's set-up from its tag, the radio-wide record and its record ch (read by codeplug_channel); false when
+ // it isn't a live NXDN channel
+ bool nxdn_conv_load(uint16_t number, const channel_t *ch, nxdn_conv_cfg_t *out);
++
++// A trunked channel's voice channel table, typed on the radio (Tools, Trunk table): a channel number of the site (the
++// outbound frequency number with DFA) and the frequency it receives on. The follower looks a granted number up here
++// before DFA and the plan; transmit stays DFA's inbound number, else the control channel's duplex offset. One record
++// per channel: CODEPLUG_KEY_NXDN_CHMAP + channel - 1 (channel 0: the VFO's), entries of 6 octets: number (2) and RX Hz
++// (4), little endian, in number order
++#define NXDN_CHMAP_MAX		48u
++#define NXDN_CHMAP_ENTRY	6u
++typedef struct {
++	uint16_t number;
++	uint32_t rx_hz;
++} nxdn_chmap_t;
++
++static inline uint16_t nxdn_chmap_key(uint16_t channel)
++{
++	return channel == 0 ? (uint16_t)(CODEPLUG_KEY_NXDN_CHMAP + 0x400u) : (uint16_t)(CODEPLUG_KEY_NXDN_CHMAP + channel - 1u);
++}
++
++// e[0..n) as the record's octets into buf (n x NXDN_CHMAP_ENTRY): its length
++static inline uint16_t nxdn_chmap_encode(const nxdn_chmap_t *e, int n, uint8_t *buf)
++{
++	for (int i = 0; i < n; i++) {
++		uint8_t *b = buf + i * NXDN_CHMAP_ENTRY;
++		b[0] = (uint8_t)e[i].number;
++		b[1] = (uint8_t)(e[i].number >> 8);
++		for (int k = 0; k < 4; k++)
++			b[2 + k] = (uint8_t)(e[i].rx_hz >> (8 * k));
++	}
++	return (uint16_t)(n * NXDN_CHMAP_ENTRY);
++}
++
++// The table of channel (0: the VFO) into e (max entries): how many
++static inline int nxdn_chmap_read(uint16_t channel, nxdn_chmap_t *e, int max)
++{
++	uint8_t buf[NXDN_CHMAP_MAX * NXDN_CHMAP_ENTRY];
++	if (channel > 1024u || max <= 0)
++		return 0;
++	int len = codeplug_kv_get(nxdn_chmap_key(channel), buf, sizeof buf);
++	int n = 0;
++	for (int o = 0; len > 0 && o + (int)NXDN_CHMAP_ENTRY <= len && n < max; o += NXDN_CHMAP_ENTRY) {
++		const uint8_t *b = buf + o;
++		e[n].number = (uint16_t)(b[0] | b[1] << 8);
++		e[n].rx_hz = (uint32_t)b[2] | (uint32_t)b[3] << 8 | (uint32_t)b[4] << 16 | (uint32_t)b[5] << 24;
++		if (e[n].rx_hz != 0)
++			n++;
++	}
++	return n;
++}
+ // Write ch at number as an NXDN channel (channel-modes.md 2.4): the base record in its safe stand-in shape,
+ // then the tag with conv's block, transmit allowed unless ch->rx_only. A channel that is NXDN already keeps its tag's
+ // system, fallback, other flags and what its block holds after conv's (codeplug_tag_rewrite), and under a base-own
+diff --git a/core/nxdn/nxdn_trunk.c b/core/nxdn/nxdn_trunk.c
+index 61b4048..720f659 100644
+--- a/core/nxdn/nxdn_trunk.c
++++ b/core/nxdn/nxdn_trunk.c
+@@ -31,6 +31,12 @@ static bool dfa_on(const nxdn_trunk_t *t)
+ 
+ uint32_t nxdn_trunk_chan_hz(const nxdn_trunk_t *t, const uint8_t *msg)
+ {
++	if (t->cfg.map != NULL) {
++		// The user's table first: the number as granted (DFA's OFN, else the 10-bit channel number)
++		uint32_t hz = t->cfg.map(dfa_on(t) ? u16(msg, 8) : (uint16_t)((msg[7] & 3) << 8 | msg[8]), t->ctx);
++		if (hz != 0)
++			return hz;
++	}
+ 	if (dfa_on(t))
+ 		return dfa_hz(t, u16(msg, 8));
+ 	uint16_t ch = (uint16_t)((msg[7] & 3) << 8 | msg[8]);
+diff --git a/core/nxdn/nxdn_trunk.h b/core/nxdn/nxdn_trunk.h
+index fc9d5a1..6c81d97 100644
+--- a/core/nxdn/nxdn_trunk.h
++++ b/core/nxdn/nxdn_trunk.h
+@@ -72,6 +72,9 @@ typedef struct {
+ 	uint16_t talk_dst;	// what PTT calls: a group, or a unit with talk_unit
+ 	bool talk_unit;
+ 	bool rate9600;		// the voice option asked for
++	// Optional: the user's table (nxdn_codeplug.h nxdn_chmap_t): the receive frequency of a granted channel number
++	// (the OFN with DFA), 0 when it has none; looked up before DFA and the plan. Called with the follower's ctx
++	uint32_t (*map)(uint16_t number, void *ctx);
+ } nxdn_trunk_cfg_t;
+ 
+ typedef struct {
+diff --git a/core/radio/radio_nxdn.c b/core/radio/radio_nxdn.c
+index c82eb9d..8ea5cc2 100644
+--- a/core/radio/radio_nxdn.c
++++ b/core/radio/radio_nxdn.c
+@@ -16,9 +16,7 @@
+ #include "codeplug/codeplug_modes.h"
+ #include "dmr/ambe/ambeVoice.h"
+ #include "dmr/call/dmr_call.h"
+-#if CONFIG_NXDN_SCRAMBLER
+ #include "codeplug/codeplug_kv.h"
+-#endif
+ #if CONFIG_AIR_AES
+ #include "codeplug/codeplug_tag.h"
+ #include "codeplug/codeplug_records.h"
+@@ -212,6 +210,36 @@ static bool trunk_cfg_vfo(const channel_t *ch, nxdn_trunk_cfg_t *t)
+ 	return true;
+ }
+ 
++// The trunked channel's voice channel table (Tools, Trunk table), read again when the codeplug's settings area
++// changes (a row typed on the radio while the channel runs takes effect at the next grant)
++static uint16_t chmap_channel = 0xFFFFu;
++static uint8_t chmap_serial;
++static nxdn_chmap_t chmap[NXDN_CHMAP_MAX];
++static int chmap_n;
++
++static uint32_t chmap_lookup(uint16_t number, void *ctx)
++{
++	(void)ctx;
++	if (chmap_channel == 0xFFFFu)
++		return 0;
++	if (chmap_serial != codeplug_kv_serial()) {
++		chmap_serial = codeplug_kv_serial();
++		chmap_n = nxdn_chmap_read(chmap_channel, chmap, NXDN_CHMAP_MAX);
++	}
++	for (int i = 0; i < chmap_n; i++)
++		if (chmap[i].number == number)
++			return chmap[i].rx_hz;
++	return 0;
++}
++
++static void chmap_use(uint16_t channel, nxdn_trunk_cfg_t *t)
++{
++	chmap_channel = channel;
++	chmap_serial = codeplug_kv_serial();
++	chmap_n = nxdn_chmap_read(channel, chmap, NXDN_CHMAP_MAX);
++	t->map = chmap_lookup;
++}
++
+ static bool trunk_cfg(const channel_t *ch, uint16_t number, nxdn_trunk_cfg_t *t)
+ {
+ 	nxdn_conv_cfg_t cc;
+@@ -220,8 +248,12 @@ static bool trunk_cfg(const channel_t *ch, uint16_t number, nxdn_trunk_cfg_t *t)
+ 	if (ch->vfo_digital & CODEPLUG_MONITOR_PROBE)
+ 		return false;
+ #endif
+-	if (number == 0)
+-		return trunk_cfg_vfo(ch, t);
++	if (number == 0) {
++		if (!trunk_cfg_vfo(ch, t))
++			return false;
++		chmap_use(0, t);
++		return true;
++	}
+ 	if (!nxdn_conv_load(number, ch, &cc) || !cc.conv.trunk)
+ 		return false;
+ 	memset(t, 0, sizeof *t);
+@@ -238,6 +270,7 @@ static bool trunk_cfg(const channel_t *ch, uint16_t number, nxdn_trunk_cfg_t *t)
+ 	t->talk_dst = cc.target;
+ 	t->talk_unit = cc.target_unit;
+ 	t->rate9600 = cc.conv.rate9600;
++	chmap_use(number, t);
+ 	return true;
+ }
+ 
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index e037114..eaa92b6 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -2226,7 +2226,8 @@ uint8_t ui_menus_zones_moved(ui_frame_t *stack, uint8_t sp, uint32_t from, uint3
+ }
+ #endif
+ 
+-#define UI_KEY_TEXT (CONFIG_CHANNEL_EDIT && CONFIG_AIR_AES)
++#define UI_KEY_TEXT (CONFIG_CHANNEL_EDIT && (CONFIG_AIR_AES || CONFIG_NXDN))
++#define UI_CHMAP (CONFIG_CHANNEL_EDIT && CONFIG_NXDN)
+ #if CONFIG_CHANNEL_EDIT || CONFIG_APRS_AFSK || CONFIG_DMR_SMS || CONFIG_SATELLITE_TLE
+ // ======================= Text entry: keypad letters (ui.md 2.1) =======================
+ // Phone keypad: in ABC / abc, 2-9 cycle their letters, the digit, then the letters in the other case (ABC: A B C 2 a b
+@@ -2263,6 +2264,9 @@ enum { TEXT_NAME, TEXT_MESSAGE, TEXT_CALLSIGN,
+ #endif
+ #if UI_KEY_TEXT
+ 	TEXT_KEY,
++#endif
++#if UI_CHMAP
++	TEXT_VOICE_CH, TEXT_RX_FREQ,
+ #endif
+ 	TEXT_PREFIXES };
+ static uint8_t text_prefix;
+@@ -2402,6 +2406,10 @@ static void text_draw(void)
+ #endif
+ #if UI_KEY_TEXT
+ 		[TEXT_KEY] = TRN(LABEL_KEY, "Key"),
++#endif
++#if UI_CHMAP
++		[TEXT_VOICE_CH] = TRN(CHMAP_TEXT_NUMBER, "Voice ch no."),
++		[TEXT_RX_FREQ] = TRN(CHMAP_TEXT_FREQ, "RX freq, no point"),
+ #endif
+ 	};
+ 	static const char *const modes[TEXT_MODES] = { "ABC", "123", "abc" };
+@@ -2581,12 +2589,179 @@ static const ui_scr_def_t key_text_screen = {
+ 	.name = "key-text", .flags = 0, .key = text_key_fn, .enter = text_enter, .draw = text_draw,
+ };
+ 
++#if CONFIG_AIR_AES
+ void ui_menu_key_text_open(char *target, uint8_t max, void (*kept)(void))
+ {
+ 	text_open(target, max, SCR_KEY_TEXT);
+ 	text_done = kept;
+ }
+ #endif
++#endif
++
++#if UI_CHMAP
++// Tools, Trunk table: the voice channel table of the NXDN channel in use (the VFO's on the VFO), which the trunk
++// follower reads before DFA and the channel plan (nxdn_codeplug.h). Row 1 adds a channel number and its RX frequency,
++// OK on a row changes its frequency, # deletes it. The frequency is typed without the point: MHz then decimals
++static uint16_t chmap_ch;
++static nxdn_chmap_t chmap_rows[NXDN_CHMAP_MAX];
++static int chmap_n;
++static int chmap_edit;		// the row whose frequency is typed
++static uint16_t chmap_number;	// the number being added
++static char chmap_text[12];
++
++static void chmap_digits(uint8_t max, uint8_t prefix, void (*kept)(void))
++{
++	text_open(chmap_text, max, SCR_KEY_TEXT);
++	text_prefix = prefix;
++	text_done = kept;
++}
++
++static void chmap_enter(void)
++{
++	const radio_view_t *v = ui_view();
++	chmap_ch = v->vfo ? 0 : v->channel_number;
++	chmap_n = ui_svc_nxdn_chmap_get(chmap_ch, chmap_rows, NXDN_CHMAP_MAX);
++}
++
++static uint16_t chmap_count(void) { return (uint16_t)(chmap_n + 1); }
++
++static void chmap_hz(sbuf_t *b, uint32_t hz)
++{
++	sb_u32(b, hz / 1000000u, 1);
++	sb_chr(b, '.');
++	sb_u32(b, hz % 1000000u, 6);
++}
++
++static void chmap_item(uint16_t i, ui_item_t *it)
++{
++	sbuf_t b;
++	if (i == 0) {
++		str_copy(it->label, sizeof it->label, TR(CHMAP_ROW_ADD, "+ Add voice channel"));
++		return;
++	}
++	const nxdn_chmap_t *e = &chmap_rows[i - 1u];
++	sb_init(&b, it->label, sizeof it->label);
++	sb_str(&b, TR(CHMAP_ROW_CH, "Ch "));
++	sb_u32(&b, e->number, 1);
++	sb_init(&b, it->value, sizeof it->value);
++	chmap_hz(&b, e->rx_hz);
++}
++
++static void chmap_save(const char *done)
++{
++	if (!ui_svc_nxdn_chmap_put(chmap_ch, chmap_rows, chmap_n)) {
++		ui_toast(TR(QUICK_TOAST_KEY_BUSY, "Busy: try again"));
++		chmap_enter();	// the table as stored
++	} else {
++		ui_toast(done);
++	}
++	ui_dirty();
++}
++
++// Digits only, at most limit; -1 otherwise
++static int32_t chmap_digits_value(uint32_t limit)
++{
++	uint32_t v = 0;
++	size_t len = strlen(chmap_text);
++	if (len == 0 || len > 9)
++		return -1;
++	for (size_t i = 0; i < len; i++) {
++		if (chmap_text[i] < '0' || chmap_text[i] > '9')
++			return -1;
++		v = v * 10u + (uint32_t)(chmap_text[i] - '0');
++	}
++	return v <= limit ? (int32_t)v : -1;
++}
++
++static void chmap_freq_kept(void)
++{
++	// MHz then decimals: the digits padded to nine are hertz (4646781 = 464.678100 MHz)
++	size_t len = strlen(chmap_text);
++	uint32_t hz = 0;
++	bool ok = len >= 3 && len <= 9;
++	for (size_t i = 0; ok && i < 9; i++) {
++		char c = i < len ? chmap_text[i] : '0';
++		ok = c >= '0' && c <= '9';
++		hz = hz * 10u + (uint32_t)(c - '0');
++	}
++	if (!ok || hz < 100000000u) {
++		ui_toast(TR(CHMAP_TOAST_FREQ, "Type MHz and decimals, no point"));
++		return;
++	}
++	if (chmap_edit < 0) {
++		int at = 0;
++		while (at < chmap_n && chmap_rows[at].number < chmap_number)
++			at++;
++		if (at == chmap_n || chmap_rows[at].number != chmap_number) {
++			if (chmap_n >= (int)NXDN_CHMAP_MAX) {
++				ui_toast(TR(CHMAP_TOAST_FULL, "Table full"));
++				return;
++			}
++			memmove(&chmap_rows[at + 1], &chmap_rows[at], (size_t)(chmap_n - at) * sizeof chmap_rows[0]);
++			chmap_n++;
++			chmap_rows[at].number = chmap_number;
++		}
++		chmap_edit = at;
++	}
++	chmap_rows[chmap_edit].rx_hz = hz;
++	ui_frame()->focus = (uint16_t)(chmap_edit + 1);
++	chmap_save(TR(CHMAP_TOAST_SAVED, "Saved"));
++}
++
++static void chmap_number_kept(void)
++{
++	int32_t n = chmap_digits_value(UINT16_MAX);
++	if (n < 0) {
++		ui_toast(TR(CHMAP_TOAST_NUMBER, "Channel number: 0-65535"));
++		return;
++	}
++	chmap_number = (uint16_t)n;
++	chmap_edit = -1;
++	chmap_text[0] = 0;
++	chmap_digits(9, TEXT_RX_FREQ, chmap_freq_kept);
++}
++
++static void chmap_select(uint16_t i, bool hold)
++{
++	(void)hold;
++	if (i == 0) {
++		if (chmap_n >= (int)NXDN_CHMAP_MAX) {
++			ui_toast(TR(CHMAP_TOAST_FULL, "Table full"));
++			return;
++		}
++		chmap_text[0] = 0;
++		chmap_digits(5, TEXT_VOICE_CH, chmap_number_kept);
++		return;
++	}
++	chmap_edit = (int)i - 1;
++	sbuf_t b;
++	sb_init(&b, chmap_text, sizeof chmap_text);
++	sb_u32(&b, chmap_rows[chmap_edit].rx_hz, 9);
++	chmap_digits(9, TEXT_RX_FREQ, chmap_freq_kept);
++}
++
++static void chmap_context(uint16_t i)
++{
++	if (i == 0 || i > (uint16_t)chmap_n)
++		return;
++	int at = (int)i - 1;
++	memmove(&chmap_rows[at], &chmap_rows[at + 1], (size_t)(chmap_n - at - 1) * sizeof chmap_rows[0]);
++	chmap_n--;
++	chmap_save(TR(CHMAP_TOAST_DELETED, "Deleted"));
++}
++
++static const char *chmap_title(void)
++{
++	return ui_view()->vfo ? "VFO" : ui_view()->ch.name;
++}
++
++static const ui_scr_def_t chmap_screen = {
++	.name = "trunk-table", .flags = SF_LIST | SF_FIELD, .prefix = TRN(CHMAP_TITLE, "Trunk table"),
++	.hint = TRN(CHMAP_HINT, "OK edit  # delete  Back"),
++	.count = chmap_count, .item = chmap_item, .select = chmap_select, .context = chmap_context,
++	.title = chmap_title, .enter = chmap_enter,
++};
++#endif
+ #if CONFIG_SATELLITE_TLE
+ static const ui_scr_def_t satellite_text_screen = {
+ 	.name = "satellite-tle-text", .flags = 0, .key = text_key_fn, .enter = text_enter, .draw = text_draw,
+@@ -7538,7 +7713,7 @@ static bool mixed_rx_start(void)
+ // Internal tool IDs stay independent of the shortcuts assigned to visible rows.
+ enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_BATTERY, T_ZONE_OFFER,
+        T_ZONE_SCAN, T_RX_EXT, T_VFO_SCAN_LOW, T_VFO_SCAN_HIGH, T_TONE_SCAN, T_RSSI_GRAPH, T_MONITOR_SCAN, T_CW,
+-       T_SATELLITE, T_COUNT };
++       T_SATELLITE, T_NXDN_CHMAP, T_COUNT };
+ 
+ // Defined with the generic settings groups below; appended to Tools so every existing tool keeps its number
+ #if CONFIG_SCAN && CONFIG_UI_SETTINGS
+@@ -7549,6 +7724,13 @@ static void zone_scan_open(void);
+ // input instead, is left out where the radio measures neither)
+ static bool tool_shown(uint16_t i)
+ {
++	if (i == T_NXDN_CHMAP) {
++#if UI_CHMAP
++		return ui_view()->ch.mode == RADIO_MODE_NXDN;	// on an NXDN channel or VFO
++#else
++		return false;
++#endif
++	}
+ 	if (i == T_SATELLITE)
+ 		return CONFIG_SATELLITE_TLE;
+ 	if (i == T_HOTSPOT || i == T_USB_NET || i == T_SFR)
+@@ -7636,6 +7818,9 @@ static void tools_item(uint16_t row, ui_item_t *it)
+ #endif
+ #if CONFIG_SATELLITE_TLE
+ 		[T_SATELLITE] = TRN(SATELLITE_2, "Satellite"),
++#endif
++#if UI_CHMAP
++		[T_NXDN_CHMAP] = TRN(CHMAP_TITLE, "Trunk table"),
+ #endif
+ 	};
+ 	uint16_t i = tools_row(row);
+@@ -7726,6 +7911,11 @@ static void tools_select(uint16_t row, bool hold)
+ {
+ 	uint16_t tool = tools_row(row);
+ 	switch (tool) {
++#if UI_CHMAP
++	case T_NXDN_CHMAP:
++		ui_push(SCR_NXDN_CHMAP, 0);
++		return;
++#endif
+ 	case T_RX_EXT:
+ #if CONFIG_RX_EXT
+ 	{
+@@ -10439,6 +10629,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ #if UI_KEY_TEXT
+ 	[SCR_KEY_TEXT] = &key_text_screen,
+ #endif
++#if UI_CHMAP
++	[SCR_NXDN_CHMAP] = &chmap_screen,
++#endif
+ #if CONFIG_CRASH_SCREEN
+ 	[SCR_CRASH] = &crash_screen,
+ #endif
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index 61c8cf1..9f8e460 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -76,8 +76,11 @@ typedef enum {
+ #if CONFIG_DSTAR
+ 	SCR_DSTAR_RX, SCR_DSTAR_MESSAGE,
+ #endif
+-#if CONFIG_CHANNEL_EDIT && CONFIG_AIR_AES
+-	SCR_KEY_TEXT,			// a traffic key typed on the radio (Quick settings, VFO key: *)
++#if CONFIG_CHANNEL_EDIT && (CONFIG_AIR_AES || CONFIG_NXDN)
++	SCR_KEY_TEXT,			// a key or a number typed on the radio (Quick settings VFO key: *; Trunk table)
++#endif
++#if CONFIG_CHANNEL_EDIT && CONFIG_NXDN
++	SCR_NXDN_CHMAP,			// Tools, Trunk table: an NXDN trunked channel's voice channel table
+ #endif
+ 	SCR_COUNT
+ } ui_scr_t;
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index 1ca6ee7..5455695 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -569,6 +569,13 @@ void ui_svc_boot_text(char line1[17], char line2[17]);
+ #if CONFIG_DSTAR
+ bool ui_svc_dstar_message(char text[DSTAR_MESSAGE_CHARS + 1], bool save);
+ #endif
++#if CONFIG_NXDN
++#include "nxdn/nxdn_codeplug.h"
++// The NXDN trunk voice channel table of channel (0: the VFO; nxdn_codeplug.h): read into e (at most max, in number
++// order), and written whole (n 0 removes it). put false: busy or too many, not posted
++int ui_svc_nxdn_chmap_get(uint16_t channel, nxdn_chmap_t *e, int max);
++bool ui_svc_nxdn_chmap_put(uint16_t channel, const nxdn_chmap_t *e, int n);
++#endif
+ #if CONFIG_AIR_AES
+ // A traffic key typed on the radio (Quick settings, VFO key: *), written to the radio's own keyring (system none) as the
+ // CPS writes it: the record with the same algorithm and ID is replaced, else a free one taken. false: busy, not posted
+diff --git a/core/ui/ui_svc_storage.c b/core/ui/ui_svc_storage.c
+index a19e94a..647fc8b 100644
+--- a/core/ui/ui_svc_storage.c
++++ b/core/ui/ui_svc_storage.c
+@@ -1059,6 +1059,36 @@ bool ui_svc_codeplug_answer(uint8_t answer)
+ 	return storage_job_post(cp_answer_job, (void *)(uintptr_t)answer);	// the answer in ctx: no RAM of its own
+ }
+ 
++#if CONFIG_NXDN
++static uint16_t pending_chmap_channel;
++static uint8_t pending_chmap[NXDN_CHMAP_MAX * NXDN_CHMAP_ENTRY];
++static uint16_t pending_chmap_len;
++
++static void chmap_job(void *ctx)
++{
++	(void)ctx;
++	uint16_t key = nxdn_chmap_key(pending_chmap_channel);
++	bool ok = pending_chmap_len == 0 ? codeplug_kv_remove(key) :
++		codeplug_kv_set(key, pending_chmap, pending_chmap_len);
++	if (!ok)
++		save_failed(TRN(STORE_ERR_CODEPLUG_WRITE, "Couldn't write the codeplug: not saved"));
++}
++
++int ui_svc_nxdn_chmap_get(uint16_t channel, nxdn_chmap_t *e, int max)
++{
++	return nxdn_chmap_read(channel, e, max);
++}
++
++bool ui_svc_nxdn_chmap_put(uint16_t channel, const nxdn_chmap_t *e, int n)
++{
++	if (n < 0 || n > (int)NXDN_CHMAP_MAX || channel > 1024u || job_busy())
++		return false;
++	pending_chmap_channel = channel;
++	pending_chmap_len = nxdn_chmap_encode(e, n, pending_chmap);
++	return storage_job_post(chmap_job, NULL);
++}
++#endif
++
+ #if CONFIG_AIR_AES
+ #define TRAFFIC_HDR	5u	// codeplug_records.h CODEPLUG_TRAFFIC_HDR: system, algorithm, ID (2), flags
+ #define TRAFFIC_SLOTS	0x400u	// keys 0x1900-0x1CFF
+diff --git a/docs/spec/codeplug-settings.md b/docs/spec/codeplug-settings.md
+index 190b971..085ede9 100644
+--- a/docs/spec/codeplug-settings.md
++++ b/docs/spec/codeplug-settings.md
+@@ -110,6 +110,7 @@ continuation keeps the reserved bytes and the header length as it found them.
+ | 0x0800 | Short data poll | record list | 0x0800-0x08FF: DMR Tier III system n's short data poll format, size and the radio's reply ([dmr-trunking-codeplug.md](dmr-trunking-codeplug.md) 5) | none: ISO 8 bit, 4 blocks, no reply | Tier III trunking in the build (`CONFIG_DMR_TRUNK`) |
+ | 0x0900 | Supplementary data | record list | 0x0900-0x09FF: the supplementary user data format and octets the radio offers with each call on DMR Tier III system n ([dmr-trunking-codeplug.md](dmr-trunking-codeplug.md) 5) | none: no data offered | Tier III supplementary data in the build (`CONFIG_DMR_TRUNK_SUPL`) |
+ | 0x0A00 | Mode settings | record list | 0x0A00-0x0AFF: kind n's radio-wide record ([channel-modes.md](channel-modes.md) 5.5) | none | the kind built |
++| 0x0B00 | NXDN trunk tables | record list | 0x0B00-0x0EFF: stored channel n's voice channel table at 0x0B00 + n - 1, the VFO's at 0x0F00 (0x0F00-0x0FFF reserved for it): entries of 6 octets, channel number (2) and RX Hz (4), little endian, in number order ([nxdn-trunking.md](nxdn-trunking.md) 2.1) | none | NXDN in the build (`CONFIG_NXDN`) |
+ | 0x1000 | Targets | record list | 0x1000-0x17FF: call targets the contact record can't hold ([channel-modes.md](channel-modes.md) 5.2) | none | a kind that uses them built |
+ | 0x1800 | Target lists | record list | 0x1800-0x18FF: receive lists of targets ([channel-modes.md](channel-modes.md) 5.3) | none | a kind that uses them built |
+ | 0x1900 | Traffic keys | record list | 0x1900-0x1CFF: keys that encrypt traffic, each a system's ([channel-modes.md](channel-modes.md) 5.4) | none | a type that uses them built |
+diff --git a/docs/spec/nxdn-trunking.md b/docs/spec/nxdn-trunking.md
+index 7b86113..45fd95d 100644
+--- a/docs/spec/nxdn-trunking.md
++++ b/docs/spec/nxdn-trunking.md
+@@ -48,6 +48,17 @@ DFA base 1: 100 MHz, 2: 330 MHz, 3: 400 MHz, 4: 750 MHz (DSD-FME; SDRTrunk reads
+ step 2: 1.25 kHz, 3: 3.125 kHz. Other values, or channel numbers without a plan: not followed (and a voice request
+ assigned there fails).
+ 
++### 2.1 The user's table
++
++A trunked channel (or the VFO) may carry a table of channel numbers and the frequency each receives on, typed on the
++radio in Tools, **Trunk table** (shown on an NXDN channel or VFO): row 1 adds a number then its frequency (MHz and
++decimals typed without the point), OK on a row changes its frequency, # deletes it. It is stored in the codeplug's
++settings area ([codeplug-settings.md](codeplug-settings.md), family 0x0B00), which a CPS write keeps.
++
++The follower looks the granted number up first: the 10-bit channel number, or the OFN with DFA. A hit is the receive
++frequency; transmit stays DFA's inbound number, else the control channel's duplex offset. A number not in the table
++falls back to DFA and the plan. Up to 48 rows a channel. Edits take effect at the next grant.
++
+ ## 3. Transmitting
+ 
+ | Step | Behaviour |
+@@ -86,8 +97,7 @@ ID is the channel's or the radio's (nxdn-codeplug.md 1).
+   access may miss some (they are sent again).
+ - No group registration (GRP_REG_REQ), registration clearing, authentication, emergency, data, status or
+   short-message services. Late entry into our own granted channel only through the assignment.
+-- Channel-number sites need the linear plan; a site whose numbers are not linear needs a per-channel table (not
+-  implemented). The VFO has no plan.
++- Channel-number sites need the linear plan or the user's table (2.1). The VFO has no plan, only its table.
+ 
+ ## 6. Diagnostics
+ 
+diff --git a/tests/host/nxdnTrunkTest.c b/tests/host/nxdnTrunkTest.c
+index 09361ba..7707640 100644
+--- a/tests/host/nxdnTrunkTest.c
++++ b/tests/host/nxdnTrunkTest.c
+@@ -198,6 +198,57 @@ static void testTx(void)
+ 	CHECK(nsent == 0 && nxdn_trunk_can_talk(&t) == NXDN_TALK_OFF, "listen only");
+ }
+ 
++// The user's table (radio_nxdn.c reads it from the codeplug): channel 748 and DFA OFN 12 on given frequencies
++static uint32_t test_map(uint16_t number, void *ctx)
++{
++	(void)ctx;
++	return number == 748 ? 464678125u : number == 12 ? 461000000u : 0;
++}
++
++static void testMap(void)
++{
++	nxdn_trunk_t t;
++	uint8_t m[NXDN_CAC_MSG_BYTES];
++	uint32_t now = 1000;
++	// No plan at all: only the table's numbers are followed
++	nxdn_trunk_cfg_t cfg = { .cc_hz = 460059375u, .all_groups = true, .map = test_map };
++
++	ntuned = 0;
++	nxdn_trunk_begin(&t, &cfg, tune, NULL, NULL, now);
++	assgn(m, NXDN_MSG_VCALL_ASSGN, NXDN_CALL_GROUP, 5, 100, 748, false);
++	nxdn_trunk_msg(&t, m, now);
++	CHECK(t.state == NXDN_TRUNK_VOICE && t.voice_hz == 464678125u && t.assigned_chan == 748,
++	      "table: channel 748 without a plan: %u", (unsigned)t.voice_hz);
++	now += NXDN_TRUNK_VOICE_LOST_MS + 100;
++	nxdn_trunk_tick(&t, false, now);
++	now += NXDN_TRUNK_REJOIN_MS;
++	assgn(m, NXDN_MSG_VCALL_ASSGN, NXDN_CALL_GROUP, 5, 101, 749, false);
++	nxdn_trunk_msg(&t, m, now);
++	CHECK(t.state == NXDN_TRUNK_CONTROL && t.refused == NXDN_TRUNK_REFUSE_NO_PLAN, "table: a number not in it, no plan");
++	// A plan too: the table still wins for its numbers, the plan does the rest
++	cfg.base_hz = 450000000u;
++	cfg.spacing_hz = 6250u;
++	nxdn_trunk_begin(&t, &cfg, tune, NULL, NULL, now);
++	assgn(m, NXDN_MSG_VCALL_ASSGN, NXDN_CALL_GROUP, 5, 100, 748, false);
++	nxdn_trunk_msg(&t, m, now);
++	CHECK(t.voice_hz == 464678125u, "table before the plan: %u", (unsigned)t.voice_hz);
++	now += NXDN_TRUNK_VOICE_LOST_MS + 100;
++	nxdn_trunk_tick(&t, false, now);
++	now += NXDN_TRUNK_REJOIN_MS;
++	assgn(m, NXDN_MSG_VCALL_ASSGN, NXDN_CALL_GROUP, 5, 102, 750, false);
++	nxdn_trunk_msg(&t, m, now);
++	CHECK(t.voice_hz == 450000000u + 750u * 6250u, "plan for a number not in the table: %u", (unsigned)t.voice_hz);
++	// DFA: the table is keyed by the OFN
++	now += NXDN_TRUNK_VOICE_LOST_MS + 100;
++	nxdn_trunk_tick(&t, false, now);
++	now += NXDN_TRUNK_REJOIN_MS;
++	site_info(m, true, 3, 2);
++	nxdn_trunk_msg(&t, m, now);
++	assgn(m, NXDN_MSG_VCALL_ASSGN, NXDN_CALL_GROUP, 5, 103, 12, true);
++	nxdn_trunk_msg(&t, m, now);
++	CHECK(t.state == NXDN_TRUNK_VOICE && t.voice_hz == 461000000u, "table by OFN with DFA: %u", (unsigned)t.voice_hz);
++}
++
+ int main(void)
+ {
+ 	nxdn_trunk_t t;
+@@ -322,6 +373,7 @@ int main(void)
+ 	CHECK(nxdn_trunk_chan_hz(&t, m) == 0, "overflow is not a valid voice frequency");
+ 
+ 	testTx();
++	testMap();
+ 	printf("nxdnTrunkTest: %d checks, %d failed\n", checks, failures);
+ 	return failures ? 1 : 0;
+ }
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index ffae6df..e0af41e 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -956,6 +956,27 @@ bool codeplug_channel(uint16_t number, channel_t *out)
+ static bool sim_scrambler_key;
+ #endif
+ static bool sim_no_aes128;	// the keyring has no DMR AES-128 key ("nokeys-aes128")
++#if CONFIG_NXDN
++// The NXDN trunk table the UI reads and writes (one, whatever the channel)
++static nxdn_chmap_t sim_chmap[NXDN_CHMAP_MAX];
++static int sim_chmap_n;
++
++int ui_svc_nxdn_chmap_get(uint16_t channel, nxdn_chmap_t *e, int max)
++{
++	(void)channel;
++	int n = sim_chmap_n < max ? sim_chmap_n : max;
++	memcpy(e, sim_chmap, (size_t)n * sizeof *e);
++	return n;
++}
++
++bool ui_svc_nxdn_chmap_put(uint16_t channel, const nxdn_chmap_t *e, int n)
++{
++	(void)channel;
++	memcpy(sim_chmap, e, (size_t)n * sizeof *e);
++	sim_chmap_n = n;
++	return true;
++}
++#endif
+ // Keys typed on the radio (ui_svc_traffic_key): found by codeplug_key_step beside the fixed ones
+ static struct { uint8_t alg, len; uint16_t id; } sim_typed_keys[8];
+ static uint8_t sim_typed_n;
+@@ -3117,6 +3138,9 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+ 	sim_scrambler_key = false;
+ #endif
+ 	sim_no_aes128 = false;
++#if CONFIG_NXDN
++	sim_chmap_n = 0;
++#endif
+ 	sim_typed_n = 0;
+ #if CONFIG_NXDN
+ 	memset(&view.nxdn, 0, sizeof view.nxdn);
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index ad65a30..f8281ee 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -1108,6 +1108,14 @@ static const flow_t flows[] = {
+ 	  "screen=quick toast=No_key_for_it:_*_types_one vfoaes=-2", 5, false },
+ 	{ "S VFO DMR: Up past AES-128 reaches Enhanced", "vfokey quick 4 back", "quick 5 up up up up ok", "vfoaes=777", 7,
+ 	  false },
++	// Tools, Trunk table on an NXDN VFO: a voice channel number and its RX frequency, typed without the point
++	{ "S NXDN trunk table: add a voice channel", "nxdn vfokey quick 4 4 4 back", "ok 6 up ok ok 7 4 8 ok 4 6 4 6 7 8 1 2 5 ok",
++	  "screen=trunk-table shows=748 shows=464.678125 toast=Saved", 19, false },
++	{ "S NXDN trunk table: # deletes a row", "nxdn vfokey quick 4 4 4 back", "ok 6 up ok ok 7 4 8 ok 4 6 4 6 7 8 1 2 5 ok ctx",
++	  "screen=trunk-table hides=748 toast=Deleted", 20, false },
++	{ "S NXDN trunk table: a short frequency is refused", "nxdn vfokey quick 4 4 4 back", "ok 6 up ok ok 9 ok 1 2 ok",
++	  "screen=trunk-table hides=Ch_9 toast=Type_MHz_and_decimals,_no_point", 10, false },
++	{ "S NXDN trunk table: hidden off NXDN", "", "ok 6", "screen=tools hides=Trunk_table", 2, false },
+ 	{ "S VFO NXDN: digits type an AES ID", "nxdn vfokey quick 4 4 4 back", "quick 3 0 ok", "vfoaes=0", 4, false },
+ #if CONFIG_NXDN_SCRAMBLER
+ 	{ "S VFO NXDN: # picks the scrambler", "scrambler-key nxdn vfokey quick 4 4 4 back", "quick 3 ctx ctx ok",

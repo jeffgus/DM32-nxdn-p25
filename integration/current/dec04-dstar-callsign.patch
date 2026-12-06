@@ -1,0 +1,35 @@
+diff --git a/core/dstar/radio_dstar.c b/core/dstar/radio_dstar.c
+index 1778817..cd4424c 100644
+--- a/core/dstar/radio_dstar.c
++++ b/core/dstar/radio_dstar.c
+@@ -462,6 +462,13 @@ static uint8_t tx_fault(void)
+ {
+ 	if (radio && LOAD(radio->tx_slow))
+ 		return TXDENY_CPU;
++	if (radio && !LOAD(radio->keyed)) {
++		char name[CODEPLUG_NAME_LEN + 1];
++		uint8_t my[8];
++		codeplug_radio_name(name);
++		if (!callsign(my, name))
++			return TXDENY_NO_CALLSIGN;
++	}
+ 	return TXDENY_NONE;
+ }
+ 
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index 7fb5572..19fe7a4 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -12972,6 +12974,12 @@ static void test_dstar_memory(void)
+ 	sm.set.talk_permit = false;
+ 	aud.feed = aud.feed_signal = true;
+ 
++	cp_radio_name = "Baofeng";
++	req(RREQ_PTT, 1);
++	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_NO_CALLSIGN && !hw.keyed);
++	req(RREQ_PTT, 0);
++	cp_radio_name = "xe1abc";
++
+ 	// A full-speed codec can have a costly frame or lose time to an interrupt without unkeying.
+ 	capture_start("dstar");
+ 	air_clock_step = 18000;

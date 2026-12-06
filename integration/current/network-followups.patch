@@ -1,0 +1,790 @@
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 5d92c647..94746aba 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -2177,6 +2177,9 @@ static void dmr_load_channel(radio_sm_t *sm)
+ 			sm->talk_id = sm->vfo_talk_id;
+ 			sm->talk_private = sm->vfo_talk_private;
+ 		}
++#if CONFIG_DMR_NETWORKS
++		net_load(sm);	// on no network: it ends the last channel's state (dmr-networks.md 8.1)
++#endif
+ 		return;
+ 	}
+ 	uint16_t talk = codeplug_channel_talk_contact(ch);
+diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
+index c9788c9b..d339fa0e 100644
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -2121,7 +2121,7 @@ static void quick_activate(int tile)
+ 	case QT_TIMESLOT: {
+ 		uint8_t ts = view->dmr.ts ? view->dmr.ts : view->ch.timeslot;
+ #if CONFIG_DMR_NETWORKS
+-		if (view->dmr.net & RDMR_NET_SLOT_LOCKED) {
++		if (!view->vfo && (view->dmr.net & RDMR_NET_SLOT_LOCKED)) {	// the VFO is on no network
+ 			ui_toast(TR(NET_WHY_SLOT_FIXED, "Slot fixed on this network"));
+ 			break;
+ 		}
+@@ -3106,7 +3106,7 @@ void ui_app_key(const input_event_t *ev)
+ 			uint8_t ts = view->dmr.ts ? view->dmr.ts : view->ch.timeslot;
+ 			if (view->ch.mode != RADIO_MODE_DMR)
+ 				ui_toast(TR(TALK_WHY_DMR_CHANNELS_ONLY, "Talk target: DMR channels only"));
+-			else if (view->dmr.net & RDMR_NET_SLOT_LOCKED)
++			else if (!view->vfo && (view->dmr.net & RDMR_NET_SLOT_LOCKED))
+ 				ui_toast(TR(NET_WHY_SLOT_FIXED, "Slot fixed on this network"));
+ 			else if (ui_svc_dmr_timeslot(ts == 2 ? 1 : 2))
+ 				ui_toast(ts == 2 ? TR(QUICK_TOAST_TIMESLOT_1_FOR_NOW, "Timeslot 1 for now") :
+@@ -3365,6 +3365,9 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
+ #if CONFIG_DMR_NETWORKS
+ 	ui_svc_net_poll();	// after the zone's: a binding waits for the channel the editor wrote with it
+ #endif
++#if CONFIG_YSF_WIRESX
++	ui_svc_wx_poll();	// the Wires-X favorites and their names, after any write they waited for
++#endif
+ #if CONFIG_SATELLITE_TLE
+ 	ui_svc_satellite_poll();
+ 	ui_satellite_passes_tick();
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 4f53dd8b..aa5b02d7 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -4423,22 +4423,30 @@ static void ced_save(bool as_new)
+ 		ui_push(SCR_DISCARD, 0);
+ 		return;
+ 	}
+-	if (!ced_write(num, as_new)) {
+-		ui_toast(TR(TOAST_CANT_SAVE_NOW, "Couldn't save now: try again"));
+-		return;
+-	}
+ #if CONFIG_DMR_NETWORKS
+ 	// The binding follows the channel: its new name, its new number, the network picked. It is found by the name's
+ 	// check, so it is written whenever there is or was one. The service writes it after the channel (the storage task
+-	// takes one write at a time). One it can't take (the binding saved before is not written yet) leaves the rows
+-	// marked as changed, so Back asks and the next save writes it, and the toast says so
+-	bool net_lost = false;
++	// takes one write at a time). It is handed over before the channel's write is posted: the housekeeping task
++	// outranks this one, so the channel's job may run, and fail, before ced_write returns, and its failure drops the
++	// binding only if it is already there. One it can't take (the binding saved before is not written yet) leaves the
++	// rows marked as changed, so Back asks and the next save writes it, and the toast says so
++	bool net_lost = false, net_taken = false;
+ 	if (ced_nb.net != UI_NET_NO_NET || ced_nb_orig.net != UI_NET_NO_NET) {
+-		if (ui_svc_net_bind(num, ced_ch.name, &ced_nb))
+-			ced_nb_orig = ced_nb;
+-		else
+-			net_lost = true;
++		net_taken = ui_svc_net_bind(num, ced_ch.name, &ced_nb);
++		net_lost = !net_taken;
+ 	}
++#endif
++	if (!ced_write(num, as_new)) {
++#if CONFIG_DMR_NETWORKS
++		if (net_taken)
++			ui_svc_net_bind_drop();	// its channel was not handed over
++#endif
++		ui_toast(TR(TOAST_CANT_SAVE_NOW, "Couldn't save now: try again"));
++		return;
++	}
++#if CONFIG_DMR_NETWORKS
++	if (net_taken)
++		ced_nb_orig = ced_nb;
+ #endif
+ 	ced_num = num;
+ 	ced_src = num;
+diff --git a/core/ui/ui_net.c b/core/ui/ui_net.c
+index d2184bc3..89ed2a10 100644
+--- a/core/ui/ui_net.c
++++ b/core/ui/ui_net.c
+@@ -181,10 +181,12 @@ static uint32_t in_use(void)
+ 	return air_mode(v) ? air_talk(v) : v->dmr.net_tg;
+ }
+ 
+-// Link is tile 9 here: a DMR channel on a network, a P25 or NXDN channel on one, any D-STAR channel
++// Link is tile 9 here: a stored DMR channel on a network (the VFO is on none), a P25 or NXDN channel on one, any
++// D-STAR channel
+ bool ui_net_link_on(const radio_view_t *v)
+ {
+-	return (v->ch.mode == RADIO_MODE_DMR && (v->dmr.net & RDMR_NET_ON)) || dstar_mode(v) || ui_net_air_on(v);
++	return (v->ch.mode == RADIO_MODE_DMR && !v->vfo && (v->dmr.net & RDMR_NET_ON)) || dstar_mode(v) ||
++	       ui_net_air_on(v);
+ }
+ 
+ // A P25 or NXDN channel on a network: tile 9 is Link there, and tile 8 opens the directory
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index 9d616d0b..8e88c396 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -184,12 +184,14 @@ typedef struct {
+ } ui_net_def_t;
+ void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b);
+ bool ui_svc_net_def(uint8_t n, ui_net_def_t *d);
++// Takes the channel editor's binding, before the channel's write is posted; written after that write, from
++// ui_svc_net_poll. False: the binding taken before is not written yet
+ bool ui_svc_net_bind(uint16_t ch, const char *name, const ui_net_bind_t *b);
+ // Every UI tick: post the network writes (binding, favorites, what was chosen last) that waited for another write
+ void ui_svc_net_poll(void);
+-// The channel write a binding waits for was dropped (the foreign codeplug question answered Cancel or Use) or failed
+-// (the channel's write, or the zone edit that adds it): the binding is dropped too, never written for a channel that
+-// wasn't
++// The channel write a binding waits for was dropped (the foreign codeplug question answered Cancel or Use), failed
++// (the channel's write, or the zone edit that adds it) or was not taken (the channel editor): the binding is dropped
++// too, never written for a channel that wasn't
+ void ui_svc_net_bind_drop(void);
+ // Settings > DMR: the talkgroup is kept between repeaters of one network, instead of each repeater's default
+ bool ui_svc_net_keep(void);
+@@ -214,6 +216,8 @@ bool ui_svc_wx_fav_toggle(uint32_t id, bool *in);
+ // for a room that is not a favorite it does nothing
+ void ui_svc_wx_fav_name(uint32_t id, char *name, size_t len);
+ void ui_svc_wx_fav_set_name(uint32_t id, const char *name);
++// Every UI tick: post the favorites' and names' write that waited for another write (one storage job at a time)
++void ui_svc_wx_poll(void);
+ #endif
+ // The VFO's SFR role (CONFIG_SFR, sfr.md 4): a as a channel's SFR byte A; false: not in this build
+ bool ui_svc_vfo_sfr(uint8_t a);
+diff --git a/core/ui/ui_svc_net.c b/core/ui/ui_svc_net.c
+index 55d5327e..0e68de2b 100644
+--- a/core/ui/ui_svc_net.c
++++ b/core/ui/ui_svc_net.c
+@@ -27,8 +27,8 @@ static struct {
+ } cur;
+ 
+ // One pending write of each kind: the UI's task fills it, the housekeeping task carries it out. The storage task
+-// takes one job at a time, and the channel editor saves the channel just before its binding: a write that finds it
+-// busy waits here, and ui_svc_net_poll posts it once every codeplug write before it is done
++// takes one job at a time, and the channel editor hands the binding over just before it posts the channel: a write
++// waits here, and ui_svc_net_poll posts it once every codeplug write before it is done
+ static struct {
+ 	volatile bool state, fav, keep, bind;
+ 	uint16_t bind_ch;
+@@ -182,8 +182,9 @@ bool ui_svc_net_bind(uint16_t ch, const char *name, const ui_net_bind_t *b)
+ 	job.bind_to = *b;
+ 	memcpy(job.bind_name, name, sizeof(job.bind_name));
+ 	job.bind_name[CODEPLUG_NAME_LEN] = '\0';
+-	job.bind = true;	// taken: written now, or after the write before it (ui_svc_net_poll)
+-	net_kick();
++	// Taken, and not posted here: the channel editor posts the channel's write next, and the binding goes after it
++	// (ui_svc_net_poll, on this task, so never between the two). A channel write that fails drops it
++	job.bind = true;
+ 	return true;
+ }
+ 
+diff --git a/core/ui/ui_svc_radio.c b/core/ui/ui_svc_radio.c
+index b412b169..a9099d47 100644
+--- a/core/ui/ui_svc_radio.c
++++ b/core/ui/ui_svc_radio.c
+@@ -399,14 +399,7 @@ static struct {
+ 	} v;
+ } wx_favs;
+ 
+-static void wx_favs_job(void *ctx)
+-{
+-	(void)ctx;
+-	if (wx_favs.dirty) {
+-		wx_favs.dirty = false;
+-		(void)codeplug_kv_set(WX_FAVS_KEY, &wx_favs.v, sizeof(wx_favs.v));
+-	}
+-}
++static void wx_kick(void);
+ 
+ static void wx_favs_load(void)
+ {
+@@ -470,7 +463,7 @@ bool ui_svc_wx_fav_toggle(uint32_t id, bool *in)
+ 	}
+ 	if (at >= 0 || empty >= 0) {
+ 		wx_favs.dirty = true;
+-		(void)storage_job_post(wx_favs_job, NULL);
++		wx_kick();
+ 	}
+ 	return at >= 0 || empty >= 0;
+ }
+@@ -484,15 +477,34 @@ static struct {
+ 	uint8_t v[YSF_WX_NAMES_LEN];
+ } wx_names;
+ 
+-static void wx_names_job(void *ctx)
++// Both records in one job: the storage task holds one job at a time, and OK held on a room adds it and names it at
++// once (the name's own job was refused then, and the name lost). The job is posted once no codeplug write is pending,
++// running, held or queued (ui_svc_write_busy), now or from ui_svc_wx_poll every UI tick; a record changed again while
++// it is written is marked again and written by the next
++static void wx_job(void *ctx)
+ {
+ 	(void)ctx;
++	if (wx_favs.dirty) {
++		wx_favs.dirty = false;
++		(void)codeplug_kv_set(WX_FAVS_KEY, &wx_favs.v, sizeof(wx_favs.v));
++	}
+ 	if (wx_names.dirty) {
+ 		wx_names.dirty = false;
+ 		(void)codeplug_kv_set(WX_NAMES_KEY, wx_names.v, YSF_WX_NAMES_LEN);
+ 	}
+ }
+ 
++static void wx_kick(void)
++{
++	if ((wx_favs.dirty || wx_names.dirty) && !ui_svc_write_busy())
++		(void)storage_job_post(wx_job, NULL);
++}
++
++void ui_svc_wx_poll(void)
++{
++	wx_kick();
++}
++
+ static void wx_names_load(void)
+ {
+ 	if (!wx_names.read) {
+@@ -515,7 +527,7 @@ void ui_svc_wx_fav_set_name(uint32_t id, const char *name)
+ 	wx_names_load();
+ 	if (ysf_wx_names_put(wx_names.v, id, name, ids, n)) {
+ 		wx_names.dirty = true;
+-		(void)storage_job_post(wx_names_job, NULL);
++		wx_kick();
+ 	}
+ }
+ 
+diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
+index 4f9aea3a..9b50161c 100644
+--- a/core/ui/ui_svc_stub.c
++++ b/core/ui/ui_svc_stub.c
+@@ -72,6 +72,7 @@ WEAK void ui_svc_net_asked(uint32_t number, uint8_t link) { (void)number; (void)
+ WEAK bool ui_svc_net_keep(void) { return false; }
+ WEAK void ui_svc_net_set_keep(bool keep) { (void)keep; }
+ WEAK void ui_svc_net_poll(void) { }
++WEAK void ui_svc_net_bind_drop(void) { }
+ #endif
+ #if CONFIG_M17
+ WEAK bool ui_svc_m17_destination(const char *dest) { (void)dest; return false; }
+@@ -88,6 +89,7 @@ WEAK uint8_t ui_svc_wx_favs(uint32_t ids[YSF_WX_FAVS]) { (void)ids; return 0; }
+ WEAK bool ui_svc_wx_fav_toggle(uint32_t id, bool *in) { (void)id; (void)in; return false; }
+ WEAK void ui_svc_wx_fav_name(uint32_t id, char *name, size_t len) { (void)id; if (len) name[0] = 0; }
+ WEAK void ui_svc_wx_fav_set_name(uint32_t id, const char *name) { (void)id; (void)name; }
++WEAK void ui_svc_wx_poll(void) { }
+ #endif
+ WEAK bool ui_svc_vfo_sfr(uint8_t a) { (void)a; return false; }
+ WEAK bool ui_svc_mode(uint8_t mode) { (void)mode; return false; }
+diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
+index 8eacf2a1..361aad4a 100644
+--- a/docs/spec/dmr-networks.md
++++ b/docs/spec/dmr-networks.md
+@@ -42,7 +42,9 @@ here applies to it.
+ | Dialed | The gateway talkgroup. The entry shown as asked for is the one stored for the network |
+ 
+ A choice made on a channel lasts as long as the channel is selected, as a talk target chosen for now does: any
+-other channel, of any mode, and the VFO end it. Two
++other channel, of any mode, and the VFO end it. The VFO is on no network, DMR included: the radio core clears the
++network's state there (`net_load` from `dmr_load_channel`'s VFO branch), so it has no Link, no fixed slot and no
++network talkgroup, and the UI does not take Link or a fixed slot from the view in the VFO either. Two
+ definitions are the same network only when they are the same record.
+ 
+ ### 1.3 What is heard
+@@ -183,7 +185,7 @@ status, echo, slot_locked, listen_only, module_base, modes, key_time, favorites,
+ (channel, network, prefix, width, default). A command is a number, or `{ number = N, call = "private" }`. A key
+ that is none of these is an error. A repeater whose prefix can't send its default talkgroup or one of its
+ network's numbers (gateway, disconnect, status, echo) is an error. The loader binds by channel name and does not
+-look at the channel's mode. `modes` is a list of `dmr`, `p25`, `nxdn`, `dstar`: the channel editor offers the network to those only. A repeater names a channel that is already stored. List files are a number and a name a line. The separator is the file's: a tab, else whichever of `;` and `,` comes first on its first entry (a name may hold the other). A later line of entries in another separator is left out, and the loader counts and names them in a warning.
++look at the channel's mode. `modes` is a list of `dmr`, `p25`, `nxdn`, `dstar`: the channel editor offers the network to those only. A repeater names a channel that is already stored. List files are a number and a name a line. The separator is the file's: a tab, else whichever of `;` and `,` comes first on its first entry (a name may hold the other); whitespace at either end of a line, a trailing tab among it, is not looked at. A later line of entries in another separator is left out, and the loader counts and names them in a warning. So is a line that begins as an entry (a digit, or a reflector's type and a digit) and can't be read as one, and an entry whose number the radio can't hold (0, or over 16777215): no line of data is left out without a warning. Lines that begin otherwise are headers.
+ 
+ ## 7. Screens
+ 
+@@ -296,7 +298,7 @@ from the loader.
+ | Fits | D-STAR: definitions of kind 2 only. DMR, P25, NXDN: every other definition, a dialed one on DMR only. A definition that names its modes (2.2, octet 31) is offered to those only; one that names none, to every mode its kind allows |
+ | A stored binding that does not fit | The loader can leave one (it does not look at the mode). The row says None and a save leaves the record alone, unless a network is picked |
+ | Default TG and the prefix | A talkgroup of more digits than the binding's width is refused when typed ("Too long for the hotspot prefix"); stepping the prefix onto one that no longer fits makes it the contact |
+-| One write at a time | The storage task holds one job, and the channel's write is posted just before the binding. The binding is taken and waits (`ui_svc_net.c`); `ui_svc_net_poll`, every UI tick, posts it once no codeplug write is pending, running, held for the foreign codeplug question or queued (`ui_svc_write_busy`). Favorites, the talkgroup kept and the "keep" setting wait the same way |
++| One write at a time | The storage task holds one job. The binding is handed over first and waits (`ui_svc_net.c`, never posted by `ui_svc_net_bind` itself); the channel's write is posted next. The housekeeping task outranks the UI task, so the channel's job may run and fail before the editor's call returns: the binding, already waiting, is dropped with it. A channel write the storage service does not take drops the binding at once; `ui_svc_net_poll`, every UI tick, posts it once no codeplug write is pending, running, held for the foreign codeplug question or queued (`ui_svc_write_busy`). Favorites, the talkgroup kept and the "keep" setting wait the same way |
+ | A write not taken | `ui_svc_net_bind` returns false only while the binding saved before is not written yet. The rows stay marked as changed (Back asks), the toast says "Couldn't save the channel's network", and the next save writes the binding |
+ | A write that fails | `net_bind_set` failing on the storage task raises `UI_EV_SAVE_FAILED` with the same text |
+ | A held write dropped | The foreign codeplug question answered Cancel or Use, or the channel's write failing on the storage task (the channel's own job, or the zone edit that adds a Copy here): the binding saved with the channel is dropped too (`ui_svc_net_bind_drop`), never written |
+diff --git a/docs/spec/ysf.md b/docs/spec/ysf.md
+index a3f6fd18..79c2770b 100644
+--- a/docs/spec/ysf.md
++++ b/docs/spec/ysf.md
+@@ -368,6 +368,7 @@ they are sent as an ALL request's (`01001`), which is a guess.
+ | Rooms kept | 7 (`YSF_WX_KEPT`). One 60-byte request names up to 8 (`YSF_WX_FAVS`) |
+ | Ids stored | Keyed record `0xD0F2` in the codeplug's keyed area (development range), 16 bytes, in the order added: 7 places of 2 bytes (the low 16 bits of the room id + 1, little endian; 0 = no room), one byte with bit 16 of place i in bit i, one byte reserved. Not in `settings_t`: its second page is full |
+ | Names stored | Keyed record `0xD0F1` in the codeplug's keyed area (development range): byte 0 the layout (1), then 7 places of 19 bytes: the room id + 1 in 3 bytes, little endian (0: empty), and 16 bytes of name padded with zeros. Written by the housekeeping task. The ids in the settings say which rooms are kept; a place whose room is no longer kept is free |
++| Writing them | One storage job writes whichever of the two records changed (`ui_svc_radio.c` `wx_job`): the storage task holds one job, and OK held on a room adds it and names it at once. The job is posted once no codeplug write is pending, running, held or queued (`ui_svc_write_busy`), at once or from `ui_svc_wx_poll` every UI tick; a record changed again while it is written is written by the next job |
+ | A name is taken | When a room is kept from a list, and for a room kept without a name, from any list page that has it (`ui_svc_wx_fav_set_name`). A room without a name shows as "Room" and its id |
+ | Add | OK held on a room in any `wiresx-rooms` page (`ui_svc_wx_fav_toggle`) |
+ | Remove | The same, or OK held on the room in `wiresx-directory` |
+diff --git a/tests/host/netCfgTest.c b/tests/host/netCfgTest.c
+index 191a473f..8486c672 100644
+--- a/tests/host/netCfgTest.c
++++ b/tests/host/netCfgTest.c
+@@ -492,7 +492,7 @@ static bool write_held;
+ bool ui_svc_write_busy(void) { return write_held || storage_job_busy(); }
+ static unsigned save_failed_n;
+ bool ui_notify(const ui_event_t *ev) { save_failed_n += ev->kind == UI_EV_SAVE_FAILED && ev->why != TR_NONE; return true; }
+-// The channel's own write, posted by the editor just before the binding
++// The channel's own write, posted by the editor just after it hands the binding over
+ static unsigned channel_writes;
+ static bool bound_at_channel_write;
+ static void channel_job(void *ctx)
+@@ -503,6 +503,13 @@ static void channel_job(void *ctx)
+ 	channel_writes++;
+ 	bound_at_channel_write = net_bind_get(65, "Third", &b, &d);
+ }
++// One that fails, as ui_svc_storage.c's write_channel_job does: the binding waiting for it is dropped
++static void channel_fail_job(void *ctx)
++{
++	(void)ctx;
++	channel_writes++;
++	ui_svc_net_bind_drop();
++}
+ 
+ static void test_ui_service(void)
+ {
+@@ -529,27 +536,43 @@ static void test_ui_service(void)
+ 	CHECK(ub.net == 11 && ub.prefix == 7 && ub.width == 5 && ub.def_tg == 91);
+ 	ui_svc_net_of(63, "None", &ub);
+ 	CHECK(ub.net == UI_NET_NO_NET && ub.prefix == UI_NET_NO_NET && ub.width == 6 && ub.def_tg == 0);
+-	// A binding is written on the storage task. One that can't be taken says so and is not left half posted
++	// A binding is written on the storage task, posted by the UI tick (ui_svc_net_poll), never by the call that takes
++	// it. One that can't be taken says so and is not left half posted
+ 	ub = (ui_net_bind_t){ .net = 11, .prefix = 3, .width = 6, .def_tg = 310 };
+ 	CHECK(ui_svc_net_bind(63, "First", &ub) && !ui_svc_net_bind(64, "Second", &ub));
+-	CHECK(!net_bind_get(63, "First", &b, &d));
++	CHECK(!storage_job_busy() && !net_bind_get(63, "First", &b, &d));
++	ui_svc_net_poll();
+ 	storage_job_poll();
+ 	CHECK(net_bind_get(63, "First", &b, &d) && b.net == 11 && b.prefix == 3 && b.def_tg == 310 &&
+ 	      !net_bind_get(64, "Second", &b, &d));
+ 	CHECK(ui_svc_net_bind(64, "Second", &ub));
++	ui_svc_net_poll();
+ 	storage_job_poll();
+ 	CHECK(net_bind_get(64, "Second", &b, &d) && b.net == 11);
+-	// The editor posts the channel's write, then the binding at once: the storage task holds one job, so the binding
+-	// is taken and waits, and the UI tick (ui_svc_net_poll) posts it once the channel is written (issue 1: it was
+-	// refused every time on the radio)
+-	CHECK(storage_job_post(channel_job, NULL));
++	// The editor hands the binding over, then posts the channel's write: the storage task holds one job, so the
++	// binding waits, and the UI tick posts it once the channel is written (issue 1: it was refused every time on the
++	// radio)
+ 	CHECK(ui_svc_net_bind(65, "Third", &ub));
++	CHECK(storage_job_post(channel_job, NULL));	// the slot was left free for it
+ 	ui_svc_net_poll();			// the channel's write still pending: nothing posted
+ 	storage_job_poll();
+ 	CHECK(channel_writes == 1 && !bound_at_channel_write && !net_bind_get(65, "Third", &b, &d));
+ 	ui_svc_net_poll();
+ 	storage_job_poll();
+ 	CHECK(net_bind_get(65, "Third", &b, &d) && b.net == 11 && b.def_tg == 310 && save_failed_n == 0);
++	// The housekeeping task outranks the UI's: the channel's job may run, and fail, before the editor's call that
++	// posted it returns. The binding is already waiting then, so the failure drops it (it was taken after, and
++	// written for a channel that wasn't)
++	CHECK(ui_svc_net_bind(69, "Sixth", &ub));
++	CHECK(storage_job_post(channel_fail_job, NULL));
++	storage_job_poll();			// at once, before the UI task runs again
++	ui_svc_net_poll();
++	storage_job_poll();
++	CHECK(channel_writes == 2 && !net_bind_get(69, "Sixth", &b, &d) && !storage_job_busy() && save_failed_n == 0);
++	CHECK(ui_svc_net_bind(69, "Sixth", &ub));	// and the next save takes it again
++	ui_svc_net_poll();
++	storage_job_poll();
++	CHECK(net_bind_get(69, "Sixth", &b, &d));
+ 	// A write held (the foreign codeplug question) or queued: the binding waits for it too, with a favorite
+ 	put_def(13, "Talkgroups", "T", 0, 0, 0, 0, 0, 0, 50);
+ 	put_bind(66, "Fav here", 13, NET_NONE, 6, 0, 9);
+@@ -573,6 +596,7 @@ static void test_ui_service(void)
+ 	CHECK(!storage_job_busy() && !net_bind_get(68, "Fifth", &b, &d) && save_failed_n == 0);
+ 	// A binding the storage task can't write is said so (UI_EV_SAVE_FAILED with its reason)
+ 	CHECK(ui_svc_net_bind(0, "Nowhere", &ub));
++	ui_svc_net_poll();
+ 	storage_job_poll();
+ 	CHECK(save_failed_n == 1);
+ 	sim_flash_free();
+diff --git a/tests/host/netWriteTest.py b/tests/host/netWriteTest.py
+index 86c1b594..7303c03a 100644
+--- a/tests/host/netWriteTest.py
++++ b/tests/host/netWriteTest.py
+@@ -263,6 +263,36 @@ def main():
+         check("skipped" not in rep, "a clean file reports nothing")
+         check(nw.list_sep("1\ta;b,c") == "\t" and nw.list_sep("1,a;b") == "," and nw.list_sep("1;a,b") == ";" and
+               nw.list_sep("1") == ",", "the separator of a line")
++        # A tab after the last column of the first entry is no separator: that line was read as a header and dropped
++        # without a word (a tab-separated file was then taken for its first line)
++        check(nw.list_sep("91;Worldwide\t\n") == ";" and nw.list_sep("91,Worldwide \t\r\n") == ",",
++              "trailing whitespace is no separator")
++        p = os.path.join(d, "trailtab.txt")
++        with open(p, "w", encoding="utf-8") as f:
++            f.write("91;Worldwide\t\n3100;USA\n310;TAC, 310\t\n")
++        rep = {"replaced": 0, "cut": 0}
++        recs = nw.read_list(p, report=rep)
++        check(recs == [(91, b"Worldwide", b""), (310, b"TAC, 310", b""), (3100, b"USA", b"")] and
++              "skipped" not in rep and "unread" not in rep, f"a trailing tab on the first entry {recs} {rep}")
++        # A line that begins as data and can't be read is reported, never silently left out: a space for a separator,
++        # a number spoilt, a number the radio can't hold. A header is not reported
++        p = os.path.join(d, "unread.txt")
++        with open(p, "w", encoding="utf-8") as f:
++            f.write("Talkgroup;Name\n91 Worldwide\n3100;USA\n31x;Bad\n0;Zero\n16777216;Too big\n310;TAC 310\n")
++        rep = {"replaced": 0, "cut": 0, "dirs": []}
++        recs = nw.read_list(p, report=rep)
++        check([r[0] for r in recs] == [310, 3100] and rep.get("unread") == [("unread.txt", 4)] and "skipped" not in rep,
++              f"lines that can't be read {recs} {rep}")
++        buf = io.StringIO()
++        nw.print_report(rep, buf)
++        check("warning: 4 line(s) of unread.txt left out" in buf.getvalue(), f"their warning {buf.getvalue()!r}")
++        p = os.path.join(d, "dsunread.tsv")
++        with open(p, "w", encoding="utf-8") as f:
++            f.write("Reflector\tUse\nREF001C\tWorldwide\nREF 001\tno module\n")
++        rep = {"replaced": 0, "cut": 0}
++        recs = nw.read_list(p, modules=True, report=rep)
++        check([r[0] for r in recs] == [100103] and rep.get("unread") == [("dsunread.tsv", 1)],
++              f"a reflector without its module {recs} {rep}")
+ 
+     with tempfile.TemporaryDirectory() as d:
+         defs_path = write_lists(d)
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index a1188291..3e2eb259 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -730,7 +730,7 @@ static bool kv_held;	// a CPS session holds the flash, or another firmware's cod
+ static struct {
+ 	uint16_t key;
+ 	uint8_t len;
+-	uint8_t v[96];		// a system record is CODEPLUG_SYS_HDR + its block
++	uint8_t v[136];		// a system record is CODEPLUG_SYS_HDR + its block; the Wires-X names (YSF_WX_NAMES_LEN)
+ } kv_t3[KV_T3_MAX];
+ static uint8_t kv_t3_n;
+ static void kv_t3_set(uint16_t key, const void *v, uint8_t len)
+@@ -3951,6 +3951,32 @@ static void test_dmr_networks(void)
+ 	// (names come from the directory, which this test's board has no flash for)
+ 	CHECK(d->net_prefix == 4);
+ 
++	// The VFO is on no network (dmr-networks.md 8.1): a DMR VFO ends the last channel's state (it kept it: net_on, the
++	// slot lock and the talkgroup), its slot is its own, and a talkgroup of a network is refused there. The channel
++	// again is on its network
++	CHECK(d->net == (RDMR_NET_ON | RDMR_NET_DIALED | RDMR_NET_SLOT_LOCKED) && d->net_tg == 91);
++	req(RREQ_VFO, 1);
++	req(RREQ_MODE, RADIO_MODE_DMR);
++	run(50);
++	CHECK(sm.view.vfo && sm.view.ch.mode == RADIO_MODE_DMR && !sm.net_on);
++	CHECK(d->net == 0 && d->net_tg == 0 && d->net_link == 0 && d->target_id != 4000009u);
++	{
++		uint8_t other = d->ts == 2 ? 1 : 2;
++		req(RREQ_DMR_TS, other);
++		run(20);
++		CHECK(d->ts == other);
++	}
++	{
++		radio_req_t r = { RREQ_DMR_NET_TG, 3100, NET_LINK_NOTHING };
++		radio_sm_request(&sm, &r, now);
++	}
++	run(20);
++	CHECK(d->net == 0 && d->net_tg == 0 && d->target_id != 3100u);
++	req(RREQ_VFO, 0);
++	run(50);
++	CHECK(!sm.view.vfo && sm.net_on && d->net == (RDMR_NET_ON | RDMR_NET_DIALED | RDMR_NET_SLOT_LOCKED) &&
++	      d->target_id == 4000009u);
++
+ 	// A binding whose channel was renamed is stale: a classic channel again
+ 	strcpy(chans[4].name, "Renamed");
+ 	cp_serial++;
+@@ -14295,6 +14321,39 @@ static void test_ysf_wiresx(void)
+ 	storage_job_poll();	// (written by the housekeeping task)
+ 	CHECK(codeplug_kv_get(0xD0F2, sfav, sizeof sfav) == 16);
+ 	CHECK(sfav[0] == (uint8_t)20022 && sfav[1] == (uint8_t)(20022 >> 8) && sfav[14] == 0 && sfav[4] == 0);
++	// OK held on a room adds it and names it at once: one storage job writes both records (the name's own job was
++	// refused while the favorite's held the one slot, and the name lost). Both wait for a slot taken by another
++	// write, and the UI tick (ui_svc_wx_poll) posts them after it
++	{
++		static uint8_t snames[YSF_WX_NAMES_LEN];
++		char nm[YSF_WX_NAME_LEN + 1];
++		CHECK(ui_svc_wx_fav_toggle(12345, &in) && in);
++		ui_svc_wx_fav_set_name(12345, "Q-ROOM ONE");
++		storage_job_poll();
++		CHECK(codeplug_kv_get(0xD0F1, snames, sizeof snames) == (int)sizeof snames);
++		ysf_wx_names_get(snames, 12345, nm, sizeof nm);
++		CHECK(strcmp(nm, "Q-ROOM ONE") == 0);
++		CHECK(codeplug_kv_get(0xD0F2, sfav, sizeof sfav) == 16 && sfav[4] == (uint8_t)12346);
++		CHECK(ui_svc_wx_fav_toggle(12345, &in) && !in);
++		storage_job_poll();
++		CHECK(!storage_job_busy() && storage_job_post(test_job, NULL));	// another write holds the slot
++		CHECK(ui_svc_wx_fav_toggle(23456, &in) && in);
++		ui_svc_wx_fav_set_name(23456, "Q-ROOM TWO");
++		ui_svc_wx_poll();			// still held: nothing posted
++		storage_job_poll();			// the other write
++		CHECK(codeplug_kv_get(0xD0F1, snames, sizeof snames) == (int)sizeof snames);
++		ysf_wx_names_get(snames, 23456, nm, sizeof nm);
++		CHECK(nm[0] == '\0' && codeplug_kv_get(0xD0F2, sfav, sizeof sfav) == 16 && sfav[4] == 0);
++		ui_svc_wx_poll();
++		storage_job_poll();
++		CHECK(codeplug_kv_get(0xD0F1, snames, sizeof snames) == (int)sizeof snames);
++		ysf_wx_names_get(snames, 23456, nm, sizeof nm);
++		CHECK(strcmp(nm, "Q-ROOM TWO") == 0 && codeplug_kv_get(0xD0F2, sfav, sizeof sfav) == 16 &&
++		      sfav[4] == (uint8_t)23457);
++		CHECK(ui_svc_wx_fav_toggle(23456, &in) && !in);
++		ui_svc_wx_poll();
++		storage_job_poll();
++	}
+ 	for (uint32_t k = 1; k <= 5; k++)
+ 		CHECK(ui_svc_wx_fav_toggle(30000 + k, &in) && in);
+ 	CHECK(ui_svc_wx_favs(favs) == 7 && !ui_svc_wx_fav_toggle(30007, &in));	// full
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index c3188619..e8055f27 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -64,11 +64,14 @@
+ //                       FreeDMR Dial-a-TG (dialed, the slot locked); off a classic channel again; refuse / ok whether
+ //                       the radio refuses to send a command call; bindfail: the binding the editor saves is not
+ //                       written (the storage job's failure)
++//   netvfo              the view keeps the last channel's network in the DMR VFO (as the radio core did before it ended
++//                       it there): the UI must still treat the VFO as on no network
+ //   jobslot             codeplug writes go to one storage job slot as on the radio: a channel write or a binding is
+ //                       done 100 ms after it is handed over, and another write handed over before then is refused (a
+ //                       binding waits for the slot, as ui_svc_net.c's does)
+-//   cpfail              with jobslot: the next channel write is taken and fails in its job (UI_EV_SAVE_FAILED), and the
+-//                       binding waiting for it is dropped, as ui_svc_storage.c's write_channel_job does
++//   cpfail[:now]        with jobslot: the next channel write is taken and fails in its job (UI_EV_SAVE_FAILED), and the
++//                       binding waiting for it is dropped, as ui_svc_storage.c's write_channel_job does; now: the job
++//                       runs and fails before the call that posted it returns (the housekeeping task outranks the UI's)
+ //   wxnode:on|off|refuse  the Wires-X node answers at once, never answers, or the radio refuses to send (CONFIG_YSF_WIRESX)
+ //   usbnet:off|on|up    USB a serial port, a network adapter, or a network adapter the computer has brought up
+ //   timeout             the TX timeout cuts the transmission off while PTT is still held (shows the timeout deny)
+@@ -752,7 +755,7 @@ codeplug_source_t codeplug_source(void) { return CODEPLUG_OPENFW; }
+ // The housekeeping task's one job slot (storage_job_post), with the "jobslot" token: a write taken keeps it 100 ms
+ // (a poll of the housekeeping task), and a write handed over meanwhile is refused. Without the token writes are
+ // done at once
+-static bool sim_slot_on, sim_cpfail;
++static bool sim_slot_on, sim_cpfail, sim_cpfail_now, sim_fail_drop;
+ static uint32_t sim_slot_until, sim_fail_at;
+ static bool sim_slot_busy(void)
+ {
+@@ -837,6 +840,25 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
+ 	return true;
+ }
+ 
++#if CONFIG_DMR_NETWORKS
++void ui_svc_net_bind_drop(void);
++#endif
++// A channel write taken whose job fails (cpfail): 100 ms later, or with cpfail:now at once, before the call that
++// handed it over returns, as when the housekeeping task, which outranks the UI's, runs it straight away. Either way
++// the binding waiting for it is dropped, as ui_svc_storage.c's write_channel_job does
++static void sim_cpfail_fails(void)
++{
++	sim_cpfail = false;
++	sim_fail_at = sim_cpfail_now ? (now_ms != 0 ? now_ms : 1u) : sim_slot_until;
++	sim_fail_drop = !sim_cpfail_now;	// the job fails later: its binding is dropped then
++	if (sim_cpfail_now) {
++		sim_cpfail_now = false;
++#if CONFIG_DMR_NETWORKS
++		ui_svc_net_bind_drop();
++#endif
++	}
++}
++
+ // Channels the channel editor saved (ui_svc_write_channel): they shadow the built-in ones and fill numbers past 40
+ #define SIM_EDITS	8
+ static struct {
+@@ -883,8 +905,7 @@ bool ui_svc_write_channel(uint16_t number, const channel_t *ch, uint16_t from)
+ 	if (!sim_slot_take())
+ 		return false;
+ 	if (sim_cpfail) {	// taken; its job fails
+-		sim_cpfail = false;
+-		sim_fail_at = sim_slot_until;
++		sim_cpfail_fails();
+ 		return true;
+ 	}
+ 	return sim_write(number, ch) >= 0;
+@@ -900,8 +921,7 @@ bool ui_svc_write_channel_air(uint16_t number, const channel_t *ch, uint16_t fro
+ 	if (!sim_slot_take())
+ 		return false;
+ 	if (sim_cpfail) {
+-		sim_cpfail = false;
+-		sim_fail_at = sim_slot_until;
++		sim_cpfail_fails();
+ 		return true;
+ 	}
+ 	channel_t c = *ch;
+@@ -1642,9 +1662,17 @@ static const struct { uint32_t num; const char *name; } net_sim_named[] = {
+ #define NET_SIM_NAMED	(sizeof net_sim_named / sizeof net_sim_named[0])
+ #define NET_SIM_RECORDS	(NET_SIM_NAMED + 302u)
+ 
++// netvfo: the view keeps the last channel's network in the DMR VFO, as the radio core did before it cleared it there
++// (dmr-networks.md 8.1): what the UI shows then must still be the VFO's
++static bool net_sim_vfo_kept;
++static uint16_t net_sim_vfo_ch;		// the channel whose network it keeps
+ static uint8_t net_sim(void)
+ {
+-	return view.vfo || view.ch.mode != RADIO_MODE_DMR ? NET_SIM_NONE : net_sim_of[view.channel_number];
++	if (view.ch.mode != RADIO_MODE_DMR)
++		return NET_SIM_NONE;
++	if (view.vfo)
++		return net_sim_vfo_kept ? net_sim_of[net_sim_vfo_ch] : NET_SIM_NONE;
++	return net_sim_of[view.channel_number];
+ }
+ 
+ // The same whatever the mode: the directory is read on a P25 or NXDN channel too
+@@ -1883,8 +1911,11 @@ bool ui_svc_net_bind(uint16_t ch, const char *name, const ui_net_bind_t *b)
+ 	net_sim_wait.on = true;
+ 	net_sim_wait.ch = ch;
+ 	net_sim_wait.b = *b;
+-	ui_svc_net_poll();
+-	return true;
++	return true;	// posted by the poll, after the channel's write (ui_svc_net.c)
++}
++void ui_svc_net_bind_drop(void)
++{
++	net_sim_wait.on = false;
+ }
+ 
+ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
+@@ -3835,7 +3866,8 @@ static void step(void)
+ 	if (sim_fail_at && (int32_t)(now_ms - sim_fail_at) >= 0) {	// the channel write's job failed
+ 		sim_fail_at = 0;
+ #if CONFIG_DMR_NETWORKS
+-		net_sim_wait.on = false;
++		if (sim_fail_drop)	// what waits for it now (cpfail:now dropped it when it failed)
++			net_sim_wait.on = false;
+ #endif
+ 		ui_event_t ev;
+ 		memset(&ev, 0, sizeof ev);
+@@ -3875,7 +3907,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+ 	memset(net_sim_def, 0, sizeof net_sim_def);
+ 	memset(net_sim_tg, 0, sizeof net_sim_tg);
+ 	memset(net_sim_link, 0, sizeof net_sim_link);
+-	net_sim_refuse = net_sim_keep = net_sim_defs = net_sim_anymode = net_sim_bindfail = false;
++	net_sim_refuse = net_sim_keep = net_sim_defs = net_sim_anymode = net_sim_bindfail = net_sim_vfo_kept = false;
+ 	net_sim_wait.on = false;
+ 	ds_sim_ur[0] = ds_sim_text[0] = ds_sim_linked[0] = '\0';
+ 	ds_sim_serial = 0;
+@@ -3896,7 +3928,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+ #endif
+ 	emergency_on = false;
+ 	sim_foreign = sim_held = false;
+-	sim_slot_on = sim_cpfail = false;
++	sim_slot_on = sim_cpfail = sim_cpfail_now = sim_fail_drop = false;
+ 	sim_slot_until = sim_fail_at = 0;
+ 	disp.width = g->w;
+ 	disp.height = g->h;
+@@ -5340,12 +5372,18 @@ static bool run_token(char *t, char *err, size_t len)
+ 		net_sim_of[view.channel_number] = (uint8_t)atoi(arg);
+ 		return true;
+ 	}
++	if (strcmp(t, "netvfo") == 0) {
++		net_sim_vfo_kept = !view.vfo;
++		net_sim_vfo_ch = view.channel_number;
++		return true;
++	}
+ 	if (strcmp(t, "jobslot") == 0) {
+ 		sim_slot_on = true;
+ 		return true;
+ 	}
+ 	if (strcmp(t, "cpfail") == 0) {
+ 		sim_cpfail = true;
++		sim_cpfail_now = arg != NULL && strcmp(arg, "now") == 0;
+ 		return true;
+ 	}
+ 	if (strcmp(t, "netdefs") == 0) {	// the codeplug defines the networks, no channel is on one yet
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index 535bb1a5..3c2a4400 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -144,6 +144,11 @@ static const flow_t flows[] = {
+ 	{ "Net: a second call while one is out", "net:sx", "quick 9 1 1", "shows=Still netcalls=1", 4, false },
+ 	{ "Net: the slot is fixed where the network says", "net:fd", "quick 2", "screen=quick shows=Slot_fixed", 2, false },
+ 	{ "Net: the slot changes elsewhere", "net:bm", "quick 2", "screen=quick hides=Slot_fixed", 2, false },
++	// The VFO is on no network (dmr-networks.md 8.1): the radio core ends the last channel's state there, and the UI
++	// doesn't take it from the view either (netvfo: a view that still has it)
++	{ "Net VFO: no Link tile in the DMR VFO", "net:fd netvfo vfokey dlmode:dmr", "quick", "mode=dmr vfo=1 screen=quick hides=Link", 1, false },
++	{ "Net VFO: the Link key says why", "net:fd netvfo vfokey dlmode:dmr", "linkkey", "vfo=1 toast=This_channel_is_not_on_a_network", 1, false },
++	{ "Net VFO: the slot is not fixed there", "net:fd netvfo vfokey dlmode:dmr", "quick 2", "vfo=1 hides=Slot_fixed", 2, false },
+ 	{ "Net: off again", "net:bm net:off", "quick", "hides=Link", 1, false },
+ 	// The channel editor's Network row (dmr-networks.md 10)
+ 	{ "Net editor: no row where the codeplug defines no network", "", "ok 5 ok down down down", "screen=channel hides=Network", 6, false },
+@@ -200,6 +205,10 @@ static const flow_t flows[] = {
+ 	  "toast=Couldn't_save_the_channel's_network netof=0 netbinds=0", 8, true },
+ 	{ "Net slot: a channel write that fails takes its binding with it", "jobslot netdefs cpfail", "ok 5 ok down down down ok long:ok wait:300",
+ 	  "toast=Couldn't_save:_try_again netof=0 netbinds=0", 8, false },
++	// The housekeeping task outranks the UI's: the channel's job may fail before the editor's call returns. The
++	// binding was handed over first, so the failure finds it and drops it (it was written for a channel that wasn't)
++	{ "Net slot: a channel write that fails at once takes its binding too", "jobslot netdefs cpfail:now",
++	  "ok 5 ok down down down ok long:ok wait:300", "netof=0 netbinds=0", 8, false },
+ 	// Copy here never copies a binding (its Network row is not shown), whether the source is the channel in use or not
+ 	{ "Net slot: Copy here of the channel in use is on no network", "jobslot net:bm", "ok 4 ctx ctx 3 long:ok wait:300",
+ 	  "netat=41,0 netbinds=0 netof=1", 6, true },
+diff --git a/tools/net_write.py b/tools/net_write.py
+index d6c6ccdd..f9d7cb62 100644
+--- a/tools/net_write.py
++++ b/tools/net_write.py
+@@ -126,7 +126,9 @@ def module_text(number):
+ 
+ def list_sep(line):
+     """The separator of a list file, from a line of it: a tab, else whichever of ';' and ',' comes first (the number
+-    is first, and a name may hold the other one)"""
++    is first, and a name may hold the other one). Whitespace around the line is not looked at: a tab left after the
++    last column ("91;Worldwide<TAB>") is no separator"""
++    line = line.strip()
+     if "\t" in line:
+         return "\t"
+     found = [(line.find(c), c) for c in ";," if c in line]
+@@ -139,6 +141,13 @@ def looks_like_data(line, modules=False):
+     return module_number(first) is not None if modules else first.isdigit()
+ 
+ 
++def starts_like_data(line, modules=False):
++    """Whether a list line that is no entry begins as one would: a digit, or a reflector's type and a digit. A header
++    doesn't, so such a line is reported, never left out silently"""
++    s = line.strip().upper()
++    return s[:3] in MODULE_TYPES and s[3:].lstrip()[:1].isdigit() if modules else s[:1].isdigit()
++
++
+ def read_list(path, name_col=1, line_col=None, strip_prefix=None, width=6, report=None, modules=False):
+     """[(number, name bytes, line bytes)] of a list file, sorted, the first of each number kept. modules: the first
+     column is a D-STAR reflector and module in place of a number"""
+@@ -146,28 +155,34 @@ def read_list(path, name_col=1, line_col=None, strip_prefix=None, width=6, repor
+     report = report if report is not None else {"replaced": 0, "cut": 0}
+     file_sep = None                         # the file's separator, from its first data line
+     skipped = 0                             # lines of data in another separator than the file's: never silently
++    unread = 0                              # lines that begin as data and can't be read: never silently either
+     with open(path, encoding="utf-8", errors="replace") as f:
+         for raw in f:
+             row = raw.strip()
+             if not row or row.startswith("#"):
+                 continue
+-            sep = file_sep or list_sep(raw)
+-            cols = [c.strip() for c in raw.rstrip("\r\n").split(sep)]
++            sep = file_sep or list_sep(row)
++            cols = [c.strip() for c in row.split(sep)]
+             if modules:
+                 num = module_number(cols[0])
+             else:
+                 num = int(cols[0]) if cols[0].isdigit() else None
+             if num is None:                 # a header line, or not a reflector's module
+-                if file_sep is not None and looks_like_data(raw, modules):
++                if file_sep is not None and looks_like_data(row, modules):
+                     skipped += 1            # ... unless it is data in its own separator
++                elif starts_like_data(row, modules):
++                    unread += 1             # ... or begins as data ("91 Worldwide", "3100x;USA")
+                 continue
+-            if any(c in raw for c in "\t;,"):
++            if any(c in row for c in "\t;,"):
+                 file_sep = sep              # a name holding another separator ("A &amp; B") can't change it
+             if strip_prefix is not None:
+                 if num // 10 ** width != strip_prefix:
+                     continue
+                 num %= 10 ** width
+-            if not 0 < num <= 0xFFFFFF or num in out:
++            if not 0 < num <= 0xFFFFFF:
++                unread += 1                 # no number the radio can hold
++                continue
++            if num in out:
+                 continue
+             # the name may hold the separator itself: with ',' everything after the number is the name
+             if sep == "," and line_col is None:
+@@ -181,6 +196,8 @@ def read_list(path, name_col=1, line_col=None, strip_prefix=None, width=6, repor
+             out[num] = (num, nb, b"" if lb == nb else lb)
+     if skipped:
+         report.setdefault("skipped", []).append((os.path.basename(path), skipped))
++    if unread:
++        report.setdefault("unread", []).append((os.path.basename(path), unread))
+     return [out[k] for k in sorted(out)]
+ 
+ 
+@@ -405,6 +422,8 @@ def print_report(report, out=sys.stdout):
+         print(f"  {report['replaced']} name(s) had characters the radio can't show: folded or replaced", file=out)
+     for name, n in report.get("skipped", []):
+         print(f"  warning: {n} line(s) of {name} left out: they use another separator than its first entry", file=out)
++    for name, n in report.get("unread", []):
++        print(f"  warning: {n} line(s) of {name} left out: no number and name the radio can read", file=out)
+     for name, f in report.get("unlisted", []):
+         print(f"  note: favorite {f} of {name} is not in its list", file=out)
+ 

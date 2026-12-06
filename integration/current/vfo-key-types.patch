@@ -1,0 +1,1237 @@
+diff --git a/core/codeplug/codeplug.h b/core/codeplug/codeplug.h
+index c12429c..49583ca 100644
+--- a/core/codeplug/codeplug.h
++++ b/core/codeplug/codeplug.h
+@@ -59,9 +59,9 @@ typedef struct {
+ 	uint8_t kind;
+ 	uint8_t system;
+ 	uint8_t dmr_privacy_key;	// Basic key number or keyring ID; 0 = no key
+-	uint8_t dmr_privacy;	// CP_DMR_PRIV_*; the VFO still keeps its AES selection separately
++	uint8_t dmr_privacy;	// CP_DMR_PRIV_*; the VFO keeps AES in vfo_digital and uses this for BASIC / ENHANCED only
+ 	uint8_t vfo_digital;	// VFO_DIG_* below; runtime only on channels
+-	uint8_t vfo_nxdn_key;	// AES-256 KID + 1 (0 = clear)
++	uint8_t vfo_nxdn_key;	// AES-256 KID + 1 (0 = clear); VFO_NXDN_KEY_SCRAMBLER: a scrambler KID + 1
+ 	uint16_t vfo_p25_kid;
+ 	// FM signaling ID (open-firmware-cps.md 7.3.3.2): what the channel identifies itself with on air
+ 	uint8_t ani_type;	// CODEPLUG_ANI_*: none, or MDC-1200
+@@ -90,6 +90,16 @@ enum { CP_DMR_PRIV_DEFAULT, CP_DMR_PRIV_AES, CP_DMR_PRIV_BASIC, CP_DMR_PRIV_ENHA
+ #define CODEPLUG_MONITOR_PROBE	0x80u	// synthetic RX-only probe channel, never persisted
+ #endif
+ #define VFO_DMR_AES128_ID_BASE	256	// RREQ_VFO_AES / Quick settings use 256 + KID for AES-128
++#define VFO_DMR_BP_ID_BASE	512	// ... 512 + key number (1-255) for Motorola Basic Privacy
++#define VFO_DMR_EP_ID_BASE	768	// ... 768 + KID (1-255) for Motorola Enhanced Privacy (ARC4 keyring)
++#define VFO_NXDN_SCR_ID_BASE	256	// ... and on NXDN 256 + KID (0-63) for the voice scrambler
++// channel_t.vfo_nxdn_key on the VFO: bit 7 set means the low bits are a scrambler KID + 1, not an AES one
++#define VFO_NXDN_KEY_SCRAMBLER	0x80u
++#define VFO_NXDN_KEY_ID		0x7Fu
++// settings_t.vfo_dmr_type: the VFO's DMR key type when it is Motorola's (0: AES / AES-128 / Off / Default as before)
++#define VFO_DMR_TYPE_LEGACY	0u
++#define VFO_DMR_TYPE_BASIC	1u
++#define VFO_DMR_TYPE_ENHANCED	2u
+ enum { VFO_VARIANT_DEFAULT, VFO_VARIANT_FIRST, VFO_VARIANT_SECOND, VFO_VARIANT_AM };
+ 
+ 
+diff --git a/core/radio/radio_nxdn.c b/core/radio/radio_nxdn.c
+index fe86bf9..c82eb9d 100644
+--- a/core/radio/radio_nxdn.c
++++ b/core/radio/radio_nxdn.c
+@@ -309,10 +309,21 @@ static void params_channel(const channel_t *ch, uint16_t number, nxdn_engine_cfg
+ 	}
+ 	uint8_t variant = ch->vfo_digital & VFO_DIG_NXDN_MASK;
+ 	c->rate9600 = number == 0 && variant != 0 ? variant == VFO_VARIANT_SECOND : set.rate9600;
++	bool vfo_scramble = (ch->vfo_nxdn_key & VFO_NXDN_KEY_SCRAMBLER) != 0;
++	uint8_t vfo_kid = ch->vfo_nxdn_key & VFO_NXDN_KEY_ID;
+ #if CONFIG_AIR_AES
+-	c->aes_tx = number == 0 && ch->vfo_nxdn_key != 0;
+-	c->aes_kid = ch->vfo_nxdn_key > 0 ? ch->vfo_nxdn_key - 1u : 0;
++	c->aes_tx = number == 0 && !vfo_scramble && vfo_kid != 0;
++	c->aes_kid = !vfo_scramble && vfo_kid > 0 ? vfo_kid - 1u : 0;
+ #endif
++#if CONFIG_NXDN_SCRAMBLER
++	// The VFO's scrambler key (Quick settings): sent like a scrambler channel's, refused on trunking by the engine
++	if (number == 0 && vfo_scramble && vfo_kid != 0) {
++		c->scramble_tx = true;
++		c->scramble_kid = vfo_kid - 1u;
++	}
++#endif
++	(void)vfo_scramble;
++	(void)vfo_kid;
+ 	c->rx_ran = set.rx_ran;
+ 	c->tx_ran = set.tx_ran;
+ 	c->rx_gid = set.rx_gid;
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 60f9284..e0eff71 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -1519,7 +1519,7 @@ static void vfo_sfr_set(channel_t *c, uint8_t a)
+ // Copy to VFO: the channel as it is in effect now (view.ch holds the temporary bandwidth, tones, mode, color code and
+ // timeslot; the temporary power is view.power; a talk target chosen for now counts, a one-shot or reply target does
+ // not) becomes the VFO's own settings, which are saved like any VFO change. Not copied, the VFO has nothing to hold
+-// them: the RX group list, Basic and Enhanced privacy, roaming, data and emergency settings, the squelch level
++// them: the RX group list, roaming, data and emergency settings, the squelch level. The DMR key (any type) is copied
+ static void vfo_copy(radio_sm_t *sm, uint32_t now_ms)
+ {
+ 	const channel_t *c = &sm->view.ch;
+@@ -1545,10 +1545,17 @@ static void vfo_copy(radio_sm_t *sm, uint32_t now_ms)
+ 		v->timeslot = over != 0 ? over : (c->timeslot == 2 ? 2 : 1);
+ 		sm->vfo_talk_id = sm->manual ? sm->manual_id : sm->talk_id;
+ 		sm->vfo_talk_private = sm->manual ? sm->manual_private : sm->talk_private;
+-		if (c->dmr_privacy == CP_DMR_PRIV_AES128) {
+-			v->dmr_privacy_key = c->dmr_privacy_key;
+-			v->vfo_digital &= (uint8_t)~VFO_DIG_DMR_OFF;
+-			v->vfo_digital |= VFO_DIG_DMR_AES128;
++		// The channel's own key comes along (Default keeps the VFO's): AES, AES-128, Basic, Enhanced or Off
++		if (c->dmr_privacy != CP_DMR_PRIV_DEFAULT && c->dmr_privacy <= CP_DMR_PRIV_AES128 &&
++		    (c->dmr_privacy == CP_DMR_PRIV_OFF || c->dmr_privacy_key != 0)) {
++			v->dmr_privacy_key = c->dmr_privacy == CP_DMR_PRIV_OFF ? 0 : c->dmr_privacy_key;
++			v->dmr_privacy = c->dmr_privacy == CP_DMR_PRIV_BASIC || c->dmr_privacy == CP_DMR_PRIV_ENHANCED ?
++				c->dmr_privacy : CP_DMR_PRIV_DEFAULT;
++			v->vfo_digital &= (uint8_t)~(VFO_DIG_DMR_OFF | VFO_DIG_DMR_AES128);
++			if (c->dmr_privacy == CP_DMR_PRIV_OFF)
++				v->vfo_digital |= VFO_DIG_DMR_OFF;
++			else if (c->dmr_privacy == CP_DMR_PRIV_AES128)
++				v->vfo_digital |= VFO_DIG_DMR_AES128;
+ 		}
+ #endif
+ 	} else {
+@@ -2173,6 +2180,10 @@ static void dmr_configure(radio_sm_t *sm)
+ 	if (sm->view.vfo) {
+ 		if (ch->vfo_digital & VFO_DIG_DMR_OFF)
+ 			privacy_key.type = DMR_PRIVACY_OFF;
++		else if (ch->dmr_privacy == CP_DMR_PRIV_BASIC && ch->dmr_privacy_key != 0)
++			privacy_key = (dmrPrivacyKey_t){ DMR_PRIVACY_MOTOROLA_BP, ch->dmr_privacy_key };
++		else if (ch->dmr_privacy == CP_DMR_PRIV_ENHANCED && ch->dmr_privacy_key != 0)
++			privacy_key = (dmrPrivacyKey_t){ DMR_PRIVACY_MOTOROLA_EP, ch->dmr_privacy_key };
+ 		else if (ch->vfo_digital & VFO_DIG_DMR_AES128)
+ 			privacy_key = (dmrPrivacyKey_t){ DMR_PRIVACY_AES128, ch->dmr_privacy_key };
+ 		else if (ch->dmr_privacy_key != 0)
+@@ -8741,6 +8752,8 @@ static void restore_vfo(radio_sm_t *sm, const settings_t *st, uint8_t idx)
+ 	sm->vfo_ch.vfo_p25_kid = st->vfo_p25_kid[idx];
+ 	sm->vfo_ch.vfo_nxdn_key = st->vfo_nxdn_key[idx];
+ 	sm->vfo_ch.dmr_privacy_key = st->vfo_dmr_kid[idx];
++	sm->vfo_ch.dmr_privacy = st->vfo_dmr_type[idx] == VFO_DMR_TYPE_BASIC ? CP_DMR_PRIV_BASIC :
++		st->vfo_dmr_type[idx] == VFO_DMR_TYPE_ENHANCED ? CP_DMR_PRIV_ENHANCED : CP_DMR_PRIV_DEFAULT;
+ 	sm->vfo_seeded = true;
+ }
+ 
+@@ -8754,6 +8767,8 @@ static void persist_vfo(const radio_sm_t *sm, settings_t *st, uint8_t idx)
+ 		st->vfo_p25_kid[idx] = v->vfo_p25_kid;
+ 		st->vfo_nxdn_key[idx] = v->vfo_nxdn_key;
+ 		st->vfo_dmr_kid[idx] = v->dmr_privacy_key;
++		st->vfo_dmr_type[idx] = v->dmr_privacy == CP_DMR_PRIV_BASIC ? VFO_DMR_TYPE_BASIC :
++			v->dmr_privacy == CP_DMR_PRIV_ENHANCED ? VFO_DMR_TYPE_ENHANCED : VFO_DMR_TYPE_LEGACY;
+ 	}
+ #if CONFIG_DUAL_WATCH
+ 	if (idx != 0) {
+@@ -11058,20 +11073,40 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+ 		case RADIO_MODE_NXDN:
+ 			if (req->arg <= (int32_t)NXDN_CP_KID_MAX)
+ 				v->vfo_nxdn_key = (uint8_t)(req->arg + 1);
++#if CONFIG_NXDN_SCRAMBLER
++			else if (req->arg >= VFO_NXDN_SCR_ID_BASE &&
++				 req->arg <= VFO_NXDN_SCR_ID_BASE + (int32_t)NXDN_CP_KID_MAX)
++				v->vfo_nxdn_key = (uint8_t)(VFO_NXDN_KEY_SCRAMBLER | (req->arg - VFO_NXDN_SCR_ID_BASE + 1));
++#endif
+ 			break;
+ #endif
+ #if CONFIG_DMR_PRIVACY
+-		case RADIO_MODE_DMR:
+-			if (req->arg > VFO_DMR_AES128_ID_BASE + UINT8_MAX ||
+-			    (req->arg >= 0 && (uint8_t)req->arg == 0))
++		case RADIO_MODE_DMR: {
++			// -1 off, -2 the radio-wide privacy, else one base per key type plus its key number or ID (1-255)
++			int32_t id = req->arg;
++			uint8_t moto = CP_DMR_PRIV_DEFAULT;
++			bool aes128 = false;
++			if (id >= VFO_DMR_EP_ID_BASE) {
++				id -= VFO_DMR_EP_ID_BASE;
++				moto = CP_DMR_PRIV_ENHANCED;
++			} else if (id >= VFO_DMR_BP_ID_BASE) {
++				id -= VFO_DMR_BP_ID_BASE;
++				moto = CP_DMR_PRIV_BASIC;
++			} else if (id >= VFO_DMR_AES128_ID_BASE) {
++				id -= VFO_DMR_AES128_ID_BASE;
++				aes128 = true;
++			}
++			if (id > UINT8_MAX || (req->arg >= 0 && id == 0))
+ 				break;
+-			v->dmr_privacy_key = req->arg < 0 ? 0 : (uint8_t)req->arg;
++			v->dmr_privacy_key = req->arg < 0 ? 0 : (uint8_t)id;
++			v->dmr_privacy = moto;
+ 			v->vfo_digital &= (uint8_t)~(VFO_DIG_DMR_OFF | VFO_DIG_DMR_AES128);
+ 			if (req->arg == -1)
+ 				v->vfo_digital |= VFO_DIG_DMR_OFF;
+-			else if (req->arg >= VFO_DMR_AES128_ID_BASE)
++			else if (aes128)
+ 				v->vfo_digital |= VFO_DIG_DMR_AES128;
+ 			break;
++		}
+ #endif
+ 		default:
+ 			break;
+@@ -11080,6 +11115,7 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+ 		sm->view.ch.vfo_p25_kid = v->vfo_p25_kid;
+ 		sm->view.ch.vfo_nxdn_key = v->vfo_nxdn_key;
+ 		sm->view.ch.dmr_privacy_key = v->dmr_privacy_key;
++		sm->view.ch.dmr_privacy = v->dmr_privacy;
+ 		tune(sm, now_ms);
+ 		break;
+ 	}
+diff --git a/core/settings/settings.c b/core/settings/settings.c
+index adbfe31..fd7ba7f 100644
+--- a/core/settings/settings.c
++++ b/core/settings/settings.c
+@@ -29,7 +29,7 @@ _Static_assert(SETTINGS_PAGES <= SETTINGS_PAGES_MAX, "settings_t outgrew its pag
+ _Static_assert(sizeof(settings_t) % 4 == 0, "settings_t has tail padding");
+ _Static_assert(offsetof(settings_t, dual_b) == SETTINGS_PAGE_BYTES, "page 1 starts at its first field");
+ _Static_assert(offsetof(settings_t, ref_trim_ppb) % 2 == 0, "ref_trim_ppb is aligned");
+-_Static_assert(sizeof(settings_t) == 464, "settings_t changed size: update docs/spec/settings-store.md 3 and this");
++_Static_assert(sizeof(settings_t) == 468, "settings_t changed size: update docs/spec/settings-store.md 3 and this");
+ 
+ static settings_t live;			// under the quick lock
+ static settings_t saved;		// what the newest record holds (or the defaults)
+diff --git a/core/settings/settings.h b/core/settings/settings.h
+index d637c9b..6a9491e 100644
+--- a/core/settings/settings.h
++++ b/core/settings/settings.h
+@@ -275,6 +275,8 @@ typedef struct {
+ 	uint8_t dstar_dprs;	// opt-in position on D-STAR PTT
+ 	int8_t p25_tx_offset_steps;	// signed 50 Hz steps, zero on older settings
+ 	uint8_t reserved_fm_mdc;
++	uint8_t vfo_dmr_type[2];	// VFO_DMR_TYPE_*; older saves default to the legacy key type
++	uint8_t reserved_vfo_privacy[2];
+ } settings_t;
+ 
+ // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size
+diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
+index 0698646..63cbb07 100644
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -1411,32 +1411,308 @@ static bool split_commit(void)
+ }
+ 
+ #if CONFIG_AIR_AES
+-static int vfo_key_step(int32_t current, int dir)
++// The VFO key editor in Quick settings (QT_AES). Its value, ui_st.aes_edit, is RREQ_VFO_AES's: -2 the radio-wide DMR
++// privacy, -1 off, else a key type's base (codeplug.h VFO_*_ID_BASE) plus its key number or ID; with VFO_KEY_NEW an
++// ID whose key isn't loaded yet (* enters it on the radio, OK refuses it). # walks the mode's types (DMR: Default, Off,
++// AES-256, AES-128, Enhanced, Basic; NXDN: Off, AES, scrambler; P25: Off, AES) whether or not they have keys, Up /
++// Down the type's keys (in a type with none, its IDs), the digits type a number or ID
++#define VFO_KEY_NEW	0x10000
++enum { VK_DEFAULT, VK_OFF, VK_BASIC, VK_ENHANCED, VK_AES, VK_AES128, VK_SCRAMBLER, VK_TYPES };
++
++static uint8_t vfo_key_type(int32_t v)
++{
++	if (v == -2)
++		return VK_DEFAULT;
++	if (v < 0)
++		return VK_OFF;
++	v &= ~VFO_KEY_NEW;
++	if (view->ch.mode == RADIO_MODE_DMR)
++		return v >= VFO_DMR_EP_ID_BASE ? VK_ENHANCED : v >= VFO_DMR_BP_ID_BASE ? VK_BASIC :
++			v >= VFO_DMR_AES128_ID_BASE ? VK_AES128 : VK_AES;
++	return view->ch.mode == RADIO_MODE_NXDN && v >= VFO_NXDN_SCR_ID_BASE ? VK_SCRAMBLER : VK_AES;
++}
++
++static int32_t vfo_key_base(uint8_t t)
++{
++	switch (t) {
++	case VK_BASIC: return VFO_DMR_BP_ID_BASE;
++	case VK_ENHANCED: return VFO_DMR_EP_ID_BASE;
++	case VK_AES128: return VFO_DMR_AES128_ID_BASE;
++	case VK_SCRAMBLER: return VFO_NXDN_SCR_ID_BASE;
++	default: return 0;
++	}
++}
++
++// The number or ID a value holds (-1: Default or Off)
++static int32_t vfo_key_id(int32_t v)
+ {
+-	if (view->ch.mode == RADIO_MODE_P25)
+-		return codeplug_aes_key_step(P25_ALGID_AES256, current, dir, 0, UINT16_MAX);
++	return v < 0 ? -1 : (v & ~VFO_KEY_NEW) - vfo_key_base(vfo_key_type(v));
++}
++
++// The keyring a type's IDs come from; false for a type without one (Basic: numbers 1-255)
++static bool vfo_key_ring(uint8_t t, uint8_t *alg, uint8_t *bytes, uint16_t *lo, uint16_t *hi)
++{
++	*lo = 1;
++	*hi = UINT8_MAX;
++	switch (t) {
++	case VK_AES:
++		*bytes = AES256_KEY_BYTES;
++		if (view->ch.mode == RADIO_MODE_P25) {
++			*alg = P25_ALGID_AES256;
++			*lo = 0;
++			*hi = UINT16_MAX;
++		} else if (view->ch.mode == RADIO_MODE_NXDN) {
++			*alg = NXDN_CIPHER_AES;
++			*lo = 0;
++			*hi = NXDN_CP_KID_MAX;
++		} else {
++			*alg = DMR_AES_ALG;
++		}
++		return true;
++	case VK_AES128: *alg = DMR_AES128_ALG; *bytes = AES128_KEY_BYTES; return true;
++	case VK_ENHANCED: *alg = DMR_ARC4_ALG; *bytes = DMR_ARC4_KEY_BYTES; return true;
++	case VK_SCRAMBLER: *alg = NXDN_CIPHER_SCRAMBLE; *bytes = 2; *lo = 0; *hi = NXDN_CP_KID_MAX; return true;
++	default: return false;
++	}
++}
++
++static bool vfo_key_has_ids(uint8_t t)
++{
++	return t != VK_DEFAULT && t != VK_OFF;
++}
++
++// The key number or ID of type t after id (before it, dir < 0; id < 0: t's first, or its last for dir < 0); -1 past
++// the end or for a type without keys
++static int32_t vfo_key_next(uint8_t t, int32_t id, int dir)
++{
++	uint8_t alg, bytes;
++	uint16_t lo, hi;
++	if (!vfo_key_ring(t, &alg, &bytes, &lo, &hi)) {
++		if (t != VK_BASIC)
++			return -1;
++		if (id < 1)
++			return dir > 0 ? 1 : UINT8_MAX;
++		id += dir;
++		return id < 1 || id > UINT8_MAX ? -1 : id;
++	}
++	return codeplug_key_step(alg, bytes, id, dir, lo, hi);
++}
++
++static bool vfo_key_has(uint8_t t, uint32_t id)
++{
++	uint8_t alg, bytes;
++	uint16_t lo, hi;
++	if (!vfo_key_ring(t, &alg, &bytes, &lo, &hi))
++		return t == VK_BASIC && id >= 1 && id <= UINT8_MAX;
++	return id >= lo && id <= hi && codeplug_key_step(alg, bytes, (int32_t)id - 1, 1, lo, hi) == (int)id;
++}
++
++// The value for ID id of type t: plain when its key is loaded, else marked new
++static int32_t vfo_key_value(uint8_t t, uint32_t id)
++{
++	return vfo_key_base(t) + (int32_t)id + (vfo_key_has(t, id) ? 0 : VFO_KEY_NEW);
++}
++
++// The types the VFO's mode offers, in list order
++static uint8_t vfo_key_types(uint8_t *out)
++{
++	uint8_t n = 0;
++	if (view->ch.mode == RADIO_MODE_DMR) {
++		out[n++] = VK_DEFAULT;
++		out[n++] = VK_OFF;
++		out[n++] = VK_AES;
++		out[n++] = VK_AES128;
++		out[n++] = VK_ENHANCED;
++		out[n++] = VK_BASIC;
++		return n;
++	}
++	out[n++] = VK_OFF;
++	out[n++] = VK_AES;
++#if CONFIG_NXDN_SCRAMBLER
+ 	if (view->ch.mode == RADIO_MODE_NXDN)
+-		return codeplug_aes_key_step(NXDN_CIPHER_AES, current, dir, 0, NXDN_CP_KID_MAX);
+-	if (dir > 0 && current == -2)
+-		return -1;
+-	if (dir < 0 && current == -1)
++		out[n++] = VK_SCRAMBLER;
++#endif
++	return n;
++}
++
++static uint8_t vfo_key_type_at(int32_t current, uint8_t *types, uint8_t n)
++{
++	uint8_t t = vfo_key_type(current);
++	for (uint8_t i = 0; i < n; i++)
++		if (types[i] == t)
++			return i;
++	return 0;
++}
++
++// The value for type t: its marker; else the current number or ID when t has a key for it, else t's first key, else
++// (no key of t loaded) a new one: the current ID when t can hold it, else t's lowest
++static int32_t vfo_key_of_type(uint8_t t, int32_t current)
++{
++	if (t == VK_DEFAULT)
+ 		return -2;
+-	if (current >= VFO_DMR_AES128_ID_BASE || (current == -2 && dir < 0)) {
+-		int32_t id = current < 0 ? -1 : current - VFO_DMR_AES128_ID_BASE;
+-		int next = codeplug_key_step(DMR_AES128_ALG, AES128_KEY_BYTES, id, dir, 1, UINT8_MAX);
++	if (t == VK_OFF)
++		return -1;
++	int32_t id = vfo_key_id(current);
++	if (id >= 0 && vfo_key_has(t, (uint32_t)id))
++		return vfo_key_base(t) + id;
++	int32_t first = vfo_key_next(t, -1, 1);
++	if (first >= 0)
++		return vfo_key_base(t) + first;
++	uint8_t alg, bytes;
++	uint16_t lo, hi;
++	vfo_key_ring(t, &alg, &bytes, &lo, &hi);
++	return vfo_key_base(t) + (id >= lo && id <= hi ? id : lo) + VFO_KEY_NEW;
++}
++
++// # : the next type of the mode
++static int32_t vfo_key_type_step(int32_t current, int dir)
++{
++	uint8_t types[VK_TYPES], n = vfo_key_types(types), at = vfo_key_type_at(current, types, n);
++	return vfo_key_of_type(types[(at + n + (dir > 0 ? 1 : -1)) % n], current);
++}
++
++// Up / Down: the next entry of the list, from the end of a type into the next type's first key (dir < 0: the previous
++// type's last), skipping types with no key loaded and wrapping round. On a new ID (no key loaded): the next ID of its
++// type, loaded or not, so any ID can be picked for a key entered with *
++static int32_t vfo_key_step(int32_t current, int dir)
++{
++	uint8_t t = vfo_key_type(current);
++	if (current >= 0 && (current & VFO_KEY_NEW)) {
++		uint8_t alg, bytes;
++		uint16_t lo, hi;
++		vfo_key_ring(t, &alg, &bytes, &lo, &hi);
++		int32_t id = vfo_key_id(current) + dir;
++		id = id < lo ? hi : id > hi ? lo : id;
++		return vfo_key_value(t, (uint32_t)id);
++	}
++	if (vfo_key_has_ids(t)) {
++		int32_t next = vfo_key_next(t, vfo_key_id(current), dir);
+ 		if (next >= 0)
+-			return VFO_DMR_AES128_ID_BASE + next;
+-		if (dir > 0)
++			return vfo_key_base(t) + next;
++	}
++	uint8_t types[VK_TYPES], n = vfo_key_types(types), at = vfo_key_type_at(current, types, n);
++	for (uint8_t k = 1; k <= n; k++) {
++		uint8_t nt = types[(at + n + (dir > 0 ? k : -(int)k)) % n];
++		if (nt == VK_DEFAULT)
+ 			return -2;
+-		current = -1;
++		if (nt == VK_OFF)
++			return -1;
++		int32_t id = vfo_key_next(nt, -1, dir);
++		if (id >= 0)
++			return vfo_key_base(nt) + id;
+ 	}
+-	int next = codeplug_aes_key_step(DMR_AES_ALG, current, dir, 1, UINT8_MAX);
+-	if (next >= 0 || dir < 0)
+-		return next;
+-	next = codeplug_key_step(DMR_AES128_ALG, AES128_KEY_BYTES, -1, dir, 1, UINT8_MAX);
+-	return next < 0 ? -2 : VFO_DMR_AES128_ID_BASE + next;
++	return current;
++}
++
++// The largest number or ID the keypad can type for type t
++static uint32_t vfo_key_typed_max(uint8_t t)
++{
++	uint8_t alg, bytes;
++	uint16_t lo, hi;
++	return vfo_key_ring(t, &alg, &bytes, &lo, &hi) ? hi : UINT8_MAX;
++}
++
++// A digit in the open key editor: the digits typed so far make the number or ID (air_edit holds it while this editor
++// is open) in the type shown; in Default or Off they type an AES ID (DMR: AES-256, or AES-128 when only it has that
++// key). A number past the type's largest starts over from this digit. An ID without a key loaded shows as new
++static void vfo_key_digit(int d)
++{
++	static bool from_off;	// the digits began in Default or Off: an AES ID, either keyring's
++	uint8_t t = vfo_key_type(ui_st.aes_edit);
++	if (ui_st.entry_len == 0)
++		from_off = !vfo_key_has_ids(t);
++	if (from_off)
++		t = VK_AES;
++	uint32_t hi = vfo_key_typed_max(t);
++	uint32_t v = ui_st.entry_len == 0 ? (uint32_t)d : ui_st.air_edit * 10u + (uint32_t)d;
++	if (v > hi) {
++		v = (uint32_t)d;
++		ui_st.entry_len = 0;
++	}
++	ui_st.air_edit = v;
++	if (ui_st.entry_len < UI_ENTRY_MAX)
++		ui_st.entry_len++;
++	if (from_off && view->ch.mode == RADIO_MODE_DMR && !vfo_key_has(VK_AES, v) && vfo_key_has(VK_AES128, v))
++		t = VK_AES128;
++	uint8_t alg, bytes;
++	uint16_t lo, hi2;
++	if (vfo_key_ring(t, &alg, &bytes, &lo, &hi2) && v < lo)
++		ui_st.aes_edit = vfo_key_base(t) + (int32_t)lo + VFO_KEY_NEW;	// DMR "0": no ID yet
++	else
++		ui_st.aes_edit = vfo_key_value(t, v);
++}
++
++#if CONFIG_CHANNEL_EDIT
++// * in the key editor: the key of the type and ID shown, typed on the radio and written to its keyring (the same
++// records the CPS writes, kept by a later CPS write). Hexadecimal (EP 10 digits, AES-128 32, AES-256 64; # ABC for
++// A-F, or Up / Down on the last digit), the scrambler's seed in decimal (1-32767)
++static char vfo_key_text[2u * AES256_KEY_BYTES + 1u];
++static int32_t vfo_key_text_for;
++
++static int hex_digit(char c)
++{
++	return c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
++}
++
++static void vfo_key_text_kept(void)
++{
++	int32_t v = vfo_key_text_for;
++	ui_st.quick_edit = true;	// back in the key editor (ui_pop closed it): OK uses the key, or another try with *
++	uint8_t t = vfo_key_type(v), alg, bytes;
++	uint16_t lo, hi;
++	if (!vfo_key_ring(t, &alg, &bytes, &lo, &hi))
++		return;
++	uint8_t key[AES256_KEY_BYTES];
++	size_t len = strlen(vfo_key_text);
++	bool ok;
++	if (t == VK_SCRAMBLER) {
++		uint32_t seed = 0;
++		ok = len > 0 && len <= 5;
++		for (size_t i = 0; ok && i < len; i++) {
++			ok = vfo_key_text[i] >= '0' && vfo_key_text[i] <= '9';
++			seed = seed * 10u + (uint32_t)(vfo_key_text[i] - '0');
++		}
++		ok = ok && seed >= 1 && seed <= NXDN_CP_SEED_MAX;
++		key[0] = (uint8_t)seed;
++		key[1] = (uint8_t)(seed >> 8);
++	} else {
++		ok = len == 2u * bytes;
++		for (size_t i = 0; ok && i < bytes; i++) {
++			int h = hex_digit(vfo_key_text[2 * i]), l = hex_digit(vfo_key_text[2 * i + 1]);
++			ok = h >= 0 && l >= 0;
++			key[i] = (uint8_t)(h << 4 | l);
++		}
++	}
++	if (!ok) {
++		ui_toast(t == VK_SCRAMBLER ? TR(QUICK_TOAST_KEY_SEED_BAD, "Seed: a number 1-32767") :
++			bytes == DMR_ARC4_KEY_BYTES ? TR(QUICK_TOAST_KEY_HEX10, "Key: 10 hex digits") :
++			bytes == AES128_KEY_BYTES ? TR(QUICK_TOAST_KEY_HEX32, "Key: 32 hex digits") :
++			TR(QUICK_TOAST_KEY_HEX64, "Key: 64 hex digits"));
++		return;
++	}
++	if (!ui_svc_traffic_key(alg, (uint16_t)vfo_key_id(v), key, bytes)) {
++		ui_toast(TR(QUICK_TOAST_KEY_BUSY, "Busy: try again"));
++		return;
++	}
++	ui_st.aes_edit = v & ~VFO_KEY_NEW;	// the key is the radio's now: OK uses it
++	ui_st.entry_len = 0;
++	ui_toast(TR(QUICK_TOAST_KEY_SAVED, "Key saved: OK uses it"));
++}
++
++static bool vfo_key_enter(void)
++{
++	int32_t v = ui_st.aes_edit;
++	uint8_t t = vfo_key_type(v), alg, bytes;
++	uint16_t lo, hi;
++	if (!vfo_key_has_ids(t) || !vfo_key_ring(t, &alg, &bytes, &lo, &hi))
++		return false;	// Default, Off, Basic: no key to type (* closes the editor as before)
++	vfo_key_text_for = v;
++	vfo_key_text[0] = 0;
++	ui_menu_key_text_open(vfo_key_text, t == VK_SCRAMBLER ? 5u : (uint8_t)(2u * bytes), vfo_key_text_kept);
++	return true;
+ }
+ #endif
++#endif
+ 
+ #if CONFIG_P25
+ static uint8_t quick_hex_value(char c)
+@@ -1524,6 +1800,7 @@ static void quick_change(uint8_t kind, int8_t dir)
+ #if CONFIG_AIR_AES
+ 	case QT_AES:
+ 		ui_st.aes_edit = vfo_key_step(ui_st.aes_edit, dir);
++		ui_st.entry_len = 0;	// the next digit types a new ID
+ 		break;
+ #endif
+ 	case QT_SPLIT:
+@@ -1595,8 +1872,14 @@ static void quick_close_editor(void)
+ 		quick_unavailable(kind);
+ #endif
+ #if CONFIG_AIR_AES
+-	if (kind == QT_AES && ui_st.quick_edit)
++	if (kind == QT_AES && ui_st.quick_edit) {
++		if (ui_st.aes_edit >= 0 && (ui_st.aes_edit & VFO_KEY_NEW)) {
++			// An ID with no key loaded: not sent (the radio would refuse the key), the editor stays open for *
++			ui_toast(TR(QUICK_TOAST_KEY_NEW, "No key for it: * types one"));
++			return;
++		}
+ 		ui_svc_vfo_aes(view->ch.mode, ui_st.aes_edit);
++	}
+ #endif
+ 	if (kind == QT_BRIGHTNESS)
+ 		ui_svc_setting_set(UI_SET_BRIGHTNESS, ui_st.brightness);
+@@ -1679,9 +1962,9 @@ static void quick_activate(int tile)
+ #if CONFIG_AIR_AES
+ 	case QT_AES:
+ 		ui_st.aes_edit = ui_vfo_aes_id(view);
++		ui_st.entry_len = 0;
+ 		ui_st.quick_edit = true;
+-		if (view->ch.mode != RADIO_MODE_DMR && ui_st.aes_edit < 0 && vfo_key_step(-1, 1) < 0)
+-			ui_toast(TR(CHAN_TOAST_NO_AES_KEY, "Load AES-256 keys with the CPS"));
++		ui_toast(TR(QUICK_TOAST_KEY_EDIT, "# type  0-9 ID  * key"));
+ 		break;
+ #endif
+ 	case QT_MODE: {
+@@ -1915,6 +2198,10 @@ bool ui_quick_key(const input_event_t *ev)
+ 			ui_st.air_edit = v;
+ 			if (ui_st.entry_len < UI_ENTRY_MAX)
+ 				ui_st.entry_len++;
++#endif
++#if CONFIG_AIR_AES
++		} else if (ui_st.quick_edit && kind == QT_AES) {
++			vfo_key_digit(d);	// before: a digit left the editor unsaved and opened another tile
+ #endif
+ 		} else if (ui_st.quick_edit && kind == QT_BRIGHTNESS) {
+ 			ui_st.brightness = (uint8_t)(d == 0 ? 100 : d * 10);
+@@ -1936,6 +2223,15 @@ bool ui_quick_key(const input_event_t *ev)
+ 			ui_push(SCR_SIGNAL_TOOLS, 0);
+ 			return true;
+ 		}
++#endif
++#if CONFIG_AIR_AES
++		if (press && ui_st.quick_edit && kind == QT_AES) {
++			// # : the next key type (Basic, Enhanced, AES-256, AES-128; NXDN AES, scrambler), on a loaded key
++			ui_st.aes_edit = vfo_key_type_step(ui_st.aes_edit, 1);
++			ui_st.entry_len = 0;
++			dirty = true;
++			return true;
++		}
+ #endif
+ 		if (press && ui_st.quick_edit && kind == QT_TONE) {
+ 			// Tone (both) -> TX -> RX -> both; the editor starts from that direction's tone
+@@ -1982,6 +2278,10 @@ bool ui_quick_key(const input_event_t *ev)
+ 		}
+ 		return true;
+ 	case ACT_QUICK:
++#if CONFIG_AIR_AES && CONFIG_CHANNEL_EDIT
++		if (press && ui_st.quick_edit && kind == QT_AES && vfo_key_enter())
++			return true;	// * : type the key of the ID shown
++#endif
+ 		if (press) {
+ 			if (ui_st.quick_edit)
+ 				quick_close_editor();
+diff --git a/core/ui/ui_app.h b/core/ui/ui_app.h
+index 71ba1b5..838b30a 100644
+--- a/core/ui/ui_app.h
++++ b/core/ui/ui_app.h
+@@ -65,5 +65,9 @@ const char *ui_app_focus_label(void);
+ // The text entry screen (ui_menus.c) on a buffer, kept() called once the text is kept: the Quick menu's YSF
+ // destination
+ void ui_menu_text_open(char *target, uint8_t max, void (*kept)(void));
++#if CONFIG_AIR_AES
++// The key entry (hex or the scrambler's decimal seed) on target, at most max characters; kept runs after OK
++void ui_menu_key_text_open(char *target, uint8_t max, void (*kept)(void));
++#endif
+ 
+ #endif
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 0efa9ff..e037114 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -2226,6 +2226,7 @@ uint8_t ui_menus_zones_moved(ui_frame_t *stack, uint8_t sp, uint32_t from, uint3
+ }
+ #endif
+ 
++#define UI_KEY_TEXT (CONFIG_CHANNEL_EDIT && CONFIG_AIR_AES)
+ #if CONFIG_CHANNEL_EDIT || CONFIG_APRS_AFSK || CONFIG_DMR_SMS || CONFIG_SATELLITE_TLE
+ // ======================= Text entry: keypad letters (ui.md 2.1) =======================
+ // Phone keypad: in ABC / abc, 2-9 cycle their letters, the digit, then the letters in the other case (ABC: A B C 2 a b
+@@ -2259,6 +2260,9 @@ static uint8_t satellite_text_line;
+ enum { TEXT_NAME, TEXT_MESSAGE, TEXT_CALLSIGN,
+ #if CONFIG_SATELLITE_TLE
+ 	TEXT_SATELLITE,
++#endif
++#if UI_KEY_TEXT
++	TEXT_KEY,
+ #endif
+ 	TEXT_PREFIXES };
+ static uint8_t text_prefix;
+@@ -2279,6 +2283,13 @@ static void text_open(char *target, uint8_t max, uint8_t screen)
+ #endif
+ 	text_prefix = screen == SCR_MESSAGE_TEXT ? TEXT_MESSAGE :
+ 		screen == SCR_APRS_TO ? TEXT_CALLSIGN : TEXT_NAME;
++#if UI_KEY_TEXT
++	if (screen == SCR_KEY_TEXT) {
++		text_buf = target;	// up to 64 hex digits: longer than a name
++		text_max = max;
++		text_prefix = TEXT_KEY;
++	}
++#endif
+ #if CONFIG_SATELLITE_TLE
+ 	if (screen == SCR_SATELLITE_TEXT)
+ 		text_prefix = TEXT_SATELLITE;
+@@ -2330,6 +2341,10 @@ static void text_enter(void)
+ 	text_len = (uint8_t)strlen(text_buf);
+ 	text_key = -1;
+ 	text_mode = TEXT_UPPER;
++#if UI_KEY_TEXT
++	if (text_prefix == TEXT_KEY)
++		text_mode = TEXT_DIGITS;	// a key is mostly digits: # ABC for A-F
++#endif
+ }
+ 
+ static uint16_t text_count(void) { return 1; }
+@@ -2376,15 +2391,19 @@ static void text_append(char c)
+ 	text_buf[text_len] = 0;
+ }
+ 
+-#if CONFIG_SATELLITE_TLE
++#if CONFIG_SATELLITE_TLE || UI_KEY_TEXT
+ static void text_draw(void)
+ {
+-	static const tr_id_t prefixes[TEXT_PREFIXES] = { TRN(LABEL_NAME, "Name"), TRN(WORD_MESSAGE, "Message"),
++	static const tr_id_t prefixes[TEXT_PREFIXES] = {
++		[TEXT_NAME] = TRN(LABEL_NAME, "Name"), [TEXT_MESSAGE] = TRN(WORD_MESSAGE, "Message"),
++		[TEXT_CALLSIGN] = TRN(TEXT_TITLE_CALLSIGN, "Callsign"),
+ #if CONFIG_SATELLITE_TLE
+-		TRN(TEXT_TITLE_CALLSIGN, "Callsign"), TRN(SATELLITE_2, "Satellite") };
+-#else
+-		TRN(TEXT_TITLE_CALLSIGN, "Callsign") };
++		[TEXT_SATELLITE] = TRN(SATELLITE_2, "Satellite"),
+ #endif
++#if UI_KEY_TEXT
++		[TEXT_KEY] = TRN(LABEL_KEY, "Key"),
++#endif
++	};
+ 	static const char *const modes[TEXT_MODES] = { "ABC", "123", "abc" };
+ #if CONFIG_SATELLITE_TLE
+ 	static const tr_id_t satellite_titles[2][TEXT_MODES] = {
+@@ -2482,6 +2501,22 @@ static bool text_key_fn(const input_event_t *ev)
+ 	if (dir != 0 && ev->gesture != GESTURE_UP) {
+ 		// Step the last character through the printable ones (the way in without a keypad); down past the space
+ 		// deletes it
++#if UI_KEY_TEXT
++		if (text_prefix == TEXT_KEY) {
++			// A key's digit: Up / Down step the last one through 0-F (the keys type 0-9 only)
++			static const char hex[] = "0123456789ABCDEF";
++			if (text_len == 0) {
++				text_append('0');
++			} else {
++				const char *at = strchr(hex, text_buf[text_len - 1]);
++				int n = at != NULL && *at ? (int)(at - hex) : 0;
++				text_buf[text_len - 1] = hex[(n + dir + 16) % 16];
++			}
++			text_key = -1;
++			ui_dirty();
++			return true;
++		}
++#endif
+ 		if (text_len == 0)
+ 			text_append('A');
+ 		else if (dir < 0 && text_buf[text_len - 1] == ' ')
+@@ -2541,6 +2576,17 @@ static const ui_scr_def_t text_screen = {
+ 	.count = text_count, .item = text_item, .key = text_key_fn, .enter = text_enter,
+ };
+ #endif
++#if UI_KEY_TEXT
++static const ui_scr_def_t key_text_screen = {
++	.name = "key-text", .flags = 0, .key = text_key_fn, .enter = text_enter, .draw = text_draw,
++};
++
++void ui_menu_key_text_open(char *target, uint8_t max, void (*kept)(void))
++{
++	text_open(target, max, SCR_KEY_TEXT);
++	text_done = kept;
++}
++#endif
+ #if CONFIG_SATELLITE_TLE
+ static const ui_scr_def_t satellite_text_screen = {
+ 	.name = "satellite-tle-text", .flags = 0, .key = text_key_fn, .enter = text_enter, .draw = text_draw,
+@@ -2987,6 +3033,9 @@ static void ced_from_view(void)
+ 	if (v->vfo && v->ch.mode == RADIO_MODE_DMR) {
+ 		if (v->ch.vfo_digital & VFO_DIG_DMR_OFF)
+ 			ced_ch.dmr_privacy = CP_DMR_PRIV_OFF;
++		else if (v->ch.dmr_privacy_key && (v->ch.dmr_privacy == CP_DMR_PRIV_BASIC ||
++						   v->ch.dmr_privacy == CP_DMR_PRIV_ENHANCED))
++			ced_ch.dmr_privacy = v->ch.dmr_privacy;	// the VFO's Motorola key
+ 		else if (v->ch.vfo_digital & VFO_DIG_DMR_AES128)
+ 			ced_ch.dmr_privacy = CP_DMR_PRIV_AES128;
+ 		else if (v->ch.dmr_privacy_key)
+@@ -3040,8 +3089,10 @@ static void ced_air_read(uint16_t number, const channel_t *ch)
+ 			c->rate9600 = (v->nxdn.flags & RADIO_NXDN_9600) != 0;
+ 			c->rx_ran = v->nxdn.rx_ran;
+ 			c->tx_ran = v->nxdn.tx_ran;
+-			c->aes = ch->vfo_nxdn_key != 0;
+-			c->kid = c->aes ? ch->vfo_nxdn_key - 1u : 0;
++			uint8_t vk = ch->vfo_nxdn_key & VFO_NXDN_KEY_ID;
++			c->scramble = vk != 0 && (ch->vfo_nxdn_key & VFO_NXDN_KEY_SCRAMBLER) != 0;
++			c->aes = vk != 0 && !c->scramble;
++			c->kid = vk != 0 ? vk - 1u : 0;
+ 			c->trunk = v->nxdn.trunk != RADIO_NXDN_TRUNK_OFF;
+ 			c->trunk_all = v->nxdn.trunk == RADIO_NXDN_TRUNK_ALL;
+ 		} else if (nxdn_conv_load(number, ch, &cfg)) {
+@@ -10385,6 +10436,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ 	[SCR_SATELLITE] = &ui_satellite_screen,
+ 	[SCR_SATELLITE_TEXT] = &satellite_text_screen,
+ #endif
++#if UI_KEY_TEXT
++	[SCR_KEY_TEXT] = &key_text_screen,
++#endif
+ #if CONFIG_CRASH_SCREEN
+ 	[SCR_CRASH] = &crash_screen,
+ #endif
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index 71bd3f4..61c8cf1 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -75,6 +75,9 @@ typedef enum {
+ #endif
+ #if CONFIG_DSTAR
+ 	SCR_DSTAR_RX, SCR_DSTAR_MESSAGE,
++#endif
++#if CONFIG_CHANNEL_EDIT && CONFIG_AIR_AES
++	SCR_KEY_TEXT,			// a traffic key typed on the radio (Quick settings, VFO key: *)
+ #endif
+ 	SCR_COUNT
+ } ui_scr_t;
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index b69ede3..e9be355 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -5775,10 +5775,18 @@ int32_t ui_vfo_aes_id(const radio_view_t *v)
+ 	case RADIO_MODE_DMR:
+ 		if (ch->vfo_digital & VFO_DIG_DMR_OFF)
+ 			return -1;
++		if (ch->dmr_privacy_key != 0 && ch->dmr_privacy == CP_DMR_PRIV_BASIC)
++			return VFO_DMR_BP_ID_BASE + ch->dmr_privacy_key;
++		if (ch->dmr_privacy_key != 0 && ch->dmr_privacy == CP_DMR_PRIV_ENHANCED)
++			return VFO_DMR_EP_ID_BASE + ch->dmr_privacy_key;
+ 		if (ch->vfo_digital & VFO_DIG_DMR_AES128)
+ 			return VFO_DMR_AES128_ID_BASE + ch->dmr_privacy_key;
+ 		return ch->dmr_privacy_key != 0 ? (int32_t)ch->dmr_privacy_key : -2;
+-	case RADIO_MODE_NXDN: return (int32_t)ch->vfo_nxdn_key - 1;
++	case RADIO_MODE_NXDN:
++		if ((ch->vfo_nxdn_key & VFO_NXDN_KEY_ID) == 0)
++			return -1;
++		return (ch->vfo_nxdn_key & VFO_NXDN_KEY_SCRAMBLER ? VFO_NXDN_SCR_ID_BASE : 0) +
++			(int32_t)(ch->vfo_nxdn_key & VFO_NXDN_KEY_ID) - 1;
+ 	case RADIO_MODE_P25: return ch->vfo_digital & VFO_DIG_P25_AES ? (int32_t)ch->vfo_p25_kid : -1;
+ 	default: return -1;
+ 	}
+@@ -5881,11 +5889,31 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+ 	uint8_t kind = ui_quick_kind(tile, v);
+ 	bool editing = s->quick_edit && s->quick_focus == tile;
+ 	int32_t aes = kind == QT_AES ? (editing ? s->aes_edit : ui_vfo_aes_id(v)) : -1;
+-	bool aes128 = v->ch.mode == RADIO_MODE_DMR && aes >= VFO_DMR_AES128_ID_BASE;
++	// The key type the value is from: AES unless the encoding says AES-128, Motorola Basic / Enhanced or scrambler
++	const char *aes_type = NULL;
++	bool aes_new = aes >= 0 && (aes & 0x10000);	// ui_app.c VFO_KEY_NEW: an ID whose key isn't loaded yet
++	if (aes_new)
++		aes &= 0xFFFF;
++	int32_t aes_id = aes;
++	if (aes >= 0 && v->ch.mode == RADIO_MODE_DMR) {
++		if (aes >= VFO_DMR_EP_ID_BASE) {
++			aes_type = TEXT_ALT_OPEN "Moto EP" TEXT_ALT_NEXT "EP" TEXT_ALT_CLOSE;
++			aes_id -= VFO_DMR_EP_ID_BASE;
++		} else if (aes >= VFO_DMR_BP_ID_BASE) {
++			aes_type = TEXT_ALT_OPEN "Moto BP" TEXT_ALT_NEXT "BP" TEXT_ALT_CLOSE;
++			aes_id -= VFO_DMR_BP_ID_BASE;
++		} else if (aes >= VFO_DMR_AES128_ID_BASE) {
++			aes_type = TEXT_ALT_OPEN "AES-128" TEXT_ALT_NEXT "128" TEXT_ALT_CLOSE;
++			aes_id -= VFO_DMR_AES128_ID_BASE;
++		}
++	} else if (aes >= VFO_NXDN_SCR_ID_BASE && v->ch.mode == RADIO_MODE_NXDN) {
++		aes_type = TEXT_ALT_OPEN "Scramb" TEXT_ALT_NEXT "Scr" TEXT_ALT_CLOSE;
++		aes_id -= VFO_NXDN_SCR_ID_BASE;
++	}
+ 	sbuf_t b;
+ 	sb_init(&b, label, label_len);
+ 	sb_chr(&b, (char)('1' + tile));
+-	sb_str(&b, aes128 ? TEXT_ALT_OPEN "AES-128" TEXT_ALT_NEXT "128" TEXT_ALT_CLOSE : tr(names[kind]));
++	sb_str(&b, aes_type != NULL ? aes_type : tr(names[kind]));
+ 	if (kind == QT_AIR_CODE) {
+ 		sb_init(&b, label, label_len);
+ 		sb_chr(&b, (char)('1' + tile));
+@@ -5944,8 +5972,11 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+ 		return v->ch.mode == RADIO_MODE_FM;
+ 	}
+ 	case QT_AES: {
+-		if (aes >= 0)
+-			sb_u32(&b, (uint32_t)(aes128 ? aes - VFO_DMR_AES128_ID_BASE : aes), 1);
++		if (aes >= 0) {
++			sb_u32(&b, (uint32_t)aes_id, 1);
++			if (aes_new)
++				sb_str(&b, TR(QUICK_VALUE_KEY_NEW, TEXT_ALT_OPEN " new: *" TEXT_ALT_NEXT " *" TEXT_ALT_CLOSE));
++		}
+ 		else if (aes == -2)
+ 			sb_str(&b, TR(VALUE_DEFAULT, "Default"));
+ 		else
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index 3fab2c4..1ca6ee7 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -569,6 +569,11 @@ void ui_svc_boot_text(char line1[17], char line2[17]);
+ #if CONFIG_DSTAR
+ bool ui_svc_dstar_message(char text[DSTAR_MESSAGE_CHARS + 1], bool save);
+ #endif
++#if CONFIG_AIR_AES
++// A traffic key typed on the radio (Quick settings, VFO key: *), written to the radio's own keyring (system none) as the
++// CPS writes it: the record with the same algorithm and ID is replaced, else a free one taken. false: busy, not posted
++bool ui_svc_traffic_key(uint8_t alg, uint16_t id, const uint8_t *key, uint8_t len);
++#endif
+ // The codeplug's name fields (Settings > My radio): the radio name (8 characters; APRS takes its first word as the
+ // callsign) and the two boot screen lines (16 each). Set is a storage job: false while another one is pending
+ enum { UI_NAME_RADIO, UI_NAME_BOOT1, UI_NAME_BOOT2, UI_NAME_COUNT };
+diff --git a/docs/spec/settings-store.md b/docs/spec/settings-store.md
+index 7a41866..b686f3e 100644
+--- a/docs/spec/settings-store.md
++++ b/docs/spec/settings-store.md
+@@ -76,7 +76,7 @@ so with two pages a sector is erased once every 64 saves.
+ ### 2.1 Pages
+ 
+ `settings_t` is longer than one slot's payload, so it is stored as pages: page k holds bytes `236 * k` on.
+-`SETTINGS_PAGES` is the number its size needs (2 now, 464 bytes); the page field allows 16 (3776 bytes). Each page is
++`SETTINGS_PAGES` is the number its size needs (2 now, 468 bytes); the page field allows 16 (3776 bytes). Each page is
+ a record with its own length, so `settings_t` grows by appending fields, and a short page fills the fields it has.
+ 
+ | Rule | Why |
+@@ -173,6 +173,7 @@ callsign. The own DMR ID is always the codeplug's.
+ | Tier III kill | Page 1, appended after `t3_stun`: `t3_kill`, bit 0 (`SETTINGS_T3_KILLED`) a kill taken ([dmr-trunking.md](dmr-trunking.md) 7.9): no DMR at all, in any build, until a factory reset clears it; bits 1-7 reserved (0). Then `air_epoch` (16 bits, was `reserved10[2]`): the start's number for the air modes' encryption ([air-encryption.md](air-encryption.md) 1), raised by one at every boot. 0 (an older record) = not killed |
+ | crash report | packed into spare bits, so an older record reads as off with no target: the mode (0 off, 1 ask, 2 send at once) in `accent` bits 4-5; the target's codeplug contact number (0 none, else 1..1024, 11 bits) bits 0-5 in `theme` bits 2-7 and bits 6-10 in `updown_home` bits 2-6. `theme` and `updown_home` keep their value in bits 0-1; read and write them through `settings_theme` / `settings_updown_home` and `settings_crash_*` (`settings.h`). Firmware from before reads a `theme` or `updown_home` with these bits as out of range: the dark theme and Up/Down = channel ([crash-log.md](crash-log.md) 5.2) |
+ | scan limits and LEDs | Page 1 appends `rs_led_mode` (default, scan amber, off) and both optional VFO limits in Hz. Zero keeps the original indicators and scans the entire current band. |
++| VFO DMR privacy | Page 1 appends the Basic/Enhanced type for each VFO. Older saves use the legacy selection. |
+ | Home appearance | Page 1 uses two reserved bytes after `rs_permit_style` for `home_flags` (zone hidden, compact dual watch, and channel number hidden during zone scan) and `home_text_color` (a palette index). An older record keeps the original appearance. |
+ | Digital RX level | Page 1 uses the former `reserved_ui` byte as `digital_rx_trim`, 0 for the original level, 1–3 for attenuation, 4–5 for boost in 6 dB steps, 6 for Auto up (a gain for quiet voices) or 7 for Auto level (a gain that levels every talker). An older record or an unknown value keeps the original level, so a firmware without Auto reads 6 and 7 as 0 dB. |
+ | talk permit style | The appended `rs_permit_style` byte lets the owner pick a chirp or three beeps across modes. Zero keeps each mode's original behavior. The existing flags still store talk-permit enable and FM roger beep. |
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index 19fe7a4..3a1cd38 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -2427,6 +2427,13 @@ static void test_vfo_digital(void)
+ 	CHECK(radio_nxdn_in_force(&n) && !n.rate9600);
+ 	CHECK(ui_svc_vfo_mode(RADIO_MODE_NXDN, VFO_VARIANT_SECOND));
+ 	CHECK(radio_nxdn_in_force(&n) && n.rate9600);
++#if CONFIG_AIR_AES && CONFIG_NXDN_SCRAMBLER
++	// The VFO's scrambler key: KID 7 kept as KID + 1 with the scrambler bit; an ID past 63 is refused
++	CHECK(ui_svc_vfo_aes(RADIO_MODE_NXDN, VFO_NXDN_SCR_ID_BASE + 7));
++	CHECK(sm.view.ch.vfo_nxdn_key == (VFO_NXDN_KEY_SCRAMBLER | 8u));
++	CHECK(ui_svc_vfo_aes(RADIO_MODE_NXDN, VFO_NXDN_SCR_ID_BASE + 64));
++	CHECK(sm.view.ch.vfo_nxdn_key == (VFO_NXDN_KEY_SCRAMBLER | 8u));
++#endif
+ #if CONFIG_AIR_AES
+ 	CHECK(ui_svc_vfo_aes(RADIO_MODE_NXDN, 0));
+ 	CHECK(sm.view.ch.vfo_nxdn_key == 1);
+@@ -2474,6 +2481,38 @@ static void test_vfo_digital(void)
+ 	CHECK(!(sm.view.ch.vfo_digital & VFO_DIG_DMR_AES128));
+ 	CHECK(ui_svc_vfo_aes(RADIO_MODE_DMR, -2));
+ 	CHECK(!(sm.view.ch.vfo_digital & VFO_DIG_DMR_OFF));
++	// Motorola Basic and Enhanced on the VFO: in force, and kept across a restart (settings_t.vfo_dmr_type)
++	CHECK(ui_svc_vfo_aes(RADIO_MODE_DMR, VFO_DMR_BP_ID_BASE + 179));
++	CHECK(sm.view.ch.dmr_privacy == CP_DMR_PRIV_BASIC && sm.view.ch.dmr_privacy_key == 179 && sm.view.dmr.privacy);
++	CHECK(!(sm.view.ch.vfo_digital & (VFO_DIG_DMR_OFF | VFO_DIG_DMR_AES128)));
++	CHECK(ui_svc_vfo_aes(RADIO_MODE_DMR, VFO_DMR_BP_ID_BASE));	// number 0: refused, the key stays
++	CHECK(sm.view.ch.dmr_privacy == CP_DMR_PRIV_BASIC && sm.view.ch.dmr_privacy_key == 179);
++	boot();
++	CHECK(sm.view.vfo && sm.view.ch.dmr_privacy == CP_DMR_PRIV_BASIC && sm.view.ch.dmr_privacy_key == 179);
++	CHECK(sm.view.dmr.privacy);
++	CHECK(ui_svc_vfo_aes(RADIO_MODE_DMR, VFO_DMR_EP_ID_BASE + 9));
++	CHECK(sm.view.ch.dmr_privacy == CP_DMR_PRIV_ENHANCED && sm.view.ch.dmr_privacy_key == 9);
++	boot();
++	CHECK(sm.view.ch.dmr_privacy == CP_DMR_PRIV_ENHANCED && sm.view.ch.dmr_privacy_key == 9);
++#if CONFIG_AIR_AES
++	// A key typed on the radio (Quick settings, *): written to the keyring as the CPS writes it, one record per ID
++	{
++		static const uint8_t ep1[5] = { 1, 2, 3, 4, 5 }, ep2[5] = { 0xA0, 0xB1, 0xC2, 0xD3, 0xE4 };
++		uint8_t got[5];
++		CHECK(ui_svc_traffic_key(0x21, 12, ep1, sizeof ep1));
++		storage_job_poll();
++		CHECK(codeplug_traffic_key(CODEPLUG_SYSTEM_NONE, 0x21, 12, got, sizeof got) == 5 && !memcmp(got, ep1, 5));
++		CHECK(ui_svc_traffic_key(0x21, 12, ep2, sizeof ep2));	// the same ID again: replaced, not added
++		storage_job_poll();
++		CHECK(codeplug_traffic_key(CODEPLUG_SYSTEM_NONE, 0x21, 12, got, sizeof got) == 5 && !memcmp(got, ep2, 5));
++		CHECK(codeplug_key_step(0x21, 5, 12, 1, 1, 255) < 0 && codeplug_key_step(0x21, 5, -1, 1, 1, 255) == 12);
++		CHECK(ui_svc_vfo_aes(RADIO_MODE_DMR, VFO_DMR_EP_ID_BASE + 12));
++		CHECK(sm.view.ch.dmr_privacy == CP_DMR_PRIV_ENHANCED && sm.view.ch.dmr_privacy_key == 12 && sm.view.dmr.privacy);
++	}
++#endif
++	CHECK(ui_svc_vfo_aes(RADIO_MODE_DMR, 7));	// back to AES-256: the Motorola type goes
++	CHECK(sm.view.ch.dmr_privacy == CP_DMR_PRIV_DEFAULT && sm.view.ch.dmr_privacy_key == 7);
++	CHECK(!(sm.view.ch.vfo_digital & VFO_DIG_DMR_AES128));
+ #endif
+ 	req(RREQ_VFO, 0);
+ 	settings_defaults(settings_begin());
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 27b6810..ffae6df 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -955,13 +955,49 @@ bool codeplug_channel(uint16_t number, channel_t *out)
+ #if CONFIG_NXDN_SCRAMBLER
+ static bool sim_scrambler_key;
+ #endif
++static bool sim_no_aes128;	// the keyring has no DMR AES-128 key ("nokeys-aes128")
++// Keys typed on the radio (ui_svc_traffic_key): found by codeplug_key_step beside the fixed ones
++static struct { uint8_t alg, len; uint16_t id; } sim_typed_keys[8];
++static uint8_t sim_typed_n;
+ #if CONFIG_AIR_AES || CONFIG_NXDN_SCRAMBLER
++#if CONFIG_AIR_AES
++bool ui_svc_traffic_key(uint8_t alg, uint16_t id, const uint8_t *key, uint8_t len)
++{
++	(void)key;
++	if (sim_typed_n < 8) {
++		sim_typed_keys[sim_typed_n].alg = alg;
++		sim_typed_keys[sim_typed_n].len = len;
++		sim_typed_keys[sim_typed_n++].id = id;
++	}
++	return true;
++}
++#endif
++
++static int sim_fixed_key_step(uint8_t alg, uint8_t bytes, int32_t current, int dir, uint16_t min, uint16_t max);
++
+ int codeplug_key_step(uint8_t alg, uint8_t bytes, int32_t current, int dir, uint16_t min, uint16_t max)
++{
++	int best = sim_fixed_key_step(alg, bytes, current, dir, min, max);
++	if (dir < 0 && current < 0)
++		current = (int32_t)max + 1;
++	for (uint8_t i = 0; i < sim_typed_n; i++) {
++		int id = sim_typed_keys[i].id;
++		if (sim_typed_keys[i].alg != alg || sim_typed_keys[i].len != bytes || id < min || id > max)
++			continue;
++		if (dir > 0 ? id > current && (best < 0 || id < best) : id < current && (best < 0 || id > best))
++			best = id;
++	}
++	return best;
++}
++
++static int sim_fixed_key_step(uint8_t alg, uint8_t bytes, int32_t current, int dir, uint16_t min, uint16_t max)
+ {
+ #if CONFIG_NXDN_SCRAMBLER
+ 	if (alg == 1 && bytes == 2)
+ 		return sim_scrambler_key && min <= 7 && max >= 7 && (dir > 0 ? current < 7 : current < 0 || current > 7) ? 7 : -1;
+ #endif
++	if (alg == 0x24 && sim_no_aes128)
++		return -1;
+ 	uint16_t id = alg == 0x84 ? 0x1234 : alg == 3 ? 0 : alg == 0x21 ? 9 : alg == 0x24 ? 98 : 7;
+ 	if (bytes != (alg == 0x21 ? 5 : alg == 0x24 ? 16 : 32))
+ 		return -1;
+@@ -2475,11 +2511,14 @@ bool ui_svc_vfo_aes(uint8_t mode, int32_t kid)
+ 	if (!view.vfo || mode != view.ch.mode)
+ 		return false;
+ 	if (mode == RADIO_MODE_DMR) {
+-		view.ch.dmr_privacy_key = kid < 0 ? 0 : (uint8_t)kid;
++		// as radio_sm.c's RREQ_VFO_AES: one base per type (AES-128, Basic, Enhanced) plus the number or ID
++		view.ch.dmr_privacy = kid >= VFO_DMR_EP_ID_BASE ? CP_DMR_PRIV_ENHANCED :
++			kid >= VFO_DMR_BP_ID_BASE ? CP_DMR_PRIV_BASIC : CP_DMR_PRIV_DEFAULT;
++		view.ch.dmr_privacy_key = kid < 0 ? 0 : (uint8_t)(kid % 256);
+ 		view.ch.vfo_digital &= (uint8_t)~(VFO_DIG_DMR_OFF | VFO_DIG_DMR_AES128);
+ 		if (kid == -1)
+ 			view.ch.vfo_digital |= VFO_DIG_DMR_OFF;
+-		else if (kid >= VFO_DMR_AES128_ID_BASE)
++		else if (kid >= VFO_DMR_AES128_ID_BASE && kid < VFO_DMR_BP_ID_BASE)
+ 			view.ch.vfo_digital |= VFO_DIG_DMR_AES128;
+ 	} else if (mode == RADIO_MODE_P25) {
+ 		view.ch.vfo_digital &= ~VFO_DIG_P25_AES;
+@@ -2488,7 +2527,8 @@ bool ui_svc_vfo_aes(uint8_t mode, int32_t kid)
+ 			view.ch.vfo_p25_kid = (uint16_t)kid;
+ 		}
+ 	} else if (mode == RADIO_MODE_NXDN) {
+-		view.ch.vfo_nxdn_key = (uint8_t)(kid + 1);
++		view.ch.vfo_nxdn_key = kid >= VFO_NXDN_SCR_ID_BASE ?
++			(uint8_t)(VFO_NXDN_KEY_SCRAMBLER | (kid - VFO_NXDN_SCR_ID_BASE + 1)) : (uint8_t)(kid + 1);
+ 	} else {
+ 		return false;
+ 	}
+@@ -3076,6 +3116,8 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+ #if CONFIG_NXDN_SCRAMBLER
+ 	sim_scrambler_key = false;
+ #endif
++	sim_no_aes128 = false;
++	sim_typed_n = 0;
+ #if CONFIG_NXDN
+ 	memset(&view.nxdn, 0, sizeof view.nxdn);
+ 	view.nxdn.flags = RADIO_NXDN_9600;	// the NXDN settings' defaults (radio_nxdn.c): 9600 bit/s, RAN 1, group 1
+@@ -4405,6 +4447,10 @@ static bool run_token(char *t, char *err, size_t len)
+ 		return true;
+ 	}
+ #endif
++	if (strcmp(t, "nokeys-aes128") == 0) {	// no DMR AES-128 key loaded
++		sim_no_aes128 = true;
++		return true;
++	}
+ 	if (strcmp(t, "hwopt") == 0) {		// this radio has hardware options (sim_hwopts)
+ 		board.hwopts = sim_hwopts;
+ 		board.hwopt_count = 2;
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index 4c7cd95..96aa18b 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -1078,6 +1078,45 @@ static const flow_t flows[] = {
+ 	{ "S VFO DMR: select a CPS AES key", "vfokey quick 4 back", "quick 5 up up ok", "vfoaes=7", 5, false },
+ 	{ "S VFO DMR: select a CPS AES-128 key", "vfokey quick 4 back", "quick 5 up up up ok", "vfoaes=354", 6, false },
+ 	{ "S VFO DMR: AES-128 is distinct in Quick", "vfokey quick 4 back", "quick 5 up up up", "screen=quick shows=128 shows=98", 5, false },
++	// The key editor: # picks the type (Default, Off, AES-256, AES-128, Enhanced, Basic), the digits type the ID
++	{ "S VFO DMR: # picks Enhanced", "vfokey quick 4 back", "quick 5 ctx ctx ctx ctx ok", "vfoaes=777", 7, false },
++	{ "S VFO DMR: Enhanced shows EP", "vfokey quick 4 back", "quick 5 ctx ctx ctx ctx", "screen=quick shows=EP shows=9",
++	  6, false },
++	{ "S VFO DMR: Basic number typed", "vfokey quick 4 back", "quick 5 ctx ctx ctx ctx ctx 1 7 9 ok", "vfoaes=691", 11,
++	  false },
++	{ "S VFO DMR: Basic shows BP", "vfokey quick 4 back", "quick 5 ctx ctx ctx ctx ctx 1 7 9",
++	  "screen=quick shows=BP shows=179", 10, false },
++	{ "S VFO DMR: # shows a type without keys", "vfokey nokeys-aes128 quick 4 back", "quick 5 ctx ctx ctx",
++	  "screen=quick shows=128 vfoaes=-2", 5, false },
++	{ "S VFO DMR: OK refuses an ID without a key", "vfokey nokeys-aes128 quick 4 back", "quick 5 ctx ctx ctx ok",
++	  "screen=quick toast=No_key_for_it:_*_types_one vfoaes=-2", 6, false },
++	// * types the key of the ID shown on the radio: it is written to the keyring and OK then uses it
++	{ "S VFO DMR: * opens the key entry", "vfokey quick 4 back", "quick 5 ctx ctx ctx ctx 1 2 quick",
++	  "screen=key-text", 9, false },
++	{ "S VFO DMR: an EP key typed on the radio", "vfokey quick 4 back",
++	  "quick 5 ctx ctx ctx ctx 1 2 quick 1 2 3 4 5 6 7 8 9 0 ok ok", "vfoaes=780", 21, false },
++	{ "S VFO DMR: a short key is refused", "vfokey quick 4 back", "quick 5 ctx ctx ctx ctx 1 2 quick 1 2 3 ok",
++	  "screen=quick toast=Key:_10_hex_digits vfoaes=-2", 13, false },
++	{ "S VFO DMR: * on Basic closes the editor", "vfokey quick 4 back", "quick 5 ctx ctx ctx ctx ctx 5 quick",
++	  "vfoaes=517", 9, false },
++	{ "S VFO DMR: digits type an AES ID", "vfokey quick 4 back", "quick 5 7 ok", "vfoaes=7", 4, false },
++	{ "S VFO DMR: a digit keeps the editor open", "vfokey quick 4 back", "quick 5 7", "screen=quick vfoaes=-2", 3, false },
++	{ "S VFO DMR: typed AES-128 ID", "vfokey quick 4 back", "quick 5 9 8 ok", "vfoaes=354", 5, false },
++	{ "S VFO DMR: missing ID is refused", "vfokey quick 4 back", "quick 5 5 5 ok",
++	  "screen=quick toast=No_key_for_it:_*_types_one vfoaes=-2", 5, false },
++	{ "S VFO DMR: Up past AES-128 reaches Enhanced", "vfokey quick 4 back", "quick 5 up up up up ok", "vfoaes=777", 7,
++	  false },
++	{ "S VFO NXDN: digits type an AES ID", "nxdn vfokey quick 4 4 4 back", "quick 3 0 ok", "vfoaes=0", 4, false },
++#if CONFIG_NXDN_SCRAMBLER
++	{ "S VFO NXDN: # picks the scrambler", "scrambler-key nxdn vfokey quick 4 4 4 back", "quick 3 ctx ctx ok",
++	  "vfoaes=263", 5, false },
++	{ "S VFO NXDN: a scrambler seed typed on the radio", "nxdn vfokey quick 4 4 4 back",
++	  "quick 3 ctx ctx quick 1 2 3 4 5 ok ok", "vfoaes=256", 12, false },
++	{ "S VFO NXDN: a seed past 32767 is refused", "nxdn vfokey quick 4 4 4 back",
++	  "quick 3 ctx ctx quick 9 9 9 9 9 ok", "screen=quick toast=Seed:_a_number_1-32767", 11, false },
++	{ "S VFO NXDN: scrambler shows Scr", "scrambler-key nxdn vfokey quick 4 4 4 back", "quick 3 ctx ctx",
++	  "screen=quick shows=Scr shows=7", 4, false },
++#endif
+ #endif
+ 	{ "S VFO mode: NXDN back to FM", "nxdn ok 4 up ok quick 4 back quick 4 back", "quick 4 4 4", "toast=VFO:_FM mode=fm",
+ 	  4, false },
+diff --git a/core/ui/ui_svc_storage.c b/core/ui/ui_svc_storage.c
+index be93904..a19e94a 100644
+--- a/core/ui/ui_svc_storage.c
++++ b/core/ui/ui_svc_storage.c
+@@ -1059,6 +1059,63 @@ bool ui_svc_codeplug_answer(uint8_t answer)
+ 	return storage_job_post(cp_answer_job, (void *)(uintptr_t)answer);	// the answer in ctx: no RAM of its own
+ }
+ 
++#if CONFIG_AIR_AES
++#define TRAFFIC_HDR	5u	// codeplug_records.h CODEPLUG_TRAFFIC_HDR: system, algorithm, ID (2), flags
++#define TRAFFIC_SLOTS	0x400u	// keys 0x1900-0x1CFF
++static uint8_t pending_traffic[TRAFFIC_HDR + 32u];
++static uint8_t pending_traffic_len;
++
++static void traffic_key_job(void *ctx)
++{
++	(void)ctx;
++	// The record of this algorithm and ID when there is one (replaced: one key per ID), else the first free entry
++	uint16_t at = 0, next = CODEPLUG_KEY_TRAFFIC, k;
++	const uint16_t limit = CODEPLUG_KEY_TRAFFIC + TRAFFIC_SLOTS;
++	codeplug_kv_cursor_t cursor;
++	codeplug_kv_begin(&cursor, CODEPLUG_KEY_TRAFFIC, limit - 1u);
++	uint8_t hdr[TRAFFIC_HDR];
++	int len;
++	while ((len = codeplug_kv_next(&cursor, &k, hdr, sizeof hdr)) >= 0) {
++		if (len >= (int)sizeof hdr && memcmp(hdr, pending_traffic, 4) == 0) {
++			at = k;
++			break;
++		}
++		if (next <= k) next = k + 1u;
++	}
++	if (!at && next < limit)
++		at = next;
++	if (!at) {
++		for (k = CODEPLUG_KEY_TRAFFIC; k < limit; ++k) {
++			if (codeplug_kv_get(k, NULL, 0) < 0) {
++				at = k;
++				break;
++			}
++		}
++	}
++	bool ok = at != 0 && codeplug_kv_set(at, pending_traffic, pending_traffic_len);
++	memset(pending_traffic, 0, sizeof pending_traffic);	// no copy of the key left in RAM
++	if (!ok)
++		save_failed(TRN(STORE_ERR_CODEPLUG_WRITE, "Couldn't write the codeplug: not saved"));
++}
++
++bool ui_svc_traffic_key(uint8_t alg, uint16_t id, const uint8_t *key, uint8_t len)
++{
++	if (len > sizeof pending_traffic - TRAFFIC_HDR || job_busy())
++		return false;
++	pending_traffic[0] = 0xFFu;	// CODEPLUG_SYSTEM_NONE: the radio's own keyring
++	pending_traffic[1] = alg;
++	pending_traffic[2] = (uint8_t)id;
++	pending_traffic[3] = (uint8_t)(id >> 8);
++	pending_traffic[4] = 0;		// flags
++	memcpy(pending_traffic + TRAFFIC_HDR, key, len);
++	pending_traffic_len = (uint8_t)(TRAFFIC_HDR + len);
++	if (storage_job_post(traffic_key_job, NULL))
++		return true;
++	memset(pending_traffic, 0, sizeof pending_traffic);
++	return false;
++}
++#endif
++
+ #if CONFIG_DSTAR
+ static char pending_dstar_message[DSTAR_MESSAGE_CHARS + 1];
+ 
+@@ -1202,6 +1259,11 @@ static bool p25_save_now(uint16_t number, const channel_t *ch, const p25_conv_t
+ #endif
+ 
+ #if CONFIG_NXDN
++// channel_t.vfo_nxdn_key: an AES KID + 1, or with VFO_NXDN_KEY_SCRAMBLER a scrambler KID + 1 (0: clear)
++static bool vfo_nxdn_aes(uint8_t k) { return (k & VFO_NXDN_KEY_ID) != 0 && !(k & VFO_NXDN_KEY_SCRAMBLER); }
++static bool vfo_nxdn_scramble(uint8_t k) { return (k & VFO_NXDN_KEY_ID) != 0 && (k & VFO_NXDN_KEY_SCRAMBLER); }
++static uint8_t vfo_nxdn_kid(uint8_t k) { return (k & VFO_NXDN_KEY_ID) == 0 ? 0 : (uint8_t)((k & VFO_NXDN_KEY_ID) - 1u); }
++
+ // A plain channel in NXDN (the VFO, a mode changed for now) made a stored NXDN channel from the radio's NXDN settings
+ // (nxdn-codeplug.md 2.2): the rate, the RANs, the squelch, the talk target's stored contact (none: RAN only); the
+ // block from conv instead when given (the channel editor's). Uses job_ch
+@@ -1212,8 +1274,8 @@ static bool nxdn_save_now(uint16_t number, const channel_t *ch, const nxdn_conv_
+ 	nxdn_conv_t conv = { .rate9600 = s.rate9600, .rx_ran = s.rx_ran, .tx_ran = s.tx_ran,
+ 			     .squelch = s.rx_gid != 0 ? NXDN_SQUELCH_SELECTIVE : NXDN_SQUELCH_RAN,
+ 			     .trunk = s.trunk != RADIO_NXDN_TRUNK_OFF, .trunk_all = s.trunk == RADIO_NXDN_TRUNK_ALL,
+-			     .aes = ch->vfo_nxdn_key != 0,
+-			     .kid = ch->vfo_nxdn_key == 0 ? 0 : ch->vfo_nxdn_key - 1u };
++			     .aes = vfo_nxdn_aes(ch->vfo_nxdn_key), .scramble = vfo_nxdn_scramble(ch->vfo_nxdn_key),
++			     .kid = vfo_nxdn_kid(ch->vfo_nxdn_key) };
+ 	uint8_t variant = ch->vfo_digital & VFO_DIG_NXDN_MASK;
+ 	if (variant != 0)
+ 		conv.rate9600 = variant == VFO_VARIANT_SECOND;
+@@ -1369,8 +1431,8 @@ static bool air_quick_save(bool *ok, bool *missing)
+ 			radio_nxdn_settings(&base);
+ 			conv = (nxdn_conv_t){ .rate9600 = base.rate9600, .rx_ran = base.rx_ran, .tx_ran = base.tx_ran,
+ 				.squelch = base.rx_gid != 0 ? NXDN_SQUELCH_SELECTIVE : NXDN_SQUELCH_RAN,
+-				.aes = job_ch.vfo_nxdn_key != 0,
+-				.kid = job_ch.vfo_nxdn_key == 0 ? 0 : job_ch.vfo_nxdn_key - 1u };
++				.aes = vfo_nxdn_aes(job_ch.vfo_nxdn_key), .scramble = vfo_nxdn_scramble(job_ch.vfo_nxdn_key),
++				.kid = vfo_nxdn_kid(job_ch.vfo_nxdn_key) };
+ 			uint8_t variant = job_ch.vfo_digital & VFO_DIG_NXDN_MASK;
+ 			if (variant != 0)
+ 				conv.rate9600 = variant == VFO_VARIANT_SECOND;
+diff --git a/boards/dm32/freertos_board.h b/boards/dm32/freertos_board.h
+index 00a580c..1805681 100644
+--- a/boards/dm32/freertos_board.h
++++ b/boards/dm32/freertos_board.h
+@@ -16,7 +16,14 @@
+ #else
+ // Smaller digital-mode sets can use larger task frames after LTO.
+ // Add space for those stacks while keeping the same heap headroom.
+-#define configTOTAL_HEAP_SIZE	(32 * 1024 + 512 + 1280)
++#if CONFIG_YSF
++// With a reduced protocol set, LTO can deepen the modem task's YSF callback chain.
++// Reserve these extra words in the heap as well so other tasks keep their headroom.
++#define DMR_TASK_STACK          576
++#define configTOTAL_HEAP_SIZE   (32 * 1024 + 512 + 1280 + (DMR_TASK_STACK - 512) * 4)
++#else
++#define configTOTAL_HEAP_SIZE   (32 * 1024 + 512 + 1280)
++#endif
+ #define START_TASK_STACK	704
+ #define RADIO_TASK_STACK	832
+ #define UI_TASK_STACK_WORDS	688
+diff --git a/platform/hrc7000/dmr_glue.c b/platform/hrc7000/dmr_glue.c
+index 487e38c..68b2e27 100644
+--- a/platform/hrc7000/dmr_glue.c
++++ b/platform/hrc7000/dmr_glue.c
+@@ -33,7 +33,9 @@
+ #include "task.h"
+ 
+ #define DMR_TASK_PRIORITY	(configMAX_PRIORITIES - 2)
++#ifndef DMR_TASK_STACK
+ #define DMR_TASK_STACK		512	// words: the stack's callback runs on it
++#endif
+ #define DMR_POLL_MS		10
+ 
+ static hrc7000_dmr_t eng;

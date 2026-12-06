@@ -63,7 +63,7 @@ static void check_p25(std::istream& stream)
     assert(stream.gcount() == 0 && ldu1 >= 2 && ldu2 >= 2);
 }
 
-static void check_ysf(std::istream& stream, unsigned char dt, bool narrow)
+static void check_ysf(std::istream& stream, unsigned char dt)
 {
     CYSFFICH fich;
     std::array<unsigned char, 120> frame{};
@@ -71,7 +71,7 @@ static void check_ysf(std::istream& stream, unsigned char dt, bool narrow)
     bool header = false, terminator = false;
     while (stream.read(reinterpret_cast<char*>(frame.data()), frame.size())) {
         assert(!terminator && fich.decode(frame.data()));
-        assert(fich.getDT() == dt && fich.getDev() == narrow);
+        assert(fich.getDT() == dt && !fich.getDev());
         switch (fich.getFI()) {
         case 0:
             assert(!header);
@@ -121,11 +121,11 @@ int main(int argc, char** argv)
     else if (mode == "p25")
         check_p25(frames);
     else if (mode == "vd1")
-        check_ysf(frames, 0, true);
+        check_ysf(frames, 0);
     else if (mode == "dn")
-        check_ysf(frames, 2, true);
+        check_ysf(frames, 2);
     else if (mode == "vw")
-        check_ysf(frames, 3, false);
+        check_ysf(frames, 3);
     else if (mode == "ysf-rf") {
         check_ysf_rf(frames);
         return 0;

@@ -1,0 +1,74 @@
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -2365,12 +2365,12 @@
+ #: core/ui/ui_menus.c
+ msgctxt "CHMAP_TEXT_NUMBER"
+ msgid "Voice ch no."
+-msgstr ""
++msgstr "Nº canal voz"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHMAP_TEXT_FREQ"
+ msgid "RX freq, no point"
+-msgstr ""
++msgstr "Frec. RX sin punto"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SATELLITE_TLE_TITLE_LINE1_UPPER"
+@@ -2415,47 +2415,47 @@
+ #: core/ui/ui_menus.c
+ msgctxt "CHMAP_ROW_ADD"
+ msgid "+ Add voice channel"
+-msgstr ""
++msgstr "+ Añadir canal de voz"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHMAP_ROW_CH"
+ msgid "Ch "
+-msgstr ""
++msgstr "Canal "
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHMAP_TOAST_FREQ"
+ msgid "Type MHz and decimals, no point"
+-msgstr ""
++msgstr "Escribe MHz y decimales sin punto"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHMAP_TOAST_FULL"
+ msgid "Table full"
+-msgstr ""
++msgstr "Tabla llena"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHMAP_TOAST_SAVED"
+ msgid "Saved"
+-msgstr ""
++msgstr "Guardado"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHMAP_TOAST_NUMBER"
+ msgid "Channel number: 0-65535"
+-msgstr ""
++msgstr "Nº de canal: 0-65535"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHMAP_TOAST_DELETED"
+ msgid "Deleted"
+-msgstr ""
++msgstr "Borrado"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHMAP_TITLE"
+ msgid "Trunk table"
+-msgstr ""
++msgstr "Tabla troncal"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHMAP_HINT"
+ msgid "OK edit  # delete  Back"
+-msgstr ""
++msgstr "OK editar  # borrar  Atrás"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_ROW_NEW_FROM_CURRENT"

@@ -1,0 +1,471 @@
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index 2e2dcb2..4732125 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -2547,6 +2547,11 @@ msgctxt "CHAN_LABEL_TX_TONE"
+ msgid "TX CTCSS/DCS"
+ msgstr "CTCSS/DCS TX"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_LOW_DEVIATION"
++msgid "Low deviation"
++msgstr "Desviación baja"
++
+ #: core/ui/ui_menus.c
+ msgctxt "WORD_TONE_BURST"
+ msgid "Tone burst"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index a874514..5c850c6 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -2547,6 +2547,11 @@ msgctxt "CHAN_LABEL_TX_TONE"
+ msgid "TX CTCSS/DCS"
+ msgstr "CTCSS/DCS TX"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_LOW_DEVIATION"
++msgid "Low deviation"
++msgstr "Faible déviation"
++
+ #: core/ui/ui_menus.c
+ msgctxt "WORD_TONE_BURST"
+ msgid "Tone burst"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index fb65147..0baab0f 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -2547,6 +2547,11 @@ msgctxt "CHAN_LABEL_TX_TONE"
+ msgid "TX CTCSS/DCS"
+ msgstr "CTCSS/DCS TX"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_LOW_DEVIATION"
++msgid "Low deviation"
++msgstr "Deviazione ridotta"
++
+ #: core/ui/ui_menus.c
+ msgctxt "WORD_TONE_BURST"
+ msgid "Tone burst"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index bf13177..6fa8c09 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -2549,6 +2549,11 @@ msgctxt "CHAN_LABEL_TX_TONE"
+ msgid "TX CTCSS/DCS"
+ msgstr "发射亚音"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_LOW_DEVIATION"
++msgid "Low deviation"
++msgstr "低频偏"
++
+ #: core/ui/ui_menus.c
+ msgctxt "WORD_TONE_BURST"
+ msgid "Tone burst"
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index ec9ecb1..96270af 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -2982,7 +2982,7 @@ static const ui_scr_def_t chlist_screen = {
+ 
+ enum { CE_NAME, CE_NUMBER, CE_MODE, CE_CODE, CE_RATE, CE_DEST, CE_TRUNK, CE_URCALL, CE_RPT1, CE_RPT2,
+        CE_RX, CE_TX, CE_POWER, CE_RX_ONLY, CE_BW, CE_RX_TONE, CE_TX_TONE, CE_VOX,
+-       CE_BURST,
++       CE_LOW_DEV, CE_BURST,
+        CE_ANI, CE_ANI_SEND, CE_ANI_ID, CE_ANI_DECODE,	// an FM channel's signaling ID (MDC-1200): its type, when it is sent, the ID, decode
+        CE_CC, CE_TS, CE_CONTACT, CE_LIST, CE_ID, CE_DMO, CE_CRC_DIAG, CE_BEEP, CE_ALIAS1, CE_ALIAS2, CE_TOT, CE_SCAN, CE_ECO,
+        CE_DMR_PRIVACY, CE_DMR_KEY, CE_AES, CE_NXDN_SCRAMBLER,
+@@ -3144,6 +3144,7 @@ static bool ced_air_changed(uint8_t r)
+ 	if (ced_is_ysf(&ced_ch))
+ 		return r == CE_CODE ? a->ysf.rx_dgid != b->ysf.rx_dgid || a->ysf.tx_dgid != b->ysf.tx_dgid :
+ 		       r == CE_RATE ? a->ysf.dt != b->ysf.dt :
++		       r == CE_LOW_DEV ? a->ysf.narrow != b->ysf.narrow :
+ 		       r == CE_DEST ? strcmp(a->ysf.dest, b->ysf.dest) != 0 : false;
+ #endif
+ #if CONFIG_M17
+@@ -3171,7 +3172,7 @@ static bool ced_changed(uint8_t r)
+ 	if (r >= CE_ZONES)
+ 		return false;
+ #if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF || CONFIG_DSTAR
+-	if (r == CE_CODE || r == CE_RATE || r == CE_DEST || r == CE_TRUNK || r == CE_NXDN_SCRAMBLER ||
++	if (r == CE_CODE || r == CE_RATE || r == CE_LOW_DEV || r == CE_DEST || r == CE_TRUNK || r == CE_NXDN_SCRAMBLER ||
+ 	    (r >= CE_URCALL && r <= CE_RPT2) ||
+ 	    (r == CE_AES && (ced_is_p25(&ced_ch) || ced_is_nxdn(&ced_ch))))
+ 		return ced_air_changed(r);
+@@ -3601,8 +3602,8 @@ static void ced_build(void)
+ 			continue;
+ 		bool air_row = air && !dstar && ((!m17 && ((r == CE_CONTACT && CONFIG_DMR) || r == CE_ID)) || (r == CE_DMO && p25) ||
+ 				       (r == CE_CODE && !into) || (r == CE_RATE && (nxdn || ysf) && !into) ||
+-				       (r == CE_DEST && (ysf || m17) && !into) || (r == CE_TRUNK && nxdn && !into));
+-		if (r == CE_CODE || r == CE_RATE || r == CE_DEST || r == CE_TRUNK ? !air_row : air && (fm_only || (dmr_only && !air_row)))
++				       (r == CE_LOW_DEV && ysf && !into) || (r == CE_DEST && (ysf || m17) && !into) || (r == CE_TRUNK && nxdn && !into));
++		if (r == CE_CODE || r == CE_RATE || r == CE_LOW_DEV || r == CE_DEST || r == CE_TRUNK ? !air_row : air && (fm_only || (dmr_only && !air_row)))
+ 			continue;
+ 		if (nfm && (r == CE_TX_TONE || r == CE_VOX || r == CE_BURST || r == CE_TX ||
+ 			    r == CE_RX_ONLY || r == CE_POWER || r == CE_TOT))
+@@ -3837,7 +3838,7 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+ 		TRX(CHAN_LABEL_RX, "RX"), TRX(CHAN_LABEL_TX, "TX"), TRN(LABEL_POWER, "Power"),
+ 		TRN(WORD_RX_ONLY, "RX only"), TRN(CHAN_LABEL_BANDWIDTH, "Bandwidth"),
+ 		TRN(CHAN_LABEL_RX_TONE, "RX CTCSS/DCS"), TRN(CHAN_LABEL_TX_TONE, "TX CTCSS/DCS"), TRX(WORD_VOX, "VOX"),
+-		TRN(WORD_TONE_BURST, "Tone burst"),
++		TRN(CHAN_LABEL_LOW_DEVIATION, "Low deviation"), TRN(WORD_TONE_BURST, "Tone burst"),
+ 		TRN(CHAN_LABEL_ID_TYPE, "ID type"), TRN(CHAN_LABEL_SEND_ID, "Send ID"), TRN(CHAN_LABEL_OWN_ID, "Own ID"),
+ 		TRN(CHAN_LABEL_DECODE_IDS, "Decode IDs"),
+ 		TRN(CHAN_LABEL_COLOR_CODE, "Color code"),
+@@ -3934,6 +3935,11 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+ 	case CE_CODE:
+ 		sb_ced_code(&b, ch, editing);
+ 		break;
++#if CONFIG_YSF
++	case CE_LOW_DEV:
++		sb_str(&b, ced_air.ysf.narrow ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
++		break;
++#endif
+ 	case CE_RATE:
+ #if CONFIG_YSF
+ 		if (ced_is_ysf(ch)) {
+@@ -4247,7 +4253,7 @@ static bool ced_write(uint16_t num, bool as_new)
+ 	if (ced_is_p25(&ced_ch) || ced_is_nxdn(&ced_ch) || ced_is_ysf(&ced_ch) || ced_is_m17(&ced_ch)) {
+ 		if (ced_ch.kind != ced_orig.kind || ced_ch.mode != ced_orig.mode)
+ 			return ui_svc_write_channel_air_own(num, &ced_ch, ced_src, &ced_air);
+-		if (ced_air_changed(CE_CODE) || ced_air_changed(CE_RATE) || ced_air_changed(CE_DEST) || ced_air_changed(CE_TRUNK) ||
++		if (ced_air_changed(CE_CODE) || ced_air_changed(CE_RATE) || ced_air_changed(CE_LOW_DEV) || ced_air_changed(CE_DEST) || ced_air_changed(CE_TRUNK) ||
+ 		    ced_air_changed(CE_AES) || ced_air_changed(CE_NXDN_SCRAMBLER))
+ 			return ui_svc_write_channel_air(num, &ced_ch, ced_src, &ced_air);
+ 	}
+@@ -4838,6 +4844,11 @@ static void chinfo_select(uint16_t i, bool hold)
+ #endif
+ 		break;
+ #endif
++#if CONFIG_YSF
++	case CE_LOW_DEV:
++		ced_air.ysf.narrow = !ced_air.ysf.narrow;
++		break;
++#endif
+ #if CONFIG_NXDN || CONFIG_YSF
+ 	case CE_RATE:
+ #if CONFIG_YSF
+diff --git a/core/ysf/ysf_codeplug.c b/core/ysf/ysf_codeplug.c
+index 7ad6906..96a9d95 100644
+--- a/core/ysf/ysf_codeplug.c
++++ b/core/ysf/ysf_codeplug.c
+@@ -49,7 +49,7 @@ void ysf_conv_decode(const uint8_t *b, int len, ysf_conv_t *out)
+ 
+ 	out->dt = (uint8_t)(f & YSF_CP_DT_MASK);
+ 	// Older firmware stored low deviation for DN and V/D-1. Hotspots default to normal deviation.
+-	out->narrow = false;
++	out->narrow = (f & (YSF_CP_EXPLICIT_DEV | YSF_CP_NARROW)) == (YSF_CP_EXPLICIT_DEV | YSF_CP_NARROW);
+ 	if (rx > YSF_CP_DGID_MAX)
+ 		rx = 0;			// any DG-ID
+ 	out->rx_dgid = rx;
+@@ -77,7 +77,7 @@ void ysf_conv_encode(const ysf_conv_t *c, uint8_t out[YSF_CP_CONV_LEN])
+ {
+ 	uint8_t rx = c->rx_dgid <= YSF_CP_DGID_MAX ? c->rx_dgid : 0u;
+ 
+-	out[0] = c->dt & YSF_CP_DT_MASK;
++	out[0] = (uint8_t)((c->dt & YSF_CP_DT_MASK) | (c->narrow ? YSF_CP_EXPLICIT_DEV | YSF_CP_NARROW : 0u));
+ 	out[1] = rx;
+ 	out[2] = c->tx_dgid == rx ? 0u : (uint8_t)(YSF_CP_TX_DGID_SET | (c->tx_dgid & YSF_CP_DGID_MAX));
+ 	if (c->dest[0] == '\0' || strcmp(c->dest, YSF_CP_DEST_ALL) == 0)
+diff --git a/core/ysf/ysf_codeplug.h b/core/ysf/ysf_codeplug.h
+index f4188aa..0d91c7a 100644
+--- a/core/ysf/ysf_codeplug.h
++++ b/core/ysf/ysf_codeplug.h
+@@ -17,6 +17,7 @@
+ // A conventional channel's parameter block (2)
+ #define YSF_CP_CONV_LEN		13u
+ #define YSF_CP_DT_MASK		0x03u	// byte 0 bits 0-1: the data type (YSF_DT_*)
++#define YSF_CP_EXPLICIT_DEV	0x08u	// bit 3 distinguishes a user choice from old data-type-derived settings
+ #define YSF_CP_NARROW		0x04u	// legacy bit 2: older writers selected low deviation
+ 
+ // The radio-wide identity record (1): three call signs of 10 ASCII characters each
+diff --git a/core/ysf/ysf_rx.c b/core/ysf/ysf_rx.c
+index 82a7e0d..110b447 100644
+--- a/core/ysf/ysf_rx.c
++++ b/core/ysf/ysf_rx.c
+@@ -75,7 +75,7 @@ static void rx_lost(void *ctx)
+ 	.bw = RADIO_BW_12K5, \
+ 	.sync_every_syms = YSF_FRAME_DIBITS, \
+ 	.sync_any_syms = YSF_FRAME_DIBITS, \
+-	.idle = 0xD4, \
++	.idle = 0x77, \
+ 	.nsyncs = 1, \
+ 	.sync = { { .id = 0, .nsyms = 20, .max_errs = 2, .frame_at = 0, \
+ 		    .syms = { 0xD4, 0x71, 0xC9, 0x63, 0x4D } } }
+diff --git a/docs/spec/ysf-codeplug.md b/docs/spec/ysf-codeplug.md
+index 139467d..b36a1c4 100644
+--- a/docs/spec/ysf-codeplug.md
++++ b/docs/spec/ysf-codeplug.md
+@@ -35,7 +35,7 @@ The tag ([channel-modes.md](channel-modes.md) 2): no system, flag bit 0 transmit
+ 
+ | Offset | Size | Field |
+ |---|---|---|
+-| 0 | 1 | Bits 0-1 DT: 0 V/D mode 1, 1 Data FR, 2 V/D mode 2 (DN), 3 Voice FR (VW). Bit 2 is the legacy low-deviation flag. Current editors write 0. Bits 3-7: 0 |
++| 0 | 1 | Bits 0-1 DT: 0 V/D mode 1, 1 Data FR, 2 V/D mode 2 (DN), 3 Voice FR (VW). Bits 2 and 3 together select low deviation. Older records with only bit 2 use normal deviation. Bits 4–7 are reserved. |
+ | 1 | 1 | RX DG-ID, 0 to 127; 0 = any DG-ID (2.1). Above 127 reads as 0 |
+ | 2 | 1 | TX DG-ID: bit 7 set = bits 6-0 hold it (0 to 127); clear = the RX DG-ID |
+ | 3 | 10 | Destination call sign (Dest), 10 ASCII, space padded; all spaces (or all zero) reads as `ALL` |
+@@ -72,7 +72,7 @@ DT is what the channel transmits, and the voice path it expects: V/D mode 1 and
+ AMBE+2 parameter bits per 20 ms block), Data FR carries data, Voice FR carries full-rate voice, which this build
+ receives and sends with the voice blocks zero ([ysf.md](ysf.md) 4). Reception takes any DT: a frame's own DT
+ decides its voice path. Dev is the deviation of the channel, Wide (2700 Hz) or Narrow (1350 Hz), for transmit and
+-receive alike. The DM-32 uses the normal 2700 Hz profile for every user-selectable YSF data type. Older memories also use this profile when opened. The radio and the CPS clear the legacy low-deviation bit when writing the channel parameters.
++receive alike. The DM-32 defaults to 2700 Hz for all data types. Select Low deviation on a stored channel to use 1350 Hz. Both editors preserve this choice across a data type change. Memories written before the explicit deviation flag default to 2700 Hz.
+ 
+ ### 2.3 Call signs
+ 
+diff --git a/docs/spec/ysf.md b/docs/spec/ysf.md
+index e0c0a28..4a3e7a4 100644
+--- a/docs/spec/ysf.md
++++ b/docs/spec/ysf.md
+@@ -189,7 +189,7 @@ any call starts; a DG-ID change mid-call ends the old call.
+ ## 8. The channel kind
+ 
+ The VFO defaults to DN (V/D mode 2). Quick's Mode tile offers one YSF entry;
+-its DT tile cycles V/D-1, DN and VW (with full-rate voice in the build). These formats share the normal C4FM deviation (outer symbols ±2700 Hz), a 12.5 kHz channel and FICH Dev 0. The VFO holds the selected format in RAM. Memories keep their own data type, including Data FR, and use the same RF profile.
++its DT tile cycles V/D-1, DN and VW (with full-rate voice in the build). These formats share the normal C4FM deviation (outer symbols ±2700 Hz), a 12.5 kHz channel and FICH Dev 0. The VFO holds the selected format in RAM. Memories keep their own data type, including Data FR. A memory with Low deviation enabled uses ±1350 Hz and FICH Dev 1.
+ 
+ The radio glue is written: `RADIO_MODE_YSF`, `CODEPLUG_KIND_YSF` (kind 6),
+ `core/radio/radio_ysf.c`, the channel editor rows, the mode row, dual watch,
+diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
+index f7b7af8..84ca568 100644
+--- a/docs/user/07-channels-zones-vfo.md
++++ b/docs/user/07-channels-zones-vfo.md
+@@ -432,7 +432,7 @@ Host tested only: it has not been tried on air against a real YSF radio yet.
+ 
+ A YSF channel comes from the radio (the VFO: in YSF, open **Channels**, **New channel from current settings** and save it), a zone shared by another radio, or a codeplug written in the web editor. The channel keeps the data type, the DG-IDs and the destination. The source, downlink and uplink call signs are the radio's own, not the channel's.
+ 
+-- Home and the channel editor show **YSF**. Select the **Data type** for the desired voice or data format. Existing memories use the same normal-deviation profile as the VFO.
++- Home and the channel editor show **YSF**. Select the **Data type** for the desired voice or data format. Match **Low deviation** to the hotspot. Leave it **Off** for MMDVMHost <code>LowDeviation=0</code>, or turn it **On** for <code>LowDeviation=1</code> and save the channel. Older memories default to Off. Changing from DN to VW preserves this setting.
+ - Saving the channel as FM or DMR removes its YSF settings: the radio asks first ("Save as FM?").
+ - **DG-ID** (0-127), **Data type** (V/D-1, Data FR, DN, VW) and **Destination** (up to 10 characters) are in the channel's settings. DG-ID 0 receives every DG-ID. The call signs the radio sends (source, downlink, uplink) are set only from a computer for now (`rfoundry_debug.py radio ysf`).
+ - Scan stops on YSF channels and holds on a call you would hear there, at a deviation the radio can receive. Dual watch takes one as A or B.
+diff --git a/site/static/js/codeplug/csv.js b/site/static/js/codeplug/csv.js
+index 3149e1e..644e3bc 100644
+--- a/site/static/js/codeplug/csv.js
++++ b/site/static/js/codeplug/csv.js
+@@ -451,7 +451,7 @@ export const TABLES = {
+ 				} },
+ 			{ header: "YSF DT", key: "ysfDt", aliases: ["YSF Data Type", "Data Type"], ...ysfField("dt", asWord(YSF_FORMATS, DT_VD1), (p) => YSF_FORMATS[p.dt]) },
+ 			{ header: "Deviation", key: "ysfNarrow", aliases: ["YSF Deviation"],
+-				...ysfField("narrow", (s) => { asWord(YSF_DEVIATIONS)(s); return false; }, () => "Wide") },
++				...ysfField("narrow", (s) => asWord(YSF_DEVIATIONS)(s) === "narrow", (p) => p.narrow ? "Narrow" : "Wide") },
+ 			{ header: "RX DG-ID", key: "ysfRxDgid", aliases: ["Receive DG-ID", "YSF RX DG-ID"], ...ysfField("rxDgid", asInt(0, DGID_MAX, 0), (p) => String(p.rxDgid)) },
+ 			{ header: "TX DG-ID", key: "ysfTxDgid", aliases: ["Transmit DG-ID", "YSF TX DG-ID"], ...ysfField("txDgid", asInt(0, DGID_MAX, 0), (p) => String(p.txDgid), (p) => p.rxDgid) },
+ 			{ header: "Destination", key: "ysfDest", aliases: ["YSF Destination"], ...ysfField("dest", asYsfDest, (p) => p.dest) },
+diff --git a/site/static/js/codeplug/mode_ysf.js b/site/static/js/codeplug/mode_ysf.js
+index de7b125..335019c 100644
+--- a/site/static/js/codeplug/mode_ysf.js
++++ b/site/static/js/codeplug/mode_ysf.js
+@@ -7,7 +7,7 @@
+ 
+ import { u8, grow } from "./modebytes.js";
+ 
+-export const DGID_MAX = 127, TX_DGID_SET = 0x80, DT_MASK = 0x03, NARROW = 0x04;
++export const DGID_MAX = 127, TX_DGID_SET = 0x80, DT_MASK = 0x03, NARROW = 0x04, EXPLICIT_DEV = 0x08;
+ export const DT_VD1 = 0, DT_DATA_FR = 1, DT_VD2 = 2, DT_VW = 3;
+ export const CALLSIGN_LEN = 10, DEST_ALL = "ALL";
+ 
+@@ -38,7 +38,7 @@ export function decodeConv(b) {
+ 	const dt = f & DT_MASK;
+ 	return {
+ 		dt,
+-		narrow: false,
++		narrow: (f & (NARROW | EXPLICIT_DEV)) === (NARROW | EXPLICIT_DEV),
+ 		rxDgid: rx,
+ 		txDgid: (t & TX_DGID_SET) !== 0 ? t & DGID_MAX : rx,
+ 		// a destination of all spaces or all zeros reads as ALL
+@@ -50,7 +50,7 @@ export function encodeConv(p, prev = null) {
+ 	const v = grow(prev, 13);
+ 	const rx = p.rxDgid >= 0 && p.rxDgid <= DGID_MAX ? p.rxDgid : 0;
+ 	const dt = p.dt & DT_MASK;
+-	v[0] = (v[0] & ~(DT_MASK | NARROW)) | dt;
++	v[0] = (v[0] & ~(DT_MASK | NARROW | EXPLICIT_DEV)) | dt | (p.narrow ? NARROW | EXPLICIT_DEV : 0);
+ 	v[1] = rx;
+ 	v[2] = p.txDgid === rx ? 0 : TX_DGID_SET | (p.txDgid & DGID_MAX);
+ 	packCall(v, 3, !p.dest || p.dest === DEST_ALL ? DEST_ALL : p.dest);
+@@ -87,6 +87,7 @@ export const ysfKind = {
+ 	encode: encodeConv,
+ 	fields: () => [
+ 		{ key: "dt", label: "editor.ysf.dt", type: "select", options: () => [[DT_VD1, "editor.ysf.dt_vd1"], [DT_DATA_FR, "editor.ysf.dt_data"], [DT_VD2, "editor.ysf.dt_dn"], [DT_VW, "editor.ysf.dt_vw"]] },
++		{ key: "narrow", label: "editor.ysf.dev", type: "select", options: () => [[false, "editor.ysf.dev_wide"], [true, "editor.ysf.dev_narrow"]] },
+ 		dgidField("rxDgid", "editor.ysf.rx_dgid", { help: "editor.ysf.dgid_any" }),
+ 		// blank: the RX DG-ID
+ 		dgidField("txDgid", "editor.ysf.tx_dgid", { blank: (p) => p.rxDgid }),
+diff --git a/site/tests/csv.test.mjs b/site/tests/csv.test.mjs
+index af3582a..10976a8 100644
+--- a/site/tests/csv.test.mjs
++++ b/site/tests/csv.test.mjs
+@@ -86,7 +86,7 @@ test("YSF channels keep their channel mode, voice fields and transmit permission
+ 	const channels = decode(encode(imported)).channels;
+ 	assert.deepEqual(channels.map(({ kind, tagTx, params }) => ({ kind, tagTx, params })), [
+ 		{ kind: 6, tagTx: false, params: { dt: 3, narrow: false, rxDgid: 17, txDgid: 45, dest: "CQCQCQ" } },
+-		{ kind: 6, tagTx: true, params: { dt: 2, narrow: false, rxDgid: 3, txDgid: 3, dest: "ALL" } },
++		{ kind: 6, tagTx: true, params: { dt: 2, narrow: true, rxDgid: 3, txDgid: 3, dest: "ALL" } },
+ 	]);
+ });
+ 
+diff --git a/site/tests/modes.test.mjs b/site/tests/modes.test.mjs
+index f34bffe..6ac8a8d 100644
+--- a/site/tests/modes.test.mjs
++++ b/site/tests/modes.test.mjs
+@@ -613,14 +613,14 @@ test("YSF: channel and the call signs round-trip; unknown bytes are kept", () =>
+ 	const d = decode(img);
+ 	const a = d.channels.find((c) => c.name === "YSF Ops");
+ 	assert.equal(a.kind, 6);
+-	assert.deepEqual(a.params, { dt: 2, narrow: false, rxDgid: 127, txDgid: 5, dest: "XE1ARS" });
++	assert.deepEqual(a.params, { dt: 2, narrow: true, rxDgid: 127, txDgid: 5, dest: "XE1ARS" });
+ 	assert.equal(a.tagTx, true);
+ 	assert.equal(a.mode, "dmr");
+ 	assert.equal(a.rxOnly, true, "the record is the safe stand-in");
+ 	assert.deepEqual(d.modeSettings[6], { src: "XE1ARS", down: "", up: "" });
+ 	assert.deepEqual(encode(d).bytes, img.bytes);
+ 	const e = area(img);
+-	assert.equal(hexOf(decodeTag(getValue(e, MODE_KEY.tag + a.number - 1)).params), "027F8558453141525320202020");
++	assert.equal(hexOf(decodeTag(getValue(e, MODE_KEY.tag + a.number - 1)).params), "0E7F8558453141525320202020");
+ 	assert.equal(hexOf(getValue(e, MODE_KEY.setting + 6)), "584531415253202020202020202020202020202020202020202020202020");
+ 	// a longer block keeps its tail through an edit
+ 	const key = MODE_KEY.tag + a.number - 1;
+@@ -628,7 +628,7 @@ test("YSF: channel and the call signs round-trip; unknown bytes are kept", () =>
+ 	const d2 = decode(img);
+ 	d2.channels.find((c) => c.name === "YSF Ops").params.txDgid = 9;
+ 	const t = decodeTag(getValue(area(encode(d2)), key)).params;
+-	assert.equal(hexOf(t), "027F8958453141525320202020AB");
++	assert.equal(hexOf(t), "0E7F8958453141525320202020AB");
+ 	// blank call signs write no record
+ 	d2.modeSettings[6] = { src: "", down: "", up: "" };
+ 	assert.equal(getValue(area(encode(d2)), MODE_KEY.setting + 6), null);
+diff --git a/site/tests/ysf-deviation.test.mjs b/site/tests/ysf-deviation.test.mjs
+index 3e259de..48b08c7 100644
+--- a/site/tests/ysf-deviation.test.mjs
++++ b/site/tests/ysf-deviation.test.mjs
+@@ -21,23 +21,23 @@ test("All YSF formats clear the legacy low-deviation flag", () => {
+ 	}
+ });
+ 
+-test("CSV and channel edits keep normal deviation when the data type changes", () => {
++test("Explicit low deviation survives CSV, channel edits and a binary round trip", () => {
+ 	const m = empty();
+ 	const csv = "Name,Mode,RX Frequency,YSF DT,Deviation,TX DG-ID\nFusion,YSF,435.000,DN,Narrow,7\n";
+ 	assert.deepEqual(importTable(m, csv, "channels").problems, []);
+ 	const ch = m.channels[0];
+-	assert.equal(ch.params.narrow, false);
++	assert.equal(ch.params.narrow, true);
+ 	const fields = channelForm(m, key => key, { features: "YSF" });
+-	assert.ok(!fields.some(f => f.key === "k6.narrow"));
++	assert.ok(fields.some(f => f.key === "k6.narrow"));
+ 	const dtField = fields.find(f => f.key === "k6.dt");
+ 	for (const dt of [3, 0, 1, 2]) {
+ 		dtField.set(ch, dt);
+-		assert.equal(ch.params.narrow, false);
++		assert.equal(ch.params.narrow, true);
+ 		const [header, row] = parse(exportTable(m, "channels"));
+-		assert.equal(row[header.indexOf("Deviation")], "Wide");
++		assert.equal(row[header.indexOf("Deviation")], "Narrow");
+ 		const saved = decode(encode(m)).channels[0];
+ 		assert.equal(saved.params.dt, dt);
+-		assert.equal(saved.params.narrow, false);
++		assert.equal(saved.params.narrow, true);
+ 		assert.equal(saved.params.txDgid, 7);
+ 	}
+ });
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index 52144ef..2bab40e 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -12509,7 +12509,8 @@ static void test_ysf_quick(void)
+ 	req(RREQ_ZONE_POS, 2);
+ 	run(100);
+ 	CHECK(sm.view.channel_number == 3 && sm.view.ch.mode == RADIO_MODE_YSF && radio_ysf_running());
+-	CHECK(radio_ysf_in_force(&s) && s.rx_dgid == 7 && s.tx_dgid == 7 && strcmp(s.dest, "CQ") == 0);
++	CHECK(radio_ysf_in_force(&s) && s.narrow && s.rx_dgid == 7 && s.tx_dgid == 7 && strcmp(s.dest, "CQ") == 0);
++	CHECK(sm.view.ysf.flags & RADIO_YSF_NARROW);
+ 	CHECK(!(sm.view.temp & RADIO_TEMP_AIR));
+ 
+ 	// A DG-ID for now: 00 to 99 as on a Yaesu (100 is refused), both directions; 00 hears every DG-ID
+@@ -12547,7 +12548,7 @@ static void test_ysf_quick(void)
+ 	CHECK(radio_ysf_in_force(&s) && s.rx_dgid == 42 && s.tx_dgid == 42 && strcmp(s.dest, "XE1XYZ") == 0);
+ 	// ... and the fields Quick didn't touch kept theirs
+ 	ysf_conv_cfg_t cc;
+-	CHECK(ysf_conv_load(3, &chans[3], &cc) && cc.conv.dt == YSF_DT_VD_MODE2 && !cc.conv.narrow);
++	CHECK(ysf_conv_load(3, &chans[3], &cc) && cc.conv.dt == YSF_DT_VD_MODE2 && cc.conv.narrow);
+ 	CHECK(strcmp(cc.id.src, "XE1ABC") == 0);
+ 	kv_t3_clear();
+ 	cp_radio_name = "";
+diff --git a/tests/host/ysfCodeplugTest.c b/tests/host/ysfCodeplugTest.c
+index 4b69567..f3e8bef 100644
+--- a/tests/host/ysfCodeplugTest.c
++++ b/tests/host/ysfCodeplugTest.c
+@@ -147,7 +147,7 @@ static void test_conv_load(void)
+ 	CHECK(codeplug_kind_built(CODEPLUG_KIND_YSF));
+ 
+ 	CHECK(ysf_conv_load(10, &c, &cfg));
+-	CHECK(cfg.conv.dt == YSF_DT_VD_MODE2 && !cfg.conv.narrow && cfg.conv.rx_dgid == 127 && cfg.conv.tx_dgid == 5 &&
++	CHECK(cfg.conv.dt == YSF_DT_VD_MODE2 && cfg.conv.narrow && cfg.conv.rx_dgid == 127 && cfg.conv.tx_dgid == 5 &&
+ 	      strcmp(cfg.conv.dest, "XE1ARS") == 0);
+ 	// No radio-wide record yet: the call signs are empty
+ 	CHECK(cfg.id.src[0] == '\0' && cfg.id.down[0] == '\0' && cfg.id.up[0] == '\0');
+@@ -188,13 +188,13 @@ static void test_conv_load(void)
+ 	CHECK(codeplug_channel(11, &c) && ysf_conv_load(11, &c, &cfg) && cfg.conv.dt == YSF_DT_VD_MODE2 &&
+ 	      !cfg.conv.narrow && cfg.conv.rx_dgid == 127 && cfg.conv.tx_dgid == 5 &&
+ 	      strcmp(cfg.conv.dest, "XE1ARS") == 0);
+-	// Saving selects normal deviation, even with a stale value from an older editor.
++	// An explicit deviation survives saves independently of the data type.
+ 	for (uint8_t dt = 0; dt <= YSF_DT_VOICE_FR; dt++) {
+ 		for (unsigned narrow = 0; narrow <= 1; narrow++) {
+ 			ysf_conv_t saved = { .dt = dt, .narrow = narrow != 0, .rx_dgid = 127, .tx_dgid = 5, .dest = "G3LJL" };
+ 			CHECK(ysf_conv_save(11, &c, &saved));
+ 			CHECK(codeplug_channel(11, &c) && ysf_conv_load(11, &c, &cfg));
+-			CHECK(cfg.conv.dt == dt && !cfg.conv.narrow && cfg.conv.rx_dgid == 127 &&
++			CHECK(cfg.conv.dt == dt && cfg.conv.narrow == (narrow != 0) && cfg.conv.rx_dgid == 127 &&
+ 			      cfg.conv.tx_dgid == 5 && strcmp(cfg.conv.dest, "G3LJL") == 0);
+ 		}
+ 	}
+@@ -268,7 +268,7 @@ static void test_conv_save(void)
+ 		      r.mode == RADIO_MODE_DMR && strcmp(r.name, "Kept") == 0);
+ 		CHECK(codeplug_tag_read(33, &rt) && rt.flags == (CODEPLUG_TAG_FALLBACK | CODEPLUG_TAG_TX | 0x40u) &&
+ 		      rt.fb_chan == 30 && rt.fb_check == 0x1234 && rt.len == CODEPLUG_TAG_HEAD_MAX + sizeof longer);
+-		CHECK(ysf_conv_load(33, &r, &back) && back.conv.dt == YSF_DT_VD_MODE2 && !back.conv.narrow &&
++		CHECK(ysf_conv_load(33, &r, &back) && back.conv.dt == YSF_DT_VD_MODE2 && back.conv.narrow &&
+ 		      back.conv.rx_dgid == 21 && back.conv.tx_dgid == 22 && strcmp(back.conv.dest, "XE1ARS") == 0);
+ 		CHECK(codeplug_tag_params(33, &r, raw, sizeof longer) == (int)sizeof longer &&
+ 		      memcmp(&raw[YSF_CP_CONV_LEN], "\xA1\xA2\xA3", 3) == 0);
+diff --git a/tests/host/ysfEngineTest.c b/tests/host/ysfEngineTest.c
+index e0a6b80..475dca4 100644
+--- a/tests/host/ysfEngineTest.c
++++ b/tests/host/ysfEngineTest.c
+@@ -92,7 +92,7 @@ static void step(uint8_t i)
+ 	if (!p->qn) {
+ 		uint8_t idle[CHUNK_MAX / 4];
+ 
+-		memset(idle, 0xD4, sizeof(idle));	// the YSF idle dibit pattern
++		memset(idle, 0x77, sizeof(idle));	// alternating outer symbols
+ 		p->underruns++;
+ 		deliver(far, idle, p->chunk);
+ 		ev(p, AIR_EV_TX_UNDERRUN, NULL);
+diff --git a/tests/vectors/channel-modes.txt b/tests/vectors/channel-modes.txt
+index aa03171..e64ec28 100644
+--- a/tests/vectors/channel-modes.txt
++++ b/tests/vectors/channel-modes.txt
+@@ -139,6 +139,7 @@ ysfconv 067F8558453141525320202020 2 0 7F 5 XE1ARS
+ ysfconv 027F8547334C4A4C2020202020 2 0 7F 5 G3LJL
+ ysfconv 030A0043512020202020202020 3 0 A A CQ
+ ysfconv 00FF00414C4C20202020202020 0 0 0 0 ALL
++ysfconv 0E 2 1 0 0 ALL
+ ysfconv 02 2 0 0 0 ALL
+ ysfconv 05 1 0 0 0 ALL
+ ysfconv 07 3 0 0 0 ALL
+@@ -149,10 +150,10 @@ ysfconv 00000000FF2020202020202020 0 0 0 0 ALL
+ # ysfenc <data type> <narrow> <RX DG-ID> <TX DG-ID> <destination> <block>: encoding
+ ysfenc 0 0 0 0 ALL 000000414C4C20202020202020
+ ysfenc 1 0 0 0 ALL 010000414C4C20202020202020
+-ysfenc 2 1 7F 5 XE1ARS 027F8558453141525320202020
++ysfenc 2 1 7F 5 XE1ARS 0E7F8558453141525320202020
+ ysfenc 3 0 A A CQ 030A0043512020202020202020
+-ysfenc 3 1 A A CQ 030A0043512020202020202020
+-ysfenc 0 1 0 7F ALL 0000FF414C4C20202020202020
++ysfenc 3 1 A A CQ 0F0A0043512020202020202020
++ysfenc 0 1 0 7F ALL 0C00FF414C4C20202020202020
+ ysfenc 0 0 A 0 XE1 000A8058453120202020202020
+ #
+ # ysfident <record> <source> <downlink> <uplink>: decoding the radio-wide YSF identity record ("-" is empty)

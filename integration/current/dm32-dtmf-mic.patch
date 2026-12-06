@@ -1,0 +1,75 @@
+diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
+index ab52aef..728b193 100644
+--- a/boards/dm32/radio_dm32.c
++++ b/boards/dm32/radio_dm32.c
+@@ -10,6 +10,7 @@
+ #include "pins.h"
+ #include "platform.h"
+ #include "hal_time.h"
++#include "hal_dtmf.h"
+ #include "rf/fd6818/fd6818.h"
+ #include "modem/hrc7000/hrc7000.h"
+ #include "fm_rx_audio.h"
+@@ -135,6 +136,18 @@ static bool afsk_tx;		// APRS tones play through the prompt FIFO into the modula
+ #define AMP_SIDE	0x40u	// the transmitted tone's sidetone
+ #define AMP_BCAST	0x04u	// the broadcast receiver (dm32_bcast_audio)
+ 
++#if CONFIG_DTMF || CONFIG_APRS_AFSK
++static bool dtmf_mic_muted;
++
++// The FM microphone is analog. Divert it to the muted codec while a signalling source owns the modulator.
++static void fm_signal_mic_route(void)
++{
++	bool muted = dtmf_mic_muted || afsk_tx;
++	hrc7000_codec_mute(&modem, muted, false);
++	hrc_pin_write(PIN_MIC_PATH, !muted);
++}
++#endif
++
+ static void speaker_source(void);
+ static void rx_gate(void);
+ static void ring_play(void);
+@@ -658,6 +671,12 @@ static void tx_end(bool keep)
+ #endif
+ 	if (mode == RADIO_MODE_FM) {
+ 		hrc7000_fm_idle(&modem);
++#if CONFIG_DTMF
++		if (dtmf_mic_muted) {
++			dtmf_mic_muted = false;
++			fm_signal_mic_route();
++		}
++#endif
+ 	}
+ 	transmitting = false;
+ 	ring_play();
+@@ -746,7 +765,19 @@ static bool tx_dtmf(char digit)
+ 	if (!transmitting || mode != RADIO_MODE_FM) {
+ 		return false;
+ 	}
+-	return hrc7000_tx_dtmf(&modem, digit, hrc7000_dtmf_dev(tx_hz, tx_wide));
++	uint16_t low = 0, high = 0;
++	if (digit != 0 && !dtmf_pair(digit, &low, &high))
++		return false;
++	if (digit != 0 && !dtmf_mic_muted) {
++		dtmf_mic_muted = true;
++		fm_signal_mic_route();
++	}
++	hrc7000_tx_pair(&modem, low, high, hrc7000_dtmf_dev(tx_hz, tx_wide));
++	if (digit == 0 && dtmf_mic_muted) {
++		dtmf_mic_muted = false;
++		fm_signal_mic_route();
++	}
++	return true;
+ }
+ #endif
+ 
+@@ -894,8 +925,7 @@ static bool afsk_tx_route(bool on)
+ 		return false;
+ 	}
+ 	afsk_tx = on;
+-	hrc7000_codec_mute(&modem, on, false);
+-	hrc_pin_write(PIN_MIC_PATH, !on);
++	fm_signal_mic_route();
+ 	ring_play();
+ 	return true;
+ }

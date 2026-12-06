@@ -1,0 +1,220 @@
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 94746aba..83296a0b 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -427,6 +427,7 @@ static void radio_to_settings(const radio_settings_t *s, uint32_t now_ms);
+ 
+ #if CONFIG_DMR_NETWORKS
+ static void net_kv_check(radio_sm_t *sm);
++static void net_off(radio_sm_t *sm);
+ #endif
+ 
+ static void kv_load(radio_sm_t *sm, uint32_t now_ms)
+@@ -1180,6 +1181,11 @@ static bool tune(radio_sm_t *sm, uint32_t now_ms)
+ 	if (mode == RADIO_MODE_DMR) {
+ 		dmr_begin(sm);		// after set_mode(DMR): the modem only starts in DMR mode
+ 	}
++#if CONFIG_DMR_NETWORKS
++	else {
++		net_off(sm);		// any other mode, or a DMR channel parked in FM, is on no DMR network (dmr-networks.md 1.2)
++	}
++#endif
+ #if CONFIG_AIR
+ 	if (air) {
+ 		air_begin(sm);
+@@ -2152,6 +2158,27 @@ static void net_load(radio_sm_t *sm)
+ 		sm->net_tg = 0;
+ 	}
+ }
++
++// A channel or VFO tuned without the DMR stack (FM, P25, NXDN, YSF, M17, D-STAR, a DMR channel parked in FM): on no
++// DMR network, as net_load leaves a channel without a binding, and with the view's network fields cleared, which only
++// a DMR configure writes. A command call or a talkgroup pick that arrives after the change then finds no network
++// (dmr-networks.md 1.2, 3). What a reload compares with is what net_kv_check takes for such a channel: none. P25 and
++// NXDN channels on a network keep nothing here: their Link is the UI's, and their command call is checked by
++// air_net_cmd_start (8)
++static void net_off(radio_sm_t *sm)
++{
++	if (sm->view.vfo || sm->net_pick_ch != sm->view.channel_number) {
++		sm->net_pick_ch = 0;	// a choice lasts as long as its channel
++	}
++	if (sm->net_on) {
++		memset(sm->lookups, 0, sizeof(sm->lookups));	// names from the network's directory
++	}
++	sm->net_on = false;
++	sm->net_seen = 0;
++	sm->view.dmr.net = 0;
++	sm->view.dmr.net_link = 0;
++	sm->view.dmr.net_tg = 0;
++}
+ #endif
+ 
+ // The channel's talk target and listen list from the codeplug contacts, with their names for the screens
+@@ -3165,10 +3192,12 @@ static void net_voice(bool mic)
+ }
+ 
+ // A command call (dmr-networks.md 3): a short voice call of silence to id that the radio keys itself, as the
+-// emergency hot mic keys one. Refused as PTT would be, and on a channel that is busy or not idle
++// emergency hot mic keys one. Refused as PTT would be, and on a channel that is busy or not idle. Only on a DMR
++// channel on a network, the DMR stack running: a request queued before a change to another mode or to the VFO keys
++// nothing there
+ static void net_cmd_start(radio_sm_t *sm, uint32_t id, bool private_call, uint32_t ms, uint32_t now_ms)
+ {
+-	if (!sm->net_on || id == 0 || sm->ptt || sm->net_cmd_keyed || sm->net_cmd_ending || sm->hotspot || sm->standby) {
++	if (!sm->net_on || sm->view.vfo || sm->view.ch.mode != RADIO_MODE_DMR || !sm->dmr_running || id == 0 || sm->ptt || sm->net_cmd_keyed || sm->net_cmd_ending || sm->hotspot || sm->standby) {
+ 		return;
+ 	}
+ 	if (sm->view.state != RS_IDLE || sm->view.dmr.state != RDMR_IDLE) {
+@@ -5821,6 +5850,8 @@ static bool for_selected(uint8_t type)
+ 	switch (type) {
+ 	case RREQ_POWER: case RREQ_SQUELCH: case RREQ_CLEAR_TEMP: case RREQ_DMR_TARGET: case RREQ_DMR_CONTACT:
+ 	case RREQ_DMR_CALL_BACK: case RREQ_DMR_TARGET_CLEAR: case RREQ_DMR_HEAR_ALL:
++	// A network's pick or command call is for the selected channel's network, even while the receiver is on the other
++	case RREQ_DMR_NET_TG: case RREQ_DMR_NET_CMD: case RREQ_AIR_NET_CMD: case RREQ_DSTAR_CMD:
+ 		return true;
+ 	default:
+ 		return false;
+diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
+index 361aad4a..1a2dcd49 100644
+--- a/docs/spec/dmr-networks.md
++++ b/docs/spec/dmr-networks.md
+@@ -44,7 +44,11 @@ here applies to it.
+ A choice made on a channel lasts as long as the channel is selected, as a talk target chosen for now does: any
+ other channel, of any mode, and the VFO end it. The VFO is on no network, DMR included: the radio core clears the
+ network's state there (`net_load` from `dmr_load_channel`'s VFO branch), so it has no Link, no fixed slot and no
+-network talkgroup, and the UI does not take Link or a fixed slot from the view in the VFO either. Two
++network talkgroup, and the UI does not take Link or a fixed slot from the view in the VFO either. A channel or VFO
++in any other mode (FM, P25, NXDN, YSF, M17, D-STAR, a DMR channel parked in FM) is on no DMR network either: the
++radio core clears the same state, and the view's network fields, when it tunes one (`net_off` from `tune`), so a
++DMR command call or talkgroup that arrives there finds no network. A P25 or NXDN channel's own network (8) is not
++this state: its Link is the UI's. Two
+ definitions are the same network only when they are the same record.
+ 
+ ### 1.3 What is heard
+@@ -129,6 +133,7 @@ timeslot, for the key time. The radio keys it without PTT and ends it by itself.
+ | | |
+ |---|---|
+ | Refused | Not idle, a call up, receive only, no DMR ID: as PTT would be, with the same reason on the screen |
++| Ignored | Not on a DMR channel on a network, the DMR stack running (another mode, the VFO): nothing is keyed and nothing shown. A request queued before a change of channel lands so. In dual watch the request is for the selected channel: the radio returns to it first, so a call asked while the receiver is on the other channel still goes out |
+ | Target | A one-call target. The talk target is the normal one again when the call is off the air |
+ | PTT during it | Talks when it is over, if still held |
+ | Afterwards | A connect that went out is recorded as asked for; a disconnect as disconnected. A call that was refused changes nothing |
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index 3e2eb259..3208565f 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -3977,6 +3977,114 @@ static void test_dmr_networks(void)
+ 	CHECK(!sm.view.vfo && sm.net_on && d->net == (RDMR_NET_ON | RDMR_NET_DIALED | RDMR_NET_SLOT_LOCKED) &&
+ 	      d->target_id == 4000009u);
+ 
++	// Off DMR the network's state ends too (1.2): an FM channel after a bound one, and an FM VFO entered from it, are
++	// on no network, and a command call or a talkgroup that arrives there (a request queued before the change) keys
++	// nothing and changes nothing. The bound channel again is on its network, its talkgroup as 1.2 says
++	net_goto(0);			// the refusal above ends with a PTT press and release (here on FM): idle, so
++	req(RREQ_PTT, 1);		// that nothing below is refused for being busy
++	run(300);
++	req(RREQ_PTT, 0);
++	run(1500);
++	CHECK(sm.view.state == RS_IDLE);
++	net_goto(3);
++	CHECK(sm.net_on && d->net == RDMR_NET_ON && d->net_tg == 3100 && d->target_id == 3100);
++	req(RREQ_DMR_NET_TG, 310);
++	run(20);
++	CHECK(d->net_tg == 310 && d->target_id == 310);
++	net_goto(0);
++	CHECK(sm.view.ch.mode == RADIO_MODE_FM && !sm.net_on && sm.net_seen == 0);
++	CHECK(d->net == 0 && d->net_tg == 0 && d->net_link == 0);
++	{
++		int tx0 = hw.tx_calls;
++		radio_req_t r = { RREQ_DMR_NET_CMD, 4000, 1500 };
++		radio_sm_request(&sm, &r, now);
++		run(100);
++		CHECK(sm.view.state == RS_IDLE && hw.tx_calls == tx0 && !sm.ptt && !sm.net_cmd_keyed);
++		radio_req_t t = { RREQ_DMR_NET_TG, 310, NET_LINK_NOTHING };
++		radio_sm_request(&sm, &t, now);
++		run(20);
++		CHECK(!sm.net_on && d->net == 0 && d->net_tg == 0);
++	}
++	net_goto(3);
++	CHECK(sm.net_on && d->net == RDMR_NET_ON && d->net_tg == 3100 && d->target_id == 3100);	// the pick ended
++	CHECK(sm.net_seen != 0);
++	net_put_def(2, "Other", 0, 0, 0, 4000);		// another key: the channel is not loaded again for it
++	{
++		unsigned pending = 0;
++		for (int i = 0; i < 8; i++) {
++			run(25);
++			pending += sm.reload_pending;
++		}
++		CHECK(pending == 0 && sm.net_on && d->net_tg == 3100);
++	}
++	req(RREQ_DMR_NET_TG, 310);
++	run(20);
++	CHECK(d->net_tg == 310 && d->target_id == 310);
++	req(RREQ_VFO, 1);
++	req(RREQ_MODE, RADIO_MODE_FM);
++	run(50);
++	req(RREQ_VFO, 0);
++	run(50);
++	CHECK(!sm.view.vfo && sm.net_on && d->net_tg == 3100);
++	req(RREQ_VFO, 1);			// the FM VFO straight from the bound channel
++	run(50);
++	CHECK(sm.view.vfo && sm.view.ch.mode == RADIO_MODE_FM && !sm.net_on && d->net == 0 && d->net_tg == 0);
++	{
++		int tx0 = hw.tx_calls;
++		radio_req_t r = { RREQ_DMR_NET_CMD, 4000, 1500 };
++		radio_sm_request(&sm, &r, now);
++		run(100);
++		CHECK(sm.view.state == RS_IDLE && hw.tx_calls == tx0 && !sm.ptt && !sm.net_cmd_keyed);
++	}
++	req(RREQ_MODE, RADIO_MODE_DMR);
++	run(50);
++	req(RREQ_VFO, 0);
++	run(50);
++	CHECK(!sm.view.vfo && sm.net_on && d->net == RDMR_NET_ON && d->net_tg == 3100 && d->target_id == 3100);
++	// and a command call there still goes out, and ends by itself
++	{
++		radio_req_t r = { RREQ_DMR_NET_CMD, 4000, 1500 };
++		radio_sm_request(&sm, &r, now);
++	}
++	run(600);
++	CHECK(sm.view.state == RS_TX && (d->net & RDMR_NET_CMD) && d->target_id == 4000);
++	run(2500);
++	CHECK(sm.view.state != RS_TX && !(d->net & RDMR_NET_CMD) && !sm.ptt && d->target_id == 3100);
++	run(12000);
++
++#if CONFIG_SCAN && CONFIG_DUAL_WATCH
++	// Dual watch, the bound channel selected and an FM channel beside it: a command call asked while the receiver is
++	// on either side goes out on the selected channel to its network's number, never on FM (for_selected)
++	{
++		radio_dual_ref_t ref[2] = { { false, 0, 3 }, { false, 0, 0 } };
++		radio_req_dual(ref, 0);
++		run(50);
++		CHECK(sm.scan.kind == SCAN_DUAL);
++		unsigned keyed = 0, asked_fm = 0;
++		for (int k = 0; k < 8; k++) {
++			for (int w = 0; w < 100 && (sm.view.state != RS_IDLE || sm.ptt); w++)
++				run(50);
++			run(97 * (k + 1) % 700);	// a different moment of the watch each time
++			asked_fm += sm.view.ch.mode == RADIO_MODE_FM;
++			int t0 = hw.tx_calls;
++			radio_req_t r = { RREQ_DMR_NET_CMD, 4000, 1000 };
++			radio_sm_request(&sm, &r, now);
++			run(400);
++			if (hw.tx_calls > t0 && sm.view.state == RS_TX && sm.view.ch.mode == RADIO_MODE_DMR &&
++			    d->target_id == 4000)
++				keyed++;
++			run(3000);
++			CHECK(sm.view.state != RS_TX && !sm.ptt && !sm.net_cmd_keyed);
++		}
++		CHECK(keyed == 8 && asked_fm > 0);
++		radio_req_dual(NULL, 0);
++		run(200);
++		CHECK(sm.scan.kind != SCAN_DUAL);
++		net_goto(3);
++		run(1500);
++	}
++#endif
++
+ 	// A binding whose channel was renamed is stale: a classic channel again
+ 	strcpy(chans[4].name, "Renamed");
+ 	cp_serial++;

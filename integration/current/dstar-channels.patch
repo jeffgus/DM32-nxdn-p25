@@ -155,11 +155,11 @@ diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
 @@ -2875,8 +2881,9 @@
  
  #if CONFIG_CHANNEL_EDIT
- // The modes the Mode row steps through, in this order: FM, AM, DMR, P25, NXDN at 4800 and at 9600 bit/s, YSF Wide and
--// YSF Narrow, M17
--enum { CM_FM, CM_AM, CM_DMR, CM_P25, CM_NXDN_4800, CM_NXDN_9600, CM_YSF_WIDE, CM_YSF_NARROW, CM_M17, CM_COUNT,
-+// YSF Narrow, M17 and D-STAR
-+enum { CM_FM, CM_AM, CM_DMR, CM_P25, CM_NXDN_4800, CM_NXDN_9600, CM_YSF_WIDE, CM_YSF_NARROW, CM_M17, CM_DSTAR,
+ // The modes the Mode row steps through, in this order: FM, AM, DMR, P25, NXDN at 4800 and at 9600 bit/s,
+-// YSF, M17
+-enum { CM_FM, CM_AM, CM_DMR, CM_P25, CM_NXDN_4800, CM_NXDN_9600, CM_YSF, CM_M17, CM_COUNT,
++// YSF, M17 and D-STAR
++enum { CM_FM, CM_AM, CM_DMR, CM_P25, CM_NXDN_4800, CM_NXDN_9600, CM_YSF, CM_M17, CM_DSTAR,
 +       CM_COUNT,
         CM_OTHER = 0xFF };
  

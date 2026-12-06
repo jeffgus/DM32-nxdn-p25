@@ -1,0 +1,77 @@
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -405,32 +405,32 @@
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_KEY_SEED_BAD"
+ msgid "Seed: a number 1-32767"
+-msgstr ""
++msgstr "Semilla: un número 1-32767"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_KEY_HEX10"
+ msgid "Key: 10 hex digits"
+-msgstr ""
++msgstr "Clave: 10 dígitos hex"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_KEY_HEX32"
+ msgid "Key: 32 hex digits"
+-msgstr ""
++msgstr "Clave: 32 dígitos hex"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_KEY_HEX64"
+ msgid "Key: 64 hex digits"
+-msgstr ""
++msgstr "Clave: 64 dígitos hex"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_KEY_BUSY"
+ msgid "Busy: try again"
+-msgstr ""
++msgstr "Ocupado: inténtalo otra vez"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_KEY_SAVED"
+ msgid "Key saved: OK uses it"
+-msgstr ""
++msgstr "Clave guardada: OK la usa"
+ 
+ #: core/ui/ui_app.c core/ui/ui_menus.c
+ msgctxt "WHY_NOT_IN_BUILD"
+@@ -450,7 +450,7 @@
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_KEY_NEW"
+ msgid "No key for it: * types one"
+-msgstr ""
++msgstr "Sin clave: * para meterla"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_WHY_DSTAR_WIDTH_FIXED"
+@@ -515,7 +515,7 @@
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_KEY_EDIT"
+ msgid "# type  0-9 ID  * key"
+-msgstr ""
++msgstr "# tipo  0-9 ID  * clave"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_VFO_AUTO_MODE"
+@@ -2360,7 +2360,7 @@
+ #: core/ui/ui_menus.c
+ msgctxt "LABEL_KEY"
+ msgid "Key"
+-msgstr ""
++msgstr "Clave"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SATELLITE_TLE_TITLE_LINE1_UPPER"
+@@ -6445,7 +6445,7 @@
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_VALUE_KEY_NEW"
+ msgid "{ new: *| *}"
+-msgstr ""
++msgstr "{ nueva: *| *}"
+ 
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_VALUE_COPY"

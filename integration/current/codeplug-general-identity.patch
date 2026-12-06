@@ -1,0 +1,135 @@
+diff --git a/core/codeplug/codeplug.c b/core/codeplug/codeplug.c
+index 1952d55..1a5cbd7 100644
+--- a/core/codeplug/codeplug.c
++++ b/core/codeplug/codeplug.c
+@@ -1427,12 +1427,36 @@ bool codeplug_delete_zone(uint16_t index)
+ 	return ok;
+ }
+ 
++// DMR ID or talkgroup: 8 BCD digits, bytes in reading order; 0 if malformed or out of the 24-bit range
++static uint32_t bcd_id(const uint8_t *p)
++{
++	uint32_t word = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
++	uint32_t v;
++	if (!bcd(word, 8, &v) || v > 0xFFFFFFu) {
++		return 0;
++	}
++	return v;
++}
++
++// Built-in channels are also used for an identity-only codeplug. Recognize the general
++// record by the same name and packed ID evidence as the editor before using it there.
++static bool read_general(uint8_t *g, unsigned len)
++{
++	if (source == CODEPLUG_NONE || !flash_read(GEN_BASE, g, len))
++		return false;
++	if (source == CODEPLUG_OPENFW)
++		return true;
++	bool empty;
++	return !codeplug_foreign() && latin_name(g, GEN_NAME_LEN, &empty) && !empty &&
++		bcd_id(g + GEN_NAME_LEN) != 0;
++}
++
+ void codeplug_radio_name(char out[CODEPLUG_NAME_LEN + 1])
+ {
+-	uint8_t b[GEN_NAME_LEN];
++	uint8_t b[GEN_NAME_LEN + 4];
+ 	out[0] = '\0';
+ 	storage_lock();
+-	if (source == CODEPLUG_OPENFW && flash_read(GEN_CALLSIGN, b, sizeof(b))) {
++	if (read_general(b, sizeof(b))) {
+ 		copy_name(out, b, GEN_NAME_LEN);
+ 	}
+ 	storage_unlock();
+@@ -1628,17 +1652,6 @@ bool codeplug_set_boot_text(const char *line1, const char *line2)
+ }
+ 
+ #if CONFIG_DMR
+-// DMR ID or talkgroup: 8 BCD digits, bytes in reading order; 0 if malformed or out of the 24-bit range
+-static uint32_t bcd_id(const uint8_t *p)
+-{
+-	uint32_t word = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+-	uint32_t v;
+-	if (!bcd(word, 8, &v) || v > 0xFFFFFFu) {
+-		return 0;
+-	}
+-	return v;
+-}
+-
+ static void put_bcd_id(uint8_t *p, uint32_t id)
+ {
+ 	uint32_t w = to_bcd(id, 8);
+@@ -1650,11 +1663,11 @@ static void put_bcd_id(uint8_t *p, uint32_t id)
+ 
+ uint32_t codeplug_dmr_id(void)
+ {
+-	uint8_t b[4];
++	uint8_t b[GEN_NAME_LEN + 4];
+ 	uint32_t id = 0;
+ 	storage_lock();
+-	if (source == CODEPLUG_OPENFW && flash_read(GEN_DMR_ID, b, sizeof(b))) {
+-		id = bcd_id(b);
++	if (read_general(b, sizeof(b))) {
++		id = bcd_id(b + GEN_NAME_LEN);
+ 	}
+ 	storage_unlock();
+ 	return id;
+@@ -1884,7 +1897,7 @@ bool codeplug_dmr_settings(codeplug_dmr_settings_t *out)
+ 	uint8_t g[0x1A];
+ 
+ 	memset(out, 0, sizeof(*out));
+-	if (source != CODEPLUG_OPENFW || !flash_read(GEN_BASE, g, sizeof(g))) {
++	if (!read_general(g, sizeof(g))) {
+ 		return false;
+ 	}
+ 	unsigned n = 0;
+diff --git a/tests/host/codeplugTest.c b/tests/host/codeplugTest.c
+index 124fa56..7ff5378 100644
+--- a/tests/host/codeplugTest.c
++++ b/tests/host/codeplugTest.c
+@@ -313,6 +313,8 @@ static void test_foreign(void)
+ 
+ 	memset(image, 0xFF, IMAGE_SIZE);
+ 	fill_noise();
++	put_name(&image[EE + 0xE0], "Q0TEST");
++	put_bcd_be(&image[EE + 0xE8], 9996543);
+ 	CHECK(codeplug_init() == CODEPLUG_BUILTIN && codeplug_foreign());
+ 	codeplug_evidence(&good, &bad);
+ 	CHECK(good == 0 && bad == 620);	// the web editor: 624, with the general settings and the contacts
+@@ -397,6 +399,28 @@ static void test_no_flash(void)
+ 	flash.size = IMAGE_SIZE;
+ }
+ 
++static void test_identity_without_memories(void)
++{
++	char name[CODEPLUG_NAME_LEN + 1];
++	codeplug_dmr_settings_t general;
++	memset(image, 0xFF, IMAGE_SIZE);
++	erase_bitmaps();
++	put_name(&image[EE + 0xE0], "Q0TEST");
++	put_bcd_be(&image[EE + 0xE8], 9996543);
++	CHECK(codeplug_init() == CODEPLUG_BUILTIN);
++	CHECK(codeplug_dmr_id() == 9996543);
++	codeplug_radio_name(name);
++	CHECK(strcmp(name, "Q0TEST") == 0);
++	CHECK(codeplug_dmr_settings(&general) && strcmp(general.radio_name, name) == 0);
++
++	image[EE + 0xE8] = 0xFA;
++	codeplug_radio_name(name);
++	CHECK(name[0] == 0 && codeplug_dmr_id() == 0);
++	put_utf16(&image[EE + 0xE0], "Q0");
++	put_bcd_be(&image[EE + 0xE8], 9996543);
++	CHECK(codeplug_dmr_id() == 0);
++}
++
+ static void test_dmr_records(void)
+ {
+ 	build_openfw();
+@@ -1119,6 +1143,7 @@ int main(void)
+ #if CONFIG_APRS
+ 	test_aprs_records();
+ #endif
++	test_identity_without_memories();
+ 	test_dmr_records();
+ 	test_contacts_each();
+ 	test_channel_names();

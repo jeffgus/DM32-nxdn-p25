@@ -15,7 +15,7 @@
 #define DSTAR_FRAME_BYTES (DSTAR_VOICE_BYTES + DSTAR_SLOW_DATA_BYTES)
 #define DSTAR_SUPERFRAME_FRAMES 21
 #define DSTAR_MESSAGE_CHARS 20
-#define DSTAR_DPRS_BYTES 72	// a report with course, speed and altitude, behind a call sign of eight
+#define DSTAR_DPRS_BYTES 60
 
 typedef struct {
 	char message[DSTAR_MESSAGE_CHARS + 1];

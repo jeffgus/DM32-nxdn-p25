@@ -1,0 +1,93 @@
+diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
+index 88c175e..ab52aef 100644
+--- a/boards/dm32/radio_dm32.c
++++ b/boards/dm32/radio_dm32.c
+@@ -464,7 +464,10 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am,
+ 	if (board_nfm_rx_only(hz) && (am || mode != RADIO_MODE_FM))
+ 		return false;
+ 	dmr_disarm();	// a retune ends DMR TX (the hotspot's rx() disarms too)
+-	bool back = keep && mode == RADIO_MODE_DMR && have_rx && hz == rx_hz && !asleep;
++	// An interrupted burst can leave the synthesizer on the repeater input. A split
++	// channel gets a full RX setup on release, including the RF-B state sequence.
++	bool back = keep && mode == RADIO_MODE_DMR && have_rx && hz == rx_hz && tx_hz == hz &&
++		!asleep && fd6818_receiving_at(&fd, synth_hz(hz));
+ 	wake();
+ 	pa_off();
+ 	lna(hz, true);
+diff --git a/core/ysf/ysf_tx.c b/core/ysf/ysf_tx.c
+index 03dc076..6928f12 100644
+--- a/core/ysf/ysf_tx.c
++++ b/core/ysf/ysf_tx.c
+@@ -119,6 +119,8 @@ bool ysf_tx_frame_build(const ysf_tx_config *cfg, unsigned frame_no, uint8_t fra
+ // Header and terminator: FI 0 / 2, FN 0, CSD1 + CSD2, mode-independent.
+ 	if (frame_no == 0 || frame_no == total - 1) {
+ 		f.fi = frame_no == 0 ? YSF_FI_HEADER : YSF_FI_TERMINATOR;
++		if (cfg->dt == YSF_DT_VD_MODE2)
++			f.ft = (uint8_t)(cc_count - 1);
+ 		if (cfg->dt == YSF_DT_DATA_FR && cfg->data_frames) {
+ 			f.ft = (uint8_t)(cc_count - 1);
+ 			f.fn = frame_no == 0 ? 0 : (uint8_t)(cc_count & 7u);
+diff --git a/drivers/rf/fd6818/fd6818.c b/drivers/rf/fd6818/fd6818.c
+index 6eaac76..7829c8d 100644
+--- a/drivers/rf/fd6818/fd6818.c
++++ b/drivers/rf/fd6818/fd6818.c
+@@ -543,6 +543,11 @@ void fd6818_dmr_burst(fd6818_t *dev, bool tx, uint16_t rx_bw)
+ 	}
+ }
+ 
++bool fd6818_receiving_at(const fd6818_t *dev, uint32_t hz)
++{
++	return dev->state == FD6818_STATE_RX && hz != 0 && dev->freq_10hz == (hz + 5u) / 10u;
++}
++
+ void fd6818_dmr_burst_at(fd6818_t *dev, bool tx, uint16_t rx_bw, uint32_t hz)
+ {
+ 	if (hz != 0 && (hz + 5u) / 10u != dev->freq_10hz) {
+diff --git a/drivers/rf/fd6818/fd6818.h b/drivers/rf/fd6818/fd6818.h
+index 2b193cf..49a15e1 100644
+--- a/drivers/rf/fd6818/fd6818.h
++++ b/drivers/rf/fd6818/fd6818.h
+@@ -289,6 +289,9 @@ void fd6818_dmr_burst(fd6818_t *dev, bool tx, uint16_t rx_bw);
+ // The same switch for a split channel (RX and TX frequencies differ, a repeater or duplex hotspot): the synthesizer is
+ // retuned to hz first, so the receiver listens on the RX frequency between bursts and a burst goes out on the TX
+ // frequency. hz already tuned (simplex): no extra frames
++// True when the last programmed state and synthesizer frequency both match the receive channel.
++bool fd6818_receiving_at(const fd6818_t *dev, uint32_t hz);
++
+ void fd6818_dmr_burst_at(fd6818_t *dev, bool tx, uint16_t rx_bw, uint32_t hz);
+ 
+ #endif
+diff --git a/tests/host/fd6818Test.c b/tests/host/fd6818Test.c
+index d3028f3..7c9ee9e 100644
+--- a/tests/host/fd6818Test.c
++++ b/tests/host/fd6818Test.c
+@@ -665,13 +665,16 @@ static void test_burst_split(void)
+ 		reset_chip();
+ 		fd6818_attach_variant(&dev, bus(), vars[i]);
+ 		fd6818_set_freq(&dev, 443700000u);
++		CHECK(!fd6818_receiving_at(&dev, 443700000u)); // programmed, still idle
+ 		chip.n = 0;
+ 		fd6818_dmr_burst_at(&dev, true, FD6818_BW_DMR, 448700000u);
++		CHECK(!fd6818_receiving_at(&dev, 443700000u) && !fd6818_receiving_at(&dev, 448700000u));
+ 		CHECK(chip.regs[0x38] == (uint16_t)(44870000u & 0xFFFFu) && chip.regs[0x39] == (44870000u >> 16));
+ 		CHECK(chip.log[0].reg == 0x30 && chip.log[0].val == 0);	// idle first, then the frequency
+ 		CHECK(chip.log[chip.n - 1].reg == 0x30 || chip.log[chip.n - 1].reg == 0x52);
+ 		chip.n = 0;
+ 		fd6818_dmr_burst_at(&dev, false, FD6818_BW_DMR, 443700000u);
++		CHECK(fd6818_receiving_at(&dev, 443700000u) && !fd6818_receiving_at(&dev, 448700000u));
+ 		CHECK(chip.regs[0x38] == (uint16_t)(44370000u & 0xFFFFu) && chip.regs[0x39] == (44370000u >> 16));
+ 		// Already on that frequency (simplex, or the second burst of a pair on one frequency): only the switch
+ 		int n_switch = chip.n;
+diff --git a/tests/host/ysfTest.c b/tests/host/ysfTest.c
+index 2c9051f..d5df6ce 100644
+--- a/tests/host/ysfTest.c
++++ b/tests/host/ysfTest.c
+@@ -506,6 +506,8 @@ static void testTxVoiceSequence(void)
+ 			if (fn == 0 || fn == cases[m].total - 1) {
+ 				CHECK(len == 20 && !memcmp(dch, "DEST      SRC       ", 20),
+ 				      "voice-only header/terminator mode %u", c.dt);
++				if (c.dt == YSF_DT_VD_MODE2)
++					CHECK(f.fn == 0 && f.ft == cases[m].ft, "DN header/terminator must advertise the CSD cycle");
+ 				continue;
+ 			}
+ 			unsigned cc = fn - 1;

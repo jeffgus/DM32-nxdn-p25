@@ -1,0 +1,14 @@
+{
+  "id": "dm36",
+  "name": "Baofeng DM-36",
+  "codeplug": {
+    "base": 7340032,
+    "end": 14680064,
+    "tftp": false,
+    "names": [
+      "Baofeng DM-36",
+      "DM-36",
+      "dm36"
+    ]
+  }
+}

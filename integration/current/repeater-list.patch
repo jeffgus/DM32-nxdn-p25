@@ -1,5 +1,5 @@
 diff --git a/Makefile b/Makefile
-index f8dc7134..45d63888 100644
+index 11abc8a7..432fdbeb 100644
 --- a/Makefile
 +++ b/Makefile
 @@ -159,6 +159,14 @@ ifneq ($(CONFIG_POSITION),y)
@@ -15,10 +15,10 @@ index f8dc7134..45d63888 100644
 +endif
 +endif
  ifneq ($(CONFIG_CW),y)
- APP_SRC := $(filter-out core/radio/cw_rx.c,$(APP_SRC))
+ APP_SRC := $(filter-out core/radio/cw_rx.c core/radio/cw_audio.c,$(APP_SRC))
  endif
 diff --git a/config/features.mk b/config/features.mk
-index 01d99e05..6ad7b17b 100644
+index aa3ee065..aeaf1046 100644
 --- a/config/features.mk
 +++ b/config/features.mk
 @@ -219,6 +219,10 @@ CONFIG_CHANNEL_LIST ?= y
@@ -32,7 +32,7 @@ index 01d99e05..6ad7b17b 100644
  # the zone editor in a zone's list: add, move, copy here, remove channels; rename, copy, delete zones (docs/spec/ui.md
  # 2.2): with the channel editor
  CONFIG_ZONE_EDIT ?= $(CONFIG_CHANNEL_EDIT)
-@@ -391,7 +395,7 @@ CONFIG_GPS_UTM ?= $(CONFIG_GPS_SKY)
+@@ -393,7 +397,7 @@ CONFIG_GPS_UTM ?= $(CONFIG_GPS_SKY)
  
  FEATURES := USB_SERIAL_REQUEST FM SUBTONE TONE_SCAN DMR DMR_NETWORKS DMR_CRC_DIAG DMR_PRIVACY DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_TMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_TRUNK_TX DMR_TRUNK_SUPL DMR_TRUNK_GW VOICE_CAPTURE DMR_REPLAY DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_WEBCTL NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP TFTP_IDDB IDDB_COMPACT DMR_CONTROL_STATION SNMP SFR SFR_DUALPATH_RX SFR_CWID TASK_STACKS \
  	USB HOSTLINK USB_NETWORK NET_PPP HOTSPOT HOTSPOT_SPLIT DEBUGLINK CPS_OPENFW CPS_FAST VFO VFO_FM VFO_DMR DIAG BACKLIGHT_TEST FONT_XL FONT_AA FONT_BIG LANG_ES LANG_IT LANG_FR LANG_ZH LANG_DEFAULT_ES LANG_DEFAULT_IT LANG_DEFAULT_FR LANG_DEFAULT_ZH UI_COLOR UI_SETTINGS STARTUP_PIN SCAN DUAL_WATCH BEEP DIGITAL_RX_TRIM FM_TX_TONES DTMF \
@@ -644,7 +644,7 @@ index 00000000..a3dbba0d
 +
 +#endif
 diff --git a/core/config.h b/core/config.h
-index ffeb2280..d1366b5a 100644
+index 419616b2..76195fc4 100644
 --- a/core/config.h
 +++ b/core/config.h
 @@ -247,6 +247,9 @@
@@ -657,7 +657,7 @@ index ffeb2280..d1366b5a 100644
  #ifndef CONFIG_VOLUME_BAR
  #define CONFIG_VOLUME_BAR		1
  #endif
-@@ -590,6 +593,9 @@
+@@ -593,6 +596,9 @@
  #if CONFIG_IDDB_COMPACT && !CONFIG_DMR
  #error "CONFIG_IDDB_COMPACT needs CONFIG_DMR"
  #endif
@@ -668,10 +668,10 @@ index ffeb2280..d1366b5a 100644
  #error "CONFIG_DMR_NETWORKS needs CONFIG_DMR"
  #endif
 diff --git a/core/radio/radio.h b/core/radio/radio.h
-index f7fa9c21..23bd0368 100644
+index 2732210f..014de551 100644
 --- a/core/radio/radio.h
 +++ b/core/radio/radio.h
-@@ -482,6 +482,9 @@ typedef struct {
+@@ -484,6 +484,9 @@ typedef struct {
  	uint8_t leds;		// RADIO_LED_* bits: what the radio core drives its LEDs to (board.power->led)
  	bool vfo;		// tuning a frequency by hand rather than a channel
  	uint8_t vfo_index;	// which VFO: 0, or 1 the second (dual watch gives each channel its own)
@@ -681,7 +681,7 @@ index f7fa9c21..23bd0368 100644
  	uint16_t zone_index;
  	uint16_t zone_pos;	// position in the zone, 0-based
  	uint16_t zone_size;
-@@ -698,6 +701,20 @@ void radio_req_vfo_tx(uint32_t hz);		// the VFO's TX frequency (split), 0 = simp
+@@ -700,6 +703,20 @@ void radio_req_vfo_tx(uint32_t hz);		// the VFO's TX frequency (split), 0 = simp
  // Copy to VFO: what is in effect on the channel now (temporary changes too) becomes the VFO's own settings and the VFO
  // opens; the channel is unchanged (docs/spec/dmr-voice.md 2.2). Nothing changes when radio_vfo_copy_check refuses
  void radio_req_vfo_copy(void);
@@ -703,10 +703,10 @@ index f7fa9c21..23bd0368 100644
  bool radio_req_satellite_tracking(bool enabled, uint8_t record_index);
  void radio_req_satellite_arm(void);
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index 9a6fe914..89e93001 100644
+index 40615bb1..d7b83ee8 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
-@@ -7867,7 +7867,13 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
+@@ -7928,7 +7928,13 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
  	}
  #if CONFIG_DSTAR
  	// Read the active memory at PTT: a CPS or menu edit can change URCALL without a retune.
@@ -720,7 +720,7 @@ index 9a6fe914..89e93001 100644
  		deny(sm, TXDENY_REFUSED);
  		return;
  	}
-@@ -9198,6 +9204,81 @@ static void restore_vfo(radio_sm_t *sm, const settings_t *st, uint8_t idx)
+@@ -9261,6 +9267,81 @@ static void restore_vfo(radio_sm_t *sm, const settings_t *st, uint8_t idx)
  	sm->vfo_seeded = true;
  }
  
@@ -802,7 +802,7 @@ index 9a6fe914..89e93001 100644
  // The VFO in use (vfo_ch and its target) into VFO idx's settings fields
  static void persist_vfo(const radio_sm_t *sm, settings_t *st, uint8_t idx)
  {
-@@ -9303,6 +9384,11 @@ static void persist(radio_sm_t *sm, uint32_t now_ms)
+@@ -9368,6 +9449,11 @@ static void persist(radio_sm_t *sm, uint32_t now_ms)
  	if (sm->hotspot) {
  		return;		// the hotspot's frequencies are the host's, not the radio's
  	}
@@ -814,7 +814,7 @@ index 9a6fe914..89e93001 100644
  	settings_t *st = settings_begin();
  	bool vfo = sm->view.vfo;
  	uint8_t vfo_index = sm->vfo_idx;
-@@ -9650,6 +9736,12 @@ static uint32_t zone_sum(const radio_sm_t *sm)
+@@ -9715,6 +9801,12 @@ static uint32_t zone_sum(const radio_sm_t *sm)
  static void reload(radio_sm_t *sm, uint32_t now_ms)
  {
  	settings_t *st = &st_copy;
@@ -827,7 +827,7 @@ index 9a6fe914..89e93001 100644
  	roam_cancel(sm, now_ms);	// back to the site the search started from first
  	settings_read(st);
  #if CONFIG_DMR_ROAMING
-@@ -11097,6 +11189,21 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+@@ -11306,6 +11398,21 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
  		const radio_dual_ref_t *o = &sm->dual[!sm->dual_sel];
  		vfo_pick = o->vfo && o->pos == sm->vfo_idx ? !sm->vfo_idx : sm->vfo_idx;
  	}
@@ -850,10 +850,10 @@ index 9a6fe914..89e93001 100644
  	if (retunes(req->type)) {
  		scan_stop(sm, dual_running(sm), now_ms);	// dual watch: the change starts from the selected one
 diff --git a/core/radio/radio_sm.h b/core/radio/radio_sm.h
-index f4649a48..090b4c7b 100644
+index a3df6d54..e0473329 100644
 --- a/core/radio/radio_sm.h
 +++ b/core/radio/radio_sm.h
-@@ -230,6 +230,8 @@ typedef enum {
+@@ -231,6 +231,8 @@ typedef enum {
  	RREQ_AIR_NET_CMD,	// ... on a P25 or NXDN channel: arg = the talk group, arg2 = its time in ms
  	RREQ_DSTAR_CMD,		// ... on a D-STAR channel: the eight characters of the destination, arg = 0-3, arg2 = 4-7
  				// (the first in the low byte)
@@ -862,7 +862,7 @@ index f4649a48..090b4c7b 100644
  } radio_req_type_t;
  
  // RREQ_TONE's argument: which (RADIO_TONE_*) in bits 25:24, the tone type in 23:16, the value in 15:0
-@@ -344,6 +346,14 @@ typedef struct {
+@@ -345,6 +347,14 @@ typedef struct {
  
  	zone_t zone;			// the current zone's channel list
  	channel_t vfo_ch;		// the VFO's settings, kept while on a channel
@@ -877,7 +877,7 @@ index f4649a48..090b4c7b 100644
  	bool vfo_seeded;		// vfo_ch holds a frequency
  #if CONFIG_AM_RX
  	uint8_t vfo_am_mask;		// manual AM selection, one bit per VFO, for this power-on session
-@@ -733,6 +743,11 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms);
+@@ -737,6 +747,11 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms);
  #if CONFIG_MONITOR_SCAN
  bool radio_sm_monitor_start(radio_sm_t *sm, const struct mc_cfg *cfg, uint32_t now_ms);
  #endif
@@ -890,7 +890,7 @@ index f4649a48..090b4c7b 100644
  // Hotspot frequencies the board can use: RX in a band, TX in a band that allows transmit (the amateur band plan does
  // not apply, docs/spec/gotchas.md 8.7)
 diff --git a/core/radio/radio_task.c b/core/radio/radio_task.c
-index 1dbcdac6..b4aff835 100644
+index 567ff6d4..2b6c9f0a 100644
 --- a/core/radio/radio_task.c
 +++ b/core/radio/radio_task.c
 @@ -64,6 +64,11 @@
@@ -944,7 +944,7 @@ index 1dbcdac6..b4aff835 100644
  bool radio_req_satellite_tracking(bool enabled, uint8_t record_index)
  {
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index c53738c7..9424e9b9 100644
+index 11a8cbdd..7394b626 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
 @@ -377,6 +377,11 @@ msgctxt "TALK_TOAST_DEFAULT"
@@ -959,7 +959,7 @@ index c53738c7..9424e9b9 100644
  #: core/ui/ui_app.c
  msgctxt "DIAL_TOAST_SPEED_DIAL"
  msgid "Speed dial "
-@@ -2177,7 +2182,7 @@ msgctxt "TRUNK_WHY_SYSTEM_NOT_SET_UP"
+@@ -2222,7 +2227,7 @@ msgctxt "TRUNK_WHY_SYSTEM_NOT_SET_UP"
  msgid "System not set up"
  msgstr "Sistema sin configurar"
  
@@ -968,7 +968,7 @@ index c53738c7..9424e9b9 100644
  msgctxt "TOAST_CANT_SAVE_NOW"
  msgid "Couldn't save now: try again"
  msgstr "No se pudo guardar: reintenta"
-@@ -2457,7 +2462,7 @@ msgctxt "CHAN_TOAST_NOT_IN_ANY_ZONE"
+@@ -2567,7 +2572,7 @@ msgctxt "CHAN_TOAST_NOT_IN_ANY_ZONE"
  msgid "Not in any zone: add it to one to use it"
  msgstr "En ninguna zona: añádelo a una para usarlo"
  
@@ -977,7 +977,7 @@ index c53738c7..9424e9b9 100644
  msgctxt "TOAST_NO_FREE_CHANNEL"
  msgid "No free channel"
  msgstr "Ningún canal libre"
-@@ -2742,7 +2747,7 @@ msgctxt "TOAST_NAME_FIRST"
+@@ -2852,7 +2857,7 @@ msgctxt "TOAST_NAME_FIRST"
  msgid "Give it a name first"
  msgstr "Ponle un nombre antes"
  
@@ -986,9 +986,9 @@ index c53738c7..9424e9b9 100644
  msgctxt "CHAN_WHY_RX_OUTSIDE_BANDS"
  msgid "RX is outside the radio's bands"
  msgstr "RX fuera de las bandas"
-@@ -4047,6 +4052,11 @@ msgctxt "MORSE_TOOL_TITLE"
- msgid "Morse"
- msgstr "Morse"
+@@ -4167,6 +4172,11 @@ msgctxt "RSSI_GRAPH_TITLE"
+ msgid "RSSI graph"
+ msgstr "Gráfica RSSI"
  
 +#: core/ui/ui_menus.c core/ui/ui_rpt.c
 +msgctxt "RPT_TITLE"
@@ -998,7 +998,7 @@ index c53738c7..9424e9b9 100644
  #: core/ui/ui_menus.c
  msgctxt "WORD_DUAL_WATCH"
  msgid "Dual watch"
-@@ -5652,6 +5662,151 @@ msgctxt "POS_TOAST_RANGE"
+@@ -5902,6 +5912,151 @@ msgctxt "POS_TOAST_RANGE"
  msgid "Up to 90 N/S, 180 E/W"
  msgstr "Hasta 90 N/S, 180 E/W"
  
@@ -1150,7 +1150,7 @@ index c53738c7..9424e9b9 100644
  #: core/ui/ui_rssi.c
  msgctxt "RSSI_GRAPH_HINT"
  msgid "Up/Down Time  OK Scale"
-@@ -5827,6 +5982,11 @@ msgctxt "TOP_CHIP_ROAM"
+@@ -6082,6 +6237,11 @@ msgctxt "TOP_CHIP_ROAM"
  msgid "ROAM"
  msgstr "ROAM"
  
@@ -1163,7 +1163,7 @@ index c53738c7..9424e9b9 100644
  msgctxt "HOME_LABEL_STEP"
  msgid "Step "
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index bd8b6afe..ec1f432a 100644
+index 81aeb232..1856deab 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
 @@ -377,6 +377,11 @@ msgctxt "TALK_TOAST_DEFAULT"
@@ -1178,7 +1178,7 @@ index bd8b6afe..ec1f432a 100644
  #: core/ui/ui_app.c
  msgctxt "DIAL_TOAST_SPEED_DIAL"
  msgid "Speed dial "
-@@ -2177,7 +2182,7 @@ msgctxt "TRUNK_WHY_SYSTEM_NOT_SET_UP"
+@@ -2222,7 +2227,7 @@ msgctxt "TRUNK_WHY_SYSTEM_NOT_SET_UP"
  msgid "System not set up"
  msgstr "Système non configuré"
  
@@ -1187,7 +1187,7 @@ index bd8b6afe..ec1f432a 100644
  msgctxt "TOAST_CANT_SAVE_NOW"
  msgid "Couldn't save now: try again"
  msgstr "Erreur de sauvegarde"
-@@ -2457,7 +2462,7 @@ msgctxt "CHAN_TOAST_NOT_IN_ANY_ZONE"
+@@ -2567,7 +2572,7 @@ msgctxt "CHAN_TOAST_NOT_IN_ANY_ZONE"
  msgid "Not in any zone: add it to one to use it"
  msgstr "Ajouter à une zone"
  
@@ -1196,7 +1196,7 @@ index bd8b6afe..ec1f432a 100644
  msgctxt "TOAST_NO_FREE_CHANNEL"
  msgid "No free channel"
  msgstr "Aucun canal libre"
-@@ -2742,7 +2747,7 @@ msgctxt "TOAST_NAME_FIRST"
+@@ -2852,7 +2857,7 @@ msgctxt "TOAST_NAME_FIRST"
  msgid "Give it a name first"
  msgstr "Donner un nom d'abord"
  
@@ -1205,9 +1205,9 @@ index bd8b6afe..ec1f432a 100644
  msgctxt "CHAN_WHY_RX_OUTSIDE_BANDS"
  msgid "RX is outside the radio's bands"
  msgstr "RX hors bandes radio"
-@@ -4047,6 +4052,11 @@ msgctxt "MORSE_TOOL_TITLE"
- msgid "Morse"
- msgstr "Morse"
+@@ -4167,6 +4172,11 @@ msgctxt "RSSI_GRAPH_TITLE"
+ msgid "RSSI graph"
+ msgstr "Courbe RSSI"
  
 +#: core/ui/ui_menus.c core/ui/ui_rpt.c
 +msgctxt "RPT_TITLE"
@@ -1217,7 +1217,7 @@ index bd8b6afe..ec1f432a 100644
  #: core/ui/ui_menus.c
  msgctxt "WORD_DUAL_WATCH"
  msgid "Dual watch"
-@@ -5652,6 +5662,151 @@ msgctxt "POS_TOAST_RANGE"
+@@ -5902,6 +5912,151 @@ msgctxt "POS_TOAST_RANGE"
  msgid "Up to 90 N/S, 180 E/W"
  msgstr "Max 90 N/S, 180 E/O"
  
@@ -1369,7 +1369,7 @@ index bd8b6afe..ec1f432a 100644
  #: core/ui/ui_rssi.c
  msgctxt "RSSI_GRAPH_HINT"
  msgid "Up/Down Time  OK Scale"
-@@ -5827,6 +5982,11 @@ msgctxt "TOP_CHIP_ROAM"
+@@ -6082,6 +6237,11 @@ msgctxt "TOP_CHIP_ROAM"
  msgid "ROAM"
  msgstr "RMNG"
  
@@ -1382,7 +1382,7 @@ index bd8b6afe..ec1f432a 100644
  msgctxt "HOME_LABEL_STEP"
  msgid "Step "
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index dee5f97c..4bbd325e 100644
+index 8ad42afc..72ee39ce 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
 @@ -377,6 +377,11 @@ msgctxt "TALK_TOAST_DEFAULT"
@@ -1397,7 +1397,7 @@ index dee5f97c..4bbd325e 100644
  #: core/ui/ui_app.c
  msgctxt "DIAL_TOAST_SPEED_DIAL"
  msgid "Speed dial "
-@@ -2177,7 +2182,7 @@ msgctxt "TRUNK_WHY_SYSTEM_NOT_SET_UP"
+@@ -2222,7 +2227,7 @@ msgctxt "TRUNK_WHY_SYSTEM_NOT_SET_UP"
  msgid "System not set up"
  msgstr "Sistema non configurato"
  
@@ -1406,7 +1406,7 @@ index dee5f97c..4bbd325e 100644
  msgctxt "TOAST_CANT_SAVE_NOW"
  msgid "Couldn't save now: try again"
  msgstr "Salvataggio non riuscito: riprova"
-@@ -2457,7 +2462,7 @@ msgctxt "CHAN_TOAST_NOT_IN_ANY_ZONE"
+@@ -2567,7 +2572,7 @@ msgctxt "CHAN_TOAST_NOT_IN_ANY_ZONE"
  msgid "Not in any zone: add it to one to use it"
  msgstr "In nessuna zona: aggiungilo a una per usarlo"
  
@@ -1415,7 +1415,7 @@ index dee5f97c..4bbd325e 100644
  msgctxt "TOAST_NO_FREE_CHANNEL"
  msgid "No free channel"
  msgstr "Nessun canale libero"
-@@ -2742,7 +2747,7 @@ msgctxt "TOAST_NAME_FIRST"
+@@ -2852,7 +2857,7 @@ msgctxt "TOAST_NAME_FIRST"
  msgid "Give it a name first"
  msgstr "Dagli prima un nome"
  
@@ -1424,9 +1424,9 @@ index dee5f97c..4bbd325e 100644
  msgctxt "CHAN_WHY_RX_OUTSIDE_BANDS"
  msgid "RX is outside the radio's bands"
  msgstr "RX fuori dalle bande della radio"
-@@ -4047,6 +4052,11 @@ msgctxt "MORSE_TOOL_TITLE"
- msgid "Morse"
- msgstr "Morse"
+@@ -4167,6 +4172,11 @@ msgctxt "RSSI_GRAPH_TITLE"
+ msgid "RSSI graph"
+ msgstr "Grafico RSSI"
  
 +#: core/ui/ui_menus.c core/ui/ui_rpt.c
 +msgctxt "RPT_TITLE"
@@ -1436,7 +1436,7 @@ index dee5f97c..4bbd325e 100644
  #: core/ui/ui_menus.c
  msgctxt "WORD_DUAL_WATCH"
  msgid "Dual watch"
-@@ -5652,6 +5662,151 @@ msgctxt "POS_TOAST_RANGE"
+@@ -5902,6 +5912,151 @@ msgctxt "POS_TOAST_RANGE"
  msgid "Up to 90 N/S, 180 E/W"
  msgstr "Fino a 90 N/S, 180 E/O"
  
@@ -1588,7 +1588,7 @@ index dee5f97c..4bbd325e 100644
  #: core/ui/ui_rssi.c
  msgctxt "RSSI_GRAPH_HINT"
  msgid "Up/Down Time  OK Scale"
-@@ -5827,6 +5982,11 @@ msgctxt "TOP_CHIP_ROAM"
+@@ -6082,6 +6237,11 @@ msgctxt "TOP_CHIP_ROAM"
  msgid "ROAM"
  msgstr "ROAM"
  
@@ -1601,7 +1601,7 @@ index dee5f97c..4bbd325e 100644
  msgctxt "HOME_LABEL_STEP"
  msgid "Step "
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index e6a1bcad..2a2cbe4f 100644
+index 8c616345..1400ff41 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
 @@ -379,6 +379,11 @@ msgctxt "TALK_TOAST_DEFAULT"
@@ -1616,7 +1616,7 @@ index e6a1bcad..2a2cbe4f 100644
  #: core/ui/ui_app.c
  msgctxt "DIAL_TOAST_SPEED_DIAL"
  msgid "Speed dial "
-@@ -2179,7 +2184,7 @@ msgctxt "TRUNK_WHY_SYSTEM_NOT_SET_UP"
+@@ -2224,7 +2229,7 @@ msgctxt "TRUNK_WHY_SYSTEM_NOT_SET_UP"
  msgid "System not set up"
  msgstr "系统未设置"
  
@@ -1625,7 +1625,7 @@ index e6a1bcad..2a2cbe4f 100644
  msgctxt "TOAST_CANT_SAVE_NOW"
  msgid "Couldn't save now: try again"
  msgstr "现在无法保存：请重试"
-@@ -2459,7 +2464,7 @@ msgctxt "CHAN_TOAST_NOT_IN_ANY_ZONE"
+@@ -2569,7 +2574,7 @@ msgctxt "CHAN_TOAST_NOT_IN_ANY_ZONE"
  msgid "Not in any zone: add it to one to use it"
  msgstr "不在任何区域：请先加入区域"
  
@@ -1634,7 +1634,7 @@ index e6a1bcad..2a2cbe4f 100644
  msgctxt "TOAST_NO_FREE_CHANNEL"
  msgid "No free channel"
  msgstr "无空闲信道"
-@@ -2744,7 +2749,7 @@ msgctxt "TOAST_NAME_FIRST"
+@@ -2854,7 +2859,7 @@ msgctxt "TOAST_NAME_FIRST"
  msgid "Give it a name first"
  msgstr "请先命名"
  
@@ -1643,9 +1643,9 @@ index e6a1bcad..2a2cbe4f 100644
  msgctxt "CHAN_WHY_RX_OUTSIDE_BANDS"
  msgid "RX is outside the radio's bands"
  msgstr "接收超出本机频段"
-@@ -4049,6 +4054,11 @@ msgctxt "MORSE_TOOL_TITLE"
- msgid "Morse"
- msgstr "Morse"
+@@ -4169,6 +4174,11 @@ msgctxt "RSSI_GRAPH_TITLE"
+ msgid "RSSI graph"
+ msgstr "RSSI 信号"
  
 +#: core/ui/ui_menus.c core/ui/ui_rpt.c
 +msgctxt "RPT_TITLE"
@@ -1655,7 +1655,7 @@ index e6a1bcad..2a2cbe4f 100644
  #: core/ui/ui_menus.c
  msgctxt "WORD_DUAL_WATCH"
  msgid "Dual watch"
-@@ -5654,6 +5664,151 @@ msgctxt "POS_TOAST_RANGE"
+@@ -5904,6 +5914,151 @@ msgctxt "POS_TOAST_RANGE"
  msgid "Up to 90 N/S, 180 E/W"
  msgstr "北南 90，东西 180"
  
@@ -1807,7 +1807,7 @@ index e6a1bcad..2a2cbe4f 100644
  #: core/ui/ui_rssi.c
  msgctxt "RSSI_GRAPH_HINT"
  msgid "Up/Down Time  OK Scale"
-@@ -5829,6 +5984,11 @@ msgctxt "TOP_CHIP_ROAM"
+@@ -6084,6 +6239,11 @@ msgctxt "TOP_CHIP_ROAM"
  msgid "ROAM"
  msgstr "漫游"
  
@@ -1820,10 +1820,10 @@ index e6a1bcad..2a2cbe4f 100644
  msgctxt "HOME_LABEL_STEP"
  msgid "Step "
 diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
-index 635fd516..839685e7 100644
+index b8ff7284..d5d46092 100644
 --- a/core/ui/ui_app.c
 +++ b/core/ui/ui_app.c
-@@ -1214,6 +1214,14 @@ bool ui_home_key(const input_event_t *ev)
+@@ -1217,6 +1217,14 @@ bool ui_home_key(const input_event_t *ev)
  		// Settings > Keys > Up/Down on Home: the channel (default), the zone, or the talk target (DMR channels). The
  		// arrow keys only: the channel knob always steps the channel, so the two can do different jobs (#25)
  		bool arrows = ev->action != ACT_ENC_STEP;
@@ -1838,7 +1838,7 @@ index 635fd516..839685e7 100644
  		if (arrows && !view->vfo && ui_st.updown == 1) {
  			zone_step(nav_dir(ev));
  			return true;
-@@ -2348,6 +2356,9 @@ void ui_app_init(void)
+@@ -2677,6 +2685,9 @@ void ui_app_init(void)
  #if CONFIG_DMR_NETWORKS
  	ui_net_reset();
  #endif
@@ -1849,19 +1849,19 @@ index 635fd516..839685e7 100644
  	ui_wiresx_reset();
  #endif
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index d2bde02c..b3733641 100644
+index bcd3ea42..62a718cf 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -7646,7 +7646,7 @@ static bool mixed_rx_start(void)
+@@ -8069,7 +8069,7 @@ static bool mixed_rx_start(void)
  // Internal tool IDs stay independent of the shortcuts assigned to visible rows.
  enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_BATTERY, T_ZONE_OFFER,
         T_ZONE_SCAN, T_RX_EXT, T_VFO_SCAN_LOW, T_VFO_SCAN_HIGH, T_TONE_SCAN, T_RSSI_GRAPH, T_MONITOR_SCAN, T_CW,
--       T_SATELLITE, T_DSTAR_RX, T_WIRESX, T_COUNT };
-+       T_SATELLITE, T_DSTAR_RX, T_WIRESX, T_REPEATERS, T_COUNT };
+-       T_SATELLITE, T_NXDN_CHMAP, T_WIRESX, T_COUNT };
++       T_SATELLITE, T_NXDN_CHMAP, T_WIRESX, T_REPEATERS, T_COUNT };
  
  // Defined with the generic settings groups below; appended to Tools so every existing tool keeps its number
  #if CONFIG_SCAN && CONFIG_UI_SETTINGS
-@@ -7667,6 +7667,8 @@ static bool tool_shown(uint16_t i)
+@@ -8090,6 +8090,8 @@ static bool tool_shown(uint16_t i)
  	}
  	if (i == T_SATELLITE)
  		return CONFIG_SATELLITE_TLE;
@@ -1870,8 +1870,8 @@ index d2bde02c..b3733641 100644
  	if (i == T_HOTSPOT || i == T_USB_NET || i == T_SFR)
  		return false;
  	if (i == T_RSSI_GRAPH)
-@@ -7758,6 +7760,9 @@ static void tools_item(uint16_t row, ui_item_t *it)
- 		[T_DSTAR_RX] = TRN(DSTAR_RX_TITLE, "D-STAR RX"),
+@@ -8181,6 +8183,9 @@ static void tools_item(uint16_t row, ui_item_t *it)
+ 		[T_NXDN_CHMAP] = TRN(CHMAP_TITLE, "Trunk table"),
  #endif
  		[T_WIRESX] = TRX(WX_TITLE, "Wires-X"),
 +#if CONFIG_REPEATER_LIST
@@ -1880,7 +1880,7 @@ index d2bde02c..b3733641 100644
  	};
  	uint16_t i = tools_row(row);
  	if (i >= T_COUNT)
-@@ -7919,6 +7924,9 @@ static void tools_select(uint16_t row, bool hold)
+@@ -8344,6 +8349,9 @@ static void tools_select(uint16_t row, bool hold)
  		ui_wiresx_open();
  #endif
  		break;
@@ -1890,7 +1890,7 @@ index d2bde02c..b3733641 100644
  	default: break;
  	}
  }
-@@ -10488,4 +10496,7 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+@@ -11123,4 +11131,7 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
  	[SCR_WIRESX] = &ui_wiresx_screen, [SCR_WIRESX_ROOMS] = &ui_wiresx_rooms_screen,
  	[SCR_WIRESX_DIR] = &ui_wiresx_dir_screen,
  #endif
@@ -1899,20 +1899,20 @@ index d2bde02c..b3733641 100644
 +#endif
  };
 diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
-index 9354bc98..7ba706c7 100644
+index c8f7b99e..6dbfc760 100644
 --- a/core/ui/ui_nav.h
 +++ b/core/ui/ui_nav.h
-@@ -83,6 +83,9 @@ typedef enum {
+@@ -89,6 +89,9 @@ typedef enum {
  #endif
- #if CONFIG_DSTAR
- 	SCR_DSTAR_RX, SCR_DSTAR_MESSAGE,
+ #if CONFIG_CHANNEL_EDIT && CONFIG_NXDN
+ 	SCR_NXDN_CHMAP,			// Tools, Trunk table: an NXDN trunked channel's voice channel table
 +#endif
 +#if CONFIG_REPEATER_LIST
 +	SCR_RPT_LIST, SCR_RPT_INFO,	// Tools > Repeaters (ui_rpt.c): the list, nearby or a search's; one repeater (arg: its record)
  #endif
  	SCR_COUNT
  } ui_scr_t;
-@@ -244,6 +247,11 @@ const char *ui_net_air_name(const radio_view_t *v);	// ... its talk group's name
+@@ -250,6 +253,11 @@ const char *ui_net_air_name(const radio_view_t *v);	// ... its talk group's name
  bool ui_net_dir_open(void);			// the directory as the talk target picker; false: not a direct network
  bool ui_net_tick(uint32_t now);			// what became of a call, a search's next page; true: redraw
  #endif
@@ -2572,10 +2572,10 @@ index 00000000..03bdafeb
 +}
 +#endif
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index 43742178..5339624f 100644
+index cf21fe00..287cac93 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
-@@ -1515,6 +1515,45 @@ static void sb_talk_alts(sbuf_t *b, uint32_t id, bool private_call, const char *
+@@ -1542,6 +1542,45 @@ static void sb_talk_alts(sbuf_t *b, uint32_t id, bool private_call, const char *
  #endif
  #endif
  
@@ -2621,7 +2621,7 @@ index 43742178..5339624f 100644
  static void draw_place(const radio_view_t *v, const ui_state_t *s)
  {
  	const ui_layout_t *L = &ui_layout;
-@@ -1525,8 +1564,9 @@ static void draw_place(const radio_view_t *v, const ui_state_t *s)
+@@ -1552,8 +1591,9 @@ static void draw_place(const radio_view_t *v, const ui_state_t *s)
  
  #if CONFIG_UI_KAWAII
  	if (kawaii()) {
@@ -2633,7 +2633,7 @@ index 43742178..5339624f 100644
  			sb_init(&b, buf, sizeof buf);
  			sb_str(&b, "VFO  TX ");
  			sb_freq(&b, radio_tx_frequency(v));
-@@ -1581,7 +1621,9 @@ static void draw_place(const radio_view_t *v, const ui_state_t *s)
+@@ -1608,7 +1648,9 @@ static void draw_place(const radio_view_t *v, const ui_state_t *s)
  		// Zone (or VFO and its step) left, position in the zone right
  		char right[16];
  		sb_init(&b, right, sizeof right);
@@ -2644,7 +2644,7 @@ index 43742178..5339624f 100644
  			sb_str(&b, TR(HOME_LABEL_STEP, "Step "));
  			uint32_t st = v->vfo_step_hz;
  			sb_u32(&b, st / 1000u, 1);
-@@ -1598,8 +1640,9 @@ static void draw_place(const radio_view_t *v, const ui_state_t *s)
+@@ -1625,8 +1667,9 @@ static void draw_place(const radio_view_t *v, const ui_state_t *s)
  			sb_u32(&b, v->zone_size, 1);
  		}
  		int rw = gfx_text_width(L->small, right);
@@ -2656,7 +2656,7 @@ index 43742178..5339624f 100644
  			// A split DMR VFO shows TX here because its talk row names the target.
  			// A frequency is never cut short: the step gives way, then "VFO".
  			sb_init(&b, buf, sizeof buf);
-@@ -1647,7 +1690,8 @@ static void draw_place(const radio_view_t *v, const ui_state_t *s)
+@@ -1674,7 +1717,8 @@ static void draw_place(const radio_view_t *v, const ui_state_t *s)
  		if (show_unit)	// 5 decimals leave no room on 120 px
  			gfx_text(L->small, x + L->small->w / 2, base - L->small->ascent, "MHz", ui_col.dim);
  		if (L->zone_y < 0 && !s->entry)
@@ -2666,16 +2666,16 @@ index 43742178..5339624f 100644
  		return;
  	}
  
-@@ -3862,7 +3906,7 @@ static void draw_ysf_portrait(const radio_view_t *v, const ui_state_t *s)
+@@ -3971,7 +4015,7 @@ static void draw_ysf_portrait(const radio_view_t *v, const ui_state_t *s)
  	char buf[48];
  	sbuf_t b;
  	gfx_clear(ui_col.bg);
 -	int y = ui_draw_top(v, s, v->vfo ? "VFO" : NULL, v->vfo ? NULL : v->zone_name) + 2;
 +	int y = ui_draw_top(v, s, v->vfo ? vfo_word(v) : NULL, v->vfo ? NULL : v->zone_name) + 2;
- 	if (!v->vfo)
- 		y = call_line(L->medium, y, v->ch.name, ui_col.fg);
- 	y = digital_freq(v, y, tx);
-@@ -3921,7 +3965,7 @@ static bool draw_dmr_portrait_tx(const radio_view_t *v, const ui_state_t *s)
+ 	if (!v->vfo) {
+ 		int x = 0;
+ 		if (!(CONFIG_SCAN && s->home_no_scan_number && v->scan == SCAN_ZONE)) {
+@@ -4039,7 +4083,7 @@ static bool draw_dmr_portrait_tx(const radio_view_t *v, const ui_state_t *s)
  	char buf[64];
  	sbuf_t b;
  	gfx_clear(ui_col.bg);
@@ -2684,7 +2684,7 @@ index 43742178..5339624f 100644
  	if (!v->vfo)
  		y = call_line(L->medium, y, v->ch.name, ui_col.fg);
  	y = digital_freq(v, y, true);
-@@ -6456,7 +6500,7 @@ static void __attribute__((noinline)) draw_quick_list(const radio_view_t *v, con
+@@ -6622,7 +6666,7 @@ static void __attribute__((noinline)) draw_quick_list(const radio_view_t *v, con
  	quick_v = v;
  	quick_s = s;
  	quick_list_focus = s->quick_focus;
@@ -2693,7 +2693,7 @@ index 43742178..5339624f 100644
  		quick_list_focus, &top,
  			quick_list_item, NULL, split_hint != NULL ? split_hint :
  #if CONFIG_MONITOR_SCAN || CONFIG_CW
-@@ -6470,7 +6514,7 @@ static void __attribute__((noinline)) draw_quick_tiles(const radio_view_t *v, co
+@@ -6636,7 +6680,7 @@ static void __attribute__((noinline)) draw_quick_tiles(const radio_view_t *v, co
  {
  	const ui_layout_t *L = &ui_layout;
  	int w = gfx_width(), h = gfx_height();
@@ -2703,10 +2703,10 @@ index 43742178..5339624f 100644
  	const char *split_hint = quick_split_hint(v, s, label, sizeof label);
  
 diff --git a/docs/build-config.md b/docs/build-config.md
-index 5c682eb4..6e671293 100644
+index c21a09ef..33eb3990 100644
 --- a/docs/build-config.md
 +++ b/docs/build-config.md
-@@ -190,6 +190,7 @@ below are for an STM32F4 radio.
+@@ -191,6 +191,7 @@ below are for an STM32F4 radio.
  | `CONFIG_CHANNEL_LIST` | y | the hub's Channels list: every codeplug channel by number, and a channel's settings (`docs/spec/ui.md` 2) |
  | `CONFIG_CHANNEL_EDIT` | = `CHANNEL_LIST` | editing a channel on the radio, New channel from current settings, keypad text entry (`docs/spec/ui.md` 2.1). Needs `CONFIG_CHANNEL_LIST`; without it the channel's settings are read only |
  | `CONFIG_VOLUME_BAR` | y | the volume bar over the screen for 3 s when a knob the MCU reads turns (`docs/spec/radio-features.md` 4.2). About 0.3 KB flash. Off, turning the knob shows nothing |
@@ -2839,7 +2839,7 @@ index 00000000..7bb928e0
 +  `docs/data/repeaters/sample.csv` in this branch's repository); the simulator takes `gps:LAT,LON`, `gps:none` and
 +  `rptlist:none`.
 diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
-index d0511d21..5e9ad39d 100644
+index 8897b1c1..e5bc783a 100644
 --- a/docs/user/07-channels-zones-vfo.md
 +++ b/docs/user/07-channels-zones-vfo.md
 @@ -604,6 +604,29 @@ Host tested only: not tried against a hotspot yet.
@@ -2873,7 +2873,7 @@ index d0511d21..5e9ad39d 100644
  
  Some radios also receive the aircraft band in AM and FM broadcast stations ([Radio reference](23-radios.md)). There is
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 279ae868..b1dfdfe2 100644
+index 7603fe21..a72825c6 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -408,7 +408,7 @@ RCORE   := radioCoreTest.c $(CORE)/radio/radio_sm.c $(CORE)/codeplug/codeplug_ke
@@ -2885,7 +2885,7 @@ index 279ae868..b1dfdfe2 100644
  
  ifneq ($(wildcard $(CORE)/radio/monitor_session.h),)
  TESTS   += radioCoreTestMonitor
-@@ -893,14 +893,16 @@ i18nTestDefault: i18nTest.c $(I18N) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/
+@@ -918,14 +918,16 @@ i18nTestDefault: i18nTest.c $(I18N) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/
  # the long-press rules; uiSim renders screens to PNG (make ui-gallery: docs/ux/screens/, contact sheets in
  # docs/ux/screens/sheets/). Built without the __attribute__ override above so the weak service stubs
  # (ui_svc_stub.c) give way to the simulator's.
@@ -2905,7 +2905,7 @@ index 279ae868..b1dfdfe2 100644
  UIDEPS  := $(UIAPP) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/fonts/*.inc sim/ui_sim.h)
  uiFlowTest: UIFLAGS += -DCONFIG_M17=1
  TESTS   += uiFlowTest uiFlowTestNoColor uiFlowTestNxdnScrambler uiSim
-@@ -919,10 +921,10 @@ uiFlowTestReplay: uiFlowTest.c $(UIDEPS)
+@@ -944,10 +946,10 @@ uiFlowTestReplay: uiFlowTest.c $(UIDEPS)
  CLASSIC_DSTAR := $(wildcard $(CORE)/dstar/dstar_codeplug.c)
  CLASSIC_DSTAR_FLAGS := $(if $(CLASSIC_DSTAR),-DCONFIG_DSTAR=1,)
  uiFlowTestClassic: uiFlowTest.c $(UIDEPS) $(CORE)/ui/factory_hub_art.inc
@@ -2918,7 +2918,7 @@ index 279ae868..b1dfdfe2 100644
  check-classic-ui: uiFlowTestClassic
  	./uiFlowTestClassic --classic
  
-@@ -931,14 +933,14 @@ uiFlowTest: uiFlowTest.c $(UIDEPS)
+@@ -956,14 +958,14 @@ uiFlowTest: uiFlowTest.c $(UIDEPS)
  
  TESTS += uiFlowTestDstar
  uiFlowTestDstar: uiFlowTest.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/dstar/dstar_codeplug.h $(CORE)/aprs/aprs_fmt.c
@@ -2936,7 +2936,7 @@ index 279ae868..b1dfdfe2 100644
  
  uiFlowTestNxdnScrambler: uiFlowTest.c $(UIDEPS)
  	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_YSF_WIRESX=1 -DCONFIG_NXDN_SCRAMBLER=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
-@@ -1786,6 +1788,10 @@ run-cpkv: codeplugKvTest
+@@ -1811,6 +1813,10 @@ run-cpkv: codeplugKvTest
  
  # DMR repeaters on a network (CONFIG_DMR_NETWORKS, docs/spec/dmr-networks.md): the directory file read in place and the
  # definitions, bindings, prefix and favorites; netWriteTest.py checks tools/net_write.py's file against the reader
@@ -2947,7 +2947,7 @@ index 279ae868..b1dfdfe2 100644
  TESTS   += netCfgTest
  netCfgTest: netCfgTest.c $(CPEDIT) $(CORE)/codeplug/net_dir.c $(CORE)/codeplug/net_cfg.c $(CORE)/codeplug/dmr_iddb.c $(CORE)/ui/ui_svc_net.c $(CORE)/ui/ui_svc.h $(wildcard $(CORE)/codeplug/*.h $(CORE)/storage/*.h sim/sim_flash.h)
  	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_DMR_NETWORKS=1 -o $@ netCfgTest.c $(CPEDIT) $(CORE)/codeplug/net_dir.c $(CORE)/codeplug/net_cfg.c $(CORE)/codeplug/dmr_iddb.c $(CORE)/ui/ui_svc_net.c
-@@ -1929,7 +1935,7 @@ cpsSim: cpsSim.c $(CPS) $(SIMDL) $(CORE)/codeplug/dmr_iddb.c $(wildcard $(CORE)/
+@@ -1954,7 +1960,7 @@ cpsSim: cpsSim.c $(CPS) $(SIMDL) $(CORE)/codeplug/dmr_iddb.c $(wildcard $(CORE)/
  	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_TFTP=0 -o $@ cpsSim.c $(CPS) $(SIMDL) $(CORE)/codeplug/dmr_iddb.c
  
  run: run-cpsclient
@@ -2956,7 +2956,7 @@ index 279ae868..b1dfdfe2 100644
  ifneq ($(PYTHON),)
  	$(PYTHON) -B cpsClientTest.py
  	$(PYTHON) -B cpsFastClientTest.py
-@@ -2130,7 +2136,7 @@ run-boards::
+@@ -2155,7 +2161,7 @@ run-boards::
  # Every test in TESTS must be run by a group: run: $(TESTS) above expands before the later TESTS += lines, so a test
  # missing from its group's run lines is built by no rule and run by none (two were, unnoticed). HELPERS are programs
  # a test script drives, not tests of their own
@@ -3108,10 +3108,10 @@ index f679668c..1088eb09 100644
              f.write(text.replace(names[second].decode("latin-1"), "No such channel"))
          r = run("put", defs_path)
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index 46107681..2777f4bf 100644
+index 0e94583e..7134b4d8 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -2697,6 +2697,88 @@ static void test_vfo_dmr(void)
+@@ -2795,6 +2795,88 @@ static void test_vfo_dmr(void)
  
  static void reload_channel(void);
  
@@ -3200,7 +3200,7 @@ index 46107681..2777f4bf 100644
  // Copy to VFO (RREQ_VFO_COPY, docs/spec/dmr-voice.md 2.2): what is in effect on the channel becomes the VFO's own
  // settings, the VFO opens, the channel stays as it was
  static void test_vfo_copy(void)
-@@ -15415,6 +15497,9 @@ int main(int argc, char **argv)
+@@ -15902,6 +15984,9 @@ int main(int argc, char **argv)
  	test_vfo_no_dmr();
  #endif
  	test_vfo_copy();
@@ -3413,7 +3413,7 @@ index 00000000..fd7623a9
 +};
 +const uint32_t sim_repeaters_len = 1480u;
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index 2fb0ba9a..d14ef5c4 100644
+index 029c9cc3..b13c91bc 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
 @@ -83,6 +83,11 @@
@@ -3428,7 +3428,7 @@ index 2fb0ba9a..d14ef5c4 100644
  #include <stdio.h>
  #include <stdlib.h>
  #include <string.h>
-@@ -2094,18 +2099,68 @@ static void set_temp(uint16_t bit)
+@@ -2151,18 +2156,68 @@ static void set_temp(uint16_t bit)
  
  static void retune(void);
  static void to_selected(void);
@@ -3499,7 +3499,7 @@ index 2fb0ba9a..d14ef5c4 100644
  	retune();
  	sim_vfo(on);
  #if CONFIG_DMR_TRUNK
-@@ -3470,13 +3525,17 @@ static const ui_gps_sat_t sim_sats[] = {
+@@ -3536,13 +3591,17 @@ static const ui_gps_sat_t sim_sats[] = {
  };
  #define SIM_SATS	(sizeof(sim_sats) / sizeof(sim_sats[0]))
  
@@ -3520,7 +3520,7 @@ index 2fb0ba9a..d14ef5c4 100644
  	out->alt_m = 43;
  	out->alt_ok = true;
  	out->mode = 3;
-@@ -3646,6 +3705,13 @@ static void advance(uint32_t ms)
+@@ -3712,6 +3771,13 @@ static void advance(uint32_t ms)
  
  void sim_reset(const sim_geom_t *g, sim_map_t map)
  {
@@ -3534,7 +3534,7 @@ index 2fb0ba9a..d14ef5c4 100644
  #if CONFIG_DMR_NETWORKS
  	memset(net_sim_of, 0, sizeof net_sim_of);
  	memset(net_sim_pre, NET_NONE, sizeof net_sim_pre);
-@@ -4011,6 +4077,9 @@ static bool check(const char *kv, char *err, size_t len)
+@@ -4085,6 +4151,9 @@ static bool check(const char *kv, char *err, size_t len)
  	else if (strcmp(key, "zone") == 0) snprintf(got, sizeof got, "%u", view.zone_index);
  	else if (strcmp(key, "pos") == 0) snprintf(got, sizeof got, "%u", view.zone_pos + 1u);
  	else if (strcmp(key, "vfo") == 0) snprintf(got, sizeof got, "%u", view.vfo);
@@ -3544,7 +3544,7 @@ index 2fb0ba9a..d14ef5c4 100644
  	else if (strcmp(key, "freq") == 0) snprintf(got, sizeof got, "%u", (unsigned)view.ch.rx_hz);
  	else if (strcmp(key, "txfreq") == 0) snprintf(got, sizeof got, "%u", (unsigned)view.ch.tx_hz);
  	else if (strcmp(key, "mode") == 0) snprintf(got, sizeof got, "%s", view.ch.mode == RADIO_MODE_DMR ? "dmr" :
-@@ -4261,6 +4330,26 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4335,6 +4404,26 @@ static bool run_token(char *t, char *err, size_t len)
  	char *arg = strchr(t, ':');
  	if (arg != NULL)
  		*arg++ = 0;
@@ -3572,13 +3572,16 @@ index 2fb0ba9a..d14ef5c4 100644
  	if (strcmp(t, "dlmode") == 0 && arg != NULL && strcmp(arg, "m17") == 0) {
  		ui_svc_mode(RADIO_MODE_M17);
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index fc3f06a4..7e50aae3 100644
+index 3c4beb93..30fc6e24 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -39,10 +39,18 @@
- #define TOOLS_DSTAR_BACK ""
- #define TOOLS_DSTAR_N 0
+@@ -32,10 +32,21 @@
+ #define ADV_BELOW_DIAG_N	0
  #endif
+ 
++// D-STAR RX left Tools (Quick tile 9 opens it)
++#define TOOLS_DSTAR_BACK ""
++#define TOOLS_DSTAR_N 0
 +// Repeaters (CONFIG_REPEATER_LIST) is the last row: the flows below reach the row before it
 +#if CONFIG_REPEATER_LIST
 +#define TOOLS_RPT_BACK "up "
@@ -3588,15 +3591,15 @@ index fc3f06a4..7e50aae3 100644
 +#define TOOLS_RPT_N 0
 +#endif
  #if CONFIG_RSSI_GRAPH
--#define TOOLS_LAST_EXISTING "ok 6 " TOOLS_DSTAR_BACK "up up"
+-#define TOOLS_LAST_EXISTING "ok 6 up up"
 +#define TOOLS_LAST_EXISTING "ok 6 " TOOLS_RPT_BACK TOOLS_DSTAR_BACK "up up"
  #else
--#define TOOLS_LAST_EXISTING "ok 6 " TOOLS_DSTAR_BACK "up"
+-#define TOOLS_LAST_EXISTING "ok 6 up"
 +#define TOOLS_LAST_EXISTING "ok 6 " TOOLS_RPT_BACK TOOLS_DSTAR_BACK "up"
  #endif
  
  static int fails, flows_run;
-@@ -313,8 +321,35 @@ static const flow_t flows[] = {
+@@ -306,8 +317,35 @@ static const flow_t flows[] = {
  	  "screen=wiresx-rooms wxsent=2 count=2 focus=ROOM-3 shows=1-2/2 shows=20004", 3, false },
  	{ "Wires-X: eight favorites are one too many", "dlmode:ysf quick 9 2 ok long:ok down long:ok down long:ok down long:ok down long:ok down long:ok down long:ok down",
  	  "long:ok", "wxfavs=7 toast=Favorites_are_full", 1, false },
@@ -3633,7 +3636,7 @@ index fc3f06a4..7e50aae3 100644
  #endif
  #endif
  	{ "P25 channel: bandwidth is FM only", "dlmode:p25", "quick 3", "mode=p25 toast=FM_only:_this_is_a_P25_channel",
-@@ -517,9 +552,9 @@ static const flow_t flows[] = {
+@@ -524,9 +562,9 @@ static const flow_t flows[] = {
  	{ "Tools omits Hotspot, USB network and Single-freq repeater", "", "ok 6",
  	  "screen=tools hides=Hotspot hides=USB_network hides=Single-freq_repeater", 2, false },
  #if CONFIG_RSSI_GRAPH
@@ -3646,55 +3649,34 @@ index fc3f06a4..7e50aae3 100644
  	  "screen=rssi-graph shows=--_dBm", 0, false },
  	{ "RSSI graph exits with Back", "ok 6 up ok", "back", "screen=tools", 1, false },
  #endif
-@@ -580,7 +615,7 @@ static const flow_t flows[] = {
+@@ -587,7 +625,7 @@ static const flow_t flows[] = {
  	{ "DMR encrypted RX without a usable cipher warns", "cipher:ready", "rx:9991234,201,e", "nomarkbefore=Joe shows=Encrypted:", 0, false },
  	{ "DMR clear RX ignores the transmit key", "cipher:ready", "rx:9991234,201,g", "nomarkbefore=Joe hides=Encrypted:", 0, false },
  #if CONFIG_TONE_SCAN
--	{ "11 tone search opens on FM", "down tone-search", TOOLS_LAST_EXISTING " ok", "screen=tonescan shows=Search_CTCSS", 4 + CONFIG_RSSI_GRAPH + TOOLS_DSTAR_N, false },
+-	{ "11 tone search opens on FM", "down tone-search", TOOLS_LAST_EXISTING " ok", "screen=tonescan shows=Search_CTCSS", 4 + CONFIG_RSSI_GRAPH, false },
 +	{ "11 tone search opens on FM", "down tone-search", TOOLS_LAST_EXISTING " ok", "screen=tonescan shows=Search_CTCSS", 4 + CONFIG_RSSI_GRAPH + TOOLS_DSTAR_N + TOOLS_RPT_N, false },
  	{ "11 tone search shows the detected DCS code", "down tone-search " TOOLS_LAST_EXISTING " ok", "down ok",
  	  "screen=tonescan shows=D023I", 2, false },
  #endif
-@@ -3162,19 +3197,19 @@ static void dstar_received_checks(void)
- 	char err[256];
- 	for (unsigned g = 0; g < sizeof sizes / sizeof sizes[0]; ++g) {
- 		sim_reset(sim_geom_find(sizes[g]), SIM_MAP_K);
--		if (!sim_run("dstar ok 6 up ok expect:screen=dstar-rx expect:focus=Station", err, sizeof err)) {
-+		if (!sim_run("dstar ok 6 " TOOLS_RPT_BACK "up ok expect:screen=dstar-rx expect:focus=Station", err, sizeof err)) {
- 			printf("FAIL empty D-STAR RX screen [%s]: %s\n", sizes[g], err); fails++;
- 		}
- 		sim_reset(sim_geom_find(sizes[g]), SIM_MAP_K);
- 		if (!sim_run("dstar dlmode:dstar dstarmessage:ABCDEFGHIJKLMNOPQRST dstarrxend "
--			"ok 6 up ok expect:screen=dstar-rx down ok expect:screen=dstar-message "
-+			"ok 6 " TOOLS_RPT_BACK "up ok expect:screen=dstar-rx down ok expect:screen=dstar-message "
- 			"expect:shows=ABCDEFGHIJKLMNOPQRST back expect:screen=dstar-rx expect:focus=Message",
- 			err, sizeof err)) {
- 			printf("FAIL retained full D-STAR text [%s]: %s\n", sizes[g], err); fails++;
- 		}
- 		sim_reset(sim_geom_find(sizes[g]), SIM_MAP_K);
- 		if (!sim_run("dstar dstarmessage:GPS_TEST dstarposition:423601000,-710000000 dstarrxend "
--			"ok 6 up ok up expect:focus=Distance expect:shows=4.8_km "
-+			"ok 6 " TOOLS_RPT_BACK "up ok up expect:focus=Distance expect:shows=4.8_km "
- 			"up expect:focus=My_longitude expect:shows=-71.0589 "
- 			"up expect:focus=My_latitude expect:shows=42.3601 "
- 			"up expect:focus=My_source expect:shows=GPS "
-@@ -3185,14 +3220,14 @@ static void dstar_received_checks(void)
- 		}
- 	}
- 	sim_reset(sim_geom_find("240x320"), SIM_MAP_K);
--	if (!sim_run("dstar dstarmessage:NO_POSITION ok 6 up ok up "
-+	if (!sim_run("dstar dstarmessage:NO_POSITION ok 6 " TOOLS_RPT_BACK "up ok up "
- 		"expect:focus=Distance expect:shows=-- expect:hides=0_m "
- 		"dstarposition:423601000,-710000000 expect:shows=4.8_km "
- 		"dstarnofix expect:shows=-- expect:hides=4.8_km", err, sizeof err)) {
- 		printf("FAIL D-STAR range needs both positions: %s\n", err); fails++;
- 	}
- 	sim_reset(sim_geom_find("240x320"), SIM_MAP_K);
--	if (!sim_run("dstar dstarposition:423601000,-710589000 ok 6 up ok up "
-+	if (!sim_run("dstar dstarposition:423601000,-710589000 ok 6 " TOOLS_RPT_BACK "up ok up "
- 		"expect:focus=Distance expect:shows=0_m", err, sizeof err)) {
- 		printf("FAIL D-STAR valid zero range: %s\n", err); fails++;
- 	}
+@@ -1440,12 +1478,12 @@ static const flow_t flows[] = {
+ 	{ "S VFO DMR: Up past AES-128 reaches Enhanced", "vfokey quick 4 back", "quick 5 up up up up ok", "vfoaes=777", 7,
+ 	  false },
+ 	// Tools, Trunk table on an NXDN VFO: a voice channel number and its RX frequency, typed without the point
+-	{ "S NXDN trunk table: add a voice channel", "nxdn vfokey quick 4 4 4 back", "ok 6 up ok ok 7 4 8 ok 4 6 4 6 7 8 1 2 5 ok",
+-	  "screen=trunk-table shows=748 shows=464.678125 toast=Saved", 19, false },
+-	{ "S NXDN trunk table: # deletes a row", "nxdn vfokey quick 4 4 4 back", "ok 6 up ok ok 7 4 8 ok 4 6 4 6 7 8 1 2 5 ok ctx",
+-	  "screen=trunk-table hides=748 toast=Deleted", 20, false },
+-	{ "S NXDN trunk table: a short frequency is refused", "nxdn vfokey quick 4 4 4 back", "ok 6 up ok ok 9 ok 1 2 ok",
+-	  "screen=trunk-table hides=Ch_9 toast=Type_MHz_and_decimals,_no_point", 10, false },
++	{ "S NXDN trunk table: add a voice channel", "nxdn vfokey quick 4 4 4 back", "ok 6 " TOOLS_RPT_BACK TOOLS_DSTAR_BACK "up ok ok 7 4 8 ok 4 6 4 6 7 8 1 2 5 ok",
++	  "screen=trunk-table shows=748 shows=464.678125 toast=Saved", 19 + TOOLS_RPT_N + TOOLS_DSTAR_N, false },
++	{ "S NXDN trunk table: # deletes a row", "nxdn vfokey quick 4 4 4 back", "ok 6 " TOOLS_RPT_BACK TOOLS_DSTAR_BACK "up ok ok 7 4 8 ok 4 6 4 6 7 8 1 2 5 ok ctx",
++	  "screen=trunk-table hides=748 toast=Deleted", 20 + TOOLS_RPT_N + TOOLS_DSTAR_N, false },
++	{ "S NXDN trunk table: a short frequency is refused", "nxdn vfokey quick 4 4 4 back", "ok 6 " TOOLS_RPT_BACK TOOLS_DSTAR_BACK "up ok ok 9 ok 1 2 ok",
++	  "screen=trunk-table hides=Ch_9 toast=Type_MHz_and_decimals,_no_point", 10 + TOOLS_RPT_N + TOOLS_DSTAR_N, false },
+ 	{ "S NXDN trunk table: hidden off NXDN", "", "ok 6", "screen=tools hides=Trunk_table", 2, false },
+ 	{ "S VFO NXDN: digits type an AES ID", "nxdn vfokey quick 4 4 4 back", "quick 3 0 ok", "vfoaes=0", 4, false },
+ #if CONFIG_NXDN_SCRAMBLER
 diff --git a/tools/net_write.py b/tools/net_write.py
 index 088dc85c..9eeca589 100644
 --- a/tools/net_write.py

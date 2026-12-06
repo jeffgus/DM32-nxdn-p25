@@ -1,0 +1,361 @@
+diff --git a/core/radio/digital_rx_trim.c b/core/radio/digital_rx_trim.c
+index 99b3ba7..ae3effa 100644
+--- a/core/radio/digital_rx_trim.c
++++ b/core/radio/digital_rx_trim.c
+@@ -26,6 +26,37 @@
+ #define AGC_RESET_BLOCKS	50u	// a second of pauses: the next voice is another talker and starts at unity
+ 
+ static uint8_t level;
++static uint8_t eq_bands; // Two 4-bit indices, changed together.
++static int32_t bass_state, treble_state;
++
++void digital_rx_eq_set(int bass, int treble)
++{
++	uint8_t lo = (uint8_t)((digital_eq_db(bass) + 12) / 3);
++	uint8_t hi = (uint8_t)((digital_eq_db(treble) + 12) / 3);
++	__atomic_store_n(&eq_bands, (uint8_t)((lo | (hi << 4)) + 1u), __ATOMIC_RELAXED);
++}
++
++// First-order shelves on the decoded 8 kHz speaker stream. The middle band passes unchanged.
++static void eq_block(int16_t *speaker)
++{
++	static const int16_t gain[] = { 64, 91, 128, 181, 256, 362, 511, 722, 1019 }; // Q8, -12 to +12 dB
++	uint8_t bands = __atomic_load_n(&eq_bands, __ATOMIC_RELAXED);
++	if (bands == 0 || --bands == 0x44) {
++		bass_state = treble_state = 0;
++		return;
++	}
++	int bass = gain[bands & 15] - 256, treble = gain[bands >> 4] - 256;
++	for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
++		int32_t x = speaker[i];
++		int32_t bass_delta = (x - bass_state) * 108 / 1024; // 300 Hz
++		int32_t treble_delta = (x - treble_state) * 431 / 1024; // 1600 Hz
++		int32_t bass_lp = bass_state + bass_delta, treble_lp = treble_state + treble_delta;
++		bass_state = bass_lp + bass_delta;
++		treble_state = treble_lp + treble_delta;
++		int32_t y = x + (bass * bass_lp + treble * (x - treble_lp)) / 256;
++		speaker[i] = y > INT16_MAX ? INT16_MAX : y < INT16_MIN ? INT16_MIN : (int16_t)y;
++	}
++}
+ 
+ typedef struct {
+ 	uint16_t env;		// the voice's level (the peak, or the mean in Auto level): up fast, down slowly, learned from blocks above the gate only
+@@ -136,6 +167,7 @@ void digital_rx_trim_apply(int16_t *speaker)
+ {
+ 	uint8_t step = __atomic_load_n(&level, __ATOMIC_RELAXED);
+ 
++	eq_block(speaker);
+ 	if (step != agc.seen) {
+ 		agc.seen = step;
+ 		agc_reset();
+diff --git a/core/radio/digital_rx_trim.h b/core/radio/digital_rx_trim.h
+index 08bf89c..22c96b4 100644
+--- a/core/radio/digital_rx_trim.h
++++ b/core/radio/digital_rx_trim.h
+@@ -34,6 +34,11 @@ static inline int8_t digital_rx_trim_db(uint8_t stored)
+ 	return (int8_t)((step <= DIGITAL_RX_TRIM_MAX ? -(int)step : step - DIGITAL_RX_TRIM_MAX) * DIGITAL_RX_TRIM_DB);
+ }
+ 
++static inline int8_t digital_eq_db(int db)
++{
++	return db >= -12 && db <= 12 && db % 3 == 0 ? (int8_t)db : 0;
++}
++void digital_rx_eq_set(int bass, int treble);
+ void digital_rx_trim_set(uint8_t step);
+ // Apply to one decoded receive block before any UI sounds are mixed into it.
+ void digital_rx_trim_apply(int16_t *speaker);
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index e0eff71..2d93b59 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -9315,6 +9315,7 @@ void radio_sm_init(radio_sm_t *sm, uint32_t now_ms)
+ 	settings_read(&st);	// a zone add or delete a power cut interrupted is settled first (radio_core_start)
+ #if CONFIG_DIGITAL_RX_TRIM
+ 	digital_rx_trim_set(st.digital_rx_trim);
++	digital_rx_eq_set(st.digital_bass_db, st.digital_treble_db);
+ #endif
+ #if CONFIG_POSITION
+ 	position_init();
+diff --git a/core/settings/settings.h b/core/settings/settings.h
+index 6a9491e..ba0e9a8 100644
+--- a/core/settings/settings.h
++++ b/core/settings/settings.h
+@@ -276,7 +276,7 @@ typedef struct {
+ 	int8_t p25_tx_offset_steps;	// signed 50 Hz steps, zero on older settings
+ 	uint8_t reserved_fm_mdc;
+ 	uint8_t vfo_dmr_type[2];	// VFO_DMR_TYPE_*; older saves default to the legacy key type
+-	uint8_t reserved_vfo_privacy[2];
++	int8_t digital_bass_db, digital_treble_db; // previously zero-filled padding
+ } settings_t;
+ 
+ // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index ee133bc..29475e4 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -4657,6 +4657,16 @@ msgctxt "SET_LABEL_DIGITAL_RX_LEVEL"
+ msgid "Digital RX level"
+ msgstr "Nivel RX digital"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_DIGITAL_BASS"
++msgid "Digital RX bass"
++msgstr "Graves RX digital"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_DIGITAL_TREBLE"
++msgid "Digital RX treble"
++msgstr "Agudos RX digital"
++
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_SCAN_AMBER"
+ msgid "Scan amber"
+@@ -5722,6 +5732,11 @@ msgctxt "TOP_STATE_NO_TX"
+ msgid "NO TX"
+ msgstr "NO TX"
+ 
++#: core/ui/ui_screens.c
++msgctxt "HOME_CHIP_DMON"
++msgid "DMon"
++msgstr "DMon"
++
+ #: core/ui/ui_screens.c
+ msgctxt "TOP_CHIP_DUAL"
+ msgid "DUAL"
+@@ -5787,11 +5802,6 @@ msgctxt "HOME_STATE_NO_TX_FREQ"
+ msgid "No TX frequency"
+ msgstr "Sin frecuencia TX"
+ 
+-#: core/ui/ui_screens.c
+-msgctxt "HOME_CHIP_DMON"
+-msgid "DMon"
+-msgstr "DMon"
+-
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_CHIP_AIR_BAND_AM"
+ msgid "Air Band AM"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index f33d803..4c55955 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -4657,6 +4657,16 @@ msgctxt "SET_LABEL_DIGITAL_RX_LEVEL"
+ msgid "Digital RX level"
+ msgstr "Niveau RX numérique"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_DIGITAL_BASS"
++msgid "Digital RX bass"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "SET_DIGITAL_TREBLE"
++msgid "Digital RX treble"
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_SCAN_AMBER"
+ msgid "Scan amber"
+@@ -5722,6 +5732,11 @@ msgctxt "TOP_STATE_NO_TX"
+ msgid "NO TX"
+ msgstr "NO TX"
+ 
++#: core/ui/ui_screens.c
++msgctxt "HOME_CHIP_DMON"
++msgid "DMon"
++msgstr "DMon"
++
+ #: core/ui/ui_screens.c
+ msgctxt "TOP_CHIP_DUAL"
+ msgid "DUAL"
+@@ -5787,11 +5802,6 @@ msgctxt "HOME_STATE_NO_TX_FREQ"
+ msgid "No TX frequency"
+ msgstr "Pas de fréq TX"
+ 
+-#: core/ui/ui_screens.c
+-msgctxt "HOME_CHIP_DMON"
+-msgid "DMon"
+-msgstr "DMon"
+-
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_CHIP_AIR_BAND_AM"
+ msgid "Air Band AM"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index 55d46fc..bd77163 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -4657,6 +4657,16 @@ msgctxt "SET_LABEL_DIGITAL_RX_LEVEL"
+ msgid "Digital RX level"
+ msgstr "Livello RX digitale"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_DIGITAL_BASS"
++msgid "Digital RX bass"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "SET_DIGITAL_TREBLE"
++msgid "Digital RX treble"
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_SCAN_AMBER"
+ msgid "Scan amber"
+@@ -5722,6 +5732,11 @@ msgctxt "TOP_STATE_NO_TX"
+ msgid "NO TX"
+ msgstr "NO TX"
+ 
++#: core/ui/ui_screens.c
++msgctxt "HOME_CHIP_DMON"
++msgid "DMon"
++msgstr "DMon"
++
+ #: core/ui/ui_screens.c
+ msgctxt "TOP_CHIP_DUAL"
+ msgid "DUAL"
+@@ -5787,11 +5802,6 @@ msgctxt "HOME_STATE_NO_TX_FREQ"
+ msgid "No TX frequency"
+ msgstr "Nessuna frequenza TX"
+ 
+-#: core/ui/ui_screens.c
+-msgctxt "HOME_CHIP_DMON"
+-msgid "DMon"
+-msgstr "DMon"
+-
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_CHIP_AIR_BAND_AM"
+ msgid "Air Band AM"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index c0957cd..28db5e3 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -4659,6 +4659,16 @@ msgctxt "SET_LABEL_DIGITAL_RX_LEVEL"
+ msgid "Digital RX level"
+ msgstr "数字接收音量"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_DIGITAL_BASS"
++msgid "Digital RX bass"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "SET_DIGITAL_TREBLE"
++msgid "Digital RX treble"
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "SET_VALUE_SCAN_AMBER"
+ msgid "Scan amber"
+@@ -5724,6 +5734,11 @@ msgctxt "TOP_STATE_NO_TX"
+ msgid "NO TX"
+ msgstr "禁发"
+ 
++#: core/ui/ui_screens.c
++msgctxt "HOME_CHIP_DMON"
++msgid "DMon"
++msgstr "数听"
++
+ #: core/ui/ui_screens.c
+ msgctxt "TOP_CHIP_DUAL"
+ msgid "DUAL"
+@@ -5789,11 +5804,6 @@ msgctxt "HOME_STATE_NO_TX_FREQ"
+ msgid "No TX frequency"
+ msgstr "无发射频率"
+ 
+-#: core/ui/ui_screens.c
+-msgctxt "HOME_CHIP_DMON"
+-msgid "DMon"
+-msgstr "数听"
+-
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_CHIP_AIR_BAND_AM"
+ msgid "Air Band AM"
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index e3f0534..c72b363 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -9036,6 +9036,8 @@ static const set_item_t s_sound[] = {
+ #if CONFIG_DIGITAL_RX_TRIM
+ 	LIST(TRN(SET_LABEL_DIGITAL_RX_LEVEL, "Digital RX level"), "decoded voice level", UI_SET_DIGITAL_RX_TRIM,
+ 	     v_digital_rx_level, n_digital_rx_level),
++	NUMBER(TRN(SET_DIGITAL_BASS, "Digital RX bass"), "speaker low frequencies", UI_SET_DIGITAL_BASS, -12, 12, 3, " dB"),
++	NUMBER(TRN(SET_DIGITAL_TREBLE, "Digital RX treble"), "speaker high frequencies", UI_SET_DIGITAL_TREBLE, -12, 12, 3, " dB"),
+ #endif
+ };
+ static const int16_t v_led_mode[] = { RADIO_LED_NORMAL,
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index 5455695..6ec94f6 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -507,6 +507,7 @@ typedef enum {
+ 	UI_SET_FM_MDC_WHEN, UI_SET_DSTAR_DPRS,
+ 	UI_SET_VOX_LEVEL, UI_SET_VOX_TAIL_MS,
+ 	UI_SET_P25_TX_OFFSET,
++	UI_SET_DIGITAL_BASS, UI_SET_DIGITAL_TREBLE,
+ 	UI_SET_COUNT
+ } ui_setting_t;
+ 
+diff --git a/core/ui/ui_svc_storage.c b/core/ui/ui_svc_storage.c
+index 647fc8b..5bc6bcc 100644
+--- a/core/ui/ui_svc_storage.c
++++ b/core/ui/ui_svc_storage.c
+@@ -243,6 +243,10 @@ int32_t ui_svc_setting_get(uint8_t id)
+ 		settings_read(&st);
+ 		return st.mic_gain <= 10 ? st.mic_gain : 5;
+ #if CONFIG_DIGITAL_RX_TRIM
++	case UI_SET_DIGITAL_BASS:
++	case UI_SET_DIGITAL_TREBLE:
++		settings_read(&st);
++		return digital_eq_db(id == UI_SET_DIGITAL_BASS ? st.digital_bass_db : st.digital_treble_db);
+ 	case UI_SET_DIGITAL_RX_TRIM:
+ 		settings_read(&st);
+ 		return digital_rx_trim_db(st.digital_rx_trim);
+@@ -699,6 +703,18 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
+ 		settings_end(hal_millis());
+ 		return true;
+ #if CONFIG_DIGITAL_RX_TRIM
++	case UI_SET_DIGITAL_BASS:
++	case UI_SET_DIGITAL_TREBLE:
++		if (value != digital_eq_db(value))
++			return false;
++		st = settings_begin();
++		if (id == UI_SET_DIGITAL_BASS)
++			st->digital_bass_db = (int8_t)value;
++		else
++			st->digital_treble_db = (int8_t)value;
++		digital_rx_eq_set(st->digital_bass_db, st->digital_treble_db);
++		settings_end(hal_millis());
++		return true;
+ 	case UI_SET_DIGITAL_RX_TRIM: {
+ 		uint8_t step;
+ 		if (value == DIGITAL_RX_AUTO_VALUE) {
+diff --git a/tests/host/digitalRxAgcTest.c b/tests/host/digitalRxAgcTest.c
+index d0912ee..41a5a22 100644
+--- a/tests/host/digitalRxAgcTest.c
++++ b/tests/host/digitalRxAgcTest.c
+@@ -435,8 +435,26 @@ static void test_level_full_scale(void)
+ 	digital_rx_trim_set(0);
+ }
+ 
++static void test_eq(void)
++{
++	int16_t b[AUDIO_BLOCK_SAMPLES];
++	digital_rx_trim_set(0);
++	for (int db = -12; db <= 12; db += 3) {
++		double gain = pow(10.0, db / 20.0);
++		digital_rx_eq_set(db, -db);
++		for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++) b[i] = 2000;
++		digital_rx_trim_apply(b);
++		CHECK(abs(b[AUDIO_BLOCK_SAMPLES-1] - (int)(2000 * gain)) < 30, "bass gain %d", db);
++		for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++) b[i] = i & 1 ? 2000 : -2000;
++		digital_rx_trim_apply(b);
++		CHECK(abs(b[AUDIO_BLOCK_SAMPLES-1] - (int)(2000 / gain)) < 30, "treble gain %d", -db);
++	}
++	digital_rx_eq_set(0, 0);
++}
++
+ int main(void)
+ {
++	test_eq();
+ 	test_stored_value();
+ 	test_off_applies_nothing();
+ 	test_normal_voice_untouched();

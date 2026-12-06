@@ -48,26 +48,30 @@ through this particular repeater or hotspot.
 
 ## 3. The channel editor's rows
 
-The channel's settings (**OK**, **5**, **OK** on the channel in use) gained three rows under Mode.
+The channel's settings (**OK**, **5**, **OK** on the channel in use) gained these rows under Mode.
 
 | Row | Shown | OK does | Stored in |
 |---|---|---|---|
 | Network | On a plain DMR, P25, NXDN or D-STAR channel, when the radio holds a definition that fits or the channel is already bound. Not in a listen band, not on Copy here | Steps to the next definition that fits, by its number; None after the last | The binding's definition number |
 | Hotspot prefix | On a DMR channel with a network picked | Steps None, 0 to 9, None | The binding's prefix |
-| Default TG | The same | Opens it; digits type a talkgroup in the network's own numbering; OK keeps it. 0 means the channel's contact | The binding's default talkgroup |
+| Width | The same, while the prefix is not None | Steps the digits after the prefix: 1 to 7, then 1. A new prefix starts at 6, or at the width the binding already has | The binding's width |
+| Default TG | On a DMR channel with a network picked | Opens it; digits type a talkgroup in the network's own numbering; OK keeps it. 0 means the channel's contact | The binding's default talkgroup |
+| Sends | The same, on a direct network (a dialed network's PTT goes to its gateway talkgroup) | Nothing: it shows what PTT sends for the default talkgroup, such as 5003100 for 3100 with prefix 5 and width 6, or 3100 with no prefix. With 0 it is the contact's talkgroup. "Too long" when the talkgroup has more digits than the width, or the result is above 16776415, the largest DMR ID (it can't be sent; the radio then uses the contact) | Not stored |
 
 Rules the editor follows:
 
 | Rule | Detail |
 |---|---|
 | What fits | A D-STAR channel: only definitions of the kind "reflectors with modules". DMR, P25, NXDN: every other kind. A definition that names its modes is offered to those modes only; one that names none is offered to every mode its kind allows |
-| Mode stepped | A network that no longer fits is dropped with the step. The prefix and default talkgroup go with it, and whenever the channel is no longer DMR |
-| Another network picked | The prefix returns to None and the default talkgroup to the contact. They belonged to the other network |
+| Mode stepped | A network that no longer fits is dropped with the step. The prefix, its width (back to 6) and the default talkgroup go with it, and whenever the channel is no longer DMR |
+| Another network picked | The prefix returns to None, the width to 6 and the default talkgroup to the contact. They belonged to the other network |
+| Prefix stepped | A default talkgroup the new prefix can't send becomes the contact |
+| Width stepped | The default talkgroup is kept; Sends says "Too long" if it no longer fits |
 | Save | The binding is written after the channel, whenever the channel is or was bound. It is written again under a new name and for Save as new channel, because it is found by the name's check |
 | None | The binding record is removed |
 | New channel from current | Starts on the network of the channel in use, with its prefix and default talkgroup |
 | Channel deleted | Its binding is removed with it |
-| Width | Not on the radio. A binding keeps the width it has; a new one gets 6 |
+| Width | Set to None, the prefix hides the Width row and the width is kept with the binding. A new binding has 6 |
 | Not editable on the radio | Definitions and directories. They come from `net_write.py` |
 
 FM, Fusion and M17 channels have no Network row. Fusion and M17 need none (sections 6 and 7). FM is a to-do
@@ -91,12 +95,27 @@ disconnect = 4000
 echo = 9990
 favorites = [3100, 91, 310]
 
+[[network]]
+name = "TGIF"
+tag = "TGIF"
+list = "TGList_TGIF.txt"        # number,name
+modes = ["dmr"]
+
 [[repeater]]
 channel = "Hotspot BM"          # an existing channel, by name
-network = "BrandMeister"
-prefix = 4                      # optional: this hotspot's digit for the network
+network = "BrandMeister"        # the hotspot's first network: no prefix, every talkgroup as it is
 default = 91                    # optional: the talkgroup the channel starts on
+
+[[repeater]]
+channel = "Hotspot TGIF"        # a second channel on the same hotspot frequency
+network = "TGIF"
+prefix = 5                      # optional: this hotspot's digit for the network (TGIF 31665 goes out as 5031665)
+width = 6                       # optional: the digits after the prefix, 6 unless set
 ```
+
+A hotspot on several networks usually takes the first one, often BrandMeister, with no prefix, and puts a digit in
+front of the others' talkgroups. Each network on the hotspot is then a channel of its own on the radio, on the
+same frequency, bound to that network with that network's prefix.
 
 | Key | Effect on the radio |
 |---|---|
@@ -113,9 +132,37 @@ default = 91                    # optional: the talkgroup the channel starts on
 | `[[repeater]]` | Writes a binding, the same record the editor's rows write. It also takes `width`, the digits after the prefix |
 
 The lists in `docs/data/` are in the form the loader reads: `dmr/brandmeister-talkgroups.txt` (with `columns` as
-above), `p25-nxdn/p25-reflectors.txt` and `nxdn-reflectors.txt`, and for D-STAR `dstar/ref-modules.tsv`,
+above), `dmr/TGList_TGIF.txt`, `p25-nxdn/p25-reflectors.txt` and `nxdn-reflectors.txt`, and for D-STAR `dstar/ref-modules.tsv`,
 `dcs-modules.tsv` and `xrf-modules.tsv`. `xlx-modules.tsv` is not: an XLX reflector is linked under its DCS or XRF
-name. A key the loader does not know is an error.
+name. A key the loader does not know is an error. A list file is a number (or a D-STAR module) and a name a line,
+separated by a tab, `;` or `,`: the first entry's separator is the file's, and a tab or spaces at the end of a line
+don't count. The loader warns about every line of data it leaves out (another separator, no number it can read, a
+number over 16777215); lines that don't begin as data are headers.
+
+### 4.1 From a Pi-Star hotspot
+
+A Pi-Star hotspot's DMRGateway file already says which networks it is on and which prefix each uses. Copy
+`/etc/dmrgateway` off the hotspot (Pi-Star's configuration editor shows it too), then:
+
+```sh
+python3 build/current/tools/net_write.py --from-dmrgateway dmrgateway --definitions my-networks.toml -o hotspot.toml
+```
+
+It prints (or writes, with `-o`) `[[repeater]]` tables to review; it does not touch the radio. Read them, change each
+`channel` to the name of your channel for that network (`--channel-template "HS {network}"` changes the names it
+makes up; a radio channel name is 16 characters at most), and add them to your definitions file. Then `put` as usual.
+
+| In the DMRGateway file | Becomes |
+|---|---|
+| `[DMR Network N]` with `Enabled=1` | A `[[repeater]]` table. A network not enabled gets a comment only |
+| `Address` | The network: BrandMeister (`brandmeister.network` or a name ending in it), TGIF (`tgif.network` or a name ending in it), SystemX (`freestar.network` or a name ending in it), FreeDMR (`*.freedmr.*`). With `--definitions`, the network of your file whose name matches that or the section's `Name`. None of these (DMR+, a network of your own not in your file): the table is commented, with the section's `Name` as the network, for you to fix |
+| `TGRewrite1=1,5000001,1,1,999999` | `prefix = 5`, `width = 6`: talkgroups 5000001 to 5999999 go to the network as 1 to 999999. A rule for one talkgroup (such as `2,9,2,9,1`) sets no prefix |
+| `PassAllTG` and no such rule | No prefix (the hotspot's first network, usually BrandMeister) |
+| Two different prefixes, or a range rule of another form | A warning, and the table is commented when the prefix can't be told |
+| A prefix and width beyond the largest DMR ID (prefix 2 to 9 with width 7) | A warning, and the table is commented: no talkgroup could go out |
+| A channel name over 16 characters (from `--channel-template`) | A warning |
+| `[XLX Network]` | A comment only |
+| `Password`, `Options` | Never read, never printed |
 
 ## 5. How each mode uses it
 
@@ -225,6 +272,7 @@ answers by voice, so the radio only knows the command went out.
 | D-STAR `I`, `U`, `L` | From memory of the common gateway software |
 | Wires-X messages | Reverse engineered by others; host tested against a simulated node only |
 | The default talkgroup typed on the radio | Checked against the prefix's width, not against the directory |
+| The Pi-Star import | Tried on made-up DMRGateway files only; Pi-Star's own files differ by version |
 
 ### 8.1 Faults the verifier found on its first run (2026-11-28), all fixed
 
@@ -243,7 +291,6 @@ The loader also refuses a key it does not know, so a misspelled `modes` is an er
 
 - FM channels on a network (EchoLink, AllStar, IRLP by DTMF): a to-do, nothing designed
   ([network-link-spec.md](network-link-spec.md) section 13).
-- A row for the prefix's width.
 - Editing definitions or loading directories on the radio.
 - Scanning across a network's talkgroups.
 

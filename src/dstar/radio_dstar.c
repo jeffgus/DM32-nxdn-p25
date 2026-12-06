@@ -51,49 +51,7 @@ typedef struct {
 	uint32_t message_version;
 	char message[DSTAR_MESSAGE_CHARS + 1];
 	dstar_header_t header;
-	uint8_t text[DSTAR_MESSAGE_CHARS];	// the last whole message for radio_dstar_text, and a count that moves with each
-	uint8_t text_serial, text_call;
-#if CONFIG_DSTAR_GPS
-	// Where the caller is, from its slow data (dv_data.h). Modem task: what the call has said so far; pos_seq is odd
-	// while that is written. Radio task: its copy (radio_dstar_heard)
-	int32_t pos_lat, pos_lon, heard_lat, heard_lon;
-	int32_t pos_alt, heard_alt;		// meters, INT32_MIN: not said
-	uint16_t pos_speed, pos_course, heard_speed, heard_course;	// km/h and degrees, 0xFFFF: not said
-	uint8_t pos_seq;
-	bool pos_ok, heard_ok;
-#endif
 } dstar_radio_t;
-
-// A command to the gateway (radio.h radio_req_dstar_cmd): while on, a transmission's destination is cmd_ur in place
-// of the channel's, and its voice is silence. Set and cleared by the radio task around a transmission it keys itself
-static uint8_t cmd_ur[8];
-static bool cmd_on;
-
-void radio_dstar_cmd(const char *ur)
-{
-	if (ur != NULL)
-		memcpy(cmd_ur, ur, sizeof(cmd_ur));
-	STORE(cmd_on, ur != NULL);
-}
-
-#if CONFIG_DSTAR_GPS
-// Our position for the next transmission (radio_dstar_tx_position), from the radio task before it keys
-static struct {
-	bool have;
-	uint16_t speed_kmh, course;
-	int32_t lat, lon, alt_m;
-} own_pos;
-
-void radio_dstar_tx_position(bool have, int32_t lat, int32_t lon, uint16_t speed_kmh, uint16_t course, int32_t alt_m)
-{
-	own_pos.have = have;
-	own_pos.lat = lat;
-	own_pos.lon = lon;
-	own_pos.speed_kmh = speed_kmh;
-	own_pos.course = course;
-	own_pos.alt_m = alt_m;
-}
-#endif
 
 static const hal_audio_t *audio;
 static dstar_radio_t *radio;
@@ -182,82 +140,6 @@ static bool get(voice_queue_t *q, uint8_t gen, uint8_t *frame)
 	return false;
 }
 
-#if CONFIG_DSTAR_GPS
-// Modem task: where the call being received is and how it moves (dv_data.h), or (extra NULL) that it has not said. A
-// GPS-A line says all it knows at once. NMEA sentences each say a part (RMC the speed and course, GGA the altitude):
-// what one leaves out stays as the call's last sentence had it
-static void position(dstar_radio_t *r, int32_t lat, int32_t lon, const dstar_position_extra_t *p)
-{
-	uint8_t seq = LOAD(r->pos_seq);
-	bool part = p != NULL && p->nmea && LOAD(r->pos_ok);
-
-	STORE(r->pos_seq, (uint8_t)(seq + 1u));
-	STORE(r->pos_ok, p != NULL);
-	STORE(r->pos_lat, p ? lat : 0);
-	STORE(r->pos_lon, p ? lon : 0);
-	if (!part || p->speed_kmh != DSTAR_MOTION_NONE) {
-		STORE(r->pos_speed, p ? p->speed_kmh : DSTAR_MOTION_NONE);
-		STORE(r->pos_course, p ? p->course : DSTAR_MOTION_NONE);
-	}
-	if (!part || p->alt_m != DSTAR_ALT_NONE)
-		STORE(r->pos_alt, p ? p->alt_m : DSTAR_ALT_NONE);
-	STORE(r->pos_seq, (uint8_t)(seq + 2u));
-}
-
-bool radio_dstar_heard(int32_t *lat, int32_t *lon, uint16_t *speed_kmh, uint16_t *course, int32_t *alt_m)
-{
-	dstar_radio_t *r = radio;
-
-	*speed_kmh = *course = DSTAR_MOTION_NONE;
-	*alt_m = DSTAR_ALT_NONE;
-	if (!r)
-		return false;
-	uint8_t seq = LOAD(r->pos_seq);
-	if (!(seq & 1u)) {
-		bool ok = LOAD(r->pos_ok);
-		int32_t la = LOAD(r->pos_lat), lo = LOAD(r->pos_lon), al = LOAD(r->pos_alt);
-		uint16_t sp = LOAD(r->pos_speed), co = LOAD(r->pos_course);
-
-		if (LOAD(r->pos_seq) == seq) {	// (else it was being written: the next poll has it)
-			r->heard_ok = ok;
-			r->heard_lat = la;
-			r->heard_lon = lo;
-			r->heard_alt = al;
-			r->heard_speed = sp;
-			r->heard_course = co;
-		}
-	}
-	if (r->heard_ok) {
-		*lat = r->heard_lat;
-		*lon = r->heard_lon;
-		*speed_kmh = r->heard_speed;
-		*course = r->heard_course;
-		*alt_m = r->heard_alt;
-	}
-	return r->heard_ok;
-}
-#endif
-
-// Modem task: a whole message of the call (receive_message), for radio_dstar_text. A call repeats its message in
-// every superframe: it counts once
-static void link_text(dstar_radio_t *r, const char *text)
-{
-	uint8_t call = LOAD(r->call);
-	char padded[DSTAR_MESSAGE_CHARS];
-	unsigned n = 0;
-
-	for (; n < DSTAR_MESSAGE_CHARS && text[n]; n++)
-		padded[n] = text[n];
-	memset(padded + n, ' ', DSTAR_MESSAGE_CHARS - n);
-	if (r->text_call == call && LOAD(r->text_serial) != 0 && memcmp(r->text, padded, DSTAR_MESSAGE_CHARS) == 0)
-		return;
-	r->text_call = call;
-	for (unsigned i = 0; i < DSTAR_MESSAGE_CHARS; i++)
-		STORE(r->text[i], (uint8_t)padded[i]);
-	uint8_t next = (uint8_t)(LOAD(r->text_serial) + 1u);
-	STORE(r->text_serial, next != 0 ? next : 1u);	// (0 is "none yet")
-}
-
 static void receive_message(const char text[DSTAR_MESSAGE_CHARS + 1], void *ctx)
 {
 	dstar_radio_t *r = ctx;
@@ -266,8 +148,6 @@ static void receive_message(const char text[DSTAR_MESSAGE_CHARS + 1], void *ctx)
 	for (unsigned i = 0; i <= DSTAR_MESSAGE_CHARS; i++)
 		STORE(r->message[i], text ? text[i] : 0);
 	STORE(r->message_version, version + 2u);
-	if (text)
-		link_text(r, text);
 	if (text && text[0]) {
 		radio_dstar_received_t record;
 		if (received_source(r, &record)) {
@@ -285,8 +165,7 @@ static void receive_data(const uint8_t *line, unsigned length, void *ctx)
 	if (!received_source(ctx, &record))
 		return;
 	int32_t lat = 0, lon = 0;
-	dstar_position_extra_t extra;
-	dstar_position_result_t result = dstar_position_parse_extra(line, length, record.source, &lat, &lon, &extra);
+	dstar_position_result_t result = dstar_position_parse(line, length, record.source, &lat, &lon);
 	if (result == DSTAR_POSITION_NONE)
 		return;
 	record.has_position = result == DSTAR_POSITION_FIX;
@@ -294,12 +173,6 @@ static void receive_data(const uint8_t *line, unsigned length, void *ctx)
 	record.lon_e7 = lon;
 	record.position_ms = hal_millis();
 	received_store(&record);
-#if CONFIG_DSTAR_GPS
-	if (result == DSTAR_POSITION_FIX)
-		position(ctx, lat, lon, &extra);
-	else
-		position(ctx, 0, 0, NULL);	// a checked loss of fix: where it is is no longer known
-#endif
 }
 
 static void start(const dstar_header_t *header, void *ctx)
@@ -310,25 +183,7 @@ static void start(const dstar_header_t *header, void *ctx)
 		STORE(r->source[i], ch >= ' ' && ch <= '~' ? ch : ' ');
 	}
 	receive_message(NULL, r);
-#if CONFIG_DSTAR_GPS
-	position(r, 0, 0, NULL);	// a call says where it is itself, or nothing is known
-#endif
 	STORE(r->call, (uint8_t)(LOAD(r->call) + 1u));
-}
-
-
-uint8_t radio_dstar_text(char out[DSTAR_MESSAGE_CHARS + 1])
-{
-	dstar_radio_t *r = radio;
-	uint8_t serial = r ? LOAD(r->text_serial) : 0;
-	memset(out, 0, DSTAR_MESSAGE_CHARS + 1);
-	if (serial != 0) {
-		for (unsigned i = 0; i < DSTAR_MESSAGE_CHARS; i++)
-			out[i] = (char)LOAD(r->text[i]);
-		for (unsigned i = DSTAR_MESSAGE_CHARS; i != 0 && out[i - 1] == ' '; i--)
-			out[i - 1] = '\0';
-	}
-	return serial;
 }
 
 static void voice(const uint8_t frame[DSTAR_VOICE_BYTES], void *ctx)
@@ -346,10 +201,7 @@ static void end(void *ctx)
 static bool tx_voice(uint8_t frame[DSTAR_VOICE_BYTES], void *ctx)
 {
 	dstar_radio_t *r = ctx;
-	bool got = get(&r->tx, LOAD(r->tx_gen), frame);
-	if (got && LOAD(cmd_on))
-		memcpy(frame, dstar_silence, DSTAR_VOICE_BYTES);	// a command carries no voice
-	return got;
+	return get(&r->tx, LOAD(r->tx_gen), frame);
 }
 
 static void speaker(dstar_radio_t *r, bool on)
@@ -560,25 +412,6 @@ bool radio_dstar_set_tx_route(const channel_t *channel, uint16_t number)
 	return radio && dstar_channel_route(number, channel, &radio->header);
 }
 
-bool radio_dstar_set_tx_repeater(const char rpt1[8], const char rpt2[8])
-{
-	if (!radio)
-		return false;
-	dstar_header_t *h = &radio->header;
-	bool routed = false;
-	for (unsigned i = 0; i < 8; i++)
-		routed = routed || (rpt1[i] != ' ' && rpt1[i] != '\0');
-	memset(h->flags, 0, sizeof h->flags);
-	h->flags[0] = routed ? DSTAR_FLAG_REPEATER : 0u;
-	for (unsigned i = 0; i < 8; i++) {
-		h->rpt1[i] = routed && rpt1[i] != '\0' ? (uint8_t)rpt1[i] : (uint8_t)(routed ? ' ' : "DIRECT  "[i]);
-		h->rpt2[i] = routed && rpt2[i] != '\0' ? (uint8_t)rpt2[i] : (uint8_t)(routed ? ' ' : "DIRECT  "[i]);
-	}
-	memcpy(h->ur, "CQCQCQ  ", 8);
-	memset(h->suffix, ' ', sizeof h->suffix);
-	return true;
-}
-
 bool radio_dstar_poll(radio_dstar_view_t *view)
 {
 	radio_dstar_view_t v = {0};
@@ -647,13 +480,18 @@ static void tx_data(dstar_radio_t *r)
 		data->message[0] = '\0';
 
 	data->dprs_len = 0;
-#if CONFIG_DSTAR_GPS
-	// Our position, as every mode sends it: Settings > Location > Send in calls (radio_dstar_tx_position, from the
-	// radio core with the ambiguity setting applied), and with it how we move and how high we are where known
-	if (own_pos.have) {
-		char position[48];
-		if (dstar_dprs_report(position, sizeof position, own_pos.lat, own_pos.lon, own_pos.speed_kmh,
-				      own_pos.course, own_pos.alt_m))
+#if CONFIG_APRS && CONFIG_POSITION
+	settings_t settings;
+	settings_read(&settings);
+	position_fix_t fix;
+	if (settings.dstar_dprs == 1 && position_fix(&fix, hal_millis()) != POSITION_SRC_NONE) {
+		aprs_report_t report = {
+			.pos = { .lat = fix.lat, .lon = fix.lon, .course = APRS_COURSE_NONE,
+				 .speed_kn = APRS_SPEED_NONE, .alt_m = APRS_ALT_NONE, .sym_table = '/', .sym_code = '[' },
+			.ambiguity = position_ambiguity(),
+		};
+		char position[21];
+		if (aprs_build_position(&report, position, sizeof position))
 			data->dprs_len = dstar_dprs_packet(data->dprs, r->header.my, position);
 	}
 #endif
@@ -673,13 +511,8 @@ static bool tx_prepare(void)
 	STORE(r->tx_gen, (uint8_t)(LOAD(r->tx_gen) + 1u));
 	if (!(r->header.flags[0] & DSTAR_FLAG_REPEATER))
 		air_session_tx_preamble(&r->engine.session, DSTAR_IDLE_DIBITS, SIMPLEX_ACQUIRE_MS);
-	dstar_header_t header = r->header;
-	if (LOAD(cmd_on))
-		memcpy(header.ur, cmd_ur, sizeof(header.ur));
 	tx_data(r);
-	if (LOAD(cmd_on))
-		r->engine.tx_data.dprs_len = 0;	// our position goes with our voice, not with a command to the gateway
-	return dstar_engine_prime(&r->engine, &header);
+	return dstar_engine_prime(&r->engine, &r->header);
 }
 
 static bool tx_go(void)

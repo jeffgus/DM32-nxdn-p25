@@ -46,6 +46,26 @@ the upstream's code was kept and this branch's settings and screens put on top, 
 (below). The patch series is in `integration/current/`, applied after the upstream's own by
 `tools/build_current.py`.
 
+### Loading networks and talkgroup lists
+
+The radio holds no networks or lists of its own. Until they are loaded it shows numbers only: talkgroups and
+reflectors have no names, and the channel editor has no Network row. They go in over the programming cable with
+`net_write.py` (`build/current/tools/net_write.py`, after `python3 tools/build_current.py`), from a short definitions
+file in TOML that names each network, its list, and which of your channels is on which network
+([docs/channel-networks.md](docs/channel-networks.md) section 4):
+
+```sh
+python3 build/current/tools/net_write.py --port /dev/ttyUSB0 put my-networks.toml   # saves what it replaces first
+```
+
+- **Lists:** `docs/data/` has them in the form the loader reads: `dmr/` (BrandMeister and TGIF talkgroups),
+  `p25-nxdn/` (P25 and NXDN reflectors) and `dstar/` (REF, DCS and XRF reflectors with modules).
+- **From a Pi-Star hotspot:** `net_write.py --from-dmrgateway dmrgateway` reads a copy of the hotspot's
+  `/etc/dmrgateway` and prints a `[[repeater]]` entry for each network it is on, with the hotspot's prefix and
+  width. Review them, name your channels in them and add them to your definitions file; nothing is sent to the
+  radio and passwords are not read ([section 4.1](docs/channel-networks.md#41-from-a-pi-star-hotspot)).
+- **Later:** a web codeplug editor that edits networks and loads lists is planned; until then the loader is the way.
+
 ### Choosing a talkgroup (DMR)
 
 A repeater on a direct network such as BrandMeister. Home names the talkgroup, and the **Talk** tile (or hold #)
@@ -146,9 +166,8 @@ gateways are from memory of how the common gateway software behaves (I, U, L), o
 (9999 Disconnect and 10 Parrot on P25 and NXDN).
 
 The screens are from the UI simulator at the DM-32UV's screen size, with a made-up directory. To load real
-networks and lists into a radio: `build/current/tools/net_write.py` (after `python3 tools/build_current.py`), with
-a definitions file as in [docs/network-link-spec.md](docs/network-link-spec.md) section 10. The same loader binds
-P25, NXDN and D-STAR channels; the D-STAR lists in `docs/data/dstar/` load as they are.
+networks and lists into a radio, see [Loading networks and talkgroup lists](#loading-networks-and-talkgroup-lists)
+above. The same loader binds P25, NXDN and D-STAR channels; the lists in `docs/data/` load as they are.
 
 **Not yet thought through: scanning.** Scan and dual watch work on channels. Once a repeater is one entry with a
 changing talkgroup, "scan my talkgroups" no longer maps to a list of channels, and scanning will need a rethink.
@@ -205,8 +224,10 @@ uses:
 |---|---|---|---|---|---|---|
 | ![DMR](docs/screens/channel-editor/11-mode-dmr.png) | ![P25](docs/screens/channel-editor/12-mode-p25.png) | ![NXDN](docs/screens/channel-editor/13-mode-nxdn.png) | ![Fusion](docs/screens/channel-editor/14-mode-ysf.png) | ![M17](docs/screens/channel-editor/15-mode-m17.png) | ![D-STAR](docs/screens/channel-editor/16-mode-dstar.png) | ![FM](docs/screens/channel-editor/17-mode-fm.png) |
 
-A DMR channel on a network has two more rows: the digit a hotspot puts before that network's numbers, and the
-talkgroup the channel starts on.
+A DMR channel on a network has more rows: the digit a hotspot puts before that network's numbers (**Hotspot
+prefix**), how many digits follow it (**Width**, 1 to 7, shown with a prefix; 6 unless changed), the talkgroup the
+channel starts on (**Default TG**), and a line, **Sends**, with the number PTT sends for it: 5003100 for talkgroup
+3100 with prefix 5, or "Too long" when the talkgroup has more digits than the width.
 
 | Hotspot prefix: OK steps None, 0 to 9 | Default TG: typed |
 |---|---|
@@ -266,7 +287,7 @@ Unete a mi grupo de telegram <https://t.me/+fGNVb8mR-eliYmMx>
 Firmware abierto para el **Baofeng DM-32UV** con **DMR, P25, NXDN48, NXDN96, M17, YSF y D-STAR**.
 El VFO recibe **FM comercial** por encima de 88 MHz y por debajo de 108 MHz. Para escuchar **105.7 MHz**,
 teclea **1 0 5 7** y pulsa **OK**. Funciona con **RX past bands** desactivado. A 108 MHz comienza la recepción AM.
-De **66 a 88 MHz** inclusive se puede recibir FM analógica con ancho de 12.5 o 25 kHz en VFO y canales guardados. Su sensibilidad requiere pruebas en el DM-32UV. Desde el 17 de noviembre de 2026 se compila sobre
+De **65 a 88 MHz** inclusive se puede recibir FM analógica con ancho de 12.5 o 25 kHz en VFO y canales guardados. Su sensibilidad requiere pruebas en el DM-32UV. Desde el 17 de noviembre de 2026 se compila sobre
 [RadioFoundry](https://github.com/RadioFoundry/RadioFoundry) actual (commit `e89121e9`), que ya trae P25 y NXDN, más
 los cambios de esta rama en [`integration/current/base.patch`](integration/current/base.patch). Deriva de
 [Open25-DM32](https://github.com/tylerwatt12/Open25-DM32) (tylerwatt12). La mantiene **lyra XE1POC**.
@@ -288,7 +309,9 @@ los cambios de esta rama en [`integration/current/base.patch`](integration/curre
 | YSF | System Fusion V/D-1, DN y VW |
 | D-STAR | DV simplex en el VFO y en memorias. Guardado verificado en software, con pruebas de RF pendientes |
 
-## Editor de codeplug DM-32UV
+## Editor de codeplug DM-32UV y DM-36
+
+En el DM-36, abre el BIN del codeplug o su respaldo ZIP de firmware abierto. Comprueba el tipo de canal y el NAC antes de escribir. Para verificar el resultado, vuelve a leer el radio y revisa el canal de control si usas P25 troncal.
 
 Descarga [dm32-codeplug-editor.zip](https://github.com/donttellmeimcute/DM32-nxdn-p25/releases/latest/download/dm32-codeplug-editor.zip) de la misma versión que el firmware. Descomprime el ZIP, abre una terminal en esa carpeta y ejecuta `py -m http.server 8000 --bind 127.0.0.1` en Windows o `python3 -m http.server 8000 --bind 127.0.0.1` en Linux o macOS. Abre <http://localhost:8000/codeplug/> en Chrome o Edge. Enciende el radio normalmente, conecta el cable de programación de dos pines, cierra cualquier flasher o programa que use el puerto y selecciona el puerto serie del cable.
 
@@ -297,8 +320,54 @@ Descarga [dm32-codeplug-editor.zip](https://github.com/donttellmeimcute/DM32-nxd
 - **P25 troncal.** Cada lista RX admite hasta 64 talkgroups. Los primeros 32 también se guardan en el formato compartido con otros modos.
 - **P25 en hotspot.** Si el SDR mide la portadora P25 500 Hz arriba de la frecuencia programada, selecciona `P25 TX offset` y prueba −500 Hz. El ajuste inicial es 0 Hz y solo afecta al transmisor P25.
 - **DMR.** El ajuste de canal `CRC rejects` tiene tres estados. `Unchecked` admite cabeceras de llamada de voz y entradas tardías con un CRC incorrecto.
-- **Protección de claves.** Activa `Settings → Security → Set or change CPS read PIN`. Las lecturas con ese PIN omiten las claves de tráfico y los índices Basic. Al devolver el archivo al mismo radio, el firmware conserva las claves instaladas. Guarda tu respaldo original para clonar un radio. El permiso completo de programación concedido en el equipo sigue dando acceso al respaldo completo.
+- **Protección de claves.** El PIN de lectura del CPS omite las claves de tráfico y los índices Basic. Para revisar o editar tus claves, concede acceso en `Settings → My radio → Unlock or relock programming` y vuelve a leer el radio. Al devolver un respaldo protegido al mismo equipo, el firmware conserva las claves instaladas.
 - **NRFB 01.050.** La base detecta la variante RF-B y el flasher reconoce su códec. Esta versión incorpora además las correcciones de RadioFoundry para AM en RF-B y para la ruta de audio APRS.
+
+**Nivel de recepción digital.** Abre **Settings → Sound → Digital RX level → Auto level**
+para compensar voces fuertes y débiles en DMR, P25, NXDN, YSF, M17 y D-STAR. El ajuste inicial es **Off (0 dB)**.
+
+### Tono de transmisión D-STAR y tema negro/naranja
+
+En **Settings → Talk & listen → D-STAR TX tone**, **Normal** conserva el sonido anterior,
+**Low cut** reduce los graves y **Bright** ofrece una reducción mayor para dar más presencia a la voz.
+El ajuste se guarda y se aplica desde la siguiente transmisión D-STAR. La ganancia del micrófono
+sigue controlando el nivel. Para comparar con un Icom, empieza con **Low cut** y mantén el mismo
+nivel de micrófono durante la comparación. La mejora acústica requiere una prueba con el receptor real.
+
+En **Settings → Display → Theme → Black/orange**, la pantalla usa fondo negro y texto y números
+naranja, incluidos los menús. El tema funciona con los estilos de pantalla existentes y conserva
+los colores personalizados para cuando selecciones otro tema.
+
+**English.** **Settings → Talk & listen → D-STAR TX tone** offers **Normal** (the existing sound),
+**Low cut**, and **Bright**. The two new presets reduce bass before the D-STAR encoder; microphone
+gain still controls level. The setting is saved and takes effect on the next transmission. Start
+with **Low cut** and compare on the receiving Icom at the same microphone gain. Actual sound quality
+still needs an on-radio comparison. Select **Settings → Display → Theme → Black/orange** for orange
+text and numbers on a black background across Home and the menus.
+
+### Copiar ajustes entre dos DM-32UV
+
+Con ambos radios encendidos en modo normal, usa su cable de programación y cierra el CPS antes de abrir el puerto. El perfil incluye VOX, escaneo, tonos de teclado, temporizadores, bloqueo de transmisión y ahorro de batería. Cada equipo conserva su identidad y su calibración. Para copiar canales, contactos y zonas, usa el editor de codeplug.
+
+Desde la copia del repositorio, instala pyserial y ejecuta lo siguiente. Cambia los puertos por los de tus equipos. Descarga [rfoundry_debug.py](https://raw.githubusercontent.com/RadioFoundry/RadioFoundry/e89121e9/tools/rfoundry_debug.py) y guárdalo junto a `tools/clone_settings.py`. También puedes usar `--client-dir RUTA` si ya lo tienes en otra carpeta.
+
+```sh
+python -m pip install pyserial
+python tools/clone_settings.py export ajustes.json --port COM4
+python tools/clone_settings.py import ajustes.json --port COM5
+```
+
+La importación relee los ajustes al terminar. Si se interrumpe el cable, repite la importación para completar los valores pendientes.
+
+### Registrar una falla de recepción en el DM-32UV
+
+Usa el mismo cable y cliente `rfoundry_debug.py` de la sección anterior. Selecciona el canal afectado en el radio, inicia la captura y reproduce el fallo como de costumbre. Para DMR simplex o por repetidor, ejecuta lo siguiente.
+
+```sh
+python tools/capture_rx.py dmr recepcion.jsonl --port COM4
+```
+
+Para C4FM o FM, cambia `dmr` por `ysf` o `fm`. El archivo conserva la revisión RF cuando el firmware la informa, las frecuencias y los contadores antes, durante y después del fallo. Una captura DMR permite distinguir señal sin llamadas decodificadas de llamadas descartadas por CC o TS. La captura YSF incluye las interrupciones en la entrega de símbolos de transmisión. Puedes adjuntar el archivo a la issue y anotar el instante del fallo.
 
 ## Programación con CHIRP
 
@@ -325,21 +394,48 @@ incluso con el squelch cerrado. **Arriba/Abajo** cambia la ventana entre 2, 5, 1
 **OK** alterna entre escala fija (−150 a −30 dBm) y automática. La escala fija conserva la referencia
 al girar una antena direccional. Los huecos indican que faltó una lectura del receptor.
 
-## Monitor Scan y Morse experimental
+## Frequency Scan y Morse incluidos
 
-Monitor Scan recorre una cuadrícula VHF/UHF, usa el RSSI para decidir
+El escaneo VFO recorre todas las bandas RX activas. Con **RX past bands**
+en **On** y sin límites guardados, la tabla del DM-32UV cubre **16–1120 MHz**.
+El ajuste viene activado por defecto; se conserva una elección explícita de
+**Off** al actualizar. Mantén **OK** sobre **Scan low** o **Scan high** para
+borrar un límite anterior. El barrido conserva el modo seleccionado al salir
+de AM o FM comercial. La sensibilidad y el enganche por encima de 740 MHz
+siguen pendientes de medición física; el rango ampliado es experimental.
+
+**Frequency Scan / Escaneo cercano** ofrece **Band → All RX bands**, usa el RSSI para decidir
 cuándo probar los decodificadores y mantiene la radio en solo recepción.
 Puedes detenerte en un resultado, escucharlo y guardar la frecuencia
 como canal RX Only. Desde el VFO, abre el menú rápido y pulsa **#** para
 abrir **Señales → Escaneo cercano**. Selecciona **Digital** para buscar DMR,
 NXDN, YSF y los demás modos digitales habilitados en la compilación.
 
-La herramienta Morse decodifica pulsos de la envolvente RF y permite
-practicar en el altavoz con texto, CQ, el indicativo y 73. En **Custom
-Modes** del flasher puedes habilitar Monitor Scan, Morse o ambos con los
-modos digitales de Full, Multimode o DMR + FM. Los tres perfiles estándar
-arrancan con ambas opciones apagadas. Las pruebas en placa siguen pendientes.
-Consulta [configuración, validación y límites de RF](docs/monitor-scan-cw.md).
+La herramienta Morse decodifica tonos sobre una portadora FM continua con
+**RX source → FM audio** (**Entrada RX → Audio FM**), la fuente predeterminada.
+Acepta tonos de **400 a 1000 Hz**; ajusta **Speed** (**Velocidad**) al transmisor,
+entre **5 y 40 WPM**. La velocidad no se detecta automáticamente. Elige
+**RF envelope** (**Envolvente RF**) para una portadora que se encienda y apague
+con los puntos y rayas. También permite practicar en el altavoz con texto,
+CQ, el indicativo y 73, además del envío explícito de tonos Morse por FM.
+**Full, Multimode y DMR + FM incluyen ambas
+herramientas**, accesibles desde **Herramientas** y **Rápido → Señales**.
+También aparecen al buscarlas por nombre en la pantalla de inicio.
+Los perfiles de combinación de modos digitales incluyen ambas; Custom Modes
+conserva los controles para omitir cada una. Las pruebas en placa siguen pendientes.
+
+Frequency Scan busca por pasos y por intensidad RSSI, mantiene una señal
+para escucharla y permite guardarla. La frecuencia mostrada es la sintonía
+del receptor: no es un contador instantáneo de banda ancha ni un medidor de
+distancia. Una banda estrecha reduce el tiempo para volver a cada frecuencia.
+La fuente de audio y la de envolvente se seleccionan de forma explícita.
+La corrección no se ha probado en un DM-32UV físico. Consulta el
+[procedimiento para recibir Morse](docs/cw-envelope.md) y la
+[configuración, validación y límites de RF](docs/monitor-scan-cw.md).
+
+Menús generados por el simulador del firmware:
+
+![Frequency Scan](docs/ui/frequency-scan.png) ![Morse](docs/ui/morse.png)
 
 ## Estado (24 de noviembre de 2026)
 
@@ -404,8 +500,7 @@ enlazada. Para cambiarla, selecciona **Conectar por ID**, teclea los cinco dígi
 solicita cerrar el enlace. Espera el estado que confirma el nodo antes de hablar con PTT.
 
 Para un hotspot WPSD o Pi-Star con YSFGateway, usa las frecuencias del hotspot, el indicativo YSF del radio y
-la configuración de desviación y DG-ID que espera el hotspot. Para un gateway convencional, prueba **YSF Wide**
-y **DG-ID 00**. Para enlazar un repetidor de la red Yaesu, el nodo local tiene que ofrecer WIRES-X por radio.
+el modo **YSF DN**, destino **ALL** y **DG-ID 00** para la primera prueba. En un canal guardado, ajusta **Desviación baja** según MMDVMHost. Usa **Off** si el hotspot tiene <code>LowDeviation=0</code> y **On** si tiene <code>LowDeviation=1</code>. El VFO usa desviación normal. Para enlazar un repetidor de la red Yaesu, el nodo local tiene que ofrecer WIRES-X por radio.
 Consulta el ID de cinco dígitos en la lista del gateway o de la red que estés usando. Esta implementación cubre
 detección, conexión directa y desconexión. La interoperabilidad por RF queda pendiente de prueba con radio físico.
 

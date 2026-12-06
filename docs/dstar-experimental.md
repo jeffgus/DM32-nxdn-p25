@@ -4,7 +4,7 @@
 # D-STAR DV on the DM-32UV
 
 Build with `python3 tools/build_current.py`. Pass `--no-dstar` to build without
-D-STAR. Use the radio name in Settings → My radio as the station's callsign
+D-STAR. Set the station callsign in Settings → My radio → DMR ID, name, splash → Radio name
 (up to eight letters and digits). In the VFO, choose Quick → Mode. To save a
 memory, open Channels → Edit channel → Mode, select D-STAR on a supported
 frequency and hold OK to save. The web Codeplug Editor shows D-STAR when

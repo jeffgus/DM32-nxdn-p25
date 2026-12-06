@@ -3,7 +3,8 @@
 
 The firmware source is not in this repository. `tools/build_current.py` assembles it in the ignored `build/current`:
 RadioFoundry at `PIN` (`e89121e9`), then the fork's patches, then ours, all from `integration/current/` in the order
-of `prepare()`. D-STAR is not patched: `prepare()` copies `src/dstar/` to `core/dstar` before any patch.
+of `prepare()`. D-STAR: `prepare()` copies `src/dstar/` (the fork's D-STAR sources, unchanged) to `core/dstar` before
+any patch; this branch's D-STAR edits are `dstar-series.patch`, applied after the fork's patches and before ours.
 
 ## Adding a change
 
@@ -13,9 +14,9 @@ of `prepare()`. D-STAR is not patched: `prepare()` copies `src/dstar/` to `core/
 2. Edit in `build/current`. A new file needs `git add -N` (or `git add -A`) before it shows in a diff.
 3. Make the patch: `git add -A && git diff --cached --binary <baseline> -- . ':(exclude)core/dstar' >
    ../../integration/current/<name>.patch`, and add a `run('git', 'apply', ...)` line at the end of `prepare()`.
-4. D-STAR sources: edit `src/dstar/` in the outer repo (and copy into the tree), never in a patch. The fork's
-   `issue133-dstar-pcm-preamp.patch` edits `core/dstar/radio_dstar.c` after the copy, so never overwrite the tree copy
-   from `src`; apply the src diff on top.
+4. D-STAR sources: `src/dstar/` stays as the fork has it. Our edits to `core/dstar` go in `dstar-series.patch`
+   (regenerate it as the diff of `core/dstar` between the tree before it and after it); every other patch of ours
+   excludes `core/dstar`.
 5. Verify: `python3 tools/build_current.py` rebuilds from a clean tree; `git add -A && git write-tree` in
    `build/current` must equal your tree id.
 
@@ -34,8 +35,10 @@ absolute path and `dstar=True`: `b.prepare(pathlib.Path('build/current').resolve
   `CC='gcc -std=gnu17' CXX='g++ -std=gnu++17' SOURCES_ONLY=research/toolchain sh tools/bootstrap_toolchain.sh`, then
   `sh tools/bootstrap_newlib.sh`.
 - Limits: RAM is the tight one (`radio_view_t` is copied five times, so a field costs five times its size); the UI
-  task stack has 160 B left. `settings_t` must not start a third page (`settingsTest` hard-codes two); small new
-  settings take a spare bit (Units uses `home_flags` 0x08) or a keyed codeplug record (0x8000-0xFFFE, ours 0xD0F0+).
+  task stack has little left (see [state.md](state.md)). `settings_t` must not start a third page (`settingsTest`
+  hard-codes two; the fork's fields leave 468 of 472 bytes); small new settings take a spare bit (Units uses
+  `home_flags` 0x10; the fork's black/orange theme has 0x08) or a keyed codeplug record (0x8000-0xFFFE, ours 0xD0F0+;
+  the fork's NXDN trunk tables use 0x0B00-0x0FFF).
 
 ## Testing
 
@@ -63,7 +66,7 @@ absolute path and `dstar=True`: `b.prepare(pathlib.Path('build/current').resolve
 
 ## Re-fitting onto a new fork version
 
-Worked on 2026-12-03 (35 fork commits, 16 of ours):
+Worked on 2026-12-03 (35 fork commits, 16 of ours) and 2026-12-06 (34 fork commits, 21 of ours):
 
 1. On a new local branch, `git merge --no-ff --no-commit origin/main`; resolve conflicts in our own files
    (`tools/build_current.py` usually merges by itself; the fork's new patches go before ours).
@@ -74,7 +77,10 @@ Worked on 2026-12-03 (35 fork commits, 16 of ours):
 4. Catalog steps (`i18n-catalogs`, and the patches after it, which carry their own strings): `i18n.py --sync`, then
    fill empty `msgstr` from the previous final tree by `(msgctxt, msgid)` with `i18n.read_po`, then sync again. Take a
    string from the tree where it last existed (a later patch may have replaced it).
-5. Regenerate every patch as `git diff --binary <tree before> <tree after> -- . ':(exclude)core/dstar'`.
+5. Regenerate every patch as `git diff --binary <tree before> <tree after> -- . ':(exclude)core/dstar'`, except
+   `pr1377-dm32-tx.patch`: it is a header and four sections (`=== Section N` lines), each the diff between its section
+   trees. Rebuild it from the four section diffs and check that each section can still be dropped (`git apply
+   --check` of the rest on the tree before it).
 6. A fix that belongs in an earlier patch: change the blobs in each later tree through a temporary
    `GIT_INDEX_FILE` (`read-tree`, `hash-object -w`, `update-index --cacheinfo`, `write-tree`); a diff's context
    differs between trees.
@@ -83,4 +89,12 @@ Worked on 2026-12-03 (35 fork commits, 16 of ours):
 Conflicts met so far: the fork's M17 ECD original caller against our META re-read (merged in `call_lsf`); the fork's
 Wires-X simulator hook and timers (ours replaces them); spare settings bytes the fork took (`p25_tx_offset_steps`);
 the fork's Factory Classic test (builds with `CONFIG_YSF_WIRESX`, uses our Link screen); test target lists in
-`tests/host/Makefile`.
+`tests/host/Makefile`. On 2026-12-06: the fork's new `settings_t` fields (`dstar_tx_eq`, `vfo_dmr_type`, digital
+bass/treble) against `m17-ysf-interactive`'s Wires-X favorites (still in `settings_t` until `link-fusion` moves them to
+0xD0F2: three pages in between); `home_flags` 0x08 taken by the black/orange theme (Units moved to 0x10); the fork's
+new monitor loop calling `air_poll(sm)` (ours takes `now_ms`); the fork's `T_NXDN_CHMAP`/`SCR_NXDN_CHMAP` and
+`CONFIG_DSTAR_TX_EQ` beside our tool and screen ids and `CONFIG_DSTAR_GPS`; the fork's D-STAR RX moved from Tools to
+Quick tile 9, which is our Link tile on D-STAR (`caller-details` removes `QT_DSTAR_RX`; Caller details stays in Tools);
+the fork's YSF VFO default now Wide (the simulator keeps it without `fit`/`RADIO_YSF_ON`, which `link-wiresx` backs
+out); the fork's YSF channel header line on Home against our `vfo_word`; the fork's `rx_tune` full set-up on a split
+channel against PR #1377's `dmr_r40` (both conditions kept).

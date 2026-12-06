@@ -1,0 +1,105 @@
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index 705e801..ee133bc 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -5009,7 +5009,7 @@ msgstr "Configurar bloqueo CPS"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "PIN_MENU_CPS_ACCESS"
+-msgid "Unlock or relock programming"
++msgid "CPS lock / unlock"
+ msgstr "Desbloquear o bloquear CPS"
+ 
+ #: core/ui/ui_menus.c
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index f7b3d70..f33d803 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -5009,7 +5009,7 @@ msgstr "Configurer le verrou CPS"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "PIN_MENU_CPS_ACCESS"
+-msgid "Unlock or relock programming"
++msgid "CPS lock / unlock"
+ msgstr "Verrouiller ou ouvrir le CPS"
+ 
+ #: core/ui/ui_menus.c
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index 67c8447..55d46fc 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -5009,7 +5009,7 @@ msgstr "Configura il blocco CPS"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "PIN_MENU_CPS_ACCESS"
+-msgid "Unlock or relock programming"
++msgid "CPS lock / unlock"
+ msgstr "Sblocca o blocca il CPS"
+ 
+ #: core/ui/ui_menus.c
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index c76e257..c0957cd 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -5011,7 +5011,7 @@ msgstr "设置 CPS 锁"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "PIN_MENU_CPS_ACCESS"
+-msgid "Unlock or relock programming"
++msgid "CPS lock / unlock"
+ msgstr "解锁或锁定 CPS"
+ 
+ #: core/ui/ui_menus.c
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index eaa92b6..e3f0534 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -9259,7 +9259,7 @@ static const set_item_t s_my_radio[] = {
+ 	ACTION(TRN(PIN_READ_REMOVE, "Remove CPS read PIN"), "password CPS", SA_READ_PIN_REMOVE),
+ #endif
+ 	ACTION(TRN(PIN_MENU_CPS_SETUP, "Set or remove programming lock"), "codeplug cps password", SA_PIN_CPS_SETUP),
+-	ACTION(TRN(PIN_MENU_CPS_ACCESS, "Unlock or relock programming"), "codeplug cps password", SA_PIN_CPS_ACCESS),
++	ACTION(TRN(PIN_MENU_CPS_ACCESS, "CPS lock / unlock"), "codeplug cps password", SA_PIN_CPS_ACCESS),
+ #endif
+ #endif
+ 	// Also in Advanced, where users didn't look for it
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index e9be355..af8fb2e 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -818,6 +818,17 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
+ 	if (v->aprs_tx)
+ 		mw = "FM";
+ 	int lx = gfx_text(f, x, ty, mw, sfg);
++#if CONFIG_DMR
++	const char *dmon = TR(HOME_CHIP_DMON, "DMon");
++	bool show_dmon = v->ch.mode == RADIO_MODE_DMR ? (v->dmr.hear_all || v->dmr.hear_all_latch || s->hear_all) :
++		(v->ch.mode == RADIO_MODE_P25 || v->ch.mode == RADIO_MODE_NXDN || v->ch.mode == RADIO_MODE_YSF) && v->dmr.hear_all_latch;
++#if CONFIG_DUAL_WATCH
++	if (s->dual.on && s->dual.rx != UI_DUAL_NONE && s->dual.rx != s->dual.sel)
++		show_dmon = false;
++#endif
++	if (show_dmon && !v->hotspot && !v->aprs_tx && strip_fits(f, lx, rx, dmon))
++		lx = gfx_text(f, lx + f->w, ty, dmon, swarn);
++#endif
+ 	if (!titled && st == RS_IDLE && !v->hotspot && !v->aprs_tx && lx + f->w + voice_lock_width(f) <= rx) {
+ 		bool voice_lock = ui_voice_lock_for_tx(v), voice_clear = ui_voice_clear_for_tx(v);
+ #if CONFIG_DUAL_WATCH
+@@ -3616,8 +3627,15 @@ static void draw_ysf_portrait(const radio_view_t *v, const ui_state_t *s)
+ 	sbuf_t b;
+ 	gfx_clear(ui_col.bg);
+ 	int y = ui_draw_top(v, s, v->vfo ? "VFO" : NULL, v->vfo ? NULL : v->zone_name) + 2;
+-	if (!v->vfo)
+-		y = call_line(L->medium, y, v->ch.name, ui_col.fg);
++	if (!v->vfo) {
++		sb_init(&b, buf, sizeof buf);
++		if (!(CONFIG_SCAN && s->home_no_scan_number && v->scan == SCAN_ZONE)) {
++			sb_u32(&b, v->channel_number, 1);
++			sb_chr(&b, ' ');
++		}
++		sb_str(&b, v->ch.name);
++		y = call_line(L->medium, y, buf, ui_col.fg);
++	}
+ 	y = digital_freq(v, y, tx);
+ 	sb_init(&b, buf, sizeof buf);
+ 	sb_str(&b, rx ? (v->ysf.src[0] ? v->ysf.src : "Receiving") : v->ysf.talk);

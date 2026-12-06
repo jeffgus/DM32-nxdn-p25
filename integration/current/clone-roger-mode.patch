@@ -1,0 +1,13 @@
+diff --git a/core/debuglink/debuglink_view_radio.c b/core/debuglink/debuglink_view_radio.c
+index 3ffd819..11c245a 100644
+--- a/core/debuglink/debuglink_view_radio.c
++++ b/core/debuglink/debuglink_view_radio.c
+@@ -250,7 +250,7 @@ static bool set_one(radio_settings_t *s, uint8_t id, uint16_t v)
+ 	case 1: s->tot_s = v; break;
+ 	case 2: s->tot_warn_s = (uint8_t)v; break;
+ 	case 3: if (v > RADIO_BCL_WRONG_TONE) return false; s->bcl = (uint8_t)v; break;
+-	case 4: s->roger_beep = v != 0; break;
++	case 4: if (v > RADIO_FM_ROGER_MDC) return false; s->roger_beep = (uint8_t)v; break;
+ 	case 5: s->tx_inhibit = v != 0; break;
+ 	case 6: if (v > 2) return false; s->scan_resume = (uint8_t)v; break;
+ 	case 7: s->scan_hold_s = (uint8_t)v; break;

@@ -1,0 +1,107 @@
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -2662,6 +2662,29 @@
+ // Activity on Home, DMR idle: the last call heard. Two lines where they fit (the caller, then where and when), else
+ // one line where the caller's name gives way first: "Joe Smith" / "TG 91, 11s ago", or "Joe Smith  TG 91 11s ago"
+ // Use the existing DMR recent list, without enlarging any radio view or duplicating its history.
++// Compact received-call rows: the ID database stores "callsign name ..." in a
++// single field. Extract the first complete callsign-shaped token, not an ellipsis
++// of the combined label. A personal contact name without a call falls back to its ID.
++static void recent_dmr_identity(sbuf_t *b, const ui_recent_t *r)
++{
++	const char *p = r->name;
++	while (*p == ' ' || *p == '\t') p++;
++	const char *start = p;
++	bool letter = false, digit = false;
++	while (*p && *p != ' ' && *p != '\t') {
++		char c = *p++;
++		if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) letter = true;
++		else if (c >= '0' && c <= '9') digit = true;
++		else if (c != '/') { letter = false; break; }
++	}
++	// A token filling the stored field may have been cut off at the source.
++	if (letter && digit && p - start < CODEPLUG_NAME_LEN) {
++		while (start < p) sb_chr(b, *start++);
++	} else {
++		sb_u32(b, r->src, 1);
++	}
++}
++
+ static int draw_dmr_recent(const radio_view_t *v, const ui_state_t *s, int y)
+ {
+ 	const font_t *f = ui_layout.small;
+@@ -2677,20 +2700,32 @@
+ 		sb_init(&b, who, sizeof who);
+ 		if (r->out)
+ 			sb_str(&b, GLYPH_ARROW);
+-		if (r->name[0])
++		if (!r->out)
++			recent_dmr_identity(&b, r);
++		else if (r->name[0])
+ 			sb_str(&b, r->name);
+ 		else
+-			sb_u32(&b, r->out ? r->dst : r->src, 1);
++			sb_u32(&b, r->dst, 1);
+ 		sb_init(&b, right, sizeof right);
+ 		sb_str(&b, r->group ? "TG " : "PC ");
+ 		sb_u32(&b, r->dst, 1);
+ 		sb_chr(&b, ' ');
+ 		sb_age(&b, s->now_ms - r->ms);
+-		gfx_text_fit(f, right, w - 7 * f->w, fit, sizeof fit);
+-		int rw = gfx_text_width(f, fit);
+-		gfx_text(f, w - rw, y, fit, ui_col.dim);
+-		gfx_text_fit(f, who, w - rw - f->w, fit, sizeof fit);
+-		gfx_text(f, 0, y, fit, ui_col.fg);
++		const font_t *row = f;
++		// Keep a received callsign whole; use the smaller font when a long
++		// portable call and its destination/age need more room.
++		if (!r->out && gfx_text_width(row, who) + row->w + gfx_text_width(row, right) > w)
++			row = ui_layout.tiny;
++		int reserve = r->out ? 7 * row->w : gfx_text_width(row, who) + row->w;
++		gfx_text_fit(row, right, w - reserve, fit, sizeof fit);
++		int rw = gfx_text_width(row, fit);
++		gfx_text(row, w - rw, y, fit, ui_col.dim);
++		if (r->out) {
++			gfx_text_fit(row, who, w - rw - row->w, fit, sizeof fit);
++			gfx_text(row, 0, y, fit, ui_col.fg);
++		} else {
++			gfx_text(row, 0, y, who, ui_col.fg);
++		}
+ 		y += f->h + 2;
+ 	}
+ 	return y;
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -1967,6 +1967,22 @@
+ 
+ // Transmitting, at every display class: a private call shows the contact's name, even a 16-character one (the ID
+ // gives way first), and its title says "Private" where a group call's has "TG"; a group call never says "Private"
++// The same compact DMR rows are used in every visual style on tall screens.
++static void compact_dmr_recent_checks(void)
++{
++	static const char *const sizes[] = { "240x320", "240x320i10x5" };
++	for (unsigned g = 0; g < sizeof sizes / sizeof sizes[0]; ++g) {
++		char err[256] = "";
++		sim_reset(sim_geom_find(sizes[g]), SIM_MAP_K);
++		// This fixture has a long ID database name, and a second caller without a name.
++		if (!sim_run("rx:9995599,201,g expect:shows=Robert rxend wait:1000 rx:9995555,201,g rxend wait:1000 rx:9991234,201,g wait:1000", err, sizeof err) ||
++		    sim_text_x("QD9XYZ") < 0 || sim_text_x("9995555") < 0 ||
++		    !sim_run("expect:hides=Robert expect:shows=TG_201", err, sizeof err)) {
++			printf("FAIL compact DMR received identity [%s]: %s\n", sizes[g], err); fails++;
++		} else printf("# PASS compact DMR received identity [%s]\n", sizes[g]);
++	}
++}
++
+ static void call_screen_checks(void)
+ {
+ 	static const struct { const char *name, *script, *expect, *portrait; } cases[] = {
+@@ -3036,6 +3052,7 @@
+ 		run_flow(&flows_s[i], sim_geom_find("128x64"), SIM_MAP_S, "S side keys");
+ 	printf("# %d flows run\n", flows_run);
+ 	about_checks();
++	compact_dmr_recent_checks();
+ 	call_screen_checks();
+ 	heard_checks();
+ 	station_checks();

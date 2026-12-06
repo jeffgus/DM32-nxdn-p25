@@ -1,0 +1,168 @@
+diff --git a/core/dmr/call/dmr_call.c b/core/dmr/call/dmr_call.c
+index 04c7dde..4df82fa 100644
+--- a/core/dmr/call/dmr_call.c
++++ b/core/dmr/call/dmr_call.c
+@@ -581,11 +581,14 @@ static bool group_listened(uint32_t tg, uint32_t now)
+ 
+ // Our own call echoed by the repeater, which trails our terminator by a few bursts, or replays an over it heard while
+ // down once a wake-up in the same key-up starts it. Later, with no key-up, our ID as the source is a parrot or test
+-// service playing the call back, or a clone of the ID, and plays like any other (#294)
++// service playing the call back, or a clone of the ID, and plays like any other (#294). Only a repeater (or a single
++// frequency repeater) echoes us: on plain simplex only the key-up counts, as a hotspot's parrot can answer within the
++// window. The window closes once the echo's terminator ends it (rx_burst): a call from our ID after that is a new one
+ static bool own_echo(const dmr_lc_t *l, uint32_t now)
+ {
+ 	return l->src == s.cfg.own_id &&
+-	       (s.tx != TX_NONE || !elapsed(now, s.tx_end_ms, s.tx_end_seen, DMR_CALL_OWN_ECHO_MS));
++	       (s.tx != TX_NONE ||
++		((s.cfg.rmo || sfr_user()) && !elapsed(now, s.tx_end_ms, s.tx_end_seen, DMR_CALL_OWN_ECHO_MS)));
+ }
+ 
+ static bool rx_accept(const dmr_lc_t *l, uint32_t now)
+@@ -1331,6 +1334,9 @@ static void rx_burst(const dmr_burst_t *b, uint32_t now, uint32_t slot)
+ 			// Through a repeater only the call's own terminator ends it (the timeout does the rest)
+ 			if (s.cfg.rmo && memcmp(lc, s.call_lc, DMR_LC_BYTES) != 0)
+ 				break;
++			// The echo of our over ended: what our ID sends next is a new call, a parrot's playback (own_echo)
++			if (s.rx == RXC_OTHER && s.rx_echo && s.tx == TX_NONE)
++				s.tx_end_seen = false;
+ 			memcpy(s.term_lc, s.call_lc, DMR_LC_BYTES);
+ 			s.term_ms = now;
+ 			s.term_seen = true;
+diff --git a/core/dmr/call/dmr_call.h b/core/dmr/call/dmr_call.h
+index b5e5ec3..e04d051 100644
+--- a/core/dmr/call/dmr_call.h
++++ b/core/dmr/call/dmr_call.h
+@@ -61,7 +61,7 @@ typedef enum {
+ #define DMR_SFR_DUALPATH_MS		120	// a burst with a failed frame waits this long for the other copy (90 ms behind)
+ 
+ #define DMR_CALL_NO_LC_RUN		6	// hear all: voice bursts in order with no LC that decodes (a RAS repeater) before they play as a call
+-#define DMR_CALL_OWN_ECHO_MS		700	// a call from our own ID this soon after we stopped transmitting is the repeater's echo of it; later, a parrot's playback
++#define DMR_CALL_OWN_ECHO_MS		700	// through a repeater or an SFR, a call from our own ID this soon after we stopped transmitting is its echo of our call, unless that echo already ended; later, a parrot's playback
+ #define DMR_CALL_ALIGN_MS		300	// DMO: reply aligned to a station heard this recently (within the modem's slot memory, 390 ms on the HR_C6000)
+ #define DMR_CALL_TX_DONE_GUARD_MS	1500	// tx_done overdue after the last burst: force receive
+ #define DMR_CALL_TX_MAX_INFLIGHT	4	// bursts queued ahead of the air at most
+diff --git a/docs/spec/dmr-voice.md b/docs/spec/dmr-voice.md
+index 6102aae..8fb6439 100644
+--- a/docs/spec/dmr-voice.md
++++ b/docs/spec/dmr-voice.md
+@@ -22,7 +22,7 @@ PTT always uses.
+ |---|---|
+ | Group (FLCO 0) | its talkgroup is the talk target's, all call (0xFFFFFF), in the channel's RX group list (listen list), the reply target's during the reply window, or hear all, "digital monitor" in the UI (the hear-all latch: the MONITOR key's press toggles it on a DMR channel, its release does nothing (#19); Quick 5; `radio_req_dmr_hear_all`; until the channel changes, DMR stops (a mode change), or BACK on Home; the end of a call doesn't end it. A zone or VFO scan started with it on keeps it on at every stop and latches it on the channel the scan ends on; turning it off during the scan ends it for the scan, [radio-features.md](radio-features.md) 2) |
+ | Private (FLCO 3) | addressed to our ID (the channel's DMR ID override, else the radio's), or all call, or hear all |
+-| Our own ID as source | not while we transmit or for `DMR_CALL_OWN_ECHO_MS` (700 ms) after our call ended or was cut short (the repeater's echo of it); later it is judged as any other call, so a parrot's playback of our call plays (#294). A terminator from our ID ends only the call with its LC, never another station's |
++| Our own ID as source | not while we transmit. Through a repeater or as an SFR user, also not for `DMR_CALL_OWN_ECHO_MS` (700 ms) after our call ended or was cut short (the repeater's echo of our call), unless the echo has already ended with its terminator. On plain simplex nothing echoes us, so the window does not apply: a hotspot's parrot can answer within 700 ms. Otherwise our ID is judged as any other call, so a parrot's playback of our call plays (#294). A terminator from our ID ends only the call with its LC, never another station's |
+ | Encrypted | only with a privacy key, and never after a PI header (section 5) |
+ 
+ A call that doesn't pass is shown as busy ("not played") while it lasts, and counts for polite channel access.
+diff --git a/tests/host/dmrCallTest.c b/tests/host/dmrCallTest.c
+index 07d30b7..f205187 100644
+--- a/tests/host/dmrCallTest.c
++++ b/tests/host/dmrCallTest.c
+@@ -2025,6 +2025,20 @@ static void test_rx_recheck_on_configure(void)
+ 	CHECK(V()->phase != DMR_CALL_PHASE_RX_VOICE && sink_log.begins == 0);
+ }
+ 
++// A repeater channel with the repeater up, so a key-up goes on air and ends as an over does (the echo window). The
++// caller's config stays as it was: a later setup() with it is the simplex channel it describes
++static void setup_repeater(const dmr_call_config_t *c)
++{
++	dmr_call_config_t r = *c;
++
++	r.rmo = true;
++	setup(&r);
++	sim.repeater = true;
++	sim.wake_repeater_on_csbk = true;
++	run_ms(180);
++	CHECK(V()->repeater_up);
++}
++
+ static void test_rx_filters(void)
+ {
+ 	dmr_call_config_t c = base_cfg();
+@@ -2093,7 +2107,7 @@ static void test_rx_filters(void)
+ 	CHECK(sink_log.begins == 0);
+ 
+ 	// Our own call echoed by a repeater right behind our terminator: not played (a parrot's later answer is, below)
+-	setup(&c);
++	setup_repeater(&c);
+ 	dmr_call_ptt(true);
+ 	run_ms(300);
+ 	dmr_call_ptt(false);
+@@ -2171,21 +2185,49 @@ static void test_rx_own_id_parrot(void)
+ 	rx_call(lc, 1, true, 0, 1, true, &frame);
+ 	CHECK(sink_log.begins == 1 && sink_log.ends == 1);
+ 
+-	// The repeater's echo right behind our terminator is still dropped; just after the window it plays
++	// Simplex (a hotspot): no repeater echoes us, so a parrot that answers at once plays. A hotspot turns around in a
++	// few hundred ms, inside the repeater's echo window
+ 	setup(&c);
+ 	own_call_then_idle();
+-	run_ms(DMR_CALL_OWN_ECHO_MS - 100);
++	run_ms(200);
+ 	mk_lc(lc, 0, TG_TALK, OWN_ID);
+ 	rx_call(lc, 1, true, 0, 1, true, &frame);
++	CHECK(sink_log.begins == 1 && sink_log.ends == 1);
++	CHECK(V()->state == DMR_CALL_STATE_IDLE);
++
++	// Through a repeater, its echo right behind our terminator is still dropped; just after the window it plays
++	setup_repeater(&c);
++	own_call_then_idle();
++	run_ms(DMR_CALL_OWN_ECHO_MS - 100);
++	rx_call(lc, 1, true, 0, 1, true, &frame);
+ 	CHECK(sink_log.begins == 0);
+-	setup(&c);
++	setup_repeater(&c);
+ 	own_call_then_idle();
+ 	run_ms(DMR_CALL_OWN_ECHO_MS + 50);
+ 	rx_call(lc, 1, true, 0, 1, true, &frame);
+ 	CHECK(sink_log.begins == 1);
+ 
++	// The echo's terminator closes the window: a parrot answering right after it, inside the window, plays
++	setup_repeater(&c);
++	own_call_then_idle();
++	run_ms(100);
++	rx_call(lc, 1, true, 0, 0, true, &frame);	// the echo: our headers and terminator, 240 ms
++	CHECK(sink_log.begins == 0 && V()->state == DMR_CALL_STATE_IDLE);
++	run_ms(100);
++	rx_call(lc, 1, true, 0, 1, true, &frame);	// the parrot, 440 ms after our call ended
++	CHECK(sink_log.begins == 1 && sink_log.ends == 1);
++	// ... but an echo that only fades (its terminator lost) keeps the window open. The parrot comes once the echo has
++	// faded (DMR_CALL_FADE_MS), so its headers start a new call rather than join the echo, still inside the window
++	setup_repeater(&c);
++	own_call_then_idle();
++	rx_call(lc, 1, true, 0, 0, false, &frame);
++	run_ms(370);
++	CHECK(V()->state == DMR_CALL_STATE_IDLE);
++	rx_call(lc, 1, true, 0, 1, true, &frame);	// the parrot, 550 ms after our call ended
++	CHECK(sink_log.begins == 0);
++
+ 	// A call cut short (the modem refused a burst) is echoed as well: dropped
+-	setup(&c);
++	setup_repeater(&c);
+ 	dmr_call_ptt(true);
+ 	run_ms(300);
+ 	sim.reject_next = true;
+@@ -3533,6 +3575,22 @@ static void test_sfr_user(void)
+ 	for (unsigned i = 0; i < sim.air_count; i++)
+ 		CHECK(sim.air[i].sync == DMR_SYNC_TS1);
+ 
++	// The SFR repeats our own over on the outbound slot right after our terminator: our echo, not played. Without
++	// the SFR role the repeat's slot is dropped anyway (the first case above)
++	{
++		uint8_t own[9];
++
++		mk_lc(own, DMR_FLCO_GROUP_VOICE, TG_LIST, OWN_ID);
++		setup(&c);
++		own_call_then_idle();
++		run_ms(100);
++		sfr_rx_call(own, 0, 0);	// the repeat: headers and terminator, 330 ms
++		CHECK(sink_log.begins == 0);
++		// ... a parrot right after the repeat's terminator, inside the window, plays
++		sfr_rx_call(own, 1, 0);
++		CHECK(sink_log.begins == 1 && sink_log.ends == 1);
++	}
++
+ 	// The repeater's hang heard just now (idle bursts with TS2 sync): keyed in step with its slots, on TS1
+ 	setup(&c);
+ 	{

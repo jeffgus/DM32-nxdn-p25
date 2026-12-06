@@ -1,0 +1,743 @@
+diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
+index 3177954..772bf99 100644
+--- a/boards/dm32/radio_dm32.c
++++ b/boards/dm32/radio_dm32.c
+@@ -961,7 +961,7 @@ static bool rx_tone_test(const subtone_t *tone)
+ 		return false;
+ 	fd6818_write(&fd, FD6818_REG_SUBAUDIO, 0);	// clear the old detector before changing its candidate
+ 	fd6818_set_rx_tone(&fd, fd_tone(tone->type), tone->value);
+-	css_words(tone->type == TONE_CTCSS);
++	css_words(tone->type == TONE_DCS || tone->type == TONE_DCS_INV);
+ 	rx_tone = *tone;
+ 	return true;
+ }
+diff --git a/core/m17/m17_voice.c b/core/m17/m17_voice.c
+index 68f73c4..845503d 100644
+--- a/core/m17/m17_voice.c
++++ b/core/m17/m17_voice.c
+@@ -5,6 +5,7 @@
+ #if CONFIG_M17	// the whole file
+ #include "m17_voice.h"
+ #include "radio/digital_rx_trim.h"
++#include "radio/mic_gain_pcm.h"
+ 
+ #include <stddef.h>
+ #include <string.h>
+@@ -244,7 +245,7 @@ static void rx_block(struct CODEC2 *c, int16_t *spk)
+ static void tx_block(struct CODEC2 *c, uint8_t g, const int16_t *mic)
+ {
+ 	int16_t scaled[AUDIO_BLOCK_SAMPLES];
+-	int32_t gain = LOAD(mic_gain_q8);
++	int32_t gain = mic_gain_limit_q8(mic, AUDIO_BLOCK_SAMPLES, LOAD(mic_gain_q8));
+ 
+ 	for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
+ 		int32_t v = (mic[i] * gain) / 256;
+diff --git a/core/radio/radio.h b/core/radio/radio.h
+index 99d370e..5ee9c96 100644
+--- a/core/radio/radio.h
++++ b/core/radio/radio.h
+@@ -810,6 +810,9 @@ typedef struct {
+ 	uint16_t zone, pos;	// a channel: zone index and position in it; a VFO: pos is which, 0 or 1
+ } radio_dual_ref_t;
+ void radio_req_dual(const radio_dual_ref_t ref[2], uint8_t sel);
++#if CONFIG_DUAL_WATCH
++bool radio_dual_channel_eligible(uint16_t number);
++#endif
+ // VFO `index`'s own settings (0 or 1), whether or not the radio is in it now (CONFIG_DUAL_WATCH). False: no frequency
+ // yet
+ bool radio_get_vfo(uint8_t index, channel_t *out);
+diff --git a/core/radio/radio_p25.c b/core/radio/radio_p25.c
+index 8daee33..77d9483 100644
+--- a/core/radio/radio_p25.c
++++ b/core/radio/radio_p25.c
+@@ -890,6 +890,10 @@ bool radio_p25_poll(radio_p25_view_t *v)
+ 		n.flags = 0;
+ 		n.tx = AIR_TX_IDLE;
+ 		n.trunk = RADIO_P25_TRUNK_OFF;
++#if CONFIG_P25_TRUNK
++		n.control_nac = 0;
++		n.control_hz = n.voice_hz = 0;
++#endif
+ 		settings_view(&n);
+ 		bool changed = memcmp(&n, v, sizeof(n)) != 0;
+ 		*v = n;
+@@ -927,6 +931,10 @@ bool radio_p25_poll(radio_p25_view_t *v)
+ #if CONFIG_P25_TRUNK
+ 	if (trunk) {
+ 		n.trunk = tview.v.state;
++		n.control_nac = tview.v.nac;
++		n.control_hz = tview.v.cc_hz;
++		if (n.trunk == RADIO_P25_TRUNK_VOICE)
++			n.voice_hz = tview.v.voice_hz;
+ 		if (ttx)
+ 			n.flags |= RADIO_P25_TRUNK_TX;
+ 		n.treg = tview.v.reg;
+diff --git a/core/radio/radio_p25.h b/core/radio/radio_p25.h
+index 167a35a..97aea75 100644
+--- a/core/radio/radio_p25.h
++++ b/core/radio/radio_p25.h
+@@ -69,6 +69,10 @@ typedef struct {
+ 	uint8_t trunk;		// RADIO_P25_TRUNK_*
+ 	uint8_t treg, treq;	// a trunked channel's registration and voice request (P25_REG_*, P25_REQ_* of p25_follow.h)
+ 	uint8_t twhy;		// RADIO_P25T_WHY_* of the last PTT refused or request failed
++#if CONFIG_P25_TRUNK
++	uint16_t control_nac;
++	uint32_t control_hz, voice_hz;
++#endif
+ 	uint16_t tx_nac;	// the NAC configured for transmission
+ 	uint32_t src;		// the caller's unit ID, 0 not known yet
+ 	uint32_t dst;		// the talk group or the unit called
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 3f0c8b7..60f9284 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -4798,6 +4798,14 @@ static bool scan_listens(const channel_t *ch, uint16_t number)
+ 	return true;
+ }
+ 
++#if CONFIG_DUAL_WATCH
++bool radio_dual_channel_eligible(uint16_t number)
++{
++	channel_t ch;
++	return channel_read(number, &ch) && scan_listens(&ch, number);
++}
++#endif
++
+ static bool scan_usable(uint16_t pos, void *ctx)
+ {
+ 	const radio_sm_t *sm = ctx;
+@@ -5301,6 +5309,7 @@ static void scan_config(const radio_sm_t *sm, uint8_t kind, scan_cfg_t *cfg)
+ static void scan_start(radio_sm_t *sm, uint8_t kind, uint32_t lo_hz, uint32_t hi_hz, uint32_t now_ms)
+ {
+ 	scan_t *sc = &sm->scan;
++	bool range = kind == SCAN_VFO && lo_hz != 0 && hi_hz != 0;
+ 	if (scan_on(sc)) {
+ 		scan_stop(sm, false, now_ms);
+ 	}
+@@ -5325,6 +5334,7 @@ static void scan_start(radio_sm_t *sm, uint8_t kind, uint32_t lo_hz, uint32_t hi
+ 			if (lo != 0 && lo >= lo_hz && hi <= hi_hz && hi > lo && hi - lo >= sm->view.vfo_step_hz) {
+ 				lo_hz = lo;
+ 				hi_hz = hi;
++				range = true;
+ 			}
+ 		}
+ #if CONFIG_BCAST_FM
+@@ -5403,7 +5413,14 @@ static void scan_start(radio_sm_t *sm, uint8_t kind, uint32_t lo_hz, uint32_t hi
+ 		}
+ 	}
+ 	activity(sm, now_ms);
+-	scan_step(sm, now_ms);
++	if (range) {
++		vfo_set_hz(sm, lo_hz);
++		tune(sm, now_ms);
++		scan_tuned(sc, now_ms);
++		scan_publish(sm);
++	} else {
++		scan_step(sm, now_ms);
++	}
+ }
+ 
+ // Dual watch on ref[0] and ref[1], ref[sel] selected. Asked again with the same pair: only the selection changes. A
+diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
+index 07d3397..0698646 100644
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -1841,6 +1841,11 @@ static void quick_activate(int tile)
+ 		ui_menu_text_open(ui_st.air_dest, YSF_CALLSIGN_LEN, quick_dest_kept);
+ #endif
+ 		break;
++#if CONFIG_DSTAR
++	case QT_DSTAR_RX:
++		ui_push(SCR_DSTAR_RX, 0);
++		break;
++#endif
+ 	case QT_POWER: {
+ 		// A cycle tile over three steps, low / the board's default / high, each press the next one up, wrapping
+ 		// (information-architecture.md 5). Other levels come from the channel
+diff --git a/core/ui/ui_dstar.c b/core/ui/ui_dstar.c
+index e0c2feb..9c3ec05 100644
+--- a/core/ui/ui_dstar.c
++++ b/core/ui/ui_dstar.c
+@@ -1,7 +1,7 @@
+ // SPDX-License-Identifier: MIT
+ // Copyright (c) 2026 The RadioFoundry Authors
+ // Copyright (c) 2026 lyra XE1POC (changes)
+-// Tools > D-STAR RX keeps the last sender's text and coordinates available after the call.
++// Quick > D-STAR RX keeps the last sender's text and coordinates available after the call.
+ #include "config.h"
+ #if CONFIG_DSTAR
+ #include <string.h>
+diff --git a/core/ui/ui_dual.c b/core/ui/ui_dual.c
+index 99597fb..d07ad51 100644
+--- a/core/ui/ui_dual.c
++++ b/core/ui/ui_dual.c
+@@ -39,6 +39,7 @@
+ #define PICK_ZONES	0xFFFFu	// SCR_DUAL_ZONE's "zone" for its own list of zones
+ 
+ static ui_dual_ref_t ref[2];
++static zone_t watch_zone;	// static: not on the UI task's stack
+ static bool b_known;		// ref[1] holds the last B (picked, or the saved one found: b_last)
+ static bool a_known;		// ref[0] holds the last A (a watch ran since power on)
+ static uint32_t started_ms;
+@@ -109,14 +110,14 @@ static bool find_code(int32_t code, uint16_t first, ui_dual_ref_t *r)
+ 	}
+ 	if (code <= 0 || code > CODEPLUG_CHANNELS_MAX)
+ 		return false;
+-	static zone_t z;	// static: not on the UI task's stack
++	zone_t *z = &watch_zone;
+ 	uint16_t n = codeplug_zone_count();
+ 	for (uint16_t k = 0; k < n; k++) {
+ 		uint16_t zi = (uint16_t)((first + k) % n);
+-		if (!codeplug_zone(zi, &z))
++		if (!codeplug_zone(zi, z))
+ 			continue;
+-		for (uint16_t p = 0; p < z.count && p < CODEPLUG_ZONE_MAX; p++) {
+-			if (z.channels[p] == code) {
++		for (uint16_t p = 0; p < z->count && p < CODEPLUG_ZONE_MAX; p++) {
++			if (z->channels[p] == code && radio_dual_channel_eligible((uint16_t)code)) {
+ 				*r = (ui_dual_ref_t){ false, zi, p };
+ 				return true;
+ 			}
+@@ -129,8 +130,12 @@ static bool find_code(int32_t code, uint16_t first, ui_dual_ref_t *r)
+ // False: none, or its channel is gone
+ static bool b_last(void)
+ {
+-	if (b_known)
+-		return true;
++	if (b_known) {
++		const ui_dual_ref_t *b = &ref[1];
++		b_known = b->vfo || (b->pos < CODEPLUG_ZONE_MAX && codeplug_zone(b->zone, &watch_zone) &&
++			b->pos < watch_zone.count && radio_dual_channel_eligible(watch_zone.channels[b->pos]));
++		return b_known;
++	}
+ 	int32_t code = ui_svc_setting_get(UI_SET_DUAL_B);
+ 	if (code & UI_DUAL_B_SEL)
+ 		return false;	// the code is A's (a watch with B selected that didn't come back)
+@@ -541,18 +546,17 @@ static void watch_on(ui_dual_t *d)
+ // B with no last B to use: the next channel of a's zone, else the first one of a later zone, else the VFO. False: none
+ static bool b_default(const ui_dual_ref_t *a, ui_dual_ref_t *out)
+ {
+-	static zone_t z;	// static: not on the UI task's stack
+-	static channel_t ch;
++	zone_t *z = &watch_zone;
+ 	uint16_t n = codeplug_zone_count();
+ 	uint16_t first = a->vfo ? ui_view()->zone_index : a->zone;
+ 	for (uint16_t k = 0; k < n; k++) {
+ 		uint16_t zi = (uint16_t)((first + k) % n);
+-		if (!codeplug_zone(zi, &z) || z.count == 0)
++		if (!codeplug_zone(zi, z) || z->count == 0)
+ 			continue;
+ 		uint16_t start = k == 0 && !a->vfo ? (uint16_t)(a->pos + 1u) : 0;
+-		for (uint16_t j = 0; j < z.count && j < CODEPLUG_ZONE_MAX; j++) {
+-			ui_dual_ref_t r = { false, zi, (uint16_t)((start + j) % z.count) };
+-			if (!ref_same(&r, a) && codeplug_channel(z.channels[r.pos], &ch)) {
++		for (uint16_t j = 0; j < z->count && j < CODEPLUG_ZONE_MAX; j++) {
++			ui_dual_ref_t r = { false, zi, (uint16_t)((start + j) % z->count) };
++			if (r.pos < CODEPLUG_ZONE_MAX && !ref_same(&r, a) && radio_dual_channel_eligible(z->channels[r.pos])) {
+ 				*out = r;
+ 				return true;
+ 			}
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 2ebb1d9..0efa9ff 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -7487,7 +7487,7 @@ static bool mixed_rx_start(void)
+ // Internal tool IDs stay independent of the shortcuts assigned to visible rows.
+ enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_BATTERY, T_ZONE_OFFER,
+        T_ZONE_SCAN, T_RX_EXT, T_VFO_SCAN_LOW, T_VFO_SCAN_HIGH, T_TONE_SCAN, T_RSSI_GRAPH, T_MONITOR_SCAN, T_CW,
+-       T_SATELLITE, T_DSTAR_RX, T_COUNT };
++       T_SATELLITE, T_COUNT };
+ 
+ // Defined with the generic settings groups below; appended to Tools so every existing tool keeps its number
+ #if CONFIG_SCAN && CONFIG_UI_SETTINGS
+@@ -7498,13 +7498,6 @@ static void zone_scan_open(void);
+ // input instead, is left out where the radio measures neither)
+ static bool tool_shown(uint16_t i)
+ {
+-	if (i == T_DSTAR_RX) {
+-#if CONFIG_DSTAR
+-		return true;
+-#else
+-		return false;
+-#endif
+-	}
+ 	if (i == T_SATELLITE)
+ 		return CONFIG_SATELLITE_TLE;
+ 	if (i == T_HOTSPOT || i == T_USB_NET || i == T_SFR)
+@@ -7592,9 +7585,6 @@ static void tools_item(uint16_t row, ui_item_t *it)
+ #endif
+ #if CONFIG_SATELLITE_TLE
+ 		[T_SATELLITE] = TRN(SATELLITE_2, "Satellite"),
+-#endif
+-#if CONFIG_DSTAR
+-		[T_DSTAR_RX] = TRN(DSTAR_RX_TITLE, "D-STAR RX"),
+ #endif
+ 	};
+ 	uint16_t i = tools_row(row);
+@@ -7733,9 +7723,6 @@ static void tools_select(uint16_t row, bool hold)
+ #endif
+ 		ui_push(CONFIG_GPS_SKY ? SCR_GPS : SCR_INFO, INFO_POSITION);
+ 		break;
+-#if CONFIG_DSTAR
+-	case T_DSTAR_RX: ui_push(SCR_DSTAR_RX, 0); break;
+-#endif
+ #if CONFIG_RSSI_GRAPH
+ 	case T_RSSI_GRAPH: ui_push(SCR_RSSI_GRAPH, 0); break;
+ #endif
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index ad9c33a..3201b0d 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -671,7 +671,8 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
+ 	bool centered = centered_home() && !titled;
+ 	int ph = L->strip_h - 1;
+ 	bool merged = titled && gfx_height() < UI_TALL_PX;
+-	const char *word = TR(TOP_STATE_IDLE, "IDLE");
++	bool scan_pill = !titled && s->scanning && s->home_no_scan_number && st == RS_IDLE && !v->monitor;
++	const char *word = scan_pill ? TR(TOP_CHIP_SCAN, "SCAN") : TR(TOP_STATE_IDLE, "IDLE");
+ 	color_t pbg = ui_col.idle, pfg = ui_theme == UI_THEME_NIGHT ? ui_col.fg : ui_col.pill_fg;
+ 	// FM with the monitor holding the squelch open shows RX, as the green LED does (radio_sm.c outputs()); MON stays
+ 	// beside the mode
+@@ -839,7 +840,7 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
+ 		lx = gfx_text(f, lx + f->w, ty, dual, swarn);
+ 	else
+ #endif
+-	if (s->scanning && strip_fits(f, lx, rx, TR(TOP_CHIP_SCAN, "SCAN")))
++	if (s->scanning && !scan_pill && strip_fits(f, lx, rx, TR(TOP_CHIP_SCAN, "SCAN")))
+ 		lx = gfx_text(f, lx + f->w, ty, TR(TOP_CHIP_SCAN, "SCAN"), swarn);
+ #if CONFIG_DMR_ROAMING
+ 	else if (v->roam.state == RROAM_STATE_SEARCH && strip_fits(f, lx, rx, TR(TOP_CHIP_ROAM, "ROAM")))
+@@ -1944,6 +1945,29 @@ static bool monitor_air_fields(sbuf_t *b, const radio_view_t *v)
+ #endif
+ }
+ 
++#if CONFIG_P25_TRUNK
++static int draw_p25_trunk_freq(const font_t *f, int y, const radio_view_t *v)
++{
++	char buf[32];
++	sbuf_t b;
++	int x = 0;
++	if (v->p25.voice_hz) {
++		sb_init(&b, buf, sizeof buf);
++		sb_str(&b, "VC ");
++		sb_freq(&b, v->p25.voice_hz);
++		x = gfx_text(f, x, y, buf, ui_col.rx) + f->w;
++	}
++	if (v->p25.control_hz) {
++		sb_init(&b, buf, sizeof buf);
++		sb_str(&b, "CC ");
++		sb_freq(&b, v->p25.control_hz);
++		if (x + gfx_text_width(f, buf) <= gfx_width())
++			x = gfx_text(f, x, y, buf, ui_col.fg) + f->w;
++	}
++	return x;
++}
++#endif
++
+ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
+ {
+ 	const ui_layout_t *L = &ui_layout;
+@@ -1988,6 +2012,17 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
+ 	}
+ 	bool pw_temp = v->power != channel_power(v);
+ 	if (v->ch.mode == RADIO_MODE_P25) {
++#if CONFIG_P25_TRUNK
++		if (v->p25.trunk != RADIO_P25_TRUNK_OFF) {
++			x = draw_p25_trunk_freq(f, y, v);
++			sb_init(&b, buf, sizeof buf);
++			sb_str(&b, "NAC ");
++			sb_hex(&b, (v->p25.flags & RADIO_P25_RX) ? v->p25.nac : v->p25.control_nac, 3);
++			if (x + gfx_text_width(f, buf) <= w)
++				gfx_text(f, x, y, buf, ui_col.fg);
++			return;
++		}
++#endif
+ 		// No sub-audio tone, always 12.5 kHz, no FM squelch: the power, then the NAC heard (F7E: any)
+ 		if (pw_temp)
+ 			x = gfx_text(f, x, y, GLYPH_DOT, ui_col.warn);
+@@ -1996,7 +2031,7 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
+ #if CONFIG_P25
+ 		sb_init(&b, buf, sizeof buf);
+ 		sb_str(&b, "NAC ");
+-		sb_hex(&b, v->p25.rx_nac, 3);
++		sb_hex(&b, (v->p25.flags & RADIO_P25_RX) ? v->p25.nac : v->p25.rx_nac, 3);
+ 		if (x + gfx_text_width(f, buf) <= w)
+ 			gfx_text(f, x, y, buf, ui_col.fg);
+ #endif
+@@ -2199,8 +2234,10 @@ static const char *deny_reason(const radio_view_t *v, char *buf, size_t len)
+ 	case TXDENY_REFUSED: sb_str(&b, TR(DENY_WHY_RADIO_REFUSED, "Radio refused to send")); break;
+ 	case TXDENY_BENCH: sb_str(&b, TR(DENY_WHY_AIR_BENCH, "Air bench: PTT off")); break;
+ 	case TXDENY_AIR_NO_TX: sb_str(&b, TR(DENY_WHY_AIR_NO_TX, "This mode: receive only")); break;
+-#if CONFIG_M17
++#if CONFIG_M17 || CONFIG_DSTAR
+ 	case TXDENY_NO_CALLSIGN: sb_str(&b, TR(APRS_BODY_NO_CALLSIGN, "No callsign")); break;
++#endif
++#if CONFIG_M17
+ 	case TXDENY_VOICE_INPUT: sb_str(&b, TR(DENY_WHY_VOICE_INPUT, "No voice input")); break;
+ #endif
+ 	case TXDENY_CPU: sb_str(&b, TR(DENY_WHY_CPU, "CPU too slow for voice")); break;
+@@ -2243,8 +2280,11 @@ static const char *deny_action(const radio_view_t *v)
+ 		TR(DENY_FIX_PICK_ANOTHER_CHANNEL, "Pick another channel");
+ 	case TXDENY_SFR_RPT: return TR(DENY_FIX_PICK_USER_CHANNEL, "Pick a user channel to talk");
+ 	case TXDENY_HWOPT: return hwopt_action();
++#if CONFIG_M17 || CONFIG_DSTAR
++	case TXDENY_NO_CALLSIGN: return TR(DENY_FIX_CALLSIGN_RADIO_NAME,
++		TEXT_ALT_OPEN "Settings > My radio > Radio name" TEXT_ALT_NEXT "Set Radio name" TEXT_ALT_CLOSE);
++#endif
+ #if CONFIG_M17
+-	case TXDENY_NO_CALLSIGN: return TR(APRS_TOAST_SET_CALLSIGN_FIRST, "Set your callsign first");
+ 	case TXDENY_VOICE_INPUT:
+ #endif
+ 	case TXDENY_REFUSED: return TR(DENY_FIX_RELEASE_AND_RETRY, "Release PTT, try again");
+@@ -2589,7 +2629,9 @@ static void draw_chips_dmr(const radio_view_t *v, const ui_state_t *s)
+ 		if (temp)
+ 			sb_str(&b, GLYPH_DOT);
+ 		sb_str(&b, k ? "CC" : "TS");
+-		sb_u32(&b, k ? (v->dmr.active ? v->dmr.cc : v->ch.color_code) : (v->dmr.ts ? v->dmr.ts : v->ch.timeslot), 1);
++		uint8_t cc = v->state == RS_RX && v->dmr.state == RDMR_RX ? v->dmr.rx_cc :
++			v->dmr.active ? v->dmr.cc : v->ch.color_code;
++		sb_u32(&b, k ? cc : (v->dmr.ts ? v->dmr.ts : v->ch.timeslot), 1);
+ 		x = gfx_text(f, x, L->chips_y, buf, temp ? ui_col.warn : ui_col.fg) + f->w;
+ 	}
+ 	if (v->dmr.rmo)
+@@ -3424,6 +3466,12 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
+ 	if (room >= L->medium->h + L->small->h &&
+ 	    draw_air_source(v, y + room - L->small->h, L->hint_y))
+ 		room -= L->small->h;
++#endif
++#if CONFIG_P25_TRUNK
++	if (v->ch.mode == RADIO_MODE_P25 && v->p25.trunk != RADIO_P25_TRUNK_OFF &&
++	    room >= L->medium->h + L->small->h &&
++	    draw_p25_trunk_freq(L->small, y + room - L->small->h, v))
++		room -= L->small->h;
+ #endif
+ 	f = large_font(buf, room, form, sizeof form);
+ 	gfx_text_fit(f, form, w, fit, sizeof fit);
+@@ -5739,6 +5787,10 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
+ 		if (v->vfo && pos == 2)
+ 			return QT_YSF_DT;
+ 	}
++#if CONFIG_DSTAR
++	if (v->ch.mode == RADIO_MODE_DSTAR && pos == 8)
++		return QT_DSTAR_RX;
++#endif
+ #if CONFIG_NXDN
+ 	if (v->vfo && v->ch.mode == RADIO_MODE_NXDN && pos == 8)
+ 		return QT_NXDN_TRUNK;	// in place of Bright (Settings keeps it)
+@@ -5787,6 +5839,9 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+ 		[QT_NXDN_TRUNK] = TRN(QUICK_LABEL_TRUNK, "Trunk"),
+ 		[QT_YSF_WX] = TRX(QUICK_LABEL_YSF_WX, "WX"),
+ 		[QT_YSF_DT] = TRX(QUICK_LABEL_YSF_DT, "DT"),
++#if CONFIG_DSTAR
++		[QT_DSTAR_RX] = TRX(QUICK_LABEL_DSTAR_RX, "RX"),
++#endif
+ 	};
+ 	uint8_t kind = ui_quick_kind(tile, v);
+ 	bool editing = s->quick_edit && s->quick_focus == tile;
+@@ -5984,6 +6039,13 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+ 	case QT_YSF_DT:
+ 		sb_str(&b, ysf_dt_name(v->ysf.tx_dt));
+ 		return !v->hotspot;
++#endif
++	case QT_DSTAR_RX:
++#if CONFIG_DSTAR
++		sb_str(&b, TR(DSTAR_RX_TITLE, "D-STAR RX"));
++		return true;
++#else
++		return false;
+ #endif
+ 	case QT_YSF_DEST:
+ #if CONFIG_YSF
+diff --git a/core/ui/ui_screens.h b/core/ui/ui_screens.h
+index eee10e2..20650d8 100644
+--- a/core/ui/ui_screens.h
++++ b/core/ui/ui_screens.h
+@@ -175,6 +175,7 @@ enum {
+ 	QT_YSF_DEST,		// the YSF destination PTT calls (tile 8)
+ 	QT_YSF_WX,		// WIRES-X on YSF (tile 9)
+ 	QT_YSF_DT,		// the YSF VFO voice data type (tile 3)
++	QT_DSTAR_RX,		// received text and position on D-STAR (tile 9)
+ 	QT_TALKAROUND,
+ 	QT_NXDN_TRUNK,		// the NXDN VFO's Type-C trunking: off, our group, every group (tile 9, nxdn-trunking.md)
+ };
+diff --git a/core/ui/ui_svc_radio.c b/core/ui/ui_svc_radio.c
+index 8ec8f94..45135a7 100644
+--- a/core/ui/ui_svc_radio.c
++++ b/core/ui/ui_svc_radio.c
+@@ -512,7 +512,6 @@ bool ui_svc_dual(const ui_dual_ref_t ref[2], uint8_t sel)
+ 		return true;
+ 	}
+ 	static zone_t z;	// static: not on the UI task's stack
+-	static channel_t ch;
+ 	radio_dual_ref_t r[2];
+ 	for (uint8_t i = 0; i < 2; i++) {
+ 		r[i] = (radio_dual_ref_t){ ref[i].vfo, ref[i].vfo ? 0 : ref[i].zone,
+@@ -521,7 +520,7 @@ bool ui_svc_dual(const ui_dual_ref_t ref[2], uint8_t sel)
+ 			if (!(CONFIG_VFO_FM || CONFIG_VFO_DMR))
+ 				return false;
+ 		} else if (r[i].pos >= CODEPLUG_ZONE_MAX || !codeplug_zone(r[i].zone, &z) || r[i].pos >= z.count ||
+-			   !codeplug_channel(z.channels[r[i].pos], &ch) || ch.kind == CODEPLUG_KIND_P25_TRUNK) {
++			   !radio_dual_channel_eligible(z.channels[r[i].pos])) {
+ 			return false;	// a trunked channel follows its system: not one to watch
+ 		}
+ 	}
+diff --git a/tests/host/m17VoiceTest.c b/tests/host/m17VoiceTest.c
+index c8b8d22..1f94dfd 100644
+--- a/tests/host/m17VoiceTest.c
++++ b/tests/host/m17VoiceTest.c
+@@ -101,6 +101,30 @@ static uint32_t host_us(void)
+ static uint32_t test_t, test_step;
+ static uint32_t test_us(void) { return test_t += test_step; }
+ 
++static void test_loud_mic_gain(void)
++{
++	const m17_engine_hooks_t *hooks = m17VoiceHooks();
++	uint8_t frames[2][M17_STREAM_BYTES] = {0};
++	int16_t mic[AUDIO_BLOCK_SAMPLES], spk[AUDIO_BLOCK_SAMPLES];
++
++	for (unsigned pass = 0; pass < 2; pass++) {
++		m17VoiceBegin(arena_mem, sizeof arena_mem, run_on_alt, alt_stack + sizeof alt_stack, test_us);
++		m17VoiceSetMicGain(pass == 0 ? 5 : 10);
++		m17VoiceTx(true);
++		for (unsigned block = 0; block < 2; block++) {
++			voice(block, mic);
++			// A full-scale sample leaves no headroom. The highest gain should then
++			// encode the same PCM as unity instead of clipping the other samples.
++			mic[0] = INT16_MIN;
++			m17VoiceAudioBlock(mic, spk, NULL);
++		}
++		CHECK(hooks->tx_voice(frames[pass], NULL));
++		m17VoiceEnd();
++	}
++	CHECK(memcmp(frames[0], frames[1], sizeof frames[0]) == 0);
++	m17VoiceSetMicGain(5);
++}
++
+ int main(void)
+ {
+ 	const m17_engine_hooks_t *h = m17VoiceHooks();
+@@ -296,6 +320,8 @@ int main(void)
+ 	m17VoiceAudioBlock(mic, spk, NULL);
+ 	CHECK(m17VoiceCodecFailed() && !m17VoiceTxSlow());
+ 	m17VoiceEnd();
++	test_step = 0;
++	test_loud_mic_gain();
+ 	printf("m17VoiceTest: %s\n", fails ? "FAILED" : "all passed");
+ 	return fails != 0;
+ }
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index 7fb5572..19fe7a4 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -8507,6 +8507,7 @@ static void test_p25_trunk(void)
+ 			CHECK(strcmp(sm.view.air_dst_name, "Main Ops") == 0);
+ 	}
+ 	CHECK(tg_kept);
++	CHECK(v->control_hz == TS_CC1 && v->voice_hz == TS_VOICE && v->control_nac == TS_NAC);
+ 	CHECK(hw.rx_hz == TS_VOICE && v->trunk == RADIO_P25_TRUNK_VOICE && sm.view.state == RS_RX);
+ 	CHECK((v->flags & RADIO_P25_PLAYED) && v->dst == 201 && v->src == 1001 && hw.led[LED_GREEN]);
+ 	CHECK(strcmp(sm.view.air_dst_name, "Main Ops") == 0);
+@@ -8515,6 +8516,7 @@ static void test_p25_trunk(void)
+ 	site.grant_tg = 0;
+ 	run(600);
+ 	CHECK(!far_tx && hw.rx_hz == TS_CC1 && v->trunk == RADIO_P25_TRUNK_CONTROL && sm.view.state == RS_IDLE);
++	CHECK(v->control_hz == TS_CC1 && v->voice_hz == 0);
+ 	p25VoiceGetStats(&vs);
+ 	radio_p25_stats(&st);
+ 	CHECK(vs.rx_calls == 1 && vs.rx_in > 0 && st.trunk_retunes >= 2 && st.trunk_untuned == 0 && st.tx_calls == 0);
+diff --git a/tests/host/radioFeaturesTest.c b/tests/host/radioFeaturesTest.c
+index 64a35d2..db7f9cd 100644
+--- a/tests/host/radioFeaturesTest.c
++++ b/tests/host/radioFeaturesTest.c
+@@ -1759,8 +1759,9 @@ static void test_vfo_scan(void)
+ 	start();
+ 	req(RREQ_VFO_SET, 146000000);
+ 	CHECK(sm.view.vfo && sm.view.ch.rx_hz == 146000000 && sm.view.vfo_step_hz == 12500);
++	req(RREQ_VFO_SET, 146025000);
+ 	req2(RREQ_SCAN_VFO, 146000000, 146100000);
+-	CHECK(sm.view.scan == SCAN_VFO && sm.view.ch.rx_hz == 146012500);
++	CHECK(sm.view.scan == SCAN_VFO && sm.view.ch.rx_hz == 146000000);
+ 	signal_on(0, 146050000, 30, no_tone);
+ 	for (int i = 0; i < 200 && sm.view.scan_phase != SCAN_PH_HOLD; i++) {
+ 		run(25);
+@@ -1785,7 +1786,14 @@ static void test_vfo_scan(void)
+ 	}
+ 	CHECK(wrapped && !hit);
+ 	req(RREQ_SCAN, RSCAN_CANCEL);
+-	CHECK(sm.view.ch.rx_hz == 146000000 && sm.view.scan == SCAN_OFF);
++	CHECK(sm.view.ch.rx_hz == 146025000 && sm.view.scan == SCAN_OFF);
++	sm.set.scan_lo_hz = 146012500;
++	sm.set.scan_hi_hz = 146100000;
++	req(RREQ_SCAN, RSCAN_VFO);
++	CHECK(sm.view.scan == SCAN_VFO && sm.view.ch.rx_hz == 146012500);
++	req(RREQ_SCAN, RSCAN_CANCEL);
++	CHECK(sm.view.ch.rx_hz == 146025000 && sm.view.scan == SCAN_OFF);
++	sm.set.scan_lo_hz = sm.set.scan_hi_hz = 0;
+ 	// The whole band by default; a range across bands or out of band is refused; a zone scan in the VFO is refused
+ 	req(RREQ_SCAN, RSCAN_VFO);
+ 	CHECK(sm.view.scan == SCAN_VFO && sm.scan.lo_hz == 136000000 && sm.scan.hi_hz == 174000000);
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 08db0c2..27b6810 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -2635,6 +2635,11 @@ bool ui_svc_dual_get(ui_dual_ref_t ref[2], uint8_t *sel)
+ 	*sel = sim_sel;
+ 	return true;
+ }
++bool radio_dual_channel_eligible(uint16_t number)
++{
++	channel_t ch;
++	return codeplug_channel(number, &ch) && ch.kind != CODEPLUG_KIND_P25_TRUNK && ch.kind != CODEPLUG_KIND_DMR_TRUNK;
++}
+ bool ui_svc_dual(const ui_dual_ref_t ref[2], uint8_t sel)
+ {
+ 	if (ref == NULL) {
+@@ -2648,7 +2653,8 @@ bool ui_svc_dual(const ui_dual_ref_t ref[2], uint8_t sel)
+ 	for (int i = 0; i < 2; i++) {
+ 		if (!ref[i].vfo) {
+ 			zone_t z;
+-			if (!codeplug_zone(ref[i].zone, &z) || ref[i].pos >= z.count)
++			if (!codeplug_zone(ref[i].zone, &z) || ref[i].pos >= z.count ||
++			    !radio_dual_channel_eligible(z.channels[ref[i].pos]))
+ 				return false;
+ 		}
+ 		if (!sim_same(&sim_dual[i], &ref[i]))
+@@ -3800,6 +3806,14 @@ static bool run_token(char *t, char *err, size_t len)
+ 		advance(300);
+ 		return true;
+ 	}
++	if (strcmp(t, "cptrunk") == 0 && arg != NULL) {
++		uint16_t number = (uint16_t)atoi(arg);
++		channel_t ch;
++		if (!codeplug_channel(number, &ch))
++			return false;
++		ch.kind = CODEPLUG_KIND_P25_TRUNK;
++		return sim_write(number, &ch) >= 0;
++	}
+ 	if (strcmp(t, "cpwrite") == 0 || (strcmp(t, "cpdel") == 0 && arg != NULL) ||
+ 			(strcmp(t, "zonesize") == 0 && arg != NULL)) {	// the codeplug changes under the radio
+ 		if (t[2] == 'w') {
+@@ -4006,8 +4020,8 @@ static bool run_token(char *t, char *err, size_t len)
+ 	}
+ #if CONFIG_P25_TRUNK
+ 	if (strcmp(t, "p25t") == 0) {
+-		unsigned st = 0, tg = 0;
+-		if (arg == NULL || sscanf(arg, "%u,%u", &st, &tg) < 1 || st > RADIO_P25_TRUNK_VOICE) {
++		unsigned st = 0, tg = 0, cc = 0, voice = 0;
++		if (arg == NULL || sscanf(arg, "%u,%u,%u,%u", &st, &tg, &cc, &voice) < 1 || st > RADIO_P25_TRUNK_VOICE) {
+ 			snprintf(err, len, "bad %s", t);
+ 			return false;
+ 		}
+@@ -4016,6 +4030,9 @@ static bool run_token(char *t, char *err, size_t len)
+ 		view.ch.rx_only = true;
+ 		view.p25.flags = RADIO_P25_ON;
+ 		view.p25.trunk = (uint8_t)st;
++		view.p25.control_hz = cc;
++		view.p25.voice_hz = st == RADIO_P25_TRUNK_VOICE ? voice : 0;
++		view.p25.control_nac = 0x2a7;
+ 		view.p25.dst = tg;
+ 		changed();
+ 		advance(100);
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index c6b8885..f25c628 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -32,17 +32,10 @@
+ #define ADV_BELOW_DIAG_N	0
+ #endif
+ 
+-#if CONFIG_DSTAR
+-#define TOOLS_DSTAR_BACK "up "
+-#define TOOLS_DSTAR_N 1
+-#else
+-#define TOOLS_DSTAR_BACK ""
+-#define TOOLS_DSTAR_N 0
+-#endif
+ #if CONFIG_RSSI_GRAPH
+-#define TOOLS_LAST_EXISTING "ok 6 " TOOLS_DSTAR_BACK "up up"
++#define TOOLS_LAST_EXISTING "ok 6 up up"
+ #else
+-#define TOOLS_LAST_EXISTING "ok 6 " TOOLS_DSTAR_BACK "up"
++#define TOOLS_LAST_EXISTING "ok 6 up"
+ #endif
+ 
+ static int fails, flows_run;
+@@ -161,8 +154,10 @@ static const flow_t flows[] = {
+ 	  0, false },
+ 	{ "P25 trunked home: control channel", "dlmode:p25", "p25t:2", "screen=home shows=Control_channel hides=RX_only",
+ 	  0, false },
+-	{ "P25 trunked home: following a call", "dlmode:p25", "p25t:3,201", "screen=home shows=Following_TG_201", 0,
+-	  false },
++	{ "P25 trunked home: following a call", "dlmode:p25", "p25t:3,201,851100000,852350000",
++	  "screen=home shows=Following_TG_201 shows=VC_852.350", 0, false },
++	{ "P25 trunked home: return to control", "dlmode:p25 p25t:3,201,851100000,852350000",
++	  "p25t:2,201,851100000,852350000", "screen=home shows=CC_851.100 hides=VC_852.350", 0, false },
+ 	// The followed group's stored contact (#156): number and name, the name first with Talkgroup name first
+ 	{ "P25 trunked home: the followed group's name", "dlmode:p25", "p25t:3,8501 airdst:Law_1",
+ 	  "screen=home shows=TG_8501_Law_1 hides=Following", 0, false },
+@@ -328,7 +323,7 @@ static const flow_t flows[] = {
+ 	{ "DMR encrypted RX without a usable cipher warns", "cipher:ready", "rx:9991234,201,e", "nomarkbefore=Joe shows=Encrypted:", 0, false },
+ 	{ "DMR clear RX ignores the transmit key", "cipher:ready", "rx:9991234,201,g", "nomarkbefore=Joe hides=Encrypted:", 0, false },
+ #if CONFIG_TONE_SCAN
+-	{ "11 tone search opens on FM", "down tone-search", TOOLS_LAST_EXISTING " ok", "screen=tonescan shows=Search_CTCSS", 4 + CONFIG_RSSI_GRAPH + TOOLS_DSTAR_N, false },
++	{ "11 tone search opens on FM", "down tone-search", TOOLS_LAST_EXISTING " ok", "screen=tonescan shows=Search_CTCSS", 4 + CONFIG_RSSI_GRAPH, false },
+ 	{ "11 tone search shows the detected DCS code", "down tone-search " TOOLS_LAST_EXISTING " ok", "down ok",
+ 	  "screen=tonescan shows=D023I", 2, false },
+ #endif
+@@ -2823,19 +2818,20 @@ static void dstar_received_checks(void)
+ 	char err[256];
+ 	for (unsigned g = 0; g < sizeof sizes / sizeof sizes[0]; ++g) {
+ 		sim_reset(sim_geom_find(sizes[g]), SIM_MAP_K);
+-		if (!sim_run("dstar ok 6 up ok expect:screen=dstar-rx expect:focus=Station", err, sizeof err)) {
++		if (!sim_run("dlmode:dstar quick 9 expect:screen=dstar-rx expect:focus=Station back expect:screen=quick",
++			err, sizeof err)) {
+ 			printf("FAIL empty D-STAR RX screen [%s]: %s\n", sizes[g], err); fails++;
+ 		}
+ 		sim_reset(sim_geom_find(sizes[g]), SIM_MAP_K);
+ 		if (!sim_run("dstar dlmode:dstar dstarmessage:ABCDEFGHIJKLMNOPQRST dstarrxend "
+-			"ok 6 up ok expect:screen=dstar-rx down ok expect:screen=dstar-message "
++			"quick 9 expect:screen=dstar-rx down ok expect:screen=dstar-message "
+ 			"expect:shows=ABCDEFGHIJKLMNOPQRST back expect:screen=dstar-rx expect:focus=Message",
+ 			err, sizeof err)) {
+ 			printf("FAIL retained full D-STAR text [%s]: %s\n", sizes[g], err); fails++;
+ 		}
+ 		sim_reset(sim_geom_find(sizes[g]), SIM_MAP_K);
+-		if (!sim_run("dstar dstarmessage:GPS_TEST dstarposition:423601000,-710000000 dstarrxend "
+-			"ok 6 up ok up expect:focus=Distance expect:shows=4.8_km "
++		if (!sim_run("dstar dlmode:dstar dstarmessage:GPS_TEST dstarposition:423601000,-710000000 dstarrxend "
++			"quick 9 up expect:focus=Distance expect:shows=4.8_km "
+ 			"up expect:focus=My_longitude expect:shows=-71.0589 "
+ 			"up expect:focus=My_latitude expect:shows=42.3601 "
+ 			"up expect:focus=My_source expect:shows=GPS "
+@@ -2846,14 +2842,14 @@ static void dstar_received_checks(void)
+ 		}
+ 	}
+ 	sim_reset(sim_geom_find("240x320"), SIM_MAP_K);
+-	if (!sim_run("dstar dstarmessage:NO_POSITION ok 6 up ok up "
++	if (!sim_run("dstar dlmode:dstar dstarmessage:NO_POSITION quick 9 up "
+ 		"expect:focus=Distance expect:shows=-- expect:hides=0_m "
+ 		"dstarposition:423601000,-710000000 expect:shows=4.8_km "
+ 		"dstarnofix expect:shows=-- expect:hides=4.8_km", err, sizeof err)) {
+ 		printf("FAIL D-STAR range needs both positions: %s\n", err); fails++;
+ 	}
+ 	sim_reset(sim_geom_find("240x320"), SIM_MAP_K);
+-	if (!sim_run("dstar dstarposition:423601000,-710589000 ok 6 up ok up "
++	if (!sim_run("dstar dlmode:dstar dstarposition:423601000,-710589000 quick 9 up "
+ 		"expect:focus=Distance expect:shows=0_m", err, sizeof err)) {
+ 		printf("FAIL D-STAR valid zero range: %s\n", err); fails++;
+ 	}
+@@ -2863,6 +2859,14 @@ static void dstar_received_checks(void)
+ static void scan_and_dv_checks(void)
+ {
+ 	char err[256];
++#if CONFIG_DUAL_WATCH
++	sim_reset(sim_geom_find("240x320"), SIM_MAP_K);
++	if (!sim_run("dlpos:1 cptrunk:2 quick 7 expect:dual=1 expect:hides=Valley_rpt",
++		err, sizeof err)) {
++		printf("FAIL Dual Watch skips a trunked default B: %s\n", err);
++		fails++;
++	}
++#endif
+ #if CONFIG_VFO && CONFIG_SCAN && CONFIG_UI_SETTINGS
+ 	sim_reset(sim_geom_find("240x320"), SIM_MAP_K);
+ 	if (!sim_run("ok 6 1 expect:screen=scan 2 1 4 6 0 0 0 ok expect:shows=146.000 3 1 4 6 1 0 0 ok expect:shows=146.100 4 expect:screen=group expect:shows=Resume_after_call", err, sizeof err)) {

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 lyra XE1POC
-// Copyright (c) 2026 Jeff Gustafson
 // JARL D-STAR 7.0, sections 6.7-6.8: GPS / GPS-A over DV slow data.
 #include "dv_data.h"
 #include "dv_frame.h"
@@ -69,17 +68,6 @@ static int hex(char c)
 dstar_position_result_t dstar_position_parse(const uint8_t *line, size_t length, const char *source,
 	int32_t *lat_e7, int32_t *lon_e7)
 {
-	return dstar_position_parse_extra(line, length, source, lat_e7, lon_e7, NULL);
-}
-
-static uint16_t kmh_from_kn10(uint32_t kn10)
-{
-	return (uint16_t)((kn10 * 1852u + 5000u) / 10000u);
-}
-
-dstar_position_result_t dstar_position_parse_extra(const uint8_t *line, size_t length, const char *source,
-	int32_t *lat_e7, int32_t *lon_e7, dstar_position_extra_t *extra)
-{
 	if (!line || !length || !source_base(source))
 		return DSTAR_POSITION_NONE;
 	if (length >= 5 && memcmp(line, "$$CRC", 5) == 0) {
@@ -117,14 +105,6 @@ dstar_position_result_t dstar_position_parse_extra(const uint8_t *line, size_t l
 			return DSTAR_POSITION_NONE;
 		*lat_e7 = parsed.pos.lat;
 		*lon_e7 = parsed.pos.lon;
-		if (extra) {
-			extra->course = parsed.pos.course != APRS_COURSE_NONE ? (uint16_t)(parsed.pos.course % 360u) :
-				DSTAR_MOTION_NONE;
-			extra->speed_kmh = parsed.pos.speed_kn != APRS_SPEED_NONE ?
-				kmh_from_kn10((uint32_t)parsed.pos.speed_kn * 10u) : DSTAR_MOTION_NONE;
-			extra->alt_m = parsed.pos.alt_m == APRS_ALT_NONE ? DSTAR_ALT_NONE : parsed.pos.alt_m;
-			extra->nmea = false;
-		}
 		return DSTAR_POSITION_FIX;
 	}
 	nmea_fix_t fix;
@@ -144,25 +124,5 @@ dstar_position_result_t dstar_position_parse_extra(const uint8_t *line, size_t l
 	}
 	*lat_e7 = fix.lat;
 	*lon_e7 = fix.lon;
-	if (extra) {
-		extra->speed_kmh = fix.speed_kn10 != 0xFFFFu ? kmh_from_kn10(fix.speed_kn10) : DSTAR_MOTION_NONE;
-		extra->course = fix.course10 != 0xFFFFu ? (uint16_t)(((fix.course10 + 5u) / 10u) % 360u) : DSTAR_MOTION_NONE;
-		extra->alt_m = fix.alt_dm == INT32_MIN ? DSTAR_ALT_NONE : fix.alt_dm / 10;
-		extra->nmea = true;
-	}
 	return DSTAR_POSITION_FIX;
-}
-
-size_t dstar_dprs_report(char *out, size_t max, int32_t lat_e7, int32_t lon_e7, uint16_t speed_kmh, uint16_t course,
-	int32_t alt_m)
-{
-	aprs_report_t report = {
-		.pos = { .lat = lat_e7, .lon = lon_e7, .course = APRS_COURSE_NONE, .speed_kn = APRS_SPEED_NONE,
-			 .alt_m = alt_m == DSTAR_ALT_NONE ? APRS_ALT_NONE : alt_m, .sym_table = '/', .sym_code = '[' },
-	};
-	if (speed_kmh != DSTAR_MOTION_NONE && course != DSTAR_MOTION_NONE) {
-		report.pos.course = course % 360u == 0 ? 360u : course % 360u;	// (APRS: 360 is north, 0 not known)
-		report.pos.speed_kn = (uint16_t)(((uint32_t)speed_kmh * 1000u + 926u) / 1852u);
-	}
-	return aprs_build_position(&report, out, max);
 }

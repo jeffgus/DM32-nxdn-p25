@@ -1,0 +1,42 @@
+diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
+index 63cbb07..9de42e7 100644
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -3143,16 +3143,20 @@ static void hear_all_tick(const radio_view_t *v)
+ {
+ 	if (!ui_st.hear_all_default || !(ui_svc_features() & UI_FEAT_HEAR_ALL) || v->scan != 0)
+ 		return;
+-	if (v->vfo || v->hotspot || !digital_monitor_mode(v->ch.mode)) {
++	if (v->hotspot || !digital_monitor_mode(v->ch.mode)) {
+ 		hear_all_key = 0;	// back on a DMR, P25 or NXDN channel later: on again
+ 		return;
+ 	}
+-	uint32_t key = 0x80000000u | ((uint32_t)v->zone_index << 16) | v->channel_number;
++	uint32_t key = v->vfo ? 0x40000000u | ((uint32_t)v->vfo_index << 8) | v->ch.mode :
++		0x80000000u | ((uint32_t)v->zone_index << 16) | v->channel_number;
+ 	if (key == hear_all_key)
+ 		return;
+-	hear_all_key = key;
+-	if (!v->dmr.hear_all_latch && ui_svc_hear_all(true))
++	if (!v->dmr.hear_all_latch) {
++		if (!ui_svc_hear_all(true))
++			return;
+ 		ui_st.hear_all = true;
++	}
++	hear_all_key = key;
+ }
+ #endif
+ 
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index 96aa18b..ad65a30 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -968,6 +968,8 @@ static const flow_t flows[] = {
+ 	  false },
+ 	{ "S Up/Down: back to the default", "ok 7 8 down down ok ok long:back up", "down", "talk=3100", 1, false },
+ 	{ "S hear all by default", "ok 7 3 down down down down down down down ok long:back", "up up", "hearall=1 pos=5", 2, false },
++	{ "S hear all by default on a digital VFO", "ok 7 3 down down down down down down down ok long:back", "quick 4 wait:1000", "vfo=1 mode=dmr hearall=1", 2, false },
++	{ "S disable monitor for the current VFO", "ok 7 3 down down down down down down down ok long:back quick 4 wait:1000", "back wait:1000", "vfo=1 hearall=0", 1, false },
+ 	{ "S hear all by default: BACK", "ok 7 3 down down down down down down down ok long:back up up", "back", "hearall=0", 1, false },
+ 	{ "S mic noise reduction off", "", "ok 7 3 down down down down down down ok", "set70=0", 10, false },
+ 	// Mic AGC on: Mic gain (the row above) shows "AGC", is dimmed and says why

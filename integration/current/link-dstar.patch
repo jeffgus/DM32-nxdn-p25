@@ -1,8 +1,8 @@
 diff --git a/core/radio/radio.h b/core/radio/radio.h
-index dd862f12..c26ac5a9 100644
+index 09f1a7b6..a8db09ab 100644
 --- a/core/radio/radio.h
 +++ b/core/radio/radio.h
-@@ -821,6 +821,12 @@ void radio_req_dmr_net_cmd(uint32_t id, bool private_call, uint16_t ms);
+@@ -823,6 +823,12 @@ void radio_req_dmr_net_cmd(uint32_t id, bool private_call, uint16_t ms);
  // unlinks it): a call of silence to talk group tg for ms that the radio keys itself, shown as a transmission. The
  // talk group PTT calls is not changed. Refused as PTT would be, and unless the channel is idle
  void radio_req_air_net_cmd(uint16_t tg, uint16_t ms);
@@ -16,10 +16,10 @@ index dd862f12..c26ac5a9 100644
  // focused transmits to it once (one-shot) and keeps it as the talk target for the reply window, then the channel's
  // (or the chosen) target is back. BACK on Home (radio_req_reply_cancel) ends it at once
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index 7a88de45..38596ca9 100644
+index 701dfb82..c13ad0ab 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
-@@ -7835,13 +7835,27 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
+@@ -7896,13 +7896,27 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
  	changed(sm);
  }
  
@@ -50,7 +50,7 @@ index 7a88de45..38596ca9 100644
  #if CONFIG_P25
  	if (sm->view.ch.mode == RADIO_MODE_P25)
  		radio_p25_net_cmd(tg);
-@@ -7853,7 +7867,7 @@ static void air_net_target(radio_sm_t *sm, uint16_t tg)
+@@ -7914,7 +7928,7 @@ static void air_net_target(radio_sm_t *sm, uint16_t tg)
  	air_apply(sm);
  }
  
@@ -59,7 +59,7 @@ index 7a88de45..38596ca9 100644
  {
  	uint8_t mode = sm->view.ch.mode;
  	bool busy = sm->ptt || sm->air_tx || sm->air_permit_ms != 0 || sm->net_cmd_keyed || sm->net_cmd_ending ||
-@@ -7865,7 +7879,8 @@ static void air_net_cmd_start(radio_sm_t *sm, uint16_t tg, uint32_t ms, uint32_t
+@@ -7926,7 +7940,8 @@ static void air_net_cmd_start(radio_sm_t *sm, uint16_t tg, uint32_t ms, uint32_t
  #if CONFIG_SCAN
  	busy = busy || scan_on(&sm->scan);
  #endif
@@ -69,7 +69,7 @@ index 7a88de45..38596ca9 100644
  		return;
  	if (sm->view.state != RS_IDLE) {
  		deny(sm, TXDENY_BUSY);
-@@ -7878,14 +7893,14 @@ static void air_net_cmd_start(radio_sm_t *sm, uint16_t tg, uint32_t ms, uint32_t
+@@ -7939,14 +7954,14 @@ static void air_net_cmd_start(radio_sm_t *sm, uint16_t tg, uint32_t ms, uint32_t
  		deny(sm, why);
  		return;
  	}
@@ -86,7 +86,7 @@ index 7a88de45..38596ca9 100644
  		return;
  	}
  	sm->net_cmd_keyed = true;
-@@ -7896,7 +7911,7 @@ static void air_net_cmd_start(radio_sm_t *sm, uint16_t tg, uint32_t ms, uint32_t
+@@ -7957,7 +7972,7 @@ static void air_net_cmd_start(radio_sm_t *sm, uint16_t tg, uint32_t ms, uint32_t
  // Every tick on such a channel
  static void air_net_cmd_follow(radio_sm_t *sm, uint32_t now_ms)
  {
@@ -95,7 +95,7 @@ index 7a88de45..38596ca9 100644
  		return;
  	if (sm->net_cmd_keyed && (sm->view.state != RS_TX || (int32_t)(now_ms - sm->net_cmd_until) >= 0)) {
  		sm->net_cmd_keyed = false;
-@@ -7908,7 +7923,7 @@ static void air_net_cmd_follow(radio_sm_t *sm, uint32_t now_ms)
+@@ -7969,7 +7984,7 @@ static void air_net_cmd_follow(radio_sm_t *sm, uint32_t now_ms)
  	if (!sm->net_cmd_ending || sm->view.state == RS_TX || sm->air_tx)
  		return;		// still on the air
  	sm->net_cmd_ending = false;
@@ -104,7 +104,7 @@ index 7a88de45..38596ca9 100644
  	changed(sm);
  	if (sm->net_ptt_wait) {		// PTT pressed meanwhile and still held: it talks now, to the normal target
  		sm->net_ptt_wait = false;
-@@ -11403,8 +11418,19 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+@@ -11612,8 +11627,19 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
  		break;
  #if CONFIG_P25 || CONFIG_NXDN
  	case RREQ_AIR_NET_CMD:
@@ -125,7 +125,7 @@ index 7a88de45..38596ca9 100644
  #endif
  	case RREQ_DMR_NET_CMD:
  		net_cmd_start(sm, (uint32_t)req->arg & 0xFFFFFFu, ((uint32_t)req->arg & (1u << 24)) != 0u,
-@@ -12605,7 +12631,7 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
+@@ -12835,7 +12861,7 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
  	if (air_running()) {
  		air_permit_poll(sm, now_ms);
  		air_tick(sm, now_ms);
@@ -135,10 +135,10 @@ index 7a88de45..38596ca9 100644
  #endif
  	}
 diff --git a/core/radio/radio_sm.h b/core/radio/radio_sm.h
-index ad51c292..f4649a48 100644
+index 2a1906f2..a3df6d54 100644
 --- a/core/radio/radio_sm.h
 +++ b/core/radio/radio_sm.h
-@@ -228,6 +228,8 @@ typedef enum {
+@@ -229,6 +229,8 @@ typedef enum {
  	RREQ_DMR_NET_TG,	// a repeater on a network (CONFIG_DMR_NETWORKS): arg = the number, arg2 = net_link_t
  	RREQ_DMR_NET_CMD,	// ... a command call: arg = ID (bits 23:0) | private (bit 24), arg2 = its time in ms
  	RREQ_AIR_NET_CMD,	// ... on a P25 or NXDN channel: arg = the talk group, arg2 = its time in ms
@@ -148,7 +148,7 @@ index ad51c292..f4649a48 100644
  
  // RREQ_TONE's argument: which (RADIO_TONE_*) in bits 25:24, the tone type in 23:16, the value in 15:0
 diff --git a/core/radio/radio_task.c b/core/radio/radio_task.c
-index d70e6d11..1dbcdac6 100644
+index 6fb3e88b..567ff6d4 100644
 --- a/core/radio/radio_task.c
 +++ b/core/radio/radio_task.c
 @@ -734,6 +734,8 @@ static void post(uint8_t type, int32_t arg, TickType_t wait)
@@ -189,10 +189,10 @@ index d70e6d11..1dbcdac6 100644
  void radio_req_dmr_focus(uint32_t id, bool private_call)
  {
 diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
-index 18529ef8..9354bc98 100644
+index eaae7bde..c8f7b99e 100644
 --- a/core/ui/ui_nav.h
 +++ b/core/ui/ui_nav.h
-@@ -238,6 +238,7 @@ bool ui_m17_tick(uint32_t now);			// what became of a command; true: redraw
+@@ -244,6 +244,7 @@ bool ui_m17_tick(uint32_t now);			// what became of a command; true: redraw
  extern const ui_scr_def_t ui_net_link_screen, ui_net_dir_screen, ui_net_find_screen;
  void ui_net_reset(void);			// at ui_app_init
  void ui_net_link_open(void);			// the Link screen, or a toast on a classic channel
@@ -518,7 +518,7 @@ index 8c4ff730..81e45b39 100644
  		ui_toast(TR(NET_TOAST_TYPE_NUMBER, "Type the number, then OK"));
  		break;
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index ba574818..2a1889bb 100644
+index 2d544356..b0799566 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
 @@ -43,7 +43,7 @@ static bool ui_strip_fill;
@@ -530,7 +530,7 @@ index ba574818..2a1889bb 100644
  const char *ui_net_air_name(const radio_view_t *v);
  #endif
  static void sb_air_name(sbuf_t *b, const radio_view_t *v)
-@@ -5861,7 +5861,7 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
+@@ -5994,7 +5994,7 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
  		return QT_NXDN_TRUNK;	// in place of Bright (Settings keeps it)
  #endif
  #if CONFIG_DMR_NETWORKS
@@ -540,7 +540,7 @@ index ba574818..2a1889bb 100644
  #endif
  	if (v->vfo && (kind == QT_MONITOR || kind == QT_PRIVACY || (air_mode && kind == QT_VOX)))
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index 72337a23..fd86c2b4 100644
+index 4e0e6f81..37c7b8a0 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
 @@ -155,6 +155,11 @@ bool ui_svc_net_call(uint32_t number, uint8_t what);
@@ -651,7 +651,7 @@ index fcb3594d..9ac60947 100644
 +message of ordinary calls on the receive screen; D-STAR in the VFO has Link without a directory.
 +Not checked: anything on the air. The command forms are those of the common gateway software, from memory.
 diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
-index 0be43096..4e570a0d 100644
+index 47dffedd..46c0df88 100644
 --- a/docs/user/07-channels-zones-vfo.md
 +++ b/docs/user/07-channels-zones-vfo.md
 @@ -481,6 +481,21 @@ on a network (set with the loader, as for DMR), the radio lists those reflectors
@@ -677,10 +677,10 @@ index 0be43096..4e570a0d 100644
  
  With **Settings > Location > Send in calls** on, a YSF call (DN or V/D mode 1) and an M17 call carry your position,
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index aaa6b1a9..0e5ebe11 100644
+index f4f9bd20..e086affb 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -442,7 +442,8 @@ TESTS += radioCoreTestDstar
+@@ -451,7 +451,8 @@ dstarTxEqTest: dstarTxEqTest.c $(CORE)/dstar/tx_eq.h $(CORE)/radio/mic_gain_pcm.
  RCDSTAR := $(sort $(RCP25) $(wildcard $(CORE)/dstar/*.c) $(CORE)/aprs/aprs_fmt.c $(CORE)/ui/ui_svc_dstar.c)
  radioCoreTestDstar: $(RCDSTAR) $(wildcard $(CORE)/dstar/*.h) $(wildcard $(CORE)/radio/*.h)
  	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
@@ -718,18 +718,18 @@ index 55fa8b33..e7f4db5a 100644
          defs_path = write_lists(d)
          defs, base = nw.load_defs(defs_path)
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index 0cfa7667..68b7ce48 100644
+index 4fc4c4d5..34306692 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -13606,6 +13606,7 @@ static void test_m17(void)
+@@ -13895,6 +13895,7 @@ static void test_m17(void)
  #include "dstar/dv_engine.h"
  #include "dstar/ambe_wire.h"
  #include "radio/mic_gain_pcm.h"
 +#include "dstar/dv_slow.h"
  #include "hostlink/build_info.h"
  #include "ui/ui_svc_dstar.h"
- 
-@@ -13645,6 +13646,16 @@ static void dstar_far_voice(const uint8_t *voice, void *ctx)
+ #if CONFIG_DSTAR_TX_EQ
+@@ -13942,6 +13943,16 @@ static void dstar_far_voice(const uint8_t *voice, void *ctx)
  }
  
  static void dstar_far_end(void *ctx) { (void)ctx; dstar_far.ends++; }
@@ -746,7 +746,7 @@ index 0cfa7667..68b7ce48 100644
  
  static void dstar_metadata_call(dstar_engine_t *far, const dstar_header_t *header, const char *text,
  	const uint8_t *data, unsigned length)
-@@ -13670,7 +13681,8 @@ static void dstar_metadata_call(dstar_engine_t *far, const dstar_header_t *heade
+@@ -13967,7 +13978,8 @@ static void dstar_metadata_call(dstar_engine_t *far, const dstar_header_t *heade
  
  static void test_dstar_memory(void)
  {
@@ -756,7 +756,7 @@ index 0cfa7667..68b7ce48 100644
  	static dstar_engine_t far;
  	const codeplug_tag_t tag = { .kind = CODEPLUG_KIND_DSTAR, .system = CODEPLUG_SYSTEM_NONE, .flags = CODEPLUG_TAG_TX };
  	static const uint8_t route[] = "REF030CLZL2CWA BZL2CWA G";
-@@ -13895,6 +13907,93 @@ static void test_dstar_memory(void)
+@@ -14239,6 +14251,93 @@ static void test_dstar_memory(void)
  	CHECK(radio_dstar_received(&received) && !strcmp(received.source, "N2GPS"));
  	CHECK(!received.has_message && received.has_position && received.lat_e7 == 0 && received.lon_e7 == 0);
  	held = received;
@@ -851,10 +851,10 @@ index 0cfa7667..68b7ce48 100644
  
  	// A partial routing block refuses PTT before the board keys.
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index f890e716..16e746b7 100644
+index d39cbcff..d80be79d 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -1504,12 +1504,13 @@ static void changed(void)
+@@ -1561,12 +1561,13 @@ static void changed(void)
  // second, or refused (net:refuse) ---
  static void default_target(void);
  enum { NET_SIM_NONE, NET_SIM_BM, NET_SIM_SX, NET_SIM_FD,
@@ -871,7 +871,7 @@ index f890e716..16e746b7 100644
  static uint32_t net_sim_cmd_until, net_sim_deny_until;
  static uint8_t net_sim_fav_n = 3;
  static uint32_t net_sim_fav[UI_NET_FAVS] = { 3100, 91, 31665 };
-@@ -1533,8 +1534,23 @@ static uint8_t net_sim_any(void)
+@@ -1590,8 +1591,23 @@ static uint8_t net_sim_any(void)
  	return view.vfo ? NET_SIM_NONE : net_sim_of[view.channel_number];
  }
  
@@ -895,7 +895,7 @@ index f890e716..16e746b7 100644
  	if (i < NET_SIM_NAMED) {
  		*num = net_sim_named[i].num;
  		snprintf(name, len, "%s", net_sim_named[i].name);
-@@ -1603,13 +1619,17 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
+@@ -1660,13 +1676,17 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
  		return true;
  	memset(out, 0, sizeof *out);
  	strcpy(out->name, k == NET_SIM_BM ? "BrandMeister" : k == NET_SIM_SX ? "SystemX" : k == NET_SIM_AIR ? "Reflectors" :
@@ -915,7 +915,7 @@ index f890e716..16e746b7 100644
  	out->def_tg = k == NET_SIM_BM ? 3100 : 0;
  	out->fav_n = net_sim_fav_n;
  	memcpy(out->fav, net_sim_fav, sizeof out->fav);
-@@ -1727,6 +1747,59 @@ bool ui_svc_net_air_call(uint8_t what)
+@@ -1784,6 +1804,59 @@ bool ui_svc_net_air_call(uint8_t what)
  	return true;
  }
  
@@ -975,7 +975,7 @@ index f890e716..16e746b7 100644
  void ui_svc_net_asked(uint32_t number, uint8_t link)
  {
  	uint8_t k = net_sim();
-@@ -3370,6 +3443,7 @@ static void step(void)
+@@ -3436,6 +3509,7 @@ static void step(void)
  		view.dmr.net &= (uint8_t)~RDMR_NET_CMD;
  		changed();
  	}
@@ -983,7 +983,7 @@ index f890e716..16e746b7 100644
  	if (net_sim_deny_until && now_ms >= net_sim_deny_until) {	// a refused command call: the refusal showed
  		net_sim_deny_until = 0;
  		if (view.state == RS_TX_DENIED)
-@@ -3427,6 +3501,10 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+@@ -3493,6 +3567,10 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
  	memset(net_sim_tg, 0, sizeof net_sim_tg);
  	memset(net_sim_link, 0, sizeof net_sim_link);
  	net_sim_refuse = net_sim_keep = false;
@@ -994,7 +994,7 @@ index f890e716..16e746b7 100644
  	net_sim_cmd_until = net_sim_deny_until = 0;
  	net_sim_fav_n = 3;
  	net_sim_fav[0] = 3100;
-@@ -3795,6 +3873,12 @@ static bool check(const char *kv, char *err, size_t len)
+@@ -3869,6 +3947,12 @@ static bool check(const char *kv, char *err, size_t len)
  	else if (strcmp(key, "nettg") == 0) snprintf(got, sizeof got, "%u", (unsigned)view.dmr.net_tg);
  	else if (strcmp(key, "netlink") == 0) snprintf(got, sizeof got, "%u", view.dmr.net_link);
  	else if (strcmp(key, "netcalls") == 0) snprintf(got, sizeof got, "%u", sim_rec.net_calls);
@@ -1007,7 +1007,7 @@ index f890e716..16e746b7 100644
  	else if (strcmp(key, "netcall") == 0)
  		snprintf(got, sizeof got, "%u,%u", sim_rec.net_call_what, (unsigned)sim_rec.net_call_number);
  #endif
-@@ -4735,11 +4819,23 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4820,11 +4904,23 @@ static bool run_token(char *t, char *err, size_t len)
  	}
  #endif
  #if CONFIG_DMR_NETWORKS
@@ -1032,10 +1032,10 @@ index f890e716..16e746b7 100644
  			if (view.vfo || (view.ch.mode != RADIO_MODE_P25 && view.ch.mode != RADIO_MODE_NXDN))
  				return false;
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 2f369806..90819cb6 100644
+index ac47ff00..aeaf5515 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -834,6 +834,24 @@ static const flow_t flows[] = {
+@@ -841,6 +841,24 @@ static const flow_t flows[] = {
  	  "quick 8 expect:toast=D-STAR_bandwidth_is_fixed wait:4000", "mode=dstar vfo=0 screen=quick shows=6.25k hides=12.5k", 2, false },
  	{ "D-STAR VFO shows fixed width in Quick", "dstar vfokey dlmode:dstar",
  	  "quick 8 expect:toast=D-STAR_bandwidth_is_fixed wait:4000", "mode=dstar vfo=1 screen=quick shows=6.25k hides=12.5k", 2, false },

@@ -1,0 +1,565 @@
+diff --git a/core/radio/radio.h b/core/radio/radio.h
+index 5ee9c96..197e530 100644
+--- a/core/radio/radio.h
++++ b/core/radio/radio.h
+@@ -457,7 +457,7 @@ typedef struct {
+ 	uint8_t cc, ts;		// CC = UINT8_MAX, TS = 0 when unavailable
+ 	bool restore_fault;
+ 	uint8_t dmr_control;	// CRC-verified control block or Tier III control-channel signalling
+-	bool narrow;		// verified narrow profile on a YSF hit
++	uint8_t ysf_dt;		// received YSF data type when saving a scan hit as a channel
+ 	char source[11];
+ } radio_monitor_view_t;
+ #endif
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 2d93b59..d563c68 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -9815,7 +9815,7 @@ static void monitor_metadata_clear(radio_monitor_view_t *v)
+ 	v->cc = UINT8_MAX;
+ 	v->ts = 0;
+ 	v->tg = UINT32_MAX;
+-	v->narrow = false;
++	v->ysf_dt = 0;
+ 	v->dmr_control = MONITOR_DMR_NO_CONTROL;
+ 	v->source[0] = '\0';
+ }
+@@ -10163,7 +10163,7 @@ static uint8_t monitor_evidence(radio_sm_t *sm, const radio_status_t *st, uint32
+ 	case MC_YSF:
+ 		if (sm->view.ysf.flags & RADIO_YSF_RX) {
+ 			out->id = sm->view.ysf.dgid;
+-			out->narrow = (sm->view.ysf.flags & RADIO_YSF_NARROW) != 0;
++			out->ysf_dt = sm->view.ysf.dt;
+ 			memcpy(out->source, sm->view.ysf.src, sizeof sm->view.ysf.src);
+ 			return MC_YSF;
+ 		}
+diff --git a/core/radio/radio_ysf.c b/core/radio/radio_ysf.c
+index 29b4894..78864e5 100644
+--- a/core/radio/radio_ysf.c
++++ b/core/radio/radio_ysf.c
+@@ -109,7 +109,7 @@ void radio_ysf_set_quick(const radio_ysf_settings_t *s, uint8_t mask, bool vfo)
+ 	}
+ 	if ((mask & RADIO_YSF_QUICK_DT) && vfo) {
+ 		set.dt = s->dt;
+-		set.narrow = s->dt != YSF_DT_VOICE_FR;
++		set.narrow = ysf_dt_narrow(set.dt);
+ 	}
+ 	quick_mask = vfo ? 0 : (uint8_t)(quick_mask | (mask & ~RADIO_YSF_QUICK_DT));
+ }
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index c72b363..7c74de6 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -3140,7 +3140,7 @@ static bool ced_air_changed(uint8_t r)
+ #if CONFIG_YSF
+ 	if (ced_is_ysf(&ced_ch))
+ 		return r == CE_CODE ? a->ysf.rx_dgid != b->ysf.rx_dgid || a->ysf.tx_dgid != b->ysf.tx_dgid :
+-		       r == CE_RATE ? a->ysf.dt != b->ysf.dt || a->ysf.narrow != b->ysf.narrow :
++		       r == CE_RATE ? a->ysf.dt != b->ysf.dt :
+ 		       r == CE_DEST ? strcmp(a->ysf.dest, b->ysf.dest) != 0 : false;
+ #endif
+ #if CONFIG_M17
+@@ -3291,7 +3291,6 @@ static void ced_air_read(uint16_t number, const channel_t *ch)
+ 			radio_ysf_settings_t s;
+ 			radio_ysf_settings(&s);
+ 			c->dt = s.dt;
+-			c->narrow = (v->ysf.flags & RADIO_YSF_NARROW) != 0;
+ 			c->rx_dgid = s.rx_dgid;
+ 			c->tx_dgid = s.tx_dgid;
+ 			strcpy(c->dest, s.dest);
+@@ -3299,7 +3298,6 @@ static void ced_air_read(uint16_t number, const channel_t *ch)
+ 			*c = cfg.conv;
+ 		} else {
+ 			c->dt = YSF_DT_VD_MODE1;
+-			c->narrow = false;
+ 			c->rx_dgid = c->tx_dgid = 0;
+ 			strcpy(c->dest, YSF_CP_DEST_ALL);
+ 		}
+@@ -3365,8 +3362,7 @@ static bool ced_cm_ok(uint8_t m, const channel_t *c)
+ 	case CM_NXDN_9600: return radio_nxdn_fits() && !listen;
+ #endif
+ #if CONFIG_YSF
+-	case CM_YSF_WIDE:
+-	case CM_YSF_NARROW: return radio_ysf_fits() && !listen;
++	case CM_YSF: return radio_ysf_fits() && !listen;
+ #endif
+ #if CONFIG_M17
+ 	case CM_M17: return radio_m17_fits() && !listen;
+@@ -3398,7 +3394,7 @@ static uint8_t ced_cm_now(const channel_t *c)
+ #endif
+ #if CONFIG_YSF
+ 	if (ced_is_ysf(c))
+-		return ced_air.ysf.narrow ? CM_YSF_NARROW : CM_YSF_WIDE;
++		return CM_YSF;
+ #endif
+ 	if (ced_is_m17(c))
+ 		return CM_M17;
+@@ -3447,17 +3443,14 @@ static void ced_cm_set(channel_t *c, uint8_t m)
+ 	}
+ #endif
+ #if CONFIG_YSF
+-	if (m == CM_YSF_WIDE || m == CM_YSF_NARROW) {
+-		if (!ced_is_ysf(c)) {
+-			if (ced_is_ysf(&ced_orig)) {
+-				ced_air = ced_air_orig;
+-			} else {
+-				memset(&ced_air, 0, sizeof ced_air);
+-				ced_air.ysf.dt = YSF_DT_VD_MODE1;
+-				strcpy(ced_air.ysf.dest, YSF_CP_DEST_ALL);
+-			}
++	if (m == CM_YSF && !ced_is_ysf(c)) {
++		if (ced_is_ysf(&ced_orig)) {
++			ced_air = ced_air_orig;
++		} else {
++			memset(&ced_air, 0, sizeof ced_air);
++			ced_air.ysf.dt = YSF_DT_VD_MODE1;
++			strcpy(ced_air.ysf.dest, YSF_CP_DEST_ALL);
+ 		}
+-		ced_air.ysf.narrow = m == CM_YSF_NARROW;
+ 	}
+ #endif
+ #if CONFIG_M17
+@@ -3491,8 +3484,7 @@ static void ced_cm_set(channel_t *c, uint8_t m)
+ 	case CM_P25: c->mode = RADIO_MODE_P25; break;
+ 	case CM_NXDN_4800:
+ 	case CM_NXDN_9600: c->mode = RADIO_MODE_NXDN; break;
+-	case CM_YSF_WIDE:
+-	case CM_YSF_NARROW: c->mode = RADIO_MODE_YSF; break;
++	case CM_YSF: c->mode = RADIO_MODE_YSF; break;
+ 	case CM_M17: c->mode = RADIO_MODE_M17; break;
+ 	case CM_DSTAR: c->mode = RADIO_MODE_DSTAR; break;
+ 	default: c->mode = RADIO_MODE_FM; break;
+@@ -3502,7 +3494,7 @@ static void ced_cm_set(channel_t *c, uint8_t m)
+ 	if ((m == CM_P25 && ced_orig.kind == CODEPLUG_KIND_P25) ||
+ 	    ((m == CM_NXDN_4800 || m == CM_NXDN_9600) &&
+ 	     (ced_orig.kind == CODEPLUG_KIND_NXDN || ced_orig.kind == CODEPLUG_KIND_NXDN_SCRAMBLER)) ||
+-	    ((m == CM_YSF_WIDE || m == CM_YSF_NARROW) && ced_orig.kind == CODEPLUG_KIND_YSF) ||
++	    (m == CM_YSF && ced_orig.kind == CODEPLUG_KIND_YSF) ||
+ 	    (m == CM_M17 && ced_orig.kind == CODEPLUG_KIND_M17) ||
+ 	    (m == CM_DSTAR && ced_orig.kind == CODEPLUG_KIND_DSTAR)) {
+ 		c->kind = ced_orig.kind;
+@@ -3922,11 +3914,7 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+ 			sb_str(&b, "NXDN");
+ #endif
+ 		else if (ced_is_ysf(ch))
+-#if CONFIG_YSF
+-			sb_str(&b, ced_air.ysf.narrow ? "YSF Narrow" : "YSF Wide");
+-#else
+ 			sb_str(&b, "YSF");
+-#endif
+ 		else if (ced_is_m17(ch))
+ 			sb_str(&b, "M17");
+ 		else if (ced_is_dstar(ch))
+@@ -8246,7 +8234,7 @@ static bool monitor_post_saved(uint16_t slot, const radio_monitor_view_t *m, cha
+ 	case MC_YSF:
+ 		ch->mode = RADIO_MODE_YSF;
+ 		air.ysf.rx_dgid = m->id <= 99u ? (uint8_t)m->id : 0;
+-		air.ysf.narrow = m->narrow;
++		air.ysf.dt = m->ysf_dt;
+ 		strcpy(air.ysf.dest, YSF_CP_DEST_ALL);
+ 		return ui_svc_write_channel_air_own(slot, ch, 0, &air);
+ #endif
+diff --git a/core/ysf/ysf_codeplug.c b/core/ysf/ysf_codeplug.c
+index 22e7ac0..3bc7787 100644
+--- a/core/ysf/ysf_codeplug.c
++++ b/core/ysf/ysf_codeplug.c
+@@ -43,12 +43,12 @@ void ysf_callsign_unpack(const uint8_t b[YSF_CALLSIGN_LEN], char out[YSF_CALLSIG
+ 
+ void ysf_conv_decode(const uint8_t *b, int len, ysf_conv_t *out)
+ {
+-	uint8_t f = len >= 1 ? b[0] : YSF_CP_NARROW;
++	uint8_t f = len >= 1 ? b[0] : YSF_DT_VD_MODE1;
+ 	uint8_t rx = len >= 2 ? b[1] : 0u;
+ 	uint8_t tx = len >= 3 ? b[2] : 0u;
+ 
+ 	out->dt = (uint8_t)(f & YSF_CP_DT_MASK);
+-	out->narrow = (f & YSF_CP_NARROW) != 0;
++	out->narrow = ysf_dt_narrow(out->dt);
+ 	if (rx > YSF_CP_DGID_MAX)
+ 		rx = 0;			// any DG-ID
+ 	out->rx_dgid = rx;
+@@ -76,7 +76,8 @@ void ysf_conv_encode(const ysf_conv_t *c, uint8_t out[YSF_CP_CONV_LEN])
+ {
+ 	uint8_t rx = c->rx_dgid <= YSF_CP_DGID_MAX ? c->rx_dgid : 0u;
+ 
+-	out[0] = (uint8_t)((c->dt & YSF_CP_DT_MASK) | (c->narrow ? YSF_CP_NARROW : 0u));
++	uint8_t dt = c->dt & YSF_CP_DT_MASK;
++	out[0] = (uint8_t)(dt | (ysf_dt_narrow(dt) ? YSF_CP_NARROW : 0u));
+ 	out[1] = rx;
+ 	out[2] = c->tx_dgid == rx ? 0u : (uint8_t)(YSF_CP_TX_DGID_SET | (c->tx_dgid & YSF_CP_DGID_MAX));
+ 	if (c->dest[0] == '\0' || strcmp(c->dest, YSF_CP_DEST_ALL) == 0)
+diff --git a/core/ysf/ysf_codeplug.h b/core/ysf/ysf_codeplug.h
+index 66dfdb2..91ce36f 100644
+--- a/core/ysf/ysf_codeplug.h
++++ b/core/ysf/ysf_codeplug.h
+@@ -18,6 +18,12 @@
+ #define YSF_CP_CONV_LEN		13u
+ #define YSF_CP_DT_MASK		0x03u	// byte 0 bits 0-1: the data type (YSF_DT_*)
+ #define YSF_CP_NARROW		0x04u	// byte 0 bit 2: Narrow deviation, else Wide
++// Deviation for a user-selected YSF data type on the DM-32.
++static inline bool ysf_dt_narrow(uint8_t dt)
++{
++	return dt != YSF_DT_VOICE_FR;
++}
++
+ // The radio-wide identity record (1): three call signs of 10 ASCII characters each
+ #define YSF_CP_IDENTITY_LEN	30u
+ 
+diff --git a/docs/spec/ysf-codeplug.md b/docs/spec/ysf-codeplug.md
+index 2fcfaed..cd45145 100644
+--- a/docs/spec/ysf-codeplug.md
++++ b/docs/spec/ysf-codeplug.md
+@@ -72,8 +72,9 @@ DT is what the channel transmits, and the voice path it expects: V/D mode 1 and
+ AMBE+2 parameter bits per 20 ms block), Data FR carries data, Voice FR carries full-rate voice, which this build
+ receives and sends with the voice blocks zero ([ysf.md](ysf.md) 4). Reception takes any DT: a frame's own DT
+ decides its voice path. Dev is the deviation of the channel, Wide (2700 Hz) or Narrow (1350 Hz), for transmit and
+-receive alike. A new DT or a new deviation is a new session: the engine starts over. A stored flags byte supplies DT and Dev independently
+-(Yaesu table 4-1). A present zero byte selects V/D mode 1 with Wide deviation. A new channel defaults to Narrow.
++receive alike. The DM-32 selects Narrow for V/D-1, Data FR and DN, and Wide for VW.
++The radio and CPS derive this setting from DT when opening existing memories and write the matching Dev bit
++when saving. A zero flags byte selects V/D-1 with Narrow deviation.
+ 
+ ### 2.3 Call signs
+ 
+@@ -92,7 +93,7 @@ kind 6 with no system, transmit allowed from the channel and a full parameter bl
+ data type, the deviation, the RX and TX DG-IDs, and the destination call sign. The settings' source, downlink and
+ uplink call signs are not stored: they are the radio-wide record's. Editing a channel that is YSF already rewrites
+ its record and lets the tag follow, the block kept byte for byte; a copy at another number takes the source's tag.
+-When the channel editor changed the DG-ID, the data type, the deviation or the destination
++When the channel editor changed the DG-ID, the data type or the destination
+ ([ui.md](ui.md) 2.1), the record is written as the safe stand-in and the tag follows it, then the edited block is
+ written over the front of the tag's ([channel-modes.md](channel-modes.md) 2.4): the system, the fallback, the other
+ flags and any later bytes of the block stay, and under a tag with the base-record flag the record keeps its own
+diff --git a/docs/spec/ysf.md b/docs/spec/ysf.md
+index 7fa5bdd..ddf8931 100644
+--- a/docs/spec/ysf.md
++++ b/docs/spec/ysf.md
+@@ -193,7 +193,7 @@ its DT tile cycles V/D-1, DN and VW (with full-rate voice in the build). DT
+ selection also sets the deviation: V/D-1 and DN use Narrow (1350 Hz), VW
+ uses Wide (2700 Hz). The channel raster remains 12.5 kHz. This radio-wide
+ VFO setting is held in RAM; stored YSF channels keep their own parameter
+-blocks. Legacy saved VFO deviation overrides are discarded on restore.
++blocks and derive deviation from their data type, including Narrow for Data FR.
+ 
+ The radio glue is written: `RADIO_MODE_YSF`, `CODEPLUG_KIND_YSF` (kind 6),
+ `core/radio/radio_ysf.c`, the channel editor rows, the mode row, dual watch,
+diff --git a/docs/user/04-programming.md b/docs/user/04-programming.md
+index 8d8bb96..1c3858a 100644
+--- a/docs/user/04-programming.md
++++ b/docs/user/04-programming.md
+@@ -162,12 +162,12 @@ In CSV, use `NXDN 4800 Scrambler` or `NXDN 9600 Scrambler` and **NXDN Scrambler
+ **RX Only** on scrambled rows for older editors and carries the transmit setting in **NXDN Scrambler TX**. The CSV
+ omits the seed. The 15-bit option interoperates with basic voice scrambling and provides limited privacy.
+ 
+-**YSF channel:** the editor does not offer YSF yet, so a YSF channel comes from the radio (the VFO) or a zone shared by another radio. Its settings on the radio:
++The radio and web editor use these settings for a stored YSF channel.
+ 
+ | Field | Meaning |
+ |---|---|
+-| Mode | YSF Wide or YSF Narrow |
+-| Data type | V/D-1 (voice and data), Data FR (data), DN (voice, narrow) or VW (voice, wide) |
++| Mode | YSF |
++| Data type | V/D-1, Data FR and DN automatically use Narrow deviation. VW uses Wide deviation. |
+ | DG-ID | Digital group ID, 0-127. 0 receives every DG-ID. The TX DG-ID follows the RX one when the RX one is not 0 |
+ | Destination | The call sign called, up to 10 characters. Blank: ALL |
+ 
+diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
+index f269eac..151b7dd 100644
+--- a/docs/user/07-channels-zones-vfo.md
++++ b/docs/user/07-channels-zones-vfo.md
+@@ -430,10 +430,10 @@ Host tested only: it has not been tried on air against a real YSF radio yet.
+ 
+ ### YSF channels
+ 
+-A YSF channel comes from the radio (the VFO: in YSF, open **Channels**, **New channel from current settings** and save it), a zone shared by another radio, or a codeplug written on a computer once the editor offers YSF. The channel keeps the data type, the deviation, the DG-IDs and the destination. The source, downlink and uplink call signs are the radio's own, not the channel's.
++A YSF channel comes from the radio (the VFO: in YSF, open **Channels**, **New channel from current settings** and save it), a zone shared by another radio, or a codeplug written in the web editor. The channel keeps the data type, the DG-IDs and the destination. The source, downlink and uplink call signs are the radio's own, not the channel's.
+ 
+-- Home shows it as in the VFO. The channel's settings show "YSF Wide" or "YSF Narrow" as the mode.
+-- **OK** on Mode steps to YSF Narrow, then FM, then DMR, then P25, then NXDN, then back to YSF Wide with its settings as they were. Saving the channel as FM or DMR removes its YSF settings: the radio asks first ("Save as FM?").
++- Home and the channel editor show **YSF**. Select the **Data type** to set the deviation automatically. V/D-1, Data FR and DN use Narrow. VW uses Wide.
++- Saving the channel as FM or DMR removes its YSF settings: the radio asks first ("Save as FM?").
+ - **DG-ID** (0-127), **Data type** (V/D-1, Data FR, DN, VW) and **Destination** (up to 10 characters) are in the channel's settings. DG-ID 0 receives every DG-ID. The call signs the radio sends (source, downlink, uplink) are set only from a computer for now (`rfoundry_debug.py radio ysf`).
+ - Scan stops on YSF channels and holds on a call you would hear there, at a deviation the radio can receive. Dual watch takes one as A or B.
+ 
+diff --git a/site/static/js/codeplug/csv.js b/site/static/js/codeplug/csv.js
+index 644e3bc..f3c00a5 100644
+--- a/site/static/js/codeplug/csv.js
++++ b/site/static/js/codeplug/csv.js
+@@ -10,7 +10,7 @@ import { parseFreq, parseTone, mhz } from "./fields.js";
+ import { LIMITS, POWER_NAMES, CALL_TYPES, SQUELCH_OPEN, validDtmf } from "./records.js";
+ import { newChannel, newContact, remove, assignNumbers } from "./model.js";
+ import { setKind } from "./channelmodes.js";
+-import { CALLSIGN_LEN, DGID_MAX, DT_DATA_FR, DT_VD1, DT_VD2, DT_VW } from "./mode_ysf.js";
++import { CALLSIGN_LEN, DGID_MAX, DT_DATA_FR, DT_VD1, DT_VD2, DT_VW, isNarrow, setYsfParam } from "./mode_ysf.js";
+ import { SCRAMBLER_KIND } from "./mode_nxdn.js";
+ import { dstarKind, dstarCallValid } from "./mode_dstar.js";
+ 
+@@ -233,7 +233,7 @@ const asRan = (s) => {
+ 	if (!Number.isInteger(n) || n < 0 || n > 63) throw new Bad("range", { min: 0, max: 63 });
+ 	return n;
+ };
+-const modeField = (kind, label, key, put, get) => {
++const modeField = (kind, label, key, put, get, setParam) => {
+ 	const matches = kind === NXDN_KIND ? isNxdn : (id) => id === kind;
+ 	return {
+ 		get: (r) => (matches(r.kind) && r.params ? get(r.params) : ""),
+@@ -241,13 +241,13 @@ const modeField = (kind, label, key, put, get) => {
+ 			const v = put(s, matches(r.kind) ? r.params : null);
+ 			if (v === null) return;
+ 			if (!matches(r.kind) || !r.params) throw new Bad("bad_value", { value: s.trim(), allowed: label });
+-			r.params = { ...r.params, [key]: v };
++			r.params = setParam ? setParam(r.params, key, v) : { ...r.params, [key]: v };
+ 		},
+ 	};
+ };
+ const nxdnField = (key, put, get) => modeField(NXDN_KIND, "an NXDN channel", key, put, get);
+ const ysfField = (key, parse, get, blank = () => null) => modeField(YSF_KIND, "a YSF channel", key,
+-	(s, params) => s.trim() ? parse(s) : params ? blank(params) : null, get);
++	(s, params) => s.trim() ? parse(s) : params ? blank(params) : null, get, setYsfParam);
+ const dstarField = (key) => modeField(dstarKind.id, "a D-STAR channel", key, (s, params) => {
+ 	const value = s.trim();
+ 	if (!value && !params) return null;
+@@ -451,7 +451,7 @@ export const TABLES = {
+ 				} },
+ 			{ header: "YSF DT", key: "ysfDt", aliases: ["YSF Data Type", "Data Type"], ...ysfField("dt", asWord(YSF_FORMATS, DT_VD1), (p) => YSF_FORMATS[p.dt]) },
+ 			{ header: "Deviation", key: "ysfNarrow", aliases: ["YSF Deviation"],
+-				...ysfField("narrow", (s) => asWord(YSF_DEVIATIONS)(s) === "narrow", (p) => p.narrow ? "Narrow" : "Wide") },
++				...ysfField("narrow", (s) => asWord(YSF_DEVIATIONS)(s) === "narrow", (p) => isNarrow(p.dt) ? "Narrow" : "Wide") },
+ 			{ header: "RX DG-ID", key: "ysfRxDgid", aliases: ["Receive DG-ID", "YSF RX DG-ID"], ...ysfField("rxDgid", asInt(0, DGID_MAX, 0), (p) => String(p.rxDgid)) },
+ 			{ header: "TX DG-ID", key: "ysfTxDgid", aliases: ["Transmit DG-ID", "YSF TX DG-ID"], ...ysfField("txDgid", asInt(0, DGID_MAX, 0), (p) => String(p.txDgid), (p) => p.rxDgid) },
+ 			{ header: "Destination", key: "ysfDest", aliases: ["YSF Destination"], ...ysfField("dest", asYsfDest, (p) => p.dest) },
+diff --git a/site/static/js/codeplug/mode_ysf.js b/site/static/js/codeplug/mode_ysf.js
+index d537f93..947f6bb 100644
+--- a/site/static/js/codeplug/mode_ysf.js
++++ b/site/static/js/codeplug/mode_ysf.js
+@@ -30,15 +30,23 @@ function packCall(v, off, s) {
+ 
+ // --- Conventional channel (2) ---
+ 
++export const isNarrow = (dt) => dt !== DT_VW;
++
++export function setYsfParam(params, key, value) {
++	const next = { ...params, [key]: value };
++	next.narrow = isNarrow(next.dt);
++	return next;
++}
++
+ export function decodeConv(b) {
+-	const f = b?.length ? b[0] : NARROW;
++	const f = u8(b, 0);
+ 	let rx = u8(b, 1);
+ 	if (rx > DGID_MAX) rx = 0;
+ 	const t = u8(b, 2);
+ 	const dt = f & DT_MASK;
+ 	return {
+ 		dt,
+-		narrow: (f & NARROW) !== 0,
++		narrow: isNarrow(dt),
+ 		rxDgid: rx,
+ 		txDgid: (t & TX_DGID_SET) !== 0 ? t & DGID_MAX : rx,
+ 		// a destination of all spaces or all zeros reads as ALL
+@@ -49,7 +57,8 @@ export function decodeConv(b) {
+ export function encodeConv(p, prev = null) {
+ 	const v = grow(prev, 13);
+ 	const rx = p.rxDgid >= 0 && p.rxDgid <= DGID_MAX ? p.rxDgid : 0;
+-	v[0] = (v[0] & ~7) | (p.dt & DT_MASK) | (p.narrow ? NARROW : 0);
++	const dt = p.dt & DT_MASK;
++	v[0] = (v[0] & ~7) | dt | (isNarrow(dt) ? NARROW : 0);
+ 	v[1] = rx;
+ 	v[2] = p.txDgid === rx ? 0 : TX_DGID_SET | (p.txDgid & DGID_MAX);
+ 	packCall(v, 3, !p.dest || p.dest === DEST_ALL ? DEST_ALL : p.dest);
+@@ -82,11 +91,11 @@ export const ysfKind = {
+ 	recordFields: [],
+ 	flags: {},
+ 	newParams: () => ({ dt: DT_VD1, narrow: true, rxDgid: 0, txDgid: 0, dest: DEST_ALL }),
++	setParam: setYsfParam,
+ 	decode: decodeConv,
+ 	encode: encodeConv,
+ 	fields: () => [
+ 		{ key: "dt", label: "editor.ysf.dt", type: "select", options: () => [[DT_VD1, "editor.ysf.dt_vd1"], [DT_DATA_FR, "editor.ysf.dt_data"], [DT_VD2, "editor.ysf.dt_dn"], [DT_VW, "editor.ysf.dt_vw"]] },
+-		{ key: "narrow", label: "editor.ysf.dev", type: "select", options: () => [[false, "editor.ysf.dev_wide"], [true, "editor.ysf.dev_narrow"]] },
+ 		dgidField("rxDgid", "editor.ysf.rx_dgid", { help: "editor.ysf.dgid_any" }),
+ 		// blank: the RX DG-ID
+ 		dgidField("txDgid", "editor.ysf.tx_dgid", { blank: (p) => p.rxDgid }),
+diff --git a/site/static/js/editor/views.js b/site/static/js/editor/views.js
+index f292a99..8fc5efa 100644
+--- a/site/static/js/editor/views.js
++++ b/site/static/js/editor/views.js
+@@ -350,7 +350,7 @@ export function channelForm(m, t, { features = null } = {}) {
+ 	const kindFields = [];
+ 	for (const k of kinds) {
+ 		const mod = k.module, on = (r) => r.kind === k.id;
+-		const holder = { on, get: (r) => r.params, put: (r, key, v) => (r.params = { ...r.params, [key]: v }) };
++		const holder = { on, get: (r) => r.params, put: (r, key, v) => (r.params = mod.setParam ? mod.setParam(r.params, key, v) : { ...r.params, [key]: v }) };
+ 		if (mod.systemType) kindFields.push({ ...sel("system", "editor.modes.system", (r) => systemOptions(m, t, mod.systemType, r.system)), key: `k${k.id}.system`, get: (r) => r.system, set: (r, v) => on(r) && (r.system = v), show: on });
+ 		for (const flag of Object.keys(mod.flags ?? {})) kindFields.push({ ...chk(`k${k.id}.${flag}`, `editor.modes.flag.${flag}`), get: (r) => r[flag], set: (r, v) => on(r) && (r[flag] = !!v), show: on });
+ 		if (mod.fallback) {
+diff --git a/site/tests/ysf-deviation.test.mjs b/site/tests/ysf-deviation.test.mjs
+index 1a9e1b5..50d2ebb 100644
+--- a/site/tests/ysf-deviation.test.mjs
++++ b/site/tests/ysf-deviation.test.mjs
+@@ -2,38 +2,44 @@
+ import { test } from "node:test";
+ import assert from "node:assert/strict";
+ import { empty, encode, decode } from "../static/js/codeplug/model.js";
+-import { importTable, exportTable } from "../static/js/codeplug/csv.js";
++import { importTable, exportTable, parse } from "../static/js/codeplug/csv.js";
++import { channelForm } from "../static/js/editor/views.js";
+ import { ysfKind } from "../static/js/codeplug/mode_ysf.js";
+ 
+-test("DN keeps the selected deviation through a codeplug and CSV round trip", () => {
+-	for (const [name, narrow] of [["Wide", false], ["Narrow", true]]) {
+-		const model = empty();
+-		const csv = "Name,Mode,RX Frequency,TX Frequency,YSF DT,Deviation,RX DG-ID,YSF TX DG-ID\n"
+-			+ `Fusion,YSF,435.000,435.000,DN,${name},0,7\n`;
+-		assert.deepEqual(importTable(model, csv, "channels").problems, []);
+-		const reopened = decode(encode(model));
+-		const copy = empty();
+-		assert.deepEqual(importTable(copy, exportTable(reopened, "channels"), "channels").problems, []);
+-		for (const ch of [model.channels[0], reopened.channels[0], decode(encode(copy)).channels[0]]) {
+-			assert.equal(ch.kind, 6);
+-			assert.equal(ch.params.dt, 2);
+-			assert.equal(ch.params.narrow, narrow);
+-			assert.equal(ch.params.txDgid, 7);
++const formats = ["V/D-1", "Data FR", "DN", "VW"];
++
++test("YSF imports old flags and writes the deviation for each data type", () => {
++	assert.equal(ysfKind.decode(new Uint8Array()).narrow, true);
++	for (const dt of formats.keys()) {
++		const narrow = dt !== 3;
++		for (const flags of [dt, dt | 4]) {
++			const raw = Uint8Array.of(flags | 0x80);
++			const p = ysfKind.decode(raw);
++			assert.equal(p.dt, dt);
++			assert.equal(p.narrow, narrow);
++			assert.equal(ysfKind.encode(p, raw)[0], 0x80 | dt | (narrow ? 4 : 0));
+ 		}
+ 	}
+ });
+ 
+-test("YSF preserves an explicit flags byte, including zero, and defaults a missing byte to Narrow", () => {
+-	assert.equal(ysfKind.newParams().narrow, true);
+-	assert.equal(ysfKind.decode(new Uint8Array()).narrow, true);
+-	for (let dt = 0; dt < 4; dt++) {
+-		for (const narrow of [false, true]) {
+-			const flags = dt | (narrow ? 4 : 0);
+-			const params = ysfKind.decode(Uint8Array.of(flags));
+-			assert.equal(params.dt, dt);
+-			assert.equal(params.narrow, narrow);
+-			assert.equal(ysfKind.encode(params)[0], flags);
+-			ysfKind.validate({}, params, { warn: (key) => assert.fail(key) });
+-		}
++test("CSV import and channel editor derive deviation when the data type changes", () => {
++	const m = empty();
++	const csv = "Name,Mode,RX Frequency,YSF DT,Deviation,TX DG-ID\nFusion,YSF,435.000,DN,Wide,7\n";
++	assert.deepEqual(importTable(m, csv, "channels").problems, []);
++	const ch = m.channels[0];
++	assert.equal(ch.params.narrow, true);
++	const fields = channelForm(m, key => key, { features: "YSF" });
++	assert.ok(!fields.some(f => f.key === "k6.narrow"));
++	const dtField = fields.find(f => f.key === "k6.dt");
++	for (const dt of [3, 0, 1, 2]) {
++		dtField.set(ch, dt);
++		const narrow = dt !== 3;
++		assert.equal(ch.params.narrow, narrow);
++		const [header, row] = parse(exportTable(m, "channels"));
++		assert.equal(row[header.indexOf("Deviation")], narrow ? "Narrow" : "Wide");
++		const saved = decode(encode(m)).channels[0];
++		assert.equal(saved.params.dt, dt);
++		assert.equal(saved.params.narrow, narrow);
++		assert.equal(saved.params.txDgid, 7);
+ 	}
+ });
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index 3a1cd38..cf42797 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -13654,7 +13654,7 @@ static void test_monitor_air(void)
+ 	yfar_start();
+ 	run(500);
+ 	CHECK(sm.view.monitor_scan.state == MC_HELD && sm.view.monitor_scan.mode == MC_YSF);
+-	CHECK(sm.view.monitor_scan.id == 0 && !sm.view.monitor_scan.narrow &&
++	CHECK(sm.view.monitor_scan.id == 0 && sm.view.monitor_scan.ysf_dt == YSF_DT_VOICE_FR &&
+ 	      strcmp(sm.view.monitor_scan.source, "XE1XYZ") == 0);
+ 	yfar_stop();
+ 	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_STOP);
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index f8281ee..197dc6f 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -724,6 +724,12 @@ static const flow_t flows[] = {
+ #if CONFIG_P25 && CONFIG_NXDN
+ 	{ "M on a radio with AM: a DMR channel's mode round to AM", "am p25 nxdn ok 5 ok down down", "ok ok ok ok ok",
+ 	  "focus=Mode shows=AM hides=Color_code", 5, false },
++#endif
++#if CONFIG_YSF
++	{ "Stored channel editor offers one YSF mode", "dlmode:ysf ok 5 ok down down", "ok",
++	  "focus=Mode shows=YSF hides=YSF_Wide hides=YSF_Narrow", 1, false },
++	{ "Stored channel editor cycles from YSF to FM", "dlmode:ysf ok 5 ok down down ok", "ok",
++	  "focus=Mode shows=FM hides=Data_type", 1, false },
+ #endif
+ 	// With no P25 or NXDN radio the row goes FM, AM, DMR
+ 	{ "M on a radio with AM: a DMR channel goes to FM then AM", "am ok 5 ok down down", "ok ok",
+diff --git a/tests/host/ysfCodeplugTest.c b/tests/host/ysfCodeplugTest.c
+index 23b2ace..7de9f39 100644
+--- a/tests/host/ysfCodeplugTest.c
++++ b/tests/host/ysfCodeplugTest.c
+@@ -188,13 +188,13 @@ static void test_conv_load(void)
+ 	CHECK(codeplug_channel(11, &c) && ysf_conv_load(11, &c, &cfg) && cfg.conv.dt == YSF_DT_VD_MODE2 &&
+ 	      cfg.conv.narrow && cfg.conv.rx_dgid == 127 && cfg.conv.tx_dgid == 5 &&
+ 	      strcmp(cfg.conv.dest, "XE1ARS") == 0);
+-	// Save and reopen every combination through the radio's tagged-channel path.
++	// Saving writes the deviation for the data type, even with a stale value from an older editor.
+ 	for (uint8_t dt = 0; dt <= YSF_DT_VOICE_FR; dt++) {
+ 		for (unsigned narrow = 0; narrow <= 1; narrow++) {
+ 			ysf_conv_t saved = { .dt = dt, .narrow = narrow != 0, .rx_dgid = 127, .tx_dgid = 5, .dest = "G3LJL" };
+ 			CHECK(ysf_conv_save(11, &c, &saved));
+ 			CHECK(codeplug_channel(11, &c) && ysf_conv_load(11, &c, &cfg));
+-			CHECK(cfg.conv.dt == dt && cfg.conv.narrow == saved.narrow && cfg.conv.rx_dgid == 127 &&
++			CHECK(cfg.conv.dt == dt && cfg.conv.narrow == (dt != YSF_DT_VOICE_FR) && cfg.conv.rx_dgid == 127 &&
+ 			      cfg.conv.tx_dgid == 5 && strcmp(cfg.conv.dest, "G3LJL") == 0);
+ 		}
+ 	}
+diff --git a/tests/vectors/channel-modes.txt b/tests/vectors/channel-modes.txt
+index 99f171f..5e13299 100644
+--- a/tests/vectors/channel-modes.txt
++++ b/tests/vectors/channel-modes.txt
+@@ -133,26 +133,27 @@ nxdnunit 30 3E8 3E8
+ #
+ # ysfconv <block> <data type> <narrow 0|1> <RX DG-ID> <TX DG-ID> <destination>: decoding a YSF channel's block
+ ysfconv - 0 1 0 0 ALL
+-ysfconv 00000020202020202020202020 0 0 0 0 ALL
+-ysfconv 010000414C4C20202020202020 1 0 0 0 ALL
++ysfconv 00000020202020202020202020 0 1 0 0 ALL
++ysfconv 010000414C4C20202020202020 1 1 0 0 ALL
+ ysfconv 067F8558453141525320202020 2 1 7F 5 XE1ARS
+-ysfconv 027F8547334C4A4C2020202020 2 0 7F 5 G3LJL
++ysfconv 027F8547334C4A4C2020202020 2 1 7F 5 G3LJL
+ ysfconv 030A0043512020202020202020 3 0 A A CQ
+-ysfconv 00FF00414C4C20202020202020 0 0 0 0 ALL
+-ysfconv 02 2 0 0 0 ALL
++ysfconv 00FF00414C4C20202020202020 0 1 0 0 ALL
++ysfconv 02 2 1 0 0 ALL
+ ysfconv 05 1 1 0 0 ALL
+-ysfconv 07 3 1 0 0 ALL
+-ysfconv 000A80584531 0 0 A 0 XE1
++ysfconv 07 3 0 0 0 ALL
++ysfconv 000A80584531 0 1 A 0 XE1
+ ysfconv 0400FF414C4C20202020202020 0 1 0 7F ALL
+-ysfconv 00000000FF2020202020202020 0 0 0 0 ALL
++ysfconv 00000000FF2020202020202020 0 1 0 0 ALL
+ #
+ # ysfenc <data type> <narrow> <RX DG-ID> <TX DG-ID> <destination> <block>: encoding
+-ysfenc 0 0 0 0 ALL 000000414C4C20202020202020
+-ysfenc 1 0 0 0 ALL 010000414C4C20202020202020
++ysfenc 0 0 0 0 ALL 040000414C4C20202020202020
++ysfenc 1 0 0 0 ALL 050000414C4C20202020202020
+ ysfenc 2 1 7F 5 XE1ARS 067F8558453141525320202020
+ ysfenc 3 0 A A CQ 030A0043512020202020202020
++ysfenc 3 1 A A CQ 030A0043512020202020202020
+ ysfenc 0 1 0 7F ALL 0400FF414C4C20202020202020
+-ysfenc 0 0 A 0 XE1 000A8058453120202020202020
++ysfenc 0 0 A 0 XE1 040A8058453120202020202020
+ #
+ # ysfident <record> <source> <downlink> <uplink>: decoding the radio-wide YSF identity record ("-" is empty)
+ ysfident - - - -

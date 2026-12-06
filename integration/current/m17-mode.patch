@@ -2779,9 +2779,9 @@ index 5b92419..e6b310a 100644
  #if CONFIG_CHANNEL_EDIT
 -// The modes the Mode row steps through, in this order: FM, AM, DMR, P25, NXDN at 4800 and at 9600 bit/s, YSF Wide and YSF Narrow
 -enum { CM_FM, CM_AM, CM_DMR, CM_P25, CM_NXDN_4800, CM_NXDN_9600, CM_YSF_WIDE, CM_YSF_NARROW, CM_COUNT, CM_OTHER = 0xFF };
-+// The modes the Mode row steps through, in this order: FM, AM, DMR, P25, NXDN at 4800 and at 9600 bit/s, YSF Wide and
-+// YSF Narrow, M17
-+enum { CM_FM, CM_AM, CM_DMR, CM_P25, CM_NXDN_4800, CM_NXDN_9600, CM_YSF_WIDE, CM_YSF_NARROW, CM_M17, CM_COUNT,
++// The modes the Mode row steps through, in this order: FM, AM, DMR, P25, NXDN at 4800 and at 9600 bit/s,
++// YSF, M17
++enum { CM_FM, CM_AM, CM_DMR, CM_P25, CM_NXDN_4800, CM_NXDN_9600, CM_YSF, CM_M17, CM_COUNT,
 +       CM_OTHER = 0xFF };
  
  // Whether this build and radio run step m for a channel received on c's frequency. A listen band (the air band, the

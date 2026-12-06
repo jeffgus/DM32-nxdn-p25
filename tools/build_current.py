@@ -23,9 +23,11 @@ UPSTREAM = 'https://github.com/RadioFoundry/RadioFoundry.git'
 PATCH_DIR = ROOT / 'integration/current'
 VARIANT_DIR = ROOT / 'integration/variants'
 RELEASE_VARIANTS = ('full', 'multimode', 'dmr-fm')
+SIGNAL_MODULES = {'monitor-scan': 'MONITOR_SCAN', 'cw': 'CW'}
 OPTIONAL_MODULES = {
 	'aprs': 'APRS', 'dstar': 'DSTAR', 'm17': 'M17', 'mdc1200': 'MDC1200',
 	'nxdn': 'NXDN', 'p25': 'P25', 'rssi-graph': 'RSSI_GRAPH', 'ysf': 'YSF',
+	**SIGNAL_MODULES,
 }
 EXPERIMENTAL_MODULES = {'monitor-scan': 'MONITOR_SCAN', 'cw': 'CW', 'satellite': 'SATELLITE_TLE'}
 PATCHES = (
@@ -325,7 +327,59 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'm17-hash-address.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'dm32-dtmf-gnss-home-frequency.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'dm32-gps-bds-default.patch', cwd=tree)
+	# RadioFoundry 108d464b (Spencer Fowler N4NQV): admit fast simplex replies.
+	run('git', 'apply', '--binary', PATCH_DIR / 'dmr-simplex-echo.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dm32-rx-iq-readback.patch', cwd=tree)
+	run('git', 'apply', '--binary', '-C2', PATCH_DIR / 'dec04-dm32-issue-fixes.patch', cwd=tree)
+	if dstar:
+		run('git', 'apply', '--binary', PATCH_DIR / 'dec04-dstar-callsign.patch', cwd=tree)
+	run('git', 'apply', '--binary', '-C2', PATCH_DIR / 'compact-last-heard-callsigns.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'codeplug-general-identity.patch', cwd=tree)
+	# Key editor contributed by javibri in #241, adapted to the current settings layout.
+	run('git', 'apply', '--binary', PATCH_DIR / 'vfo-key-types.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'vfo-monitor-default.patch', cwd=tree)
 	run('python3', tree / 'tools/i18n.py', '--sync', cwd=tree)
+	run('git', 'apply', '--binary', '-C1', PATCH_DIR / 'vfo-key-types-es.patch', cwd=tree)
+	# Manual Type-C grants table contributed by javibri in #251.
+	run('git', 'apply', '--binary', PATCH_DIR / 'nxdn-trunk-table.patch', cwd=tree)
+	run('python3', tree / 'tools/i18n.py', '--sync', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'nxdn-trunk-table-es.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'home-monitor-ysf-cps.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'digital-speaker-eq.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'clone-roger-mode.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dmr-return-ysf-frame-total.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dm32-dtmf-mic.patch', cwd=tree)
+	run('git', 'apply', '--binary', '-C0', PATCH_DIR / 'ysf-auto-channel-deviation.patch', cwd=tree)
+	run('git', 'apply', '--binary', '-C0', PATCH_DIR / 'ysf-hotspot-deviation.patch', cwd=tree)
+	# Orange text on black across Home and menus, compatible with older saved preferences.
+	run('git', 'apply', '--binary', PATCH_DIR / 'black-orange-theme.patch', cwd=tree)
+	# Optional D-STAR microphone tone, preserving the existing sound at Normal.
+	if dstar:
+		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-tx-eq.patch', cwd=tree)
+	run('git', 'apply', '--binary', '-C0', PATCH_DIR / 'ysf-hotspot-channel.patch', cwd=tree)
+	# Privacy editor contributed on DM-32 issue 262.
+	run('git', 'apply', '--binary', PATCH_DIR / 'channel-privacy-keys.patch', cwd=tree)
+	run('python3', tree / 'tools/i18n.py', '--sync', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'channel-privacy-keys-es.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dec05-radio-fixes.patch', cwd=tree)
+	# Tier III owns the system ID, granted slot and access; never send a conventional repeater wake-up.
+	run('git', 'apply', '--binary', PATCH_DIR / 'tier3-grant-parameters.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'tier3-access-alignment.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'tier3-send-completion.patch', cwd=tree)
+	# Scan every enabled receive band, including analog-only ranges, while keeping the selected VFO mode.
+	run('git', 'apply', '--binary', PATCH_DIR / 'scanner-all-rx-bands.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dm32-scan-full-range.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'frequency-scan-morse-ui.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'signal-tools-defaults.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'signal-tools-docs.patch', cwd=tree)
+	# Morse listens to received FM audio independently of APRS, with explicit RF-envelope fallback.
+	for patch in ('morse-fm-rx-platform.patch', 'morse-audio-dsp.patch',
+	              'morse-audio-receive.patch', 'morse-rx-source-ui.patch', 'morse-request-test.patch'):
+		run('git', 'apply', '--binary', PATCH_DIR / patch, cwd=tree)
+	# This branch's D-STAR changes (gateway commands, positions sent and heard, the last text), on the fork's D-STAR
+	# sources and patches; src/dstar stays as the fork has it
+	if dstar:
+		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-series.patch', cwd=tree)
 	# This branch's series, on top of the fork's own (re-fitted 2026-12-02 onto the fork's main).
 	# YSF: Wires-X node control behind the common Link screen (status, room list, search, connect, disconnect);
 	# CONFIG_YSF_WIRESX. It takes the place of the fork's ysf-wiresx.patch above: the patch backs that one out first
@@ -337,15 +391,15 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'dmr-networks.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'link-fusion.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'link-p25-nxdn.patch', cwd=tree)
-	# (its D-STAR sources are in src/dstar, copied above; the rest of it is behind CONFIG_DSTAR)
+	# (its D-STAR sources are in dstar-series.patch, applied above; the rest of it is behind CONFIG_DSTAR)
 	run('git', 'apply', '--binary', PATCH_DIR / 'link-dstar.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'sim-live.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'channel-network.patch', cwd=tree)
 	# What the network-logic-verifier agent found (docs/channel-networks.md): numbers a prefix can't send, a pick that
 	# outlived its channel, the prefix on P25 and NXDN commands, dialed networks offered to those, the editor's saves
 	run('git', 'apply', '--binary', PATCH_DIR / 'network-fixes.patch', cwd=tree)
-	# A caller's position in a D-STAR call's slow data (CONFIG_DSTAR_GPS; its D-STAR sources are in src/dstar), and a
-	# caller's speed, course and altitude read and shown on YSF, M17 and D-STAR
+	# A caller's position in a D-STAR call's slow data (CONFIG_DSTAR_GPS; its D-STAR sources are in
+	# dstar-series.patch), and a caller's speed, course and altitude read and shown on YSF, M17 and D-STAR
 	run('git', 'apply', '--binary', PATCH_DIR / 'call-position.patch', cwd=tree)
 	# P25: the position a caller sends in its link control (a manufacturer-specific word, learned off the air), read
 	run('git', 'apply', '--binary', PATCH_DIR / 'p25-position.patch', cwd=tree)
@@ -372,6 +426,19 @@ def prepare(tree, dstar=False):
 	# NXDN channels get Link and the directory; the radio core takes a changed binding once; the list loader keeps one
 	# separator per file and warns about lines it leaves out
 	run('git', 'apply', '--binary', PATCH_DIR / 'network-bugfixes.patch', cwd=tree)
+	# Network follow-ups: the editor hands the binding over before the channel's write (a failing write drops it); a
+	# list's first line with a trailing tab and lines that can't be read are warned about; the DMR VFO is on no
+	# network; the Wires-X favorites and their names in one storage job
+	run('git', 'apply', '--binary', PATCH_DIR / 'network-followups.patch', cwd=tree)
+	# RadioFoundry PR #1377 (DM-32UV digital transmit): DAC_CONTROL, the LNA between bursts, FD6818 0x40 and 0x50 at
+	# DMR key-up on set-up A. Four sections, one per PR commit; any one can be deleted from the file
+	run('git', 'apply', '--binary', PATCH_DIR / 'pr1377-dm32-tx.patch', cwd=tree)
+	# Network mode guard: a channel or VFO tuned in any mode but DMR is on no DMR network (the radio core clears the
+	# state), and a DMR command call is keyed only on a DMR channel on a network
+	run('git', 'apply', '--binary', PATCH_DIR / 'network-mode-guard.patch', cwd=tree)
+	# Hotspot prefix: the channel editor's Width row and a line of what the default talkgroup is sent as; the loader's
+	# --from-dmrgateway prints [[repeater]] tables to review from a copy of a Pi-Star DMRGateway file
+	run('git', 'apply', '--binary', PATCH_DIR / 'hotspot-prefix.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 
@@ -403,7 +470,7 @@ def main():
 	                help='omit a module (repeatable): ' + ', '.join(OPTIONAL_MODULES))
 	ap.add_argument('--with', dest='with_modules', action='append', choices=EXPERIMENTAL_MODULES, default=[],
 	                metavar='EXPERIMENTAL_MODULE',
-	                help='enable an experimental module (repeatable): ' + ', '.join(EXPERIMENTAL_MODULES))
+	                help='enable a module (repeatable; Frequency Scan and Morse are already on): ' + ', '.join(EXPERIMENTAL_MODULES))
 	ap.add_argument('--dstar', action=argparse.BooleanOptionalAction, default=True,
 	                help='build experimental D-STAR DV for the VFO and stored channels (RF unverified)')
 	ap.add_argument('--hotspot', action=argparse.BooleanOptionalAction, default=False,
@@ -416,6 +483,8 @@ def main():
 	ap.add_argument('--monitor-cw-tests-only', action='store_true',
 	                help='run native Monitor Scan/CW regression tests without fetching or building firmware')
 	args = ap.parse_args()
+	if set(args.without) & set(args.with_modules):
+		ap.error('the same module cannot be both enabled and disabled')
 	check_monitor_cw()
 	if args.monitor_cw_tests_only:
 		return
@@ -451,7 +520,8 @@ def main():
 	options['M17'] = 'n' if 'm17' in disabled else 'y'
 	options['MDC1200'] = 'n' if 'mdc1200' in disabled else 'y'
 	options['DSTAR'] = 'y' if dstar else 'n'
-	options.update({name: 'y' if key in args.with_modules else 'n' for key, name in EXPERIMENTAL_MODULES.items()})
+	options.update({name: 'y' if key in args.with_modules or (key in SIGNAL_MODULES and key not in disabled)
+	                else 'n' for key, name in EXPERIMENTAL_MODULES.items()})
 	# The board registry first, by itself: its rule reads every board's switches, and the CONFIG_ values below
 	# reach it through the environment (CONFIG_NET_HTTP=y stops on a board without TCP)
 	run('make', 'BOARD=dm32', 'CROSS=' + args.cross, 'registry', cwd=tree)

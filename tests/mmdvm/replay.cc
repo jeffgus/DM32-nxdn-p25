@@ -113,7 +113,7 @@ int main(int argc, char** argv)
     }
     if (mode == "dn" || mode == "vd1" || mode == "vw") {
         CYSFRX rx;
-        return (pcm ? replay_pcm16(rx, capture) : replay(rx, capture, 5, mode == "vw" ? 500 : 250)) ? 0 : 1;
+        return (pcm ? replay_pcm16(rx, capture) : replay(rx, capture, 5, 500)) ? 0 : 1;
     }
     if (mode == "nxdn48" || mode == "nxdn96") {
         CNXDNRX rx;

@@ -1,0 +1,999 @@
+diff --git a/core/codeplug/net_cfg.c b/core/codeplug/net_cfg.c
+index a00e27bf..b627337e 100644
+--- a/core/codeplug/net_cfg.c
++++ b/core/codeplug/net_cfg.c
+@@ -278,7 +278,7 @@ bool net_fav_toggle(net_def_t *d, uint32_t number)
+ 	return true;
+ }
+ 
+-bool net_bind_set(uint16_t ch, const char *name, uint8_t net, uint8_t prefix, uint32_t def_tg)
++bool net_bind_set(uint16_t ch, const char *name, uint8_t net, uint8_t prefix, uint8_t width, uint32_t def_tg)
+ {
+ 	uint8_t v[BIND_LEN];
+ 	int len = bind_raw(ch, v);
+@@ -295,6 +295,9 @@ bool net_bind_set(uint16_t ch, const char *name, uint8_t net, uint8_t prefix, ui
+ 	v[1] = net;
+ 	put(&v[2], codeplug_name_check(name), 2);
+ 	v[4] = prefix <= 9u ? prefix : NET_NONE;
++	if (width >= 1u && width <= 7u) {
++		v[5] = width;
++	}
+ 	put(&v[6], def_tg, 3);
+ 	return codeplug_kv_set(bind_key(ch), v, BIND_LEN);
+ }
+diff --git a/core/codeplug/net_cfg.h b/core/codeplug/net_cfg.h
+index 9c863b2e..3a135b17 100644
+--- a/core/codeplug/net_cfg.h
++++ b/core/codeplug/net_cfg.h
+@@ -85,9 +85,9 @@ bool net_cmd(const net_def_t *d, const net_bind_t *b, net_cmd_t cmd, uint32_t *i
+ bool net_fav_is(const net_def_t *d, uint32_t number);
+ bool net_fav_toggle(net_def_t *d, uint32_t number);
+ // The radio's channel editor: channel ch, named name, is on network net from now, NET_NONE on none (a codeplug
+-// write), with this prefix (NET_NONE: none) and default talkgroup. The width a binding had is kept. False: the
+-// write failed
+-bool net_bind_set(uint16_t ch, const char *name, uint8_t net, uint8_t prefix, uint32_t def_tg);
++// write), with this prefix (NET_NONE: none), the digits after it (1 to 7; another value keeps the width the binding
++// had, 6 for a new one) and default talkgroup. False: the write failed
++bool net_bind_set(uint16_t ch, const char *name, uint8_t net, uint8_t prefix, uint8_t width, uint32_t def_tg);
+ // The radio's channel editor: channel ch was renamed (its binding follows), deleted, or copied to ch_to under name
+ void net_bind_renamed(uint16_t ch, const char *old_name, const char *new_name);
+ void net_bind_deleted(uint16_t ch);
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index 177f7d4a..2839739f 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -2642,11 +2642,21 @@ msgctxt "CHAN_LABEL_NET_PREFIX"
+ msgid "Hotspot prefix"
+ msgstr "Prefijo hotspot"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_NET_WIDTH"
++msgid "Width"
++msgstr "Dígitos"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_NET_TG"
+ msgid "Default TG"
+ msgstr "TG inicial"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_NET_SENDS"
++msgid "Sends"
++msgstr "Envía"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_RATE"
+ msgid "Rate"
+@@ -2822,6 +2832,11 @@ msgctxt "CHAN_VALUE_NET_CONTACT"
+ msgid "The contact"
+ msgstr "El contacto"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_VALUE_NET_TOO_LONG"
++msgid "Too long"
++msgstr "Demasiado largo"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_VALUE_TRUNK_ALL"
+ msgid "All groups"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index b55a1382..02051155 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -2642,11 +2642,21 @@ msgctxt "CHAN_LABEL_NET_PREFIX"
+ msgid "Hotspot prefix"
+ msgstr "Préfixe hotspot"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_NET_WIDTH"
++msgid "Width"
++msgstr "Chiffres"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_NET_TG"
+ msgid "Default TG"
+ msgstr "TG par défaut"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_NET_SENDS"
++msgid "Sends"
++msgstr "Envoie"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_RATE"
+ msgid "Rate"
+@@ -2822,6 +2832,11 @@ msgctxt "CHAN_VALUE_NET_CONTACT"
+ msgid "The contact"
+ msgstr "Le contact"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_VALUE_NET_TOO_LONG"
++msgid "Too long"
++msgstr "Trop long"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_VALUE_TRUNK_ALL"
+ msgid "All groups"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index 020683a8..14ea4c16 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -2642,11 +2642,21 @@ msgctxt "CHAN_LABEL_NET_PREFIX"
+ msgid "Hotspot prefix"
+ msgstr "Prefisso hotspot"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_NET_WIDTH"
++msgid "Width"
++msgstr "Cifre"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_NET_TG"
+ msgid "Default TG"
+ msgstr "TG predefinito"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_NET_SENDS"
++msgid "Sends"
++msgstr "Invia"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_RATE"
+ msgid "Rate"
+@@ -2822,6 +2832,11 @@ msgctxt "CHAN_VALUE_NET_CONTACT"
+ msgid "The contact"
+ msgstr "Il contatto"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_VALUE_NET_TOO_LONG"
++msgid "Too long"
++msgstr "Troppo lungo"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_VALUE_TRUNK_ALL"
+ msgid "All groups"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index ef63124b..4bb855aa 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -2644,11 +2644,21 @@ msgctxt "CHAN_LABEL_NET_PREFIX"
+ msgid "Hotspot prefix"
+ msgstr ""
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_NET_WIDTH"
++msgid "Width"
++msgstr "位数"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_NET_TG"
+ msgid "Default TG"
+ msgstr "默认组"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_NET_SENDS"
++msgid "Sends"
++msgstr "发送"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_RATE"
+ msgid "Rate"
+@@ -2824,6 +2834,11 @@ msgctxt "CHAN_VALUE_NET_CONTACT"
+ msgid "The contact"
+ msgstr "联系人"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_VALUE_NET_TOO_LONG"
++msgid "Too long"
++msgstr "过长"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_VALUE_TRUNK_ALL"
+ msgid "All groups"
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index aa5b02d7..aa6b57bf 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -2987,7 +2987,7 @@ static const ui_scr_def_t chlist_screen = {
+ // ======================= One channel's settings, edited in place (ui.md 2.1) =======================
+ // Without CONFIG_CHANNEL_EDIT the rows are read only and OK goes to the channel
+ 
+-enum { CE_NAME, CE_NUMBER, CE_MODE, CE_NET, CE_NET_PREFIX, CE_NET_TG, CE_CODE, CE_RATE, CE_DEST, CE_TRUNK, CE_URCALL, CE_RPT1, CE_RPT2,
++enum { CE_NAME, CE_NUMBER, CE_MODE, CE_NET, CE_NET_PREFIX, CE_NET_WIDTH, CE_NET_TG, CE_NET_SENDS, CE_CODE, CE_RATE, CE_DEST, CE_TRUNK, CE_URCALL, CE_RPT1, CE_RPT2,
+        CE_RX, CE_TX, CE_POWER, CE_RX_ONLY, CE_BW, CE_RX_TONE, CE_TX_TONE, CE_VOX,
+        CE_LOW_DEV, CE_BURST,
+        CE_ANI, CE_ANI_SEND, CE_ANI_ID, CE_ANI_DECODE,	// an FM channel's signaling ID (MDC-1200): its type, when it is sent, the ID, decode
+@@ -3071,6 +3071,9 @@ static void ced_aes_set(int32_t id)
+ 
+ static uint8_t ced_rows[CE_COUNT];
+ static uint8_t ced_n;
++#if CONFIG_DMR || (CONFIG_DMR_NETWORKS && CONFIG_CHANNEL_EDIT)
++static contact_t ced_contact;		// a contact read for a row (static: the UI task's stack is short)
++#endif
+ 
+ // The Network row (docs/spec/dmr-networks.md 10): the network a DMR, P25, NXDN or D-STAR channel is on, one of those
+ // the codeplug defines. It is no part of the channel's record: a binding beside it, written when the channel is saved
+@@ -3107,13 +3110,43 @@ static bool ced_net_ok(uint8_t n)
+ 	return ui_svc_net_def(n, &d) && ced_net_fits(&d);
+ }
+ 
+-// Whether a talkgroup is one the prefix can send: at most its width in digits
++// Whether a talkgroup is one the prefix can send: at most its width in digits, and with the prefix no more than the
++// largest DMR ID the radio core sends (NET_ID_MAX, dmr-networks.md 1.4)
+ static bool ced_net_tg_fits(uint32_t tg)
+ {
+ 	uint32_t unit = 1;
+ 	for (uint8_t i = 0; i < ced_nb.width && i < 9; i++)
+ 		unit *= 10u;
+-	return ced_nb.prefix > 9 || tg < unit;
++	return ced_nb.prefix > 9 || (tg < unit && ced_nb.prefix * unit + tg <= CODEPLUG_DMR_ID_MAX);
++}
++
++// The ID that goes out for the channel's default talkgroup (dmr-networks.md 10): the default, or the contact's
++// talkgroup as the network numbers it, with the prefix; a private contact as it is. 0: nothing to send. False: it is
++// longer than the prefix's width allows
++static bool ced_net_sends(uint32_t *id)
++{
++	contact_t *c = &ced_contact;
++	uint32_t tg = ced_nb.def_tg, unit = 1;
++	bool pre = ced_nb.prefix <= 9;
++	for (uint8_t i = 0; i < ced_nb.width && i < 9; i++)
++		unit *= 10u;
++	*id = 0;
++	if (tg == 0) {
++		if (ced_ch.contact == 0 || !codeplug_contact(ced_ch.contact, c))
++			return true;
++		tg = c->id;
++		if (c->type == CONTACT_PRIVATE)
++			pre = false;	// a call to a station is never prefixed
++		else if (pre && tg / unit == ced_nb.prefix)
++			tg %= unit;	// a contact that carries the prefix already
++	}
++	if (pre) {
++		if (tg >= unit || ced_nb.prefix * unit + tg > CODEPLUG_DMR_ID_MAX)
++			return false;
++		tg += ced_nb.prefix * unit;
++	}
++	*id = tg;
++	return true;
+ }
+ 
+ // The next network that fits after n, or none
+@@ -3242,11 +3275,14 @@ static bool ced_changed(uint8_t r)
+ 	}
+ 	if (r >= CE_ZONES)
+ 		return false;
+-	if (r >= CE_NET && r <= CE_NET_TG) {
++	if (r >= CE_NET && r <= CE_NET_SENDS) {
+ #if CONFIG_DMR_NETWORKS
+-		// The two under it are a DMR channel's: on another they are not shown, so they never count as a change
+-		return r == CE_NET ? ced_nb.net != ced_nb_orig.net : !ced_net_dmr() ? false :
+-		       r == CE_NET_PREFIX ? ced_nb.prefix != ced_nb_orig.prefix : ced_nb.def_tg != ced_nb_orig.def_tg;
++		// The rows under it are a DMR channel's: on another they are not shown, so they never count as a change. The
++		// width is shown with a prefix only, and the line of what is sent is no setting
++		return r == CE_NET ? ced_nb.net != ced_nb_orig.net : !ced_net_dmr() || r == CE_NET_SENDS ? false :
++		       r == CE_NET_PREFIX ? ced_nb.prefix != ced_nb_orig.prefix :
++		       r == CE_NET_WIDTH ? ced_nb.prefix <= 9 && ced_nb.width != ced_nb_orig.width :
++		       ced_nb.def_tg != ced_nb_orig.def_tg;
+ #else
+ 		return false;
+ #endif
+@@ -3651,16 +3687,20 @@ static void ced_build(void)
+ 		ced_nb.net = UI_NET_NO_NET;
+ 	if (ced_nb.net == UI_NET_NO_NET || !ced_net_dmr()) {	// and what a hotspot or a default is to it
+ 		ced_nb.prefix = UI_NET_NO_NET;
++		ced_nb.width = 6;
+ 		ced_nb.def_tg = 0;
+ 	}
+ 	bool net_row = !into && (ced_nb.net != UI_NET_NO_NET || ced_net_next(UI_NET_NO_NET) != UI_NET_NO_NET);
+ 	bool net_dmr_rows = net_row && ced_nb.net != UI_NET_NO_NET && ced_net_dmr();
++	ui_net_def_t nd;	// a dialed network's PTT goes to its gateway: no default talkgroup is sent
++	bool net_sends = net_dmr_rows && ui_svc_net_def(ced_nb.net, &nd) && !nd.dialed;
++	bool net_width = net_dmr_rows && ced_nb.prefix <= 9;
+ #else
+-	bool net_row = false, net_dmr_rows = false;
++	bool net_row = false, net_dmr_rows = false, net_sends = false, net_width = false;
+ #endif
+ 	for (uint8_t r = 0; r < CE_COUNT; r++) {
+-		if (r >= CE_NET && r <= CE_NET_TG) {
+-			if (r == CE_NET ? net_row : net_dmr_rows)
++		if (r >= CE_NET && r <= CE_NET_SENDS) {
++			if (r == CE_NET ? net_row : r == CE_NET_WIDTH ? net_width : r == CE_NET_SENDS ? net_sends : net_dmr_rows)
+ 				ced_rows[ced_n++] = r;
+ 			continue;
+ 		}
+@@ -3949,7 +3989,8 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+ {
+ 	static const tr_id_t labels[CE_COUNT] = { TRN(LABEL_NAME, "Name"), TRN(CHAN_LABEL_NUMBER, "Number"),
+ 		TRN(LABEL_MODE, "Mode"), TRN(CHAN_LABEL_NETWORK, "Network"),
+-		TRN(CHAN_LABEL_NET_PREFIX, "Hotspot prefix"), TRN(CHAN_LABEL_NET_TG, "Default TG"), TRX(CHAN_LABEL_NAC, "NAC"), TRN(CHAN_LABEL_RATE, "Rate"),
++		TRN(CHAN_LABEL_NET_PREFIX, "Hotspot prefix"), TRN(CHAN_LABEL_NET_WIDTH, "Width"),
++		TRN(CHAN_LABEL_NET_TG, "Default TG"), TRN(CHAN_LABEL_NET_SENDS, "Sends"), TRX(CHAN_LABEL_NAC, "NAC"), TRN(CHAN_LABEL_RATE, "Rate"),
+ 		TRN(CHAN_LABEL_DEST, "Destination"), TRN(CHAN_LABEL_TRUNK, "Trunk"),
+ 		TRX(CHAN_LABEL_URCALL, "URCALL"), TRX(CHAN_LABEL_RPT1, "RPT1"), TRX(CHAN_LABEL_RPT2, "RPT2"),
+ 		TRX(CHAN_LABEL_RX, "RX"), TRX(CHAN_LABEL_TX, "TX"), TRN(LABEL_POWER, "Power"),
+@@ -4038,12 +4079,25 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+ 		else
+ 			sb_str(&b, TR(VALUE_NONE, "None"));
+ 		break;
++	case CE_NET_WIDTH:
++		sb_u32(&b, ced_nb.width, 1);
++		break;
+ 	case CE_NET_TG:
+ 		if (ced_nb.def_tg != 0)
+ 			sb_u32(&b, ced_nb.def_tg, 1);
+ 		else
+ 			sb_str(&b, TR(CHAN_VALUE_NET_CONTACT, "The contact"));
+ 		break;
++	case CE_NET_SENDS: {	// read only: what PTT calls with the default talkgroup
++		uint32_t id;
++		if (!ced_net_sends(&id))
++			sb_str(&b, TR(CHAN_VALUE_NET_TOO_LONG, "Too long"));
++		else if (id != 0)
++			sb_u32(&b, id, 1);
++		else
++			sb_str(&b, TR(VALUE_NONE, "None"));
++		break;
++	}
+ #endif
+ 	case CE_MODE:
+ 		// What the radio does with it: a listen band is AM or FM whatever the channel says
+@@ -4234,30 +4288,30 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+ 		break;
+ #if CONFIG_DMR
+ 	case CE_CONTACT: {
+-		static contact_t c;
++		contact_t *c = &ced_contact;
+ #if CONFIG_P25
+ 		if (ced_is_p25(ch)) {
+ 			uint16_t contact = codeplug_channel_talk_contact(ch);
+-			bool have = contact != 0 && codeplug_contact(contact, &c);
+-			bool unit = have && c.type == CONTACT_PRIVATE;
++			bool have = contact != 0 && codeplug_contact(contact, c);
++			bool unit = have && c->type == CONTACT_PRIVATE;
+ 			uint32_t dst = P25_CP_TG_DEFAULT;
+ 			if (have) {
+-				if (c.type == CONTACT_ALL_CALL)
++				if (c->type == CONTACT_ALL_CALL)
+ 					dst = P25_CP_TG_ALL;
+-				else if (unit || (c.id != 0 && c.id <= UINT16_MAX))
+-					dst = c.id;
++				else if (unit || (c->id != 0 && c->id <= UINT16_MAX))
++					dst = c->id;
+ 			}
+ 			sb_str(&b, unit ? "ID " : "TG ");
+ 			sb_u32(&b, dst, 1);
+-			if (have && (unit || dst == c.id || c.type == CONTACT_ALL_CALL)) {
++			if (have && (unit || dst == c->id || c->type == CONTACT_ALL_CALL)) {
+ 				sb_chr(&b, ' ');
+-				sb_str(&b, c.name);
++				sb_str(&b, c->name);
+ 			}
+ 			break;
+ 		}
+ #endif
+-		if (ch->contact != 0 && codeplug_contact(ch->contact, &c))
+-			sb_str(&b, c.name);
++		if (ch->contact != 0 && codeplug_contact(ch->contact, c))
++			sb_str(&b, c->name);
+ 		else
+ 			sb_str(&b, TR(VALUE_NONE, "None"));
+ 		break;
+@@ -5101,12 +5155,16 @@ static void chinfo_select(uint16_t i, bool hold)
+ 	case CE_NET: {
+ 		uint8_t was = ced_nb.net;
+ 		ced_nb.net = ced_net_next(was);	// the next one that fits, None after the last
+-		if (ced_nb.net != was) {	// a prefix and a default are one network's
++		if (ced_nb.net != was) {	// a prefix, its width and a default are one network's
+ 			ced_nb.prefix = UI_NET_NO_NET;
++			ced_nb.width = 6;
+ 			ced_nb.def_tg = 0;
+ 		}
+ 		break;
+ 	}
++	case CE_NET_WIDTH:	// 1 to 7 digits after the prefix. A default it no longer fits stays: Sends says so
++		ced_nb.width = ced_nb.width >= 7 ? 1 : (uint8_t)(ced_nb.width + 1u);
++		break;
+ 	case CE_NET_PREFIX:	// None, 0 to 9, None
+ 		ced_nb.prefix = ced_nb.prefix > 9 ? 0 : ced_nb.prefix == 9 ? UI_NET_NO_NET : (uint8_t)(ced_nb.prefix + 1u);
+ 		if (!ced_net_tg_fits(ced_nb.def_tg))
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index 8e88c396..4ce05bf0 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -174,7 +174,7 @@ enum { UI_NET_MODE_DMR = 1, UI_NET_MODE_P25 = 2, UI_NET_MODE_NXDN = 4, UI_NET_MO
+ typedef struct {
+ 	uint8_t net;		// UI_NET_NO_NET: on none
+ 	uint8_t prefix;		// the digit a hotspot puts before the network's numbers, UI_NET_NO_NET: none
+-	uint8_t width;		// digits after the prefix (read only: a binding keeps its own)
++	uint8_t width;		// digits after the prefix, 1 to 7 (6 for a new binding)
+ 	uint32_t def_tg;	// the default talkgroup in the network's numbering, 0 = the channel's contact
+ } ui_net_bind_t;
+ typedef struct {
+diff --git a/core/ui/ui_svc_net.c b/core/ui/ui_svc_net.c
+index 0e68de2b..7cf3235e 100644
+--- a/core/ui/ui_svc_net.c
++++ b/core/ui/ui_svc_net.c
+@@ -57,7 +57,8 @@ static void net_job(void *ctx)
+ 		job.fav = false;
+ 	}
+ 	if (job.bind) {		// the same
+-		bool ok = net_bind_set(job.bind_ch, job.bind_name, job.bind_to.net, job.bind_to.prefix, job.bind_to.def_tg);
++		bool ok = net_bind_set(job.bind_ch, job.bind_name, job.bind_to.net, job.bind_to.prefix,
++				       job.bind_to.width, job.bind_to.def_tg);
+ 		job.bind = false;
+ 		if (!ok) {	// the channel was written and its network not: the editor's "Saved" was not the whole story
+ 			ui_event_t ev;
+diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
+index 1a2dcd49..3c7e6963 100644
+--- a/docs/spec/dmr-networks.md
++++ b/docs/spec/dmr-networks.md
+@@ -192,6 +192,17 @@ that is none of these is an error. A repeater whose prefix can't send its defaul
+ network's numbers (gateway, disconnect, status, echo) is an error. The loader binds by channel name and does not
+ look at the channel's mode. `modes` is a list of `dmr`, `p25`, `nxdn`, `dstar`: the channel editor offers the network to those only. A repeater names a channel that is already stored. List files are a number and a name a line. The separator is the file's: a tab, else whichever of `;` and `,` comes first on its first entry (a name may hold the other); whitespace at either end of a line, a trailing tab among it, is not looked at. A later line of entries in another separator is left out, and the loader counts and names them in a warning. So is a line that begins as an entry (a digit, or a reflector's type and a digit) and can't be read as one, and an entry whose number the radio can't hold (0, or over 16777215): no line of data is left out without a warning. Lines that begin otherwise are headers.
+ 
++`net_write.py --from-dmrgateway FILE [--definitions DEFS] [--channel-template T] [-o OUT]` reads a copy of a Pi-Star
++DMRGateway file (an INI file, `/etc/dmrgateway` on the hotspot) and prints `[[repeater]]` tables for the user to review
++and add to a definitions file; it never talks to a radio. For each `[DMR Network N]` with `Enabled=1`:
++
++| Item | Rule |
++|---|---|
++| Network | The address's host by a table: `brandmeister.network` and its subdomains BrandMeister, `tgif.network` TGIF, `*.freestar.network` SystemX, `*.freedmr.*` FreeDMR. With `--definitions`, the definition whose name matches the table's network or the section's `Name` (letters and digits, either containing the other, one match only). None: the section's `Name`, and the table is commented |
++| Prefix and width | A rule `TGRewriteN=slot,FROM,slot,TO,RANGE` with TO 1, FROM = P x 10^w + 1 (P 1 to 9) and RANGE 10^w - 1 gives prefix P, width w. A single-talkgroup rule (RANGE 1) and a pass-through (FROM = TO) give none. No such rule: no prefix (`PassAllTG` noted). Two prefixes: a warning and a commented table. A range rule of another form: a warning; the table is commented if it gives no prefix |
++| Channel | `--channel-template`, default `Hotspot {network}`; the output's header says to change it to the radio's channel name |
++| Left out | A section not enabled (a comment says so); `[XLX Network]` (a comment with its slot, talkgroup and startup reflector). Password, Options and every key not named here are never read |
++
+ ## 7. Screens
+ 
+ | Where | Classic channel | Direct network | Dialed network |
+@@ -295,28 +306,30 @@ from the loader.
+ |---|---|---|
+ | Network | On a plain DMR channel and on a P25, NXDN or D-STAR channel, when the codeplug holds a definition that fits or the channel is bound. Not in a listen band, not on Copy here | The next definition that fits, by its number; None after the last |
+ | Hotspot prefix | On a plain DMR channel with a network picked | None, 0 to 9, None |
+-| Default TG | The same | Opens it: digits type a talkgroup in the network's numbering, OK keeps it. 0 is the channel's contact |
++| Width | The same, with a prefix (not None) | The digits after the prefix: 1 to 7, then 1. A new prefix has the binding's width, 6 for a new binding |
++| Default TG | On a plain DMR channel with a network picked | Opens it: digits type a talkgroup in the network's numbering, OK keeps it. 0 is the channel's contact |
++| Sends | The same, on a direct network (a dialed one's PTT goes to its gateway talkgroup) | Nothing: read only. The ID the default talkgroup goes out as: the default, or the contact's talkgroup as the network numbers it (1.4: an ID carrying the prefix is the number after it), with the prefix (prefix x 10^width + number); a private contact as it is, never prefixed. "Too long" where the prefix can't send it (more digits than the width, or above 16776415, the largest ID it sends: 1.4); a default typed on the radio is refused for the same reasons, "None" where there is no contact |
+ 
+ | Item | |
+ |---|---|
+ | Where | The channel's settings, under Mode, with `CONFIG_CHANNEL_EDIT` |
+ | Fits | D-STAR: definitions of kind 2 only. DMR, P25, NXDN: every other definition, a dialed one on DMR only. A definition that names its modes (2.2, octet 31) is offered to those only; one that names none, to every mode its kind allows |
+ | A stored binding that does not fit | The loader can leave one (it does not look at the mode). The row says None and a save leaves the record alone, unless a network is picked |
+-| Default TG and the prefix | A talkgroup of more digits than the binding's width is refused when typed ("Too long for the hotspot prefix"); stepping the prefix onto one that no longer fits makes it the contact |
++| Default TG and the prefix | A talkgroup of more digits than the binding's width is refused when typed ("Too long for the hotspot prefix"); stepping the prefix onto one that no longer fits makes it the contact. Stepping the width keeps it: Sends says "Too long", and saved so, the radio uses the contact (1.4) |
+ | One write at a time | The storage task holds one job. The binding is handed over first and waits (`ui_svc_net.c`, never posted by `ui_svc_net_bind` itself); the channel's write is posted next. The housekeeping task outranks the UI task, so the channel's job may run and fail before the editor's call returns: the binding, already waiting, is dropped with it. A channel write the storage service does not take drops the binding at once; `ui_svc_net_poll`, every UI tick, posts it once no codeplug write is pending, running, held for the foreign codeplug question or queued (`ui_svc_write_busy`). Favorites, the talkgroup kept and the "keep" setting wait the same way |
+ | A write not taken | `ui_svc_net_bind` returns false only while the binding saved before is not written yet. The rows stay marked as changed (Back asks), the toast says "Couldn't save the channel's network", and the next save writes the binding |
+ | A write that fails | `net_bind_set` failing on the storage task raises `UI_EV_SAVE_FAILED` with the same text |
+ | A held write dropped | The foreign codeplug question answered Cancel or Use, or the channel's write failing on the storage task (the channel's own job, or the zone edit that adds a Copy here): the binding saved with the channel is dropped too (`ui_svc_net_bind_drop`), never written |
+ | The channel in use | The radio core takes a binding written after its channel's reload: a key written (`codeplug_kv_serial`) that changes the binding of the channel in use (none, another network, prefix, default, a new name's binding) loads the channel again (`net_kv_check`). Other keys (favorites, the talkgroup kept) leave it as it is |
+-| Mode stepped | A network that no longer fits is dropped with the step, and the prefix and default talkgroup with it or when the channel is no longer DMR |
+-| Another network picked | The prefix is None and the default talkgroup the contact again: they were the other network's |
+-| Save | `net_bind_set` on the storage task, after the channel's own write, whenever the channel is or was bound. The binding is found by the channel's number and its name's check, so it is written again for a new name and for Save as new channel |
+-| Width | Not on the radio. A binding keeps the width it has; a new one has 6 |
++| Mode stepped | A network that no longer fits is dropped with the step, and the prefix (width back to 6) and default talkgroup with it or when the channel is no longer DMR |
++| Another network picked | The prefix is None, the width 6 and the default talkgroup the contact again: they were the other network's |
++| Save | `net_bind_set` on the storage task, after the channel's own write, whenever the channel is or was bound, with the prefix, width and default talkgroup. The binding is found by the channel's number and its name's check, so it is written again for a new name and for Save as new channel |
++| Width | Read from the binding (6 when it has none). Set to None, the prefix hides the row and the width is kept; it counts as a change only while a prefix is set. `net_bind_set` writes a width of 1 to 7 and keeps the stored one for any other value |
+ | None | The binding's record is removed |
+ | New channel from current | Starts on the network of the channel in use, with its prefix and default talkgroup; saved, the new channel is bound |
+ | Copy here | Never bound, whether the source is the channel in use or another one: the Network row is not shown there. The copy is on no network until its own editor puts it on one |
+ | Channel deleted | `codeplug_delete_channel` removes its binding with its tag |
+ 
+-Not written: a row for the prefix's width; the default talkgroup is not checked against the directory. Cost in the
++Not written: the default talkgroup is not checked against the directory. Cost in the
+ default image of the first radio it was built for: 1740 bytes of flash, 56 of RAM. Host tested (`uiFlowTest`
+ "Net editor", `netCfgTest`, `netWriteTest.py`), not on a radio.
+diff --git a/tests/host/netCfgTest.c b/tests/host/netCfgTest.c
+index 8486c672..af8d7398 100644
+--- a/tests/host/netCfgTest.c
++++ b/tests/host/netCfgTest.c
+@@ -394,25 +394,30 @@ static void test_cfg(void)
+ 	CHECK(!net_bind_get(30, "HS copy", &b, &d));
+ 	// The editor's Network rows: the same network under a new name with what the rows say, the width kept; another
+ 	// network; a new binding has the usual width; none removes it; no channel 0. A definition's modes
+-	CHECK(net_bind_set(7, "HS renamed", 3, 4, 91) && net_bind_get(7, "HS renamed", &b, &d) && b.prefix == 4 &&
++	CHECK(net_bind_set(7, "HS renamed", 3, 4, 0, 91) && net_bind_get(7, "HS renamed", &b, &d) && b.prefix == 4 &&
+ 	      b.def_tg == 91 && !net_bind_get(7, "HS SystemX", &b, &d));
+ 	put_bind(8, "Wide", 3, 4, 5, 91, 9);
+-	CHECK(net_bind_set(8, "Wide", 3, 7, 310) && net_bind_get(8, "Wide", &b, &d) && b.prefix == 7 && b.width == 5 &&
++	CHECK(net_bind_set(8, "Wide", 3, 7, 0, 310) && net_bind_get(8, "Wide", &b, &d) && b.prefix == 7 && b.width == 5 &&
+ 	      b.def_tg == 310);
+-	CHECK(net_bind_set(7, "HS SystemX", 0, NET_NONE, 0) && net_bind_get(7, "HS SystemX", &b, &d) && b.net == 0 &&
++	// The editor's Width row: a width of 1 to 7 is written, another keeps the one stored
++	CHECK(net_bind_set(8, "Wide", 3, 7, 4, 310) && net_bind_get(8, "Wide", &b, &d) && b.width == 4 && b.prefix == 7);
++	CHECK(net_bind_set(8, "Wide", 3, 7, 8, 310) && net_bind_get(8, "Wide", &b, &d) && b.width == 4);
++	CHECK(net_bind_set(8, "Wide", 3, NET_NONE, 7, 0) && net_bind_get(8, "Wide", &b, &d) && b.width == 7 &&
++	      b.prefix == NET_NONE);
++	CHECK(net_bind_set(7, "HS SystemX", 0, NET_NONE, 0, 0) && net_bind_get(7, "HS SystemX", &b, &d) && b.net == 0 &&
+ 	      b.prefix == NET_NONE && b.def_tg == 0);
+ 	net_bind_deleted(7);
+ 	net_bind_deleted(8);
+ 	CHECK(!net_bind_get(7, "HS SystemX", &b, &d) && !net_bind_get(8, "Wide", &b, &d));
+-	CHECK(!net_bind_get(40, "New rpt", &b, &d) && net_bind_set(40, "New rpt", 3, NET_NONE, 0) &&
++	CHECK(!net_bind_get(40, "New rpt", &b, &d) && net_bind_set(40, "New rpt", 3, NET_NONE, 0, 0) &&
+ 	      net_bind_get(40, "New rpt", &b, &d) && b.net == 3 && b.prefix == NET_NONE && b.width == 6 && b.def_tg == 0);
+ 	net_bind_copied(40, "New rpt", 41, "Kept");
+-	CHECK(net_bind_set(40, "Renamed", 3, 12, 0) && !net_bind_get(40, "New rpt", &b, &d) &&
++	CHECK(net_bind_set(40, "Renamed", 3, 12, 0, 0) && !net_bind_get(40, "New rpt", &b, &d) &&
+ 	      net_bind_get(40, "Renamed", &b, &d) && b.prefix == NET_NONE);	// no digit: no prefix
+-	CHECK(net_bind_set(40, "Renamed", NET_NONE, NET_NONE, 0) && !net_bind_get(40, "Renamed", &b, &d) &&
++	CHECK(net_bind_set(40, "Renamed", NET_NONE, NET_NONE, 0, 0) && !net_bind_get(40, "Renamed", &b, &d) &&
+ 	      net_bind_get(41, "Kept", &b, &d) && b.net == 3);
+-	CHECK(net_bind_set(40, "Renamed", NET_NONE, NET_NONE, 0) && !net_bind_set(0, "x", 3, NET_NONE, 0) &&
+-	      !net_bind_set(1025, "x", 3, NET_NONE, 0));
++	CHECK(net_bind_set(40, "Renamed", NET_NONE, NET_NONE, 0, 0) && !net_bind_set(0, "x", 3, NET_NONE, 0, 0) &&
++	      !net_bind_set(1025, "x", 3, NET_NONE, 0, 0));
+ 	// A channel deleted from the codeplug takes its binding with it
+ 	put_bind(50, "Going", 3, 4, 6, 91, 9);
+ 	CHECK(net_bind_get(50, "Going", &b, &d) && codeplug_delete_channel(50) && !net_bind_get(50, "Going", &b, &d));
+@@ -548,7 +553,13 @@ static void test_ui_service(void)
+ 	CHECK(ui_svc_net_bind(64, "Second", &ub));
+ 	ui_svc_net_poll();
+ 	storage_job_poll();
+-	CHECK(net_bind_get(64, "Second", &b, &d) && b.net == 11);
++	CHECK(net_bind_get(64, "Second", &b, &d) && b.net == 11 && b.width == 6);
++	ub.width = 5;		// the editor's Width row goes with the binding
++	CHECK(ui_svc_net_bind(64, "Second", &ub));
++	ui_svc_net_poll();
++	storage_job_poll();
++	CHECK(net_bind_get(64, "Second", &b, &d) && b.width == 5 && b.prefix == 3);
++	ub.width = 6;
+ 	// The editor hands the binding over, then posts the channel's write: the storage task holds one job, so the
+ 	// binding waits, and the UI tick posts it once the channel is written (issue 1: it was refused every time on the
+ 	// radio)
+diff --git a/tests/host/netWriteTest.py b/tests/host/netWriteTest.py
+index 7303c03a..95680145 100644
+--- a/tests/host/netWriteTest.py
++++ b/tests/host/netWriteTest.py
+@@ -194,6 +194,126 @@ def rpt_search_check(d):
+     check(hits == {r[3] for r in recs if r[5] == "TOWN 52"}, f"find a name: {len(hits)}")
+ 
+ 
++# A made-up Pi-Star DMRGateway file: BrandMeister first, passing every talkgroup; TGIF behind prefix 5; SystemX not
++# enabled; a network of the user's own behind prefix 8, known only by its name; XLX; one no table knows. Addresses are
++# documentation ones where not a network's public host
++DMRGATEWAY = """
++[General]
++Timeout=10
++RptAddress=127.0.0.1
++
++[XLX Network]
++Enabled=1
++File=/usr/local/etc/XLXHosts.txt
++Slot=2
++TG=6
++Startup=950
++Password=passw0rd
++
++[DMR Network 1]
++Enabled=1
++Name=BM_Example_3100
++Address=3102.master.brandmeister.network
++Port=62031
++TGRewrite0=2,9,2,9,1
++PassAllPC1=1
++PassAllTG1=1
++PassAllPC2=2
++PassAllTG2=2
++Password="QsecretBM"
++Id=1234567
++
++[DMR Network 2]
++Enabled=1
++Name=DMR+_Example
++Address=192.0.2.10
++Port=55555
++TGRewrite0=2,8,2,9,1
++Options="StartRef=4000;RelinkTime=15;"
++Password=PASSWORD
++
++[DMR Network 3]
++Enabled=0
++Name=SystemX_Example
++Address=xlx.freestar.network
++TGRewrite0=1,3000001,1,1,999999
++Password=QsecretSX
++
++[DMR Network 4]
++Enabled=1
++Name=TGIF_Network
++Address=tgif.network
++Port=62031
++TGRewrite0=1,5000001,1,1,999999
++TGRewrite1=2,5000001,2,1,999999
++Password=QsecretTGIF
++
++[DMR Network 5]
++Enabled=1
++Name=Ham_Digital
++Address=hd.example.net
++TGRewrite0=2,8000001,2,1,999999
++Password=QsecretHD
++
++[DMR Network 6]
++Enabled=1
++Name=Mixed
++Address=198.51.100.7
++TGRewrite0=1,6000001,1,1,999999
++TGRewrite1=2,7000001,2,1,999999
++Password=QsecretMX
++"""
++
++
++def dmrgateway_check(d):
++    """--from-dmrgateway: the tables it prints, read back as TOML; nothing secret in them"""
++    ini = os.path.join(d, "dmrgateway")
++    with open(ini, "w", encoding="utf-8") as f:
++        f.write(DMRGATEWAY)
++    mine = os.path.join(d, "mine.toml")
++    with open(mine, "w", encoding="utf-8") as f:
++        f.write('[[network]]\nname = "TGIF"\n\n[[network]]\nname = "Ham Digital"\n\n[[network]]\nname = "BrandMeister"\n')
++    text, warnings = nw.from_dmrgateway(ini)
++    check("secret" not in text and "PASSWORD" not in text and "StartRef" not in text and "passw0rd" not in text,
++          "a password or an option printed")
++    import tomllib
++    reps = tomllib.loads(text)["repeater"]
++    check([(r["network"], r.get("prefix"), r.get("width")) for r in reps] == [("BrandMeister", None, None), ("TGIF", 5, 6)],
++          f"BrandMeister without a prefix, TGIF with 5, SystemX left out: {reps}")
++    check(reps[0]["channel"] == "Hotspot BrandMeister" and "takes every talkgroup" in text, "the channel name")
++    check("# XLX Network: slot 2, talkgroup 6, startup 950" in text, "XLX: a comment")
++    check("# DMR Network 3: SystemX_Example: not enabled" in text, "SystemX not enabled")
++    check('# network = "DMR+_Example"' in text and '# network = "Ham_Digital"' in text, "unknown networks commented")
++    check("# prefix = 6" in text and any("more than one prefix" in w for w in warnings) and
++          any("Mixed" in w for w in warnings), f"conflicting rules commented, a warning {warnings}")
++    defs = nw.load_defs(mine)[0]
++    text, warnings = nw.from_dmrgateway(ini, defs, "HS {network}")
++    reps = tomllib.loads(text)["repeater"]
++    check([(r["channel"], r["network"], r.get("prefix"), r.get("width")) for r in reps] ==
++          [("HS BrandMeister", "BrandMeister", None, None), ("HS TGIF", "TGIF", 5, 6),
++           ("HS Ham Digital", "Ham Digital", 8, 6)], f"matched by the definitions' names: {reps}")
++    out = os.path.join(d, "hs.toml")
++    r = subprocess.run([sys.executable, "-B", os.path.join(HERE, "..", "..", "tools", "net_write.py"),
++                        "--from-dmrgateway", ini, "--definitions", mine, "-o", out], capture_output=True, text=True)
++    with open(out, encoding="utf-8") as f:
++        written = f.read()
++    check(r.returncode == 0 and r.stdout == "" and "warning: DMR Network 6 (Mixed)" in r.stderr and
++          "secret" not in r.stderr and 'network = "Ham Digital"' in written, f"the command: {r.returncode} {r.stderr}")
++    check(nw.rewrite_prefix([("tgrewrite1", "1,4000001,1,1,9999")]) == (set(), ["1,4000001,1,1,9999"]) and
++          nw.rewrite_prefix([("tgrewrite", "1,91,1,91,1"), ("tgrewrite2", "2,1,2,1,999999")]) == (set(), []) and
++          nw.rewrite_prefix([("tgrewrite0", "1,90000001,1,1,9999999")]) == ({(9, 7)}, []), "rewrite rules")
++    # A byte order mark doesn't hide the first section; a prefix past the largest DMR ID and a long channel name warn
++    bom = os.path.join(d, "bom")
++    with open(bom, "w", encoding="utf-8-sig") as f:
++        f.write("[DMR Network 1]\nEnabled=1\nAddress=tgif.network\nName=First\nTGRewrite1=2,5000001,2,1,999999\n\n"
++                "[DMR Network 2]\nEnabled=1\nAddress=hd.example.net\nName=Wide\nTGRewrite1=2,20000001,2,1,9999999\n")
++    text, warnings = nw.from_dmrgateway(bom, None, "Hotspot {network} long name")
++    check('# DMR Network 1: First (tgif.network)' in text and "prefix = 5" in text, f"BOM: first section kept: {text}")
++    check("# prefix = 2" in text and any("beyond the largest DMR ID" in w for w in warnings),
++          f"prefix 2 width 7 commented and warned: {warnings}")
++    check(any("longer than 16" in w for w in warnings), f"long channel name warned: {warnings}")
++
++
+ def dump(path, tag):
+     r = subprocess.run([os.path.join(HERE, "netCfgTest"), path, tag], capture_output=True)
+     lines = r.stdout.decode("latin-1").split("\n")
+@@ -294,6 +414,9 @@ def main():
+         check([r[0] for r in recs] == [100103] and rep.get("unread") == [("dsunread.tsv", 1)],
+               f"a reflector without its module {recs} {rep}")
+ 
++    with tempfile.TemporaryDirectory() as d:
++        dmrgateway_check(d)
++
+     with tempfile.TemporaryDirectory() as d:
+         defs_path = write_lists(d)
+         defs, base = nw.load_defs(defs_path)
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index e8055f27..9b0a1dc8 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -1643,6 +1643,7 @@ enum { NET_SIM_NONE, NET_SIM_BM, NET_SIM_SX, NET_SIM_FD,
+        NET_SIM_DS };	// D-STAR reflectors and modules (net:ds on a D-STAR channel)
+ static uint8_t net_sim_of[1025];	// by channel number
+ static uint8_t net_sim_pre[1025];	// the binding's prefix, NET_NONE none
++static uint8_t net_sim_wid[1025];	// the digits after it
+ static uint32_t net_sim_def[1025];	// and its default talkgroup
+ static bool net_sim_refuse;
+ static bool net_sim_anymode;		// the definitions name no modes (netanymode)
+@@ -1825,6 +1826,7 @@ static void net_sim_apply(void)
+ 	view.dmr.net_tg = net_sim_tg[k];
+ 	view.dmr.net_link = net_sim_link[k];
+ 	view.dmr.net_prefix = net_sim_pre[view.channel_number];
++	view.dmr.net_width = net_sim_wid[view.channel_number];
+ 	if (temp_target)
+ 		return;		// a target chosen for now, the echo number too, stays on top
+ 	if (k == NET_SIM_BM) {
+@@ -1857,6 +1859,7 @@ void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b)
+ 	if (ch >= 1 && ch <= 1024 && net_sim_of[ch] != NET_SIM_NONE) {
+ 		b->net = (uint8_t)(net_sim_of[ch] - 1u);
+ 		b->prefix = net_sim_pre[ch];
++		b->width = net_sim_wid[ch];
+ 		b->def_tg = net_sim_def[ch];
+ 	}
+ }
+@@ -1896,6 +1899,8 @@ void ui_svc_net_poll(void)
+ 	}
+ 	net_sim_of[ch] = b->net == UI_NET_NO_NET ? NET_SIM_NONE : (uint8_t)(b->net + 1u);
+ 	net_sim_pre[ch] = b->prefix <= 9 ? b->prefix : NET_NONE;
++	if (b->width >= 1 && b->width <= 7)
++		net_sim_wid[ch] = b->width;
+ 	net_sim_def[ch] = b->def_tg;
+ 	sim_rec.net_binds++;
+ 	if (!view.vfo && ch == view.channel_number) {
+@@ -3904,6 +3909,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+ #if CONFIG_DMR_NETWORKS
+ 	memset(net_sim_of, 0, sizeof net_sim_of);
+ 	memset(net_sim_pre, NET_NONE, sizeof net_sim_pre);
++	memset(net_sim_wid, 6, sizeof net_sim_wid);
+ 	memset(net_sim_def, 0, sizeof net_sim_def);
+ 	memset(net_sim_tg, 0, sizeof net_sim_tg);
+ 	memset(net_sim_link, 0, sizeof net_sim_link);
+@@ -4298,6 +4304,7 @@ static bool check(const char *kv, char *err, size_t len)
+ 	else if (strcmp(key, "netlink") == 0) snprintf(got, sizeof got, "%u", view.dmr.net_link);
+ 	else if (strcmp(key, "netbinds") == 0) snprintf(got, sizeof got, "%u", (unsigned)sim_rec.net_binds);
+ 	else if (strcmp(key, "netprefix") == 0) snprintf(got, sizeof got, "%u", view.vfo ? 0u : net_sim_pre[view.channel_number]);	// 255 none
++	else if (strcmp(key, "netwidth") == 0) snprintf(got, sizeof got, "%u", view.vfo ? 0u : net_sim_wid[view.channel_number]);
+ 	else if (strcmp(key, "netdef") == 0) snprintf(got, sizeof got, "%u", view.vfo ? 0u : (unsigned)net_sim_def[view.channel_number]);
+ 	else if (strcmp(key, "netof") == 0) snprintf(got, sizeof got, "%u", view.vfo ? 0u : net_sim_of[view.channel_number]);	// 0 none, 1 BrandMeister ...
+ 	else if (strcmp(key, "netat") == 0) {	// netat=<channel>,<network as netof>: a channel other than the one on view
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index 3c2a4400..1e6fdc49 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -171,11 +171,44 @@ static const flow_t flows[] = {
+ 	{ "Net editor: FM has no network", "net:bm", "ok 5 ok down down ok", "focus=Mode hides=Network", 7, false },
+ 	{ "Net editor: the network goes with the mode", "net:bm", "ok 5 ok down down ok long:ok", "netof=0 netbinds=1", 8, true },
+ 	{ "Net editor: a new channel from one on a network is on it", "net:bm", "ok 5 up up up ok long:ok", "toast=Saved_as_channel_41 netbinds=1", 7, true },
+-	{ "Net editor: a default longer than the prefix's width is refused", "net:sx", "ok 5 ok down down down down down ok 1 2 3 4 5 6 7 ok",
+-	  "focus=Default_TG toast=Too_long_for_the_hotspot_prefix", 17, false },
+-	{ "Net editor: six digits fit", "net:sx", "ok 5 ok down down down down down ok 1 2 3 4 5 6 ok long:ok", "netdef=123456 netprefix=4", 17, true },
+-	{ "Net editor: a prefix stepped onto a long default clears it", "net:bm", "ok 5 ok down down down down down ok 1 2 3 4 5 6 7 ok up ok down",
+-	  "focus=Default_TG shows=The_contact", 20, false },
++	{ "Net editor: a default longer than the prefix's width is refused", "net:sx", "ok 5 ok down down down down down down ok 1 2 3 4 5 6 7 ok",
++	  "focus=Default_TG toast=Too_long_for_the_hotspot_prefix", 18, false },
++	{ "Net editor: six digits fit", "net:sx", "ok 5 ok down down down down down down ok 1 2 3 4 5 6 ok long:ok", "netdef=123456 netprefix=4", 18, true },
++	{ "Net editor: a prefix stepped onto a long default clears it", "net:bm", "ok 5 ok down down down down down ok 1 2 3 4 5 6 7 ok up ok down down",
++	  "focus=Default_TG shows=The_contact", 21, false },
++	// The Width row: the digits after the prefix, shown with a prefix only; and the line of what is sent
++	{ "Net editor: no width without a prefix", "net:bm", "ok 5 ok down down down down", "focus=Hotspot_prefix shows=None hides=Width", 7, false },
++	{ "Net editor: a hotspot's width under its prefix", "net:sx", "ok 5 ok down down down down down", "focus=Width shows=6", 8, false },
++	{ "Net editor: a new prefix is 6 wide", "net:bm", "ok 5 ok down down down down ok down", "focus=Width shows=6", 9, false },
++	{ "Net editor: OK steps the width, saved with the binding", "net:sx", "ok 5 ok down down down down down ok long:ok",
++	  "netwidth=7 netprefix=4 netbinds=1", 10, true },
++	{ "Net editor: 1 follows 7", "net:sx", "ok 5 ok down down down down down ok ok long:ok", "netwidth=1 netbinds=1", 11, true },
++	{ "Net editor: a width kept with the prefix gone", "net:sx", "ok 5 ok down down down down down ok up ok ok ok ok ok ok down",
++	  "focus=Default_TG hides=Width netwidth=6", 17, false },
++	{ "Net editor: another network starts 6 wide", "net:sx", "ok 5 ok down down down down down ok up up ok down ok down",
++	  "focus=Width shows=6", 15, false },
++	{ "Net editor: the width goes with the mode", "net:sx", "ok 5 ok down down down down down ok up up up ok long:ok",
++	  "netof=0 netbinds=1 netwidth=6", 14, true },
++	// Sends is read only: OK on it does nothing
++	{ "Net editor: a direct network says what is sent", "net:bm", "ok 5 ok down down down down down down ok",
++	  "focus=Sends shows=3100 netbinds=0", 10, false },
++	{ "Net editor: with the prefix", "net:bm", "ok 5 ok down down down down ok ok ok ok ok ok down down down",
++	  "focus=Sends shows=5003100", 16, false },
++	{ "Net editor: and its width", "net:bm", "ok 5 ok down down down down ok ok ok ok ok ok down ok ok ok ok ok down down",
++	  "focus=Sends shows=53100", 22, false },
++	{ "Net editor: a default too long for the width", "net:bm", "ok 5 ok down down down down ok ok ok ok ok ok down ok ok ok ok down down",
++	  "focus=Sends shows=Too_long", 21, false },
++	{ "Net editor: and saved as it is", "net:bm", "ok 5 ok down down down down ok ok ok ok ok ok down ok ok ok ok long:ok",
++	  "netprefix=5 netwidth=3 netdef=3100 netbinds=1", 19, true },
++	{ "Net editor: the contact as sent", "net:bm", "ok 5 ok down down down down down ok 0 ok down", "focus=Sends shows=3100", 12, false },
++	{ "Net editor: the contact with the prefix", "net:bm", "ok 5 ok down down down down ok ok ok ok ok ok down down ok 0 ok down",
++	  "focus=Sends shows=5003100", 19, false },
++	// The largest ID the radio sends is 16776415 (1.4): prefix 1, width 7 reaches it and no further
++	{ "Net editor: the largest ID sent", "net:bm", "ok 5 ok down down down down ok ok down ok down ok 6 7 7 6 4 1 5 ok down",
++	  "focus=Sends shows=16776415", 22, false },
++	{ "Net editor: one more is refused", "net:bm", "ok 5 ok down down down down ok ok down ok down ok 6 7 7 6 4 1 6 ok",
++	  "focus=Default_TG toast=Too_long_for_the_hotspot_prefix", 21, false },
++	{ "Net editor: a dialed network has no Sends line", "net:sx", "ok 5 ok down down down", "focus=Network hides=Sends", 6, false },
+ 	{ "Net editor: a binding that is not this mode's is left alone", "netraw:4", "ok 5 ok down down down long:ok",
+ 	  "toast=No_changes_to_save netof=4 netbinds=0", 7, true },
+ #if CONFIG_P25
+diff --git a/tools/net_write.py b/tools/net_write.py
+index f9d7cb62..331abb8f 100644
+--- a/tools/net_write.py
++++ b/tools/net_write.py
+@@ -10,13 +10,17 @@ protocol (tools/cps_fast.py). The firmware reads them with core/codeplug/net_dir
+   net_write.py show [--port PORT]        what the radio holds: networks, repeaters, directories, room left
+   net_write.py restore FILE [--port PORT]  put back the backup a put saved
+   net_write.py repeaters FILE [--port PORT]  write a repeater list file (docs/spec/repeater-list.md), "-" erases it
++  net_write.py --from-dmrgateway FILE [--definitions DEFS] [--channel-template T] [-o OUT]
++                                         [[repeater]] tables to review, from a copy of a Pi-Star DMRGateway file
+ 
+ DEFS is a TOML file (docs/spec/dmr-networks.md 6): [[network]] tables (name, tag, list, select, gateway, disconnect,
+-status, echo, slot_locked, modes, favorites, ...) and [[repeater]] tables (channel, network, prefix, default). Lists are
++status, echo, slot_locked, modes, favorites, ...) and [[repeater]] tables (channel, network, prefix, width,
++default). Lists are
+ text files of a number and a name a line, separated by ';' or ','; lines starting with '#' are skipped.
+ """
+ import argparse
+ import os
++import re
+ import struct
+ import sys
+ import time
+@@ -687,11 +691,158 @@ def show(link, out=sys.stdout):
+     print(f"keyed area: {used} of {PAGE} bytes used", file=out)
+ 
+ 
++# ── Pi-Star import ──
++# A hotspot's DMRGateway file (Pi-Star keeps it in /etc/dmrgateway) names the networks the hotspot is on and how a
++# talkgroup reaches each one. A rule TGRewriteN=slot,FROM,slot,TO,RANGE with TO 1, FROM P * 10^w + 1 and RANGE
++# 10^w - 1 maps P followed by w digits to the network's own talkgroups: that is prefix P, width w on the radio.
++# Only the keys read here are looked at: passwords and options are never read, so never printed
++KNOWN_HOSTS = (  # (pattern of the address, network name)
++    (r"(^|\.)brandmeister\.network$", "BrandMeister"),
++    (r"(^|\.)tgif\.network$", "TGIF"),
++    (r"(^|\.)freestar\.network$", "SystemX"),
++    (r"(^|\.)freedmr\.", "FreeDMR"),
++)
++
++
++def read_ini(path):
++    """[(section, [(key lower case, value)])] of an INI file, keys in order and repeats kept"""
++    out = []
++    with open(path, encoding="utf-8-sig", errors="replace") as f:  # -sig: a byte order mark doesn't hide the first section
++        for line in f:
++            line = line.strip()
++            if not line or line[0] in "#;":
++                continue
++            if line.startswith("[") and line.endswith("]"):
++                out.append((line[1:-1].strip(), []))
++            elif "=" in line and out:
++                k, v = line.split("=", 1)
++                out[-1][1].append((k.strip().lower(), v.strip()))
++    return out
++
++
++def _norm(name):
++    return re.sub(r"[^0-9a-z]", "", name.lower())
++
++
++def rewrite_prefix(keys):
++    """(prefixes {(prefix, width)}, rules not understood) of a network's TGRewrite rules. A rule for one talkgroup
++    (RANGE 1) and one that passes numbers as they are (FROM = TO) set no prefix"""
++    found, odd = set(), []
++    for k, v in keys:
++        if not k.startswith("tgrewrite"):
++            continue
++        try:
++            _, frm, _, to, rng = (int(x) for x in v.split(","))
++        except ValueError:
++            odd.append(v)
++            continue
++        if rng <= 1 or frm == to:
++            continue
++        w = len(str(rng + 1)) - 1
++        if to == 1 and 10 ** w == rng + 1 and 1 <= w <= 7 and (frm - 1) % 10 ** w == 0 and 1 <= (frm - 1) // 10 ** w <= 9:
++            found.add(((frm - 1) // 10 ** w, w))
++        else:
++            odd.append(v)
++    return found, odd
++
++
++def toml_str(s):
++    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
++
++
++def from_dmrgateway(path, defs=None, template="Hotspot {network}"):
++    """(TOML text of [[repeater]] tables, [warnings]) for the enabled networks of a DMRGateway file. defs: the user's
++    definitions, whose network names are matched by the address's network or the section's name"""
++    names = [n["name"] for n in (defs or {}).get("network", [])]
++    out = ["# [[repeater]] tables from a Pi-Star DMRGateway file, made by net_write.py --from-dmrgateway.",
++           "# Review them before you add them to your definitions file: change each channel to the name of the radio's",
++           "# channel for that network on this hotspot (16 characters at most), and check that the network is one of",
++           "# your [[network]] tables. Commented tables need your decision. Passwords and options were not read.", ""]
++    warnings = []
++    for section, keys in read_ini(path):
++        get = lambda k, d="": next((v for kk, v in keys if kk == k), d)  # noqa: E731
++        enabled = get("enabled", "0").strip() == "1"
++        if section.lower() == "xlx network":
++            if enabled:
++                out += [f"# XLX Network: slot {get('slot', '?')}, talkgroup {get('tg', '?')}, startup "
++                        f"{get('startup', 'none') or 'none'}: no table. Reach the XLX reflector through its own channel", ""]
++            continue
++        m = re.fullmatch(r"dmr network (\d+)", section.lower())
++        if not m:
++            continue
++        label = get("name") or section
++        if not enabled:
++            out += [f"# {section}: {label}: not enabled, left out", ""]
++            continue
++        address = get("address").lower()
++        known = next((net for pat, net in KNOWN_HOSTS if re.search(pat, address)), None)
++        network = None
++        if names:
++            for want in ([known] if known else []) + [label]:
++                hit = [n for n in names if _norm(n) and (_norm(n) in _norm(want) or _norm(want) in _norm(n))]
++                if len(hit) == 1:
++                    network = hit[0]
++                    break
++        elif known:
++            network = known
++        prefixes, odd = rewrite_prefix(keys)
++        pass_all = any(k.startswith("passalltg") and v not in ("", "0") for k, v in keys)
++        notes, commented = [], False
++        if network is None:
++            commented = True
++            notes.append("a network not known by its address" + (" or in your definitions" if names else "") +
++                         ": name one of your [[network]] tables")
++        if len(prefixes) > 1:
++            commented = True
++            notes.append("rewrite rules give more than one prefix: " +
++                         ", ".join(f"{p} width {w}" for p, w in sorted(prefixes)))
++            warnings.append(f"{section} ({label}): more than one prefix in its rewrite rules")
++        if odd:
++            notes.append("rewrite rules not understood: " + "; ".join(odd))
++            if not prefixes:
++                commented = True
++            warnings.append(f"{section} ({label}): rewrite rules not understood")
++        if not prefixes and not odd:
++            notes.append("no prefix: it takes every talkgroup" if pass_all else
++                         "no prefix, and it passes no talkgroup range: only its single rewrites reach it")
++        if len(prefixes) == 1:
++            p, w = next(iter(prefixes))
++            if p * 10 ** w + 1 > ID_MAX:
++                commented = True
++                notes.append(f"prefix {p} with width {w} gives IDs above {ID_MAX}, the largest the radio sends: "
++                             "no talkgroup could go out")
++                warnings.append(f"{section} ({label}): prefix {p} width {w} is beyond the largest DMR ID")
++        name = network or label
++        channel = template.format(network=name)
++        if len(channel) > 16:
++            notes.append(f"the channel name is {len(channel)} characters: a radio channel has 16 at most")
++            warnings.append(f"{section} ({label}): channel name \"{channel}\" is longer than 16 characters")
++        table = ["[[repeater]]", f"channel = {toml_str(channel)}",
++                 f"network = {toml_str(name)}"]
++        if len(prefixes) == 1:
++            p, w = next(iter(prefixes))
++            table += [f"prefix = {p}", f"width = {w}"]
++        elif len(prefixes) > 1:
++            p, w = min(prefixes)
++            table += [f"prefix = {p}", f"width = {w}"]
++        out.append(f"# {section}: {label} ({address or 'no address'})")
++        out += [f"# {n}" for n in notes]
++        out += [("# " if commented else "") + t for t in table]
++        out.append("")
++    return "\n".join(out), warnings
++
++
+ def main(argv=None):
+     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+     ap.add_argument("--port")
+     ap.add_argument("--exec", dest="exec_cmd", help="command speaking the protocol on stdin / stdout (tests)")
+-    sub = ap.add_subparsers(dest="cmd", required=True)
++    ap.add_argument("--from-dmrgateway", metavar="FILE",
++                    help="print [[repeater]] tables to review from a copy of Pi-Star's DMRGateway file (no radio)")
++    ap.add_argument("--definitions", metavar="DEFS", help="with --from-dmrgateway: match your networks' names")
++    ap.add_argument("--channel-template", default="Hotspot {network}",
++                    help="with --from-dmrgateway: the channel name of each table (default: %(default)s)")
++    ap.add_argument("-o", "--output", metavar="OUT", help="with --from-dmrgateway: write the tables here")
++    sub = ap.add_subparsers(dest="cmd")
+     b = sub.add_parser("build", help="the directory file from a definitions file")
+     b.add_argument("defs")
+     b.add_argument("--out", required=True)
+@@ -704,6 +855,23 @@ def main(argv=None):
+     rp = sub.add_parser("repeaters", help="write a repeater list file to the radio (\"-\": erase the list)")
+     rp.add_argument("file")
+     a = ap.parse_args(argv)
++    if a.from_dmrgateway:
++        try:
++            defs = load_defs(a.definitions)[0] if a.definitions else None
++            text, warnings = from_dmrgateway(a.from_dmrgateway, defs, a.channel_template)
++            if a.output:
++                with open(a.output, "w", encoding="utf-8") as f:
++                    f.write(text)
++            else:
++                sys.stdout.write(text)
++        except (DefsError, OSError, KeyError, ValueError) as e:
++            print(f"error: {e}", file=sys.stderr)
++            return 1
++        for w in warnings:
++            print(f"warning: {w}", file=sys.stderr)
++        return 0
++    if a.cmd is None:
++        ap.error("a command, or --from-dmrgateway")
+     try:
+         if a.cmd == "build":
+             defs, base = load_defs(a.defs)

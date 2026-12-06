@@ -50,10 +50,10 @@ index 159c9302..1a6b0505 100644
  #if CONFIG_AIR_AES
  	const uint8_t *enc_key;	// this channel's traffic key, valid while the engine runs, or NULL
 diff --git a/core/radio/radio.h b/core/radio/radio.h
-index c920b349..dd862f12 100644
+index c06c741e..09f1a7b6 100644
 --- a/core/radio/radio.h
 +++ b/core/radio/radio.h
-@@ -817,6 +817,10 @@ void radio_req_dmr_hear_all(bool on);
+@@ -819,6 +819,10 @@ void radio_req_dmr_hear_all(bool on);
  // (dialed: number, net_link_t). And a command call the radio keys itself: to id, a group or private call, for ms
  void radio_req_dmr_net_tg(uint32_t number, uint8_t link);
  void radio_req_dmr_net_cmd(uint32_t id, bool private_call, uint16_t ms);
@@ -65,10 +65,10 @@ index c920b349..dd862f12 100644
  // focused transmits to it once (one-shot) and keeps it as the talk target for the reply window, then the channel's
  // (or the chosen) target is back. BACK on Home (radio_req_reply_cancel) ends it at once
 diff --git a/core/radio/radio_nxdn.c b/core/radio/radio_nxdn.c
-index fe86bf9b..388b157a 100644
+index 8ea5cc24..4f2e083e 100644
 --- a/core/radio/radio_nxdn.c
 +++ b/core/radio/radio_nxdn.c
-@@ -241,9 +241,22 @@ static bool trunk_cfg(const channel_t *ch, uint16_t number, nxdn_trunk_cfg_t *t)
+@@ -274,9 +274,22 @@ static bool trunk_cfg(const channel_t *ch, uint16_t number, nxdn_trunk_cfg_t *t)
  	return true;
  }
  
@@ -105,7 +105,7 @@ index da8af79e..477bc2e9 100644
  
  // The Quick menu's changes (RREQ_NXDN_SET with a mask): which fields radio_nxdn_set_quick takes, as P25's
 diff --git a/core/radio/radio_p25.c b/core/radio/radio_p25.c
-index 8daee338..647864a9 100644
+index 77d94832..7a51cb22 100644
 --- a/core/radio/radio_p25.c
 +++ b/core/radio/radio_p25.c
 @@ -198,10 +198,24 @@ static void params_monitor(p25_engine_cfg_t *cfg)
@@ -134,10 +134,10 @@ index 8daee338..647864a9 100644
  
  static void params_quick(p25_engine_cfg_t *cfg)
 diff --git a/core/radio/radio_p25.h b/core/radio/radio_p25.h
-index 167a35ab..948c9c26 100644
+index 97aea75b..a54ffe9f 100644
 --- a/core/radio/radio_p25.h
 +++ b/core/radio/radio_p25.h
-@@ -130,6 +130,8 @@ bool radio_p25_fits(void);
+@@ -134,6 +134,8 @@ bool radio_p25_fits(void);
  // digital mode. False: left as read (parked)
  bool radio_p25_take(channel_t *ch);
  void radio_p25_settings(radio_p25_settings_t *out);	// any task
@@ -147,10 +147,10 @@ index 167a35ab..948c9c26 100644
  
  // The Quick menu's changes (RREQ_P25_SET with a mask): which fields radio_p25_set_quick takes. A stored channel's
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index d1f796db..7a88de45 100644
+index 96f5b674..701dfb82 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
-@@ -7835,6 +7835,88 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
+@@ -7896,6 +7896,88 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
  	changed(sm);
  }
  
@@ -239,7 +239,7 @@ index d1f796db..7a88de45 100644
  #if CONFIG_YSF_WIRESX || CONFIG_M17
  // A transmission the radio makes by itself, staged in mode o's engine by the radio task (a Wires-X request,
  // RREQ_YSF_WX; an M17 gateway command, RREQ_M17_CMD): the transmit checks PTT has, and only on an idle channel
-@@ -11319,6 +11401,11 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+@@ -11528,6 +11610,11 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
  		dmr_load_channel(sm);
  		dmr_reconfigure(sm);
  		break;
@@ -251,7 +251,7 @@ index d1f796db..7a88de45 100644
  	case RREQ_DMR_NET_CMD:
  		net_cmd_start(sm, (uint32_t)req->arg & 0xFFFFFFu, ((uint32_t)req->arg & (1u << 24)) != 0u,
  			      (uint32_t)req->arg2, now_ms);
-@@ -12518,6 +12605,9 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
+@@ -12748,6 +12835,9 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
  	if (air_running()) {
  		air_permit_poll(sm, now_ms);
  		air_tick(sm, now_ms);
@@ -262,10 +262,10 @@ index d1f796db..7a88de45 100644
  #endif
  #if CONFIG_AIR_RAW
 diff --git a/core/radio/radio_sm.h b/core/radio/radio_sm.h
-index 20eeac72..ad51c292 100644
+index 891f221d..2a1906f2 100644
 --- a/core/radio/radio_sm.h
 +++ b/core/radio/radio_sm.h
-@@ -227,6 +227,7 @@ typedef enum {
+@@ -228,6 +228,7 @@ typedef enum {
  	RREQ_MONITOR_TOGGLE,	// FM latch: arg 1 from a held Monitor key, 0 from an ordinary press/hold
  	RREQ_DMR_NET_TG,	// a repeater on a network (CONFIG_DMR_NETWORKS): arg = the number, arg2 = net_link_t
  	RREQ_DMR_NET_CMD,	// ... a command call: arg = ID (bits 23:0) | private (bit 24), arg2 = its time in ms
@@ -274,7 +274,7 @@ index 20eeac72..ad51c292 100644
  
  // RREQ_TONE's argument: which (RADIO_TONE_*) in bits 25:24, the tone type in 23:16, the value in 15:0
 diff --git a/core/radio/radio_task.c b/core/radio/radio_task.c
-index 421bbae1..d70e6d11 100644
+index 80e156ee..6fb3e88b 100644
 --- a/core/radio/radio_task.c
 +++ b/core/radio/radio_task.c
 @@ -904,6 +904,7 @@ void radio_req_dmr_net_cmd(uint32_t id, bool private_call, uint16_t ms)
@@ -286,10 +286,10 @@ index 421bbae1..d70e6d11 100644
  void radio_req_dmr_focus(uint32_t id, bool private_call)
  {
 diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
-index 0830b689..635fd516 100644
+index 75ac2d43..b8ff7284 100644
 --- a/core/ui/ui_app.c
 +++ b/core/ui/ui_app.c
-@@ -1881,6 +1881,10 @@ static void quick_activate(int tile)
+@@ -2167,6 +2167,10 @@ static void quick_activate(int tile)
  		ui_st.quick_edit = true;
  		break;
  	case QT_AIR_TG:
@@ -301,10 +301,10 @@ index 0830b689..635fd516 100644
  		ui_st.air_edit = quick_air_target_current();
  		ui_st.quick_edit = true;
 diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
-index 0d8d7d3d..18529ef8 100644
+index 06c49ca3..eaae7bde 100644
 --- a/core/ui/ui_nav.h
 +++ b/core/ui/ui_nav.h
-@@ -238,6 +238,8 @@ bool ui_m17_tick(uint32_t now);			// what became of a command; true: redraw
+@@ -244,6 +244,8 @@ bool ui_m17_tick(uint32_t now);			// what became of a command; true: redraw
  extern const ui_scr_def_t ui_net_link_screen, ui_net_dir_screen, ui_net_find_screen;
  void ui_net_reset(void);			// at ui_app_init
  void ui_net_link_open(void);			// the Link screen, or a toast on a classic channel
@@ -504,7 +504,7 @@ index ebe8a052..8c4ff730 100644
  }
  
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index f73ca6fb..ba574818 100644
+index caa2c8c2..2d544356 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
 @@ -41,6 +41,25 @@ static uint8_t ui_theme;
@@ -533,7 +533,7 @@ index f73ca6fb..ba574818 100644
  #if CONFIG_UI_KAWAII
  #include "kawaii_photo.h"
  #define ROSE_PAPER RGB565(255, 240, 245)
-@@ -1782,12 +1801,14 @@ static void draw_talk(const radio_view_t *v, bool label_first)
+@@ -1809,12 +1828,14 @@ static void draw_talk(const radio_view_t *v, bool label_first)
  		if ((v->p25.flags & RADIO_P25_TALK_UNIT) == 0)
  			sb_str(&b, "TG ");
  		sb_u32(&b, v->p25.talk, 1);
@@ -548,7 +548,7 @@ index f73ca6fb..ba574818 100644
  #endif
  #if CONFIG_YSF
  	} else if (v->ch.mode == RADIO_MODE_YSF) {
-@@ -3782,11 +3803,13 @@ static void draw_tx(const radio_view_t *v, const ui_state_t *s)
+@@ -3900,11 +3921,13 @@ static void draw_tx(const radio_view_t *v, const ui_state_t *s)
  	case RADIO_MODE_P25:
  		sb_str(&b, (v->p25.flags & RADIO_P25_TALK_UNIT) ? "ID " : "TG ");
  		sb_u32(&b, v->p25.talk, 1);
@@ -562,7 +562,7 @@ index f73ca6fb..ba574818 100644
  		break;
  #endif
  #if CONFIG_YSF
-@@ -5838,7 +5861,7 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
+@@ -5971,7 +5994,7 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
  		return QT_NXDN_TRUNK;	// in place of Bright (Settings keeps it)
  #endif
  #if CONFIG_DMR_NETWORKS
@@ -572,7 +572,7 @@ index f73ca6fb..ba574818 100644
  #endif
  	if (v->vfo && (kind == QT_MONITOR || kind == QT_PRIVACY || (air_mode && kind == QT_VOX)))
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index ac89d685..72337a23 100644
+index ef35ddf6..4e0e6f81 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
 @@ -151,6 +151,10 @@ bool ui_svc_net_use(uint32_t number);
@@ -626,7 +626,7 @@ index a9cbf40b..ae76568e 100644
  WEAK bool ui_svc_net_keep(void) { return false; }
  WEAK void ui_svc_net_set_keep(bool keep) { (void)keep; }
 diff --git a/docs/build-config.md b/docs/build-config.md
-index 1336d5c7..98657358 100644
+index f662965e..cf017b22 100644
 --- a/docs/build-config.md
 +++ b/docs/build-config.md
 @@ -140,7 +140,7 @@ below are for an STM32F4 radio.
@@ -675,7 +675,7 @@ index f6a04aa2..fcb3594d 100644
 +The gateway's side (which numbers unlink or echo) is the definition's data. The usual values, 9999 to unlink and
 +10 for the echo reflector, are from memory of how such gateways behave and have not been checked on the air.
 diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
-index 086f6100..0be43096 100644
+index b9042d3e..47dffedd 100644
 --- a/docs/user/07-channels-zones-vfo.md
 +++ b/docs/user/07-channels-zones-vfo.md
 @@ -465,6 +465,22 @@ the same rows as Link on a DMR network. Host tested only: it has not been tried
@@ -702,10 +702,10 @@ index 086f6100..0be43096 100644
  
  With **Settings > Location > Send in calls** on, a YSF call (DN or V/D mode 1) and an M17 call carry your position,
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 00bc4c08..aaa6b1a9 100644
+index a55e06ea..f4f9bd20 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -433,7 +433,8 @@ RCP25   := $(RCORE) $(CORE)/radio/radio_p25.c $(CORE)/p25/p25_engine.c $(CORE)/a
+@@ -438,7 +438,8 @@ RCP25   := $(RCORE) $(CORE)/radio/radio_p25.c $(CORE)/p25/p25_engine.c $(CORE)/a
  radioCoreTestP25: $(RCP25) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/dmr/dmrDataService.h \
                    $(CORE)/ui/ui_svc.h $(wildcard $(CORE)/p25/*.h) $(wildcard $(CORE)/air/*.h)
  	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
@@ -715,7 +715,7 @@ index 00bc4c08..aaa6b1a9 100644
  
  # D-STAR in channel memory, on the same fake air provider.
  ifneq ($(wildcard $(CORE)/dstar/radio_dstar.c),)
-@@ -461,7 +462,8 @@ RCNXDN  := $(RCORE) $(CORE)/radio/radio_nxdn.c $(CORE)/nxdn/nxdn_engine.c $(NXDN
+@@ -470,7 +471,8 @@ RCNXDN  := $(RCORE) $(CORE)/radio/radio_nxdn.c $(CORE)/nxdn/nxdn_engine.c $(NXDN
  radioCoreTestNxdn: $(RCNXDN) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/dmr/dmrDataService.h \
                     $(CORE)/ui/ui_svc.h $(wildcard $(CORE)/nxdn/*.h) $(wildcard $(CORE)/air/*.h) $(wildcard $(CORE)/dmr/ambe/*.h)
  	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
@@ -726,10 +726,10 @@ index 00bc4c08..aaa6b1a9 100644
  RCNXSC  := $(sort $(RCNXDN) $(SCRAMBLE))
  radioCoreTestNxdnScrambler: $(RCNXSC) $(wildcard $(CORE)/radio/*.h $(CORE)/nxdn/*.h)
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index b4d9b29d..0cfa7667 100644
+index 2cbb6121..4fc4c4d5 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -7505,6 +7505,51 @@ static void test_p25_tx(void)
+@@ -7673,6 +7673,51 @@ static void test_p25_tx(void)
  	radio_p25_stats(&st);
  	CHECK(st.tx_calls == 1 && st.tx_underruns == 0 && st.tx_syms > 0);
  
@@ -781,7 +781,7 @@ index b4d9b29d..0cfa7667 100644
  	// A measured transmitter 500 Hz high can be corrected without moving the channel or RX.
  	sm.set.p25_tx_offset_steps = -10;
  	// Pressed again while the last one ends: keyed again once it is done
-@@ -9375,6 +9420,36 @@ static void test_nxdn_tx(void)
+@@ -9545,6 +9590,36 @@ static void test_nxdn_tx(void)
  	radio_nxdn_stats(&st);
  	CHECK(st.tx_calls == 1 && st.tx_underruns == 0 && st.tx_syms > 0);
  
@@ -819,10 +819,10 @@ index b4d9b29d..0cfa7667 100644
  	req(RREQ_PTT, 1);
  	run(100);
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index 7a64d627..f890e716 100644
+index 45147f22..d39cbcff 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -1503,12 +1503,13 @@ static void changed(void)
+@@ -1560,12 +1560,13 @@ static void changed(void)
  // the first of them real names; a channel is bound to one with net:bm|sx|fd. A command call is on the air for a
  // second, or refused (net:refuse) ---
  static void default_target(void);
@@ -839,7 +839,7 @@ index 7a64d627..f890e716 100644
  static uint32_t net_sim_cmd_until, net_sim_deny_until;
  static uint8_t net_sim_fav_n = 3;
  static uint32_t net_sim_fav[UI_NET_FAVS] = { 3100, 91, 31665 };
-@@ -1526,6 +1527,12 @@ static uint8_t net_sim(void)
+@@ -1583,6 +1584,12 @@ static uint8_t net_sim(void)
  	return view.vfo || view.ch.mode != RADIO_MODE_DMR ? NET_SIM_NONE : net_sim_of[view.channel_number];
  }
  
@@ -852,7 +852,7 @@ index 7a64d627..f890e716 100644
  static bool net_sim_entry(uint16_t i, uint32_t *num, char *name, size_t len)
  {
  	if (i < NET_SIM_NAMED) {
-@@ -1595,10 +1602,11 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
+@@ -1652,10 +1659,11 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
  	if (out == NULL)
  		return true;
  	memset(out, 0, sizeof *out);
@@ -867,7 +867,7 @@ index 7a64d627..f890e716 100644
  	out->has_disconnect = true;
  	out->has_echo = true;
  	out->records = (uint16_t)NET_SIM_RECORDS;
-@@ -1609,7 +1617,7 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
+@@ -1666,7 +1674,7 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
  }
  bool ui_svc_net_at(uint16_t i, uint32_t *number, char *name, size_t len)
  {
@@ -876,7 +876,7 @@ index 7a64d627..f890e716 100644
  }
  uint16_t ui_svc_net_seek(uint32_t number)
  {
-@@ -1622,7 +1630,7 @@ uint16_t ui_svc_net_seek(uint32_t number)
+@@ -1679,7 +1687,7 @@ uint16_t ui_svc_net_seek(uint32_t number)
  }
  bool ui_svc_net_name(uint32_t number, char *name, size_t len)
  {
@@ -885,7 +885,7 @@ index 7a64d627..f890e716 100644
  }
  int ui_svc_net_find(const char *needle, uint16_t *i)
  {
-@@ -1695,6 +1703,30 @@ bool ui_svc_net_call(uint32_t number, uint8_t what)
+@@ -1752,6 +1760,30 @@ bool ui_svc_net_call(uint32_t number, uint8_t what)
  	changed();
  	return true;
  }
@@ -916,7 +916,7 @@ index 7a64d627..f890e716 100644
  void ui_svc_net_asked(uint32_t number, uint8_t link)
  {
  	uint8_t k = net_sim();
-@@ -4708,6 +4740,14 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4793,6 +4825,14 @@ static bool run_token(char *t, char *err, size_t len)
  			net_sim_refuse = arg[0] == 'r';
  			return true;
  		}
@@ -932,10 +932,10 @@ index 7a64d627..f890e716 100644
  			return false;
  		net_sim_of[view.channel_number] = strcmp(arg, "bm") == 0 ? NET_SIM_BM : strcmp(arg, "sx") == 0 ? NET_SIM_SX :
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 560ada54..2f369806 100644
+index 334888d5..ac47ff00 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -145,6 +145,24 @@ static const flow_t flows[] = {
+@@ -138,6 +138,24 @@ static const flow_t flows[] = {
  	{ "Net: and back to each repeater's default", "net:bm", "quick 9 5 5", "screen=net-link shows=default", 4, false },
  	{ "Net: the Link key", "net:sx", "linkkey", "screen=net-link shows=SystemX", 1, false },
  	{ "Net: the Link key on a classic channel", "", "linkkey", "screen=home shows=not_on", 1, false },
