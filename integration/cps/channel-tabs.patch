@@ -209,10 +209,10 @@ index 9ca712b..0f47d88 100644
  		}, { quiet: true }) : button(t("editor.problems.show"), () => {
 diff --git a/static/js/editor/channeltabs.js b/static/js/editor/channeltabs.js
 new file mode 100644
-index 0000000..c743a8f
+index 0000000..58fadf2
 --- /dev/null
 +++ b/static/js/editor/channeltabs.js
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,125 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 Jeff Gustafson
 +// The Channels tab's mode tabs: All (the order of every channel: number, name, mode, frequencies, network) and one tab
@@ -220,7 +220,7 @@ index 0000000..c743a8f
 +// Channels are reordered on All only: a mode tab shows a subset, so a move there would reorder channels it hides.
 +
 +import { columns } from "./views.js?v=023abcf07e";
-+import { channelNetworkColumns, networksShown } from "./networksview.js";
++import { channelNetworkColumns } from "./networksview.js";
 +import { parseSpec, formatSpec, label } from "./modefields.js?v=c16ffd9bbf";
 +import { kindRow } from "../codeplug/modes.js?v=d0af9dc2fd";
 +import { setKind } from "../codeplug/channelmodes.js?v=dfce712279";
@@ -308,9 +308,11 @@ index 0000000..c743a8f
 +export function tabColumns(tabId, m, t, opts = {}) {
 +	const base = columns("channels", m, t, opts);
 +	const pick = (...keys) => keys.map((k) => base.find((c) => c.key === k)).filter(Boolean);
-+	const net = networksShown(m) ? channelNetworkColumns(m, t) : [];
-+	const netOnly = net.filter((c) => c.key === "netNetwork");
++	// the network a repeater or hotspot is on (its talkgroup list): always, networks defined or not
++	const net = channelNetworkColumns(m, t);
 +	const tab = tabById(tabId);
++	const netOnly = net.filter((c) => c.key === "netNetwork")
++		.map((c) => (tab.id === "dstar" ? { ...c, label: t("editor.net.col.reflectors") } : c));
 +	const common = pick("number", "name", "rxHz", "txHz", "power");
 +	switch (tab.id) {
 +	case "all": return [...pick("number", "name", "mode", "rxHz", "txHz"), ...netOnly];
@@ -336,6 +338,50 @@ index 0000000..c743a8f
 +	if (tab.kinds) setKind(m, c, tab.kinds[0], "dmr");
 +	return c;
 +}
+diff --git a/static/js/editor/networksview.js b/static/js/editor/networksview.js
+index c2441fe..b41650b 100644
+--- a/static/js/editor/networksview.js
++++ b/static/js/editor/networksview.js
+@@ -119,7 +119,9 @@ const netLabel = (v, t) => (v == null ? t("editor.none") : typeof v === "number"
+ // The networks offered on a channel: those that fit its mode, and the one it is on
+ export function networkOptions(m, t, r) {
+ 	const md = netMode(r);
+-	const opts = [[null, t("editor.none")], ...(md ? m.networks.filter((n) => fits(n, md)).map((n) => [n, n.name]) : [])];
++	const fit = md ? m.networks.filter((n) => fits(n, md)) : [];
++	// None says where networks come from while there is none to pick
++	const opts = [[null, fit.length ? t("editor.none") : t(md === "dstar" ? "editor.net.none_reflectors" : "editor.net.none_defined")], ...fit.map((n) => [n, n.name])];
+ 	if (r.netNetwork != null && !opts.some(([v]) => v === r.netNetwork)) opts.push([r.netNetwork, netLabel(r.netNetwork, t)]);
+ 	return opts;
+ }
+@@ -180,18 +182,23 @@ export function channelNetworkColumns(m, t) {
+ 
+ // The channel form's Network group
+ export function channelNetworkFields(m, t) {
+-	const shown = (r) => netMode(r) != null && (m.networks.length > 0 || r.netNetwork != null);
++	// on every channel of a mode a network can serve (DMR, conventional P25 and NXDN, D-STAR), networks or not
++	const shown = (r) => netMode(r) != null || r.netNetwork != null;
++	const dmr = (r) => netMode(r) === "dmr";
++	const dstar = (r) => netMode(r) === "dstar";
+ 	return [
+ 		{ group: t("editor.net.group"), show: shown },
+-		{ key: "netNetwork", label: t("editor.net.col.network"), type: "select", options: (r) => networkOptions(m, t, r),
++		{ key: "netNetwork", label: (r) => t(dstar(r) ? "editor.net.col.reflectors" : "editor.net.col.network"), type: "select",
++			options: (r) => networkOptions(m, t, r),
+ 			optionsKey: (r) => `${netMode(r)}`, get: (r) => r.netNetwork, set: (r, v) => setNetwork(r, v), show: shown,
+ 			help: t("editor.net.network_help") },
+ 		{ key: "netPrefix", label: t("editor.net.col.prefix"), type: "select", options: () => [[null, t("editor.none")], ...[...Array(10).keys()].map((n) => [n, String(n)])],
+-			get: (r) => r.netPrefix, set: setPrefix, show: dmrBound, help: t("editor.net.prefix_help") },
++			get: (r) => r.netPrefix, set: setPrefix, show: dmr, disabled: (r) => !dmrBound(r), help: t("editor.net.prefix_help") },
+ 		{ key: "netWidth", label: t("editor.net.col.width"), type: "select", options: () => [1, 2, 3, 4, 5, 6, 7].map((n) => [n, String(n)]),
+-			get: (r) => r.netWidth ?? DEFAULT_WIDTH, set: (r, v) => { r.netWidth = v; }, show: (r) => dmrBound(r) && r.netPrefix != null, help: t("editor.net.width_help") },
++			get: (r) => r.netWidth ?? DEFAULT_WIDTH, set: (r, v) => { if (dmrBound(r) && r.netPrefix != null) r.netWidth = v; }, show: dmr,
++			disabled: (r) => !dmrBound(r) || r.netPrefix == null, help: t("editor.net.width_help") },
+ 		{ key: "netDefault", label: t("editor.net.col.default"), type: "text", parse: defaultParse(t), format: (v) => (v ? String(v) : ""),
+-			show: dmrBound, help: t("editor.net.default_help") },
++			show: dmr, disabled: (r) => !dmrBound(r), help: t("editor.net.default_help") },
+ 		{ key: "netSends", type: "note", text: (value, r) => {
+ 			if (!dmrBound(r)) return "";
+ 			const typed = String(value("netDefault") ?? "").trim();
 diff --git a/static/js/editor/views.js b/static/js/editor/views.js
 index df973e3..b2230c4 100644
 --- a/static/js/editor/views.js
@@ -363,10 +409,10 @@ index df973e3..b2230c4 100644
  		...channelNetworkFields(m, t),
 diff --git a/tests/channel-tabs.test.mjs b/tests/channel-tabs.test.mjs
 new file mode 100644
-index 0000000..107d98f
+index 0000000..46f9b09
 --- /dev/null
 +++ b/tests/channel-tabs.test.mjs
-@@ -0,0 +1,105 @@
+@@ -0,0 +1,127 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 Jeff Gustafson
 +// The Channels tab's mode tabs (editor/channeltabs.js) and the two mode settings they brought to the editor: P25's
@@ -408,7 +454,13 @@ index 0000000..107d98f
 +test("each tab's columns: All the order and frequencies, a mode tab its own fields", () => {
 +	const { m } = codeplug();
 +	const keys = (id) => tabColumns(id, m, t).map((c) => c.key);
-+	assert.deepEqual(keys("all"), ["number", "name", "mode", "rxHz", "txHz"]);
++	assert.deepEqual(keys("all"), ["number", "name", "mode", "rxHz", "txHz", "netNetwork"]);
++	// the network (a repeater's talkgroup list) is there before any network is defined; DMR has its prefix and width
++	assert.equal(m.networks.length, 0);
++	assert.ok(["netNetwork", "netPrefix", "netWidth", "netDefault", "netSends"].every((k) => keys("dmr").includes(k)), keys("dmr").join());
++	assert.ok(["p25", "nxdn", "dstar"].every((id) => keys(id).includes("netNetwork")));
++	assert.ok(!keys("ysf").includes("netNetwork") && !keys("fm").includes("netNetwork"));
++	assert.equal(tabColumns("dstar", m, t).find((c) => c.key === "netNetwork").label, "editor.net.col.reflectors");
 +	assert.ok(["colorCode", "timeslot", "contact", "rxList"].every((k) => keys("dmr").includes(k)));
 +	assert.ok(["p.rxNac", "p.txNac", "contact", "softId"].every((k) => keys("p25").includes(k)), keys("p25").join());
 +	assert.ok(["p.rxRan", "p.txRan", "p.rate9600", "p.trunk", "contact"].every((k) => keys("nxdn").includes(k)), keys("nxdn").join());
@@ -471,4 +523,20 @@ index 0000000..107d98f
 +	assert.equal(newChannelOfTab(m, "p25", { name: "C" }).kind, 2);
 +	assert.equal(newChannelOfTab(m, "nxdn", { name: "D" }).kind, 4);
 +	assert.equal(tabById("nope").id, "all");
++});
++
++test("with no network defined, None says where networks come from; the form always has the DMR network rows", async () => {
++	const { networkOptions, channelNetworkFields } = await import("../static/js/editor/networksview.js");
++	const { m, dmr, fm } = codeplug();
++	assert.deepEqual(networkOptions(m, t, dmr), [[null, "editor.net.none_defined"]]);
++	const fields = channelNetworkFields(m, t);
++	const f = (k) => fields.find((x) => x.key === k);
++	assert.ok(f("netNetwork").show(dmr) && f("netPrefix").show(dmr) && f("netWidth").show(dmr) && f("netDefault").show(dmr));
++	assert.ok(f("netPrefix").disabled(dmr) && f("netWidth").disabled(dmr));	// greyed until a network is picked
++	assert.ok(!f("netNetwork").show(fm));
++	m.networks.push({ ...m.networks[0], name: "TGIF", number: 1, kind: 0, modes: 0, dialed: false, favorites: [] });
++	dmr.netNetwork = m.networks[0];
++	assert.ok(!f("netPrefix").disabled(dmr) && f("netWidth").disabled(dmr));
++	dmr.netPrefix = 5;
++	assert.ok(!f("netWidth").disabled(dmr));
 +});

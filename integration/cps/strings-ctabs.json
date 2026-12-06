@@ -18,7 +18,11 @@
     "editor.nxdn.trunk0": "No",
     "editor.nxdn.trunk1": "El grupo del canal",
     "editor.nxdn.trunk2": "Todos los grupos del sitio",
-    "editor.nxdn.trunk_help": "Troncal: la frecuencia de RX es el canal de control del sitio y la radio sigue las llamadas a su canal de voz."
+    "editor.nxdn.trunk_help": "Troncal: la frecuencia de RX es el canal de control del sitio y la radio sigue las llamadas a su canal de voz.",
+    "editor.net.none_defined": "Ninguna (aún no hay redes)",
+    "editor.net.none_reflectors": "Ninguna (aún no hay listas)",
+    "editor.net.col.reflectors": "Lista de reflectores",
+    "editor.net.network_help": "El sistema al que se enlaza este repetidor o hotspot: elige su lista de grupos. Las redes se definen en la pestaña Redes."
   },
   "en": {
     "editor.ctab.label": "Channels by mode",
@@ -39,6 +43,10 @@
     "editor.nxdn.trunk0": "Off",
     "editor.nxdn.trunk1": "The channel's group",
     "editor.nxdn.trunk2": "Every group of the site",
-    "editor.nxdn.trunk_help": "Trunked: the RX frequency is the site's control channel, and the radio follows calls to their voice channel."
+    "editor.nxdn.trunk_help": "Trunked: the RX frequency is the site's control channel, and the radio follows calls to their voice channel.",
+    "editor.net.none_defined": "None (no networks yet)",
+    "editor.net.none_reflectors": "None (no lists yet)",
+    "editor.net.col.reflectors": "Reflector list",
+    "editor.net.network_help": "The system this repeater or hotspot links to: picks its talkgroup list. Networks are defined on the Networks tab."
   }
 }
