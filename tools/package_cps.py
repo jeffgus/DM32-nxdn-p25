@@ -53,6 +53,10 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
                                                    "export function supportAfterSuccess() {}\n")
         for gone in ("static/js/kofi-supporters.js", "static/js/visit-counter.js"):
             (tree / gone).unlink(missing_ok=True)
+        # Tux in place of the original author's avatar (Larry Ewing's Linux penguin with The GIMP; Inkscape's sample
+        # drawing, GPL-2.0-or-later; credited in integration/cps/README-images.txt)
+        shutil.copyfile(ASSETS / "tux.png", tree / "static/img/lyra.png")
+        shutil.copyfile(ASSETS / "favicon-tux.png", tree / "static/img/favicon-lyra.png")
         # The matching package uses the same default signal tools as this firmware.
         shutil.copyfile(ASSETS / "signal-tools-custommodes.js", tree / "static/js/flasher/custommodes.js")
         # The pinned editor predates the DM-36. Its offline catalog drives serial identification.
