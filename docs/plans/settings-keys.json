@@ -1,0 +1,2043 @@
+{
+ "about": "Settings keys of this branch (codeplug settings area, docs/spec/codeplug-settings.md). Private range 0xD900-0xD9FF: RadioFoundry's numbering can't collide; if a key is later taken upstream, both numbers can be read. Every key has the radio's own copy and follows codeplug-settings.md 3.2 and 5.2: present wins, absent = the radio's setting, the menu writes the key. Owners: rs.* = the radio core's key table, st.* = the UI's, ds.* = the radio core's data service table. A row whose radio_field says 'the agent ...' is for the firmware implementer to settle and document; key, name, type and meaning stay. The firmware's tables, layouts and mappings are in docs/spec/settings-keys.md of the firmware tree (settings-keys.patch).",
+ "keys": [
+  {
+   "key": "0xD900",
+   "name": "keyBeep",
+   "type": "bool",
+   "size": 1,
+   "tab": "Sound",
+   "label": "Key press beeps",
+   "radio_field": "rs.key_beep",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD901",
+   "name": "beepLevel",
+   "type": "uint",
+   "size": 1,
+   "tab": "Sound",
+   "label": "Beep volume",
+   "radio_field": "rs.beep_level (x10 %)",
+   "min": 0,
+   "max": 10,
+   "help": "Beeps follow the volume knob up to this level."
+  },
+  {
+   "key": "0xD902",
+   "name": "talkPermit",
+   "type": "enum",
+   "size": 1,
+   "tab": "Sound",
+   "label": "Talk permit",
+   "radio_field": "rs.talk_permit + rs.permit_style (0 = talk_permit off, n = on with permit_style n - 1)",
+   "min": 0,
+   "max": 3,
+   "options": [
+    {
+     "value": 0,
+     "label": "Off"
+    },
+    {
+     "value": 1,
+     "label": "By mode"
+    },
+    {
+     "value": 2,
+     "label": "Chirp"
+    },
+    {
+     "value": 3,
+     "label": "Triple beep"
+    }
+   ],
+   "help": "By mode: a chirp on DMR, a triple beep on P25 and NXDN, none on FM. A channel's own Talk permit beeps row still applies."
+  },
+  {
+   "key": "0xD903",
+   "name": "scanStopTone",
+   "type": "bool",
+   "size": 1,
+   "tab": "Sound",
+   "label": "Scan stop tone",
+   "radio_field": "rs.scan_beep",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD904",
+   "name": "emergencyTone",
+   "type": "bool",
+   "size": 1,
+   "tab": "Sound",
+   "label": "Emergency alarm sound",
+   "radio_field": "the emergency module's rx_tone (saved in st.em_flags NO_TONE, inverted)",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD905",
+   "name": "messageTone",
+   "type": "bool",
+   "size": 1,
+   "tab": "Sound",
+   "label": "Message and call alert tone",
+   "radio_field": "st.ui_flags MESSAGE_TONE",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD906",
+   "name": "fmRoger",
+   "type": "enum",
+   "size": 1,
+   "tab": "Sound",
+   "label": "FM roger beep",
+   "radio_field": "rs.roger_beep",
+   "min": 0,
+   "max": 2,
+   "options": [
+    {
+     "value": 0,
+     "label": "Off"
+    },
+    {
+     "value": 1,
+     "label": "Tone pair"
+    },
+    {
+     "value": 2,
+     "label": "MDC-1200 ID"
+    }
+   ],
+   "help": "Sent on air when FM PTT is released."
+  },
+  {
+   "key": "0xD907",
+   "name": "fmMdcId",
+   "type": "record",
+   "size": 3,
+   "tab": "Sound",
+   "label": "FM MDC-1200 ID",
+   "radio_field": "rs.fm_mdc_when, rs.fm_roger_mdc_id",
+   "fields": [
+    {
+     "name": "when",
+     "offset": 0,
+     "size": 1,
+     "options": [
+      [
+       0,
+       "Off"
+      ],
+      [
+       1,
+       "At start"
+      ],
+      [
+       2,
+       "At end"
+      ],
+      [
+       3,
+       "Start and end"
+      ]
+     ]
+    },
+    {
+     "name": "id",
+     "offset": 1,
+     "size": 2,
+     "min": 0,
+     "max": 65535,
+     "format": "hex"
+    }
+   ],
+   "help": "For FM channels without an ID of their own."
+  },
+  {
+   "key": "0xD908",
+   "name": "dmrReleaseBeep",
+   "type": "bool",
+   "size": 1,
+   "tab": "Sound",
+   "label": "DMR release beep (local only)",
+   "radio_field": "rs.dmr_roger",
+   "min": 0,
+   "max": 1,
+   "help": "A beep in your own speaker when DMR PTT is released; nothing is sent on air."
+  },
+  {
+   "key": "0xD909",
+   "name": "digitalRxLevel",
+   "type": "enum",
+   "size": 1,
+   "tab": "Sound",
+   "label": "Digital voice level",
+   "radio_field": "st.digital_rx_trim: key 0-7 = stored step 0, 4, 5, 1, 2, 3, 6, 7",
+   "min": 0,
+   "max": 7,
+   "options": [
+    {
+     "value": 0,
+     "label": "0 dB (unchanged)"
+    },
+    {
+     "value": 1,
+     "label": "+6 dB"
+    },
+    {
+     "value": 2,
+     "label": "+12 dB"
+    },
+    {
+     "value": 3,
+     "label": "-6 dB"
+    },
+    {
+     "value": 4,
+     "label": "-12 dB"
+    },
+    {
+     "value": 5,
+     "label": "-18 dB"
+    },
+    {
+     "value": 6,
+     "label": "Auto: boost quiet"
+    },
+    {
+     "value": 7,
+     "label": "Auto: even out"
+    }
+   ]
+  },
+  {
+   "key": "0xD90A",
+   "name": "digitalBass",
+   "type": "int",
+   "size": 1,
+   "tab": "Sound",
+   "label": "Digital voice bass (dB)",
+   "radio_field": "st.digital_bass_db",
+   "min": -12,
+   "max": 12,
+   "step": 3
+  },
+  {
+   "key": "0xD90B",
+   "name": "digitalTreble",
+   "type": "int",
+   "size": 1,
+   "tab": "Sound",
+   "label": "Digital voice treble (dB)",
+   "radio_field": "st.digital_treble_db",
+   "min": -12,
+   "max": 12,
+   "step": 3
+  },
+  {
+   "key": "0xD910",
+   "name": "brightness",
+   "type": "uint",
+   "size": 1,
+   "tab": "Display",
+   "label": "Brightness (%)",
+   "radio_field": "st.brightness",
+   "min": 10,
+   "max": 100,
+   "step": 10
+  },
+  {
+   "key": "0xD911",
+   "name": "backlight",
+   "type": "enum",
+   "size": 1,
+   "tab": "Display",
+   "label": "Backlight",
+   "radio_field": "rs.backlight_dim_s, rs.backlight_off_s (the pairs in the key's order; a pair not in the list has no key value)",
+   "min": 0,
+   "max": 9,
+   "options": [
+    {
+     "value": 0,
+     "label": "Dim after 5 s, off after 20 s"
+    },
+    {
+     "value": 1,
+     "label": "Dim after 10 s, off after 40 s"
+    },
+    {
+     "value": 2,
+     "label": "Dim after 30 s, off after 2 min"
+    },
+    {
+     "value": 3,
+     "label": "Dim after 1 min, off after 4 min"
+    },
+    {
+     "value": 4,
+     "label": "Dim after 2 min, off after 8 min"
+    },
+    {
+     "value": 5,
+     "label": "Dim after 10 s, never off"
+    },
+    {
+     "value": 6,
+     "label": "Dim after 30 s, never off"
+    },
+    {
+     "value": 7,
+     "label": "Dim after 1 min, never off"
+    },
+    {
+     "value": 8,
+     "label": "Dim after 2 min, never off"
+    },
+    {
+     "value": 9,
+     "label": "Never dim"
+    }
+   ]
+  },
+  {
+   "key": "0xD912",
+   "name": "theme",
+   "type": "enum",
+   "size": 1,
+   "tab": "Display",
+   "label": "Theme",
+   "radio_field": "st.theme bits 0-1 + st.home_flags ORANGE_THEME",
+   "min": 0,
+   "max": 4,
+   "options": [
+    {
+     "value": 0,
+     "label": "Dark"
+    },
+    {
+     "value": 1,
+     "label": "Light"
+    },
+    {
+     "value": 2,
+     "label": "High contrast"
+    },
+    {
+     "value": 3,
+     "label": "Night (red)"
+    },
+    {
+     "value": 4,
+     "label": "Black and orange"
+    }
+   ]
+  },
+  {
+   "key": "0xD913",
+   "name": "highlight",
+   "type": "enum",
+   "size": 1,
+   "tab": "Display",
+   "label": "Highlight color",
+   "radio_field": "st.accent bits 0-2",
+   "min": 0,
+   "max": 7,
+   "options": [
+    {
+     "value": 0,
+     "label": "Theme's"
+    },
+    {
+     "value": 1,
+     "label": "Red"
+    },
+    {
+     "value": 2,
+     "label": "Orange"
+    },
+    {
+     "value": 3,
+     "label": "Yellow"
+    },
+    {
+     "value": 4,
+     "label": "Teal"
+    },
+    {
+     "value": 5,
+     "label": "Light blue"
+    },
+    {
+     "value": 6,
+     "label": "Purple"
+    },
+    {
+     "value": 7,
+     "label": "Pink"
+    }
+   ]
+  },
+  {
+   "key": "0xD914",
+   "name": "statusBar",
+   "type": "enum",
+   "size": 1,
+   "tab": "Display",
+   "label": "Status bar",
+   "radio_field": "st.accent bit 3",
+   "min": 0,
+   "max": 1,
+   "options": [
+    {
+     "value": 0,
+     "label": "Filled"
+    },
+    {
+     "value": 1,
+     "label": "Plain"
+    }
+   ]
+  },
+  {
+   "key": "0xD915",
+   "name": "largeText",
+   "type": "bool",
+   "size": 1,
+   "tab": "Display",
+   "label": "Large text",
+   "radio_field": "st.ui_flags",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD916",
+   "name": "hintRow",
+   "type": "bool",
+   "size": 1,
+   "tab": "Display",
+   "label": "Key hints row",
+   "radio_field": "st.ui_flags",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD917",
+   "name": "tgNameFirst",
+   "type": "bool",
+   "size": 1,
+   "tab": "Display",
+   "label": "Talkgroup name first",
+   "radio_field": "st.updown_home bit 7",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD918",
+   "name": "visualStyle",
+   "type": "enum",
+   "size": 1,
+   "tab": "Display",
+   "label": "Home style",
+   "radio_field": "st.classic_style (map to its values)",
+   "min": 0,
+   "max": 3,
+   "options": [
+    {
+     "value": 0,
+     "label": "Pink"
+    },
+    {
+     "value": 1,
+     "label": "Classic"
+    },
+    {
+     "value": 2,
+     "label": "Centered Home"
+    },
+    {
+     "value": 3,
+     "label": "Factory Classic"
+    }
+   ]
+  },
+  {
+   "key": "0xD919",
+   "name": "largeChannelName",
+   "type": "bool",
+   "size": 1,
+   "tab": "Display",
+   "label": "Large channel name (Pink style)",
+   "radio_field": "st.home_name_first",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD91A",
+   "name": "statusLeds",
+   "type": "enum",
+   "size": 1,
+   "tab": "Display",
+   "label": "Status LEDs",
+   "radio_field": "rs.led_mode",
+   "min": 0,
+   "max": 2,
+   "options": [
+    {
+     "value": 0,
+     "label": "TX red, RX green"
+    },
+    {
+     "value": 1,
+     "label": "TX/RX and scan blink"
+    },
+    {
+     "value": 2,
+     "label": "Off"
+    }
+   ]
+  },
+  {
+   "key": "0xD91B",
+   "name": "zoneNameHome",
+   "type": "bool",
+   "size": 1,
+   "tab": "Display",
+   "label": "Zone name on Home",
+   "radio_field": "st.home_flags NO_ZONE (inverted)",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD91C",
+   "name": "homeTextColor",
+   "type": "enum",
+   "size": 1,
+   "tab": "Display",
+   "label": "Home text color",
+   "radio_field": "st.home_text_color",
+   "min": 0,
+   "max": 7,
+   "options": [
+    {
+     "value": 0,
+     "label": "Theme's"
+    },
+    {
+     "value": 1,
+     "label": "Red"
+    },
+    {
+     "value": 2,
+     "label": "Orange"
+    },
+    {
+     "value": 3,
+     "label": "Yellow"
+    },
+    {
+     "value": 4,
+     "label": "Teal"
+    },
+    {
+     "value": 5,
+     "label": "Light blue"
+    },
+    {
+     "value": 6,
+     "label": "Purple"
+    },
+    {
+     "value": 7,
+     "label": "Pink"
+    }
+   ]
+  },
+  {
+   "key": "0xD91D",
+   "name": "hideSecondPane",
+   "type": "bool",
+   "size": 1,
+   "tab": "Display",
+   "label": "Hide the second dual-watch pane",
+   "radio_field": "st.home_flags COMPACT_DUAL",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD91E",
+   "name": "scanNumber",
+   "type": "bool",
+   "size": 1,
+   "tab": "Display",
+   "label": "Channel number while scanning",
+   "radio_field": "st.home_flags NO_SCAN_NUMBER (inverted)",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD91F",
+   "name": "units",
+   "type": "enum",
+   "size": 1,
+   "tab": "Display",
+   "label": "Units",
+   "radio_field": "st.home_flags IMPERIAL",
+   "min": 0,
+   "max": 1,
+   "options": [
+    {
+     "value": 0,
+     "label": "Metric"
+    },
+    {
+     "value": 1,
+     "label": "Imperial"
+    }
+   ]
+  },
+  {
+   "key": "0xD920",
+   "name": "language",
+   "type": "enum",
+   "size": 1,
+   "tab": "Display",
+   "label": "Language",
+   "radio_field": "st.lang (\"en\", \"es\", \"it\", \"fr\", \"zh\"); a language the build lacks reads as absent",
+   "min": 0,
+   "max": 4,
+   "options": [
+    {
+     "value": 0,
+     "label": "English"
+    },
+    {
+     "value": 1,
+     "label": "Español"
+    },
+    {
+     "value": 2,
+     "label": "Italiano"
+    },
+    {
+     "value": 3,
+     "label": "Français"
+    },
+    {
+     "value": 4,
+     "label": "中文"
+    }
+   ],
+   "help": "A language the radio's build lacks is kept and ignored."
+  },
+  {
+   "key": "0xD930",
+   "name": "replyWindow",
+   "type": "uint",
+   "size": 1,
+   "tab": "Talk & listen",
+   "label": "Reply window",
+   "radio_field": "rs.reply_s (0-30 s; 255 = the codeplug's group hang time; 31-254 act as 255)",
+   "min": 0,
+   "max": 255,
+   "help": "Seconds after a DMR call that PTT answers the caller (0-30), or 255: the codeplug's hang time."
+  },
+  {
+   "key": "0xD931",
+   "name": "txTimeout",
+   "type": "enum",
+   "size": 2,
+   "tab": "Talk & listen",
+   "label": "TX timeout",
+   "radio_field": "rs.tot_s",
+   "min": 0,
+   "max": 600,
+   "options": [
+    {
+     "value": 0,
+     "label": "Off"
+    },
+    {
+     "value": 30,
+     "label": "30 s"
+    },
+    {
+     "value": 60,
+     "label": "1 min"
+    },
+    {
+     "value": 120,
+     "label": "2 min"
+    },
+    {
+     "value": 180,
+     "label": "3 min"
+    },
+    {
+     "value": 300,
+     "label": "5 min"
+    },
+    {
+     "value": 600,
+     "label": "10 min"
+    }
+   ],
+   "help": "For channels whose own is Radio's."
+  },
+  {
+   "key": "0xD932",
+   "name": "defaultSquelch",
+   "type": "uint",
+   "size": 1,
+   "tab": "Talk & listen",
+   "label": "Default squelch",
+   "radio_field": "st.squelch",
+   "min": 0,
+   "max": 9,
+   "help": "FM channels and the VFO without a level of their own."
+  },
+  {
+   "key": "0xD933",
+   "name": "vfoStep",
+   "type": "enum",
+   "size": 4,
+   "tab": "VFO",
+   "label": "VFO step",
+   "radio_field": "st.vfo_step_hz (0 = by width; the key's 8330 is the radio's exact 8333 Hz grid)",
+   "min": 0,
+   "max": 100000,
+   "options": [
+    {
+     "value": 0,
+     "label": "By width"
+    },
+    {
+     "value": 2500,
+     "label": "2.5 kHz"
+    },
+    {
+     "value": 5000,
+     "label": "5 kHz"
+    },
+    {
+     "value": 6250,
+     "label": "6.25 kHz"
+    },
+    {
+     "value": 8330,
+     "label": "8.33 kHz"
+    },
+    {
+     "value": 10000,
+     "label": "10 kHz"
+    },
+    {
+     "value": 12500,
+     "label": "12.5 kHz"
+    },
+    {
+     "value": 20000,
+     "label": "20 kHz"
+    },
+    {
+     "value": 25000,
+     "label": "25 kHz"
+    },
+    {
+     "value": 50000,
+     "label": "50 kHz"
+    },
+    {
+     "value": 100000,
+     "label": "100 kHz"
+    }
+   ],
+   "help": "By width: 12.5 kHz, 25 kHz at 25 kHz width or AM, 6.25 kHz on D-STAR."
+  },
+  {
+   "key": "0xD934",
+   "name": "broadcastStep",
+   "type": "enum",
+   "size": 1,
+   "tab": "VFO",
+   "label": "FM broadcast step",
+   "radio_field": "rs.bcast_step",
+   "min": 0,
+   "max": 1,
+   "options": [
+    {
+     "value": 0,
+     "label": "200 kHz"
+    },
+    {
+     "value": 1,
+     "label": "100 kHz"
+    }
+   ]
+  },
+  {
+   "key": "0xD935",
+   "name": "micGain",
+   "type": "uint",
+   "size": 1,
+   "tab": "Talk & listen",
+   "label": "Mic gain",
+   "radio_field": "st.mic_gain",
+   "min": 0,
+   "max": 10,
+   "help": "5 is the board's own level; 2 dB a step."
+  },
+  {
+   "key": "0xD936",
+   "name": "micAgc",
+   "type": "bool",
+   "size": 1,
+   "tab": "Talk & listen",
+   "label": "DMR mic AGC",
+   "radio_field": "st.accent bit 7",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD937",
+   "name": "micNoiseReduction",
+   "type": "bool",
+   "size": 1,
+   "tab": "Talk & listen",
+   "label": "DMR mic noise reduction",
+   "radio_field": "st.accent bit 6 (inverted)",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD938",
+   "name": "hearAllDefault",
+   "type": "bool",
+   "size": 1,
+   "tab": "Talk & listen",
+   "label": "DMR hear all by default",
+   "radio_field": "st.ui_flags HEAR_ALL",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD939",
+   "name": "showTalkerAlias",
+   "type": "bool",
+   "size": 1,
+   "tab": "Talk & listen",
+   "label": "Show talker alias",
+   "radio_field": "st.ui_flags ALIAS",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD93A",
+   "name": "dualTalkBack",
+   "type": "bool",
+   "size": 1,
+   "tab": "Talk & listen",
+   "label": "Dual watch talk back",
+   "radio_field": "st.ui_flags DUAL_TALK_BACK",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD93B",
+   "name": "dualDelay",
+   "type": "enum",
+   "size": 2,
+   "tab": "Talk & listen",
+   "label": "Dual watch delay",
+   "radio_field": "rs.dual_delay_ms",
+   "min": 500,
+   "max": 5000,
+   "options": [
+    {
+     "value": 500,
+     "label": "0.5 s"
+    },
+    {
+     "value": 1000,
+     "label": "1 s"
+    },
+    {
+     "value": 1500,
+     "label": "1.5 s"
+    },
+    {
+     "value": 2000,
+     "label": "2 s"
+    },
+    {
+     "value": 3000,
+     "label": "3 s"
+    },
+    {
+     "value": 5000,
+     "label": "5 s"
+    }
+   ]
+  },
+  {
+   "key": "0xD93C",
+   "name": "sfrReceive",
+   "type": "enum",
+   "size": 1,
+   "tab": "Roaming & SFR",
+   "label": "SFR receive",
+   "radio_field": "rs.sfr_rx",
+   "min": 0,
+   "max": 2,
+   "options": [
+    {
+     "value": 0,
+     "label": "Repeat only"
+    },
+    {
+     "value": 1,
+     "label": "First copy heard"
+    },
+    {
+     "value": 2,
+     "label": "Dual-path RX"
+    }
+   ]
+  },
+  {
+   "key": "0xD93D",
+   "name": "sfrCwId",
+   "type": "enum",
+   "size": 1,
+   "tab": "Roaming & SFR",
+   "label": "SFR CW ID",
+   "radio_field": "rs.sfr_cwid codes 0-4 = 0, 5, 10, 15, 30 min; other minutes read as absent",
+   "min": 0,
+   "max": 30,
+   "options": [
+    {
+     "value": 0,
+     "label": "Off"
+    },
+    {
+     "value": 5,
+     "label": "5 min"
+    },
+    {
+     "value": 10,
+     "label": "10 min"
+    },
+    {
+     "value": 15,
+     "label": "15 min"
+    },
+    {
+     "value": 30,
+     "label": "30 min"
+    }
+   ]
+  },
+  {
+   "key": "0xD93E",
+   "name": "voxLevel",
+   "type": "uint",
+   "size": 1,
+   "tab": "Talk & listen",
+   "label": "VOX sensitivity",
+   "radio_field": "rs.vox_level",
+   "min": 1,
+   "max": 10,
+   "help": "10 is the most sensitive."
+  },
+  {
+   "key": "0xD93F",
+   "name": "voxDelay",
+   "type": "uint",
+   "size": 2,
+   "tab": "Talk & listen",
+   "label": "VOX delay (ms)",
+   "radio_field": "rs.vox_tail_ms",
+   "min": 0,
+   "max": 5000,
+   "step": 100
+  },
+  {
+   "key": "0xD940",
+   "name": "vox",
+   "type": "enum",
+   "size": 1,
+   "tab": "Talk & listen",
+   "label": "VOX",
+   "radio_field": "rs.vox: key 0 = RADIO_VOX_OFF, 1 = RADIO_VOX_ALL, 2 = RADIO_VOX_CHANNEL",
+   "min": 0,
+   "max": 2,
+   "options": [
+    {
+     "value": 0,
+     "label": "Off"
+    },
+    {
+     "value": 1,
+     "label": "All FM channels"
+    },
+    {
+     "value": 2,
+     "label": "Per channel"
+    }
+   ],
+   "help": "Per channel: only channels with their own VOX row on."
+  },
+  {
+   "key": "0xD941",
+   "name": "dstarTxTone",
+   "type": "enum",
+   "size": 1,
+   "tab": "Talk & listen",
+   "label": "D-STAR mic tone",
+   "radio_field": "st.dstar_tx_eq",
+   "min": 0,
+   "max": 2,
+   "options": [
+    {
+     "value": 0,
+     "label": "Flat"
+    },
+    {
+     "value": 1,
+     "label": "Bass cut -6 dB"
+    },
+    {
+     "value": 2,
+     "label": "Bass cut -12 dB"
+    }
+   ]
+  },
+  {
+   "key": "0xD942",
+   "name": "totWarning",
+   "type": "uint",
+   "size": 1,
+   "tab": "Talk & listen",
+   "label": "TX timeout warning (s before)",
+   "radio_field": "rs.tot_warn_s",
+   "min": 0,
+   "max": 60
+  },
+  {
+   "key": "0xD943",
+   "name": "busyLockout",
+   "type": "enum",
+   "size": 1,
+   "tab": "Talk & listen",
+   "label": "Busy channel lockout",
+   "radio_field": "rs.bcl (radio_bcl_t, the same values)",
+   "min": 0,
+   "max": 2,
+   "options": [
+    {
+     "value": 0,
+     "label": "Off"
+    },
+    {
+     "value": 1,
+     "label": "Busy carrier"
+    },
+    {
+     "value": 2,
+     "label": "Wrong tone"
+    }
+   ],
+   "help": "Busy carrier: no TX while a carrier is heard. Wrong tone: no TX while a carrier without the channel's RX tone is heard."
+  },
+  {
+   "key": "0xD944",
+   "name": "txInhibit",
+   "type": "bool",
+   "size": 1,
+   "tab": "Talk & listen",
+   "label": "Transmit inhibit",
+   "radio_field": "rs.tx_inhibit",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD950",
+   "name": "defaultPrivacy",
+   "type": "record",
+   "size": 3,
+   "tab": "Privacy & keys",
+   "label": "Default DMR privacy",
+   "radio_field": "st.privacy_type[0], st.privacy_key[0]",
+   "fields": [
+    {
+     "name": "type",
+     "offset": 0,
+     "size": 1,
+     "options": [
+      [
+       0,
+       "Off"
+      ],
+      [
+       1,
+       "Basic (Motorola, 1-255)"
+      ],
+      [
+       2,
+       "Basic (Anytone, 16-bit)"
+      ]
+     ]
+    },
+    {
+     "name": "key",
+     "offset": 1,
+     "size": 2,
+     "min": 0,
+     "max": 65535
+    }
+   ],
+   "help": "For DMR channels whose Privacy is Radio's.",
+   "secret": true
+  },
+  {
+   "key": "0xD960",
+   "name": "gps",
+   "type": "bool",
+   "size": 1,
+   "tab": "Location & APRS",
+   "label": "GPS",
+   "radio_field": "st.gps",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD961",
+   "name": "positionFormat",
+   "type": "enum",
+   "size": 1,
+   "tab": "Location & APRS",
+   "label": "Position format",
+   "radio_field": "st.pos_format (low bits; bit 7 is Units on RadioFoundry)",
+   "min": 0,
+   "max": 3,
+   "options": [
+    {
+     "value": 0,
+     "label": "Degrees"
+    },
+    {
+     "value": 1,
+     "label": "Deg min sec"
+    },
+    {
+     "value": 2,
+     "label": "Grid"
+    },
+    {
+     "value": 3,
+     "label": "UTM"
+    }
+   ]
+  },
+  {
+   "key": "0xD962",
+   "name": "answerLocation",
+   "type": "bool",
+   "size": 1,
+   "tab": "Location & APRS",
+   "label": "Answer DMR location requests",
+   "radio_field": "ds.lrrpReply (radio core key table)",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD963",
+   "name": "positionSource",
+   "type": "enum",
+   "size": 1,
+   "tab": "Location & APRS",
+   "label": "Position source",
+   "radio_field": "st.aprs_pos_src",
+   "min": 0,
+   "max": 3,
+   "options": [
+    {
+     "value": 0,
+     "label": "Best available"
+    },
+    {
+     "value": 1,
+     "label": "GPS"
+    },
+    {
+     "value": 2,
+     "label": "Computer"
+    },
+    {
+     "value": 3,
+     "label": "Fixed"
+    }
+   ],
+   "help": "Best available: a GPS fix under 60 s old, else the computer's, else the fixed position."
+  },
+  {
+   "key": "0xD964",
+   "name": "fixedPosition",
+   "type": "record",
+   "size": 8,
+   "tab": "Location & APRS",
+   "label": "Fixed position",
+   "radio_field": "st.aprs_lat, st.aprs_lon",
+   "fields": [
+    {
+     "name": "lat",
+     "offset": 0,
+     "size": 4,
+     "signed": true,
+     "unit": "1e-7 deg"
+    },
+    {
+     "name": "lon",
+     "offset": 4,
+     "size": 4,
+     "signed": true,
+     "unit": "1e-7 deg"
+    }
+   ],
+   "private_data": true
+  },
+  {
+   "key": "0xD965",
+   "name": "positionInCalls",
+   "type": "bool",
+   "size": 1,
+   "tab": "Location & APRS",
+   "label": "Position in voice calls",
+   "radio_field": "st.aprs_flags2 DMR_GPS",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD968",
+   "name": "aprsBeacons",
+   "type": "bool",
+   "size": 1,
+   "tab": "Location & APRS",
+   "label": "APRS automatic beacons",
+   "radio_field": "st.aprs_*",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD969",
+   "name": "aprsFrequency",
+   "type": "enum",
+   "size": 1,
+   "tab": "Location & APRS",
+   "label": "APRS frequency",
+   "radio_field": "st.aprs_* (map)",
+   "min": 0,
+   "max": 7,
+   "options": [
+    {
+     "value": 0,
+     "label": "North America"
+    },
+    {
+     "value": 1,
+     "label": "Europe"
+    },
+    {
+     "value": 2,
+     "label": "Australia"
+    },
+    {
+     "value": 3,
+     "label": "New Zealand"
+    },
+    {
+     "value": 4,
+     "label": "Japan"
+    },
+    {
+     "value": 5,
+     "label": "China"
+    },
+    {
+     "value": 6,
+     "label": "Custom"
+    },
+    {
+     "value": 7,
+     "label": "Brazil"
+    }
+   ]
+  },
+  {
+   "key": "0xD96A",
+   "name": "aprsPower",
+   "type": "uint",
+   "size": 1,
+   "tab": "Location & APRS",
+   "label": "APRS power",
+   "radio_field": "st.aprs_* (0 = as channel, then the board's levels)",
+   "min": 0,
+   "max": 15
+  },
+  {
+   "key": "0xD96B",
+   "name": "aprsInterval",
+   "type": "enum",
+   "size": 1,
+   "tab": "Location & APRS",
+   "label": "APRS beacon interval",
+   "radio_field": "st.aprs_* (minutes)",
+   "min": 0,
+   "max": 30,
+   "options": [
+    {
+     "value": 0,
+     "label": "Off"
+    },
+    {
+     "value": 1,
+     "label": "1 min"
+    },
+    {
+     "value": 2,
+     "label": "2 min"
+    },
+    {
+     "value": 5,
+     "label": "5 min"
+    },
+    {
+     "value": 10,
+     "label": "10 min"
+    },
+    {
+     "value": 30,
+     "label": "30 min"
+    }
+   ]
+  },
+  {
+   "key": "0xD96C",
+   "name": "aprsSmartBeaconing",
+   "type": "bool",
+   "size": 1,
+   "tab": "Location & APRS",
+   "label": "SmartBeaconing",
+   "radio_field": "st.aprs_*",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD96D",
+   "name": "aprsSendVia",
+   "type": "enum",
+   "size": 1,
+   "tab": "Location & APRS",
+   "label": "APRS sent via",
+   "radio_field": "st.aprs_*",
+   "min": 0,
+   "max": 2,
+   "options": [
+    {
+     "value": 0,
+     "label": "AFSK"
+    },
+    {
+     "value": 1,
+     "label": "DMR"
+    },
+    {
+     "value": 2,
+     "label": "Both"
+    }
+   ]
+  },
+  {
+   "key": "0xD96E",
+   "name": "aprsKiss",
+   "type": "bool",
+   "size": 1,
+   "tab": "Location & APRS",
+   "label": "KISS on USB",
+   "radio_field": "st.aprs_*",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD96F",
+   "name": "aprsMore",
+   "type": "record",
+   "size": 18,
+   "tab": "Location & APRS",
+   "label": "APRS details",
+   "radio_field": "st.aprs_* and the position service's ambiguity and altitude: compressed, after PTT, beacon at boot, narrow, RX, igate, messaging, DMR UDT/LRRP (flags), DMR destination, distance, symbol, AFSK level, TX delay, ambiguity, altitude, custom frequency",
+   "help": "Taken only whole: a field out of range leaves every field as the radio has it. A shorter value keeps the radio's fields after it.",
+   "fields": [
+    {
+     "name": "flags",
+     "offset": 0,
+     "size": 1,
+     "bits": [
+      [
+       0,
+       "compressed"
+      ],
+      [
+       1,
+       "after PTT"
+      ],
+      [
+       2,
+       "beacon at boot"
+      ],
+      [
+       3,
+       "narrow (12.5 kHz)"
+      ],
+      [
+       4,
+       "receive on the APRS frequency"
+      ],
+      [
+       5,
+       "igate (RF to APRS-IS)"
+      ],
+      [
+       6,
+       "messaging"
+      ],
+      [
+       7,
+       "DMR as ETSI UDT (else Motorola LRRP)"
+      ]
+     ]
+    },
+    {
+     "name": "dmrDestination",
+     "offset": 1,
+     "size": 4,
+     "min": 0,
+     "max": 16776415,
+     "unit": "DMR ID, 0 = the default"
+    },
+    {
+     "name": "distance",
+     "offset": 5,
+     "size": 2,
+     "unit": "m, 0 = off"
+    },
+    {
+     "name": "symbolTable",
+     "offset": 7,
+     "size": 1,
+     "format": "char",
+     "min": 33,
+     "max": 126
+    },
+    {
+     "name": "symbolCode",
+     "offset": 8,
+     "size": 1,
+     "format": "char",
+     "min": 33,
+     "max": 126
+    },
+    {
+     "name": "afskLevel",
+     "offset": 9,
+     "size": 1,
+     "min": 0,
+     "max": 100,
+     "unit": "%"
+    },
+    {
+     "name": "txDelay",
+     "offset": 10,
+     "size": 1,
+     "unit": "10 ms"
+    },
+    {
+     "name": "ambiguity",
+     "offset": 11,
+     "size": 1,
+     "min": 0,
+     "max": 4
+    },
+    {
+     "name": "altitude",
+     "offset": 12,
+     "size": 2,
+     "signed": true,
+     "unit": "m, -32768 = none"
+    },
+    {
+     "name": "customFrequency",
+     "offset": 14,
+     "size": 4,
+     "unit": "Hz, the Custom APRS frequency"
+    }
+   ]
+  },
+  {
+   "key": "0xD980",
+   "name": "answerRadioCheck",
+   "type": "bool",
+   "size": 1,
+   "tab": "Data & network",
+   "label": "Answer radio checks",
+   "radio_field": "ds.radioCheckReply",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD981",
+   "name": "answerCallAlert",
+   "type": "bool",
+   "size": 1,
+   "tab": "Data & network",
+   "label": "Answer call alerts",
+   "radio_field": "ds.callAlertAck",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD982",
+   "name": "messageFormat",
+   "type": "enum",
+   "size": 1,
+   "tab": "Data & network",
+   "label": "Message format",
+   "radio_field": "ds.smsFormat: key = 2 - dmr_sms_format_t (TMS 0, ETSI 1, ETSI IP 2)",
+   "min": 0,
+   "max": 2,
+   "options": [
+    {
+     "value": 0,
+     "label": "ETSI IP text"
+    },
+    {
+     "value": 1,
+     "label": "ETSI short data"
+    },
+    {
+     "value": 2,
+     "label": "Motorola TMS"
+    }
+   ]
+  },
+  {
+   "key": "0xD990",
+   "name": "batterySaver",
+   "type": "uint",
+   "size": 1,
+   "tab": "Power",
+   "label": "Battery saver",
+   "radio_field": "rs.rx_save (0 off, 1-3 sleep levels)",
+   "min": 0,
+   "max": 3
+  },
+  {
+   "key": "0xD991",
+   "name": "batterySaverIdle",
+   "type": "uint",
+   "size": 2,
+   "tab": "Power",
+   "label": "Battery saver after idle (s)",
+   "radio_field": "rs.rx_save_idle_s",
+   "min": 0,
+   "max": 3600
+  },
+  {
+   "key": "0xD992",
+   "name": "autoPowerOff",
+   "type": "enum",
+   "size": 1,
+   "tab": "Power",
+   "label": "Auto power off",
+   "radio_field": "st.auto_off_min",
+   "min": 0,
+   "max": 120,
+   "options": [
+    {
+     "value": 0,
+     "label": "Off"
+    },
+    {
+     "value": 30,
+     "label": "30 min"
+    },
+    {
+     "value": 60,
+     "label": "1 h"
+    },
+    {
+     "value": 120,
+     "label": "2 h"
+    }
+   ]
+  },
+  {
+   "key": "0xD993",
+   "name": "lowBatteryWarning",
+   "type": "uint",
+   "size": 1,
+   "tab": "Power",
+   "label": "Low battery warning (%)",
+   "radio_field": "st.low_batt_pct",
+   "min": 5,
+   "max": 30,
+   "step": 5
+  },
+  {
+   "key": "0xD994",
+   "name": "batteryOff",
+   "type": "uint",
+   "size": 2,
+   "tab": "Power",
+   "label": "Critical battery off (s)",
+   "radio_field": "rs.battery_off_s",
+   "min": 0,
+   "max": 3600
+  },
+  {
+   "key": "0xD9A0",
+   "name": "longPress",
+   "type": "uint",
+   "size": 2,
+   "tab": "Buttons",
+   "label": "Long press time (ms)",
+   "radio_field": "st.long_press_ms",
+   "min": 400,
+   "max": 1200,
+   "step": 100
+  },
+  {
+   "key": "0xD9A1",
+   "name": "keyRepeat",
+   "type": "uint",
+   "size": 2,
+   "tab": "Buttons",
+   "label": "Key repeat (ms)",
+   "radio_field": "st.repeat_ms",
+   "min": 60,
+   "max": 300,
+   "step": 20
+  },
+  {
+   "key": "0xD9A2",
+   "name": "upDownHome",
+   "type": "enum",
+   "size": 1,
+   "tab": "Buttons",
+   "label": "Up/Down on Home",
+   "radio_field": "st.updown_home bits 0-1",
+   "min": 0,
+   "max": 2,
+   "options": [
+    {
+     "value": 0,
+     "label": "Channel"
+    },
+    {
+     "value": 1,
+     "label": "Zone"
+    },
+    {
+     "value": 2,
+     "label": "Talk target"
+    }
+   ]
+  },
+  {
+   "key": "0xD9A3",
+   "name": "autoLock",
+   "type": "enum",
+   "size": 2,
+   "tab": "Buttons",
+   "label": "Auto key lock",
+   "radio_field": "st.auto_lock_s",
+   "min": 0,
+   "max": 300,
+   "options": [
+    {
+     "value": 0,
+     "label": "Off"
+    },
+    {
+     "value": 30,
+     "label": "30 s"
+    },
+    {
+     "value": 60,
+     "label": "1 min"
+    },
+    {
+     "value": 300,
+     "label": "5 min"
+    }
+   ]
+  },
+  {
+   "key": "0xD9A4",
+   "name": "pttLocked",
+   "type": "bool",
+   "size": 1,
+   "tab": "Buttons",
+   "label": "PTT works while locked",
+   "radio_field": "st.ui_flags PTT_LOCKED",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD9B0",
+   "name": "scanLimits",
+   "type": "record",
+   "size": 8,
+   "tab": "Scan",
+   "label": "VFO scan limits",
+   "radio_field": "rs.scan_lo_hz, rs.scan_hi_hz",
+   "fields": [
+    {
+     "name": "lo",
+     "offset": 0,
+     "size": 4,
+     "unit": "Hz, 0 = band edge"
+    },
+    {
+     "name": "hi",
+     "offset": 4,
+     "size": 4,
+     "unit": "Hz, 0 = band edge"
+    }
+   ]
+  },
+  {
+   "key": "0xD9B1",
+   "name": "zoneDwell",
+   "type": "enum",
+   "size": 2,
+   "tab": "Scan",
+   "label": "Zone scan: empty-channel dwell",
+   "radio_field": "rs.zone_scan_dwell_ms",
+   "min": 25,
+   "max": 500,
+   "options": [
+    {
+     "value": 25,
+     "label": "25 ms"
+    },
+    {
+     "value": 50,
+     "label": "50 ms"
+    },
+    {
+     "value": 75,
+     "label": "75 ms"
+    },
+    {
+     "value": 100,
+     "label": "100 ms"
+    },
+    {
+     "value": 150,
+     "label": "150 ms"
+    },
+    {
+     "value": 250,
+     "label": "250 ms"
+    },
+    {
+     "value": 500,
+     "label": "500 ms"
+    }
+   ]
+  },
+  {
+   "key": "0xD9B2",
+   "name": "resumeAfterCall",
+   "type": "enum",
+   "size": 2,
+   "tab": "Scan",
+   "label": "Resume after a call",
+   "radio_field": "rs.scan_delay_ms",
+   "min": 0,
+   "max": 10000,
+   "options": [
+    {
+     "value": 0,
+     "label": "At once"
+    },
+    {
+     "value": 500,
+     "label": "0.5 s"
+    },
+    {
+     "value": 1000,
+     "label": "1 s"
+    },
+    {
+     "value": 2000,
+     "label": "2 s"
+    },
+    {
+     "value": 3000,
+     "label": "3 s"
+    },
+    {
+     "value": 5000,
+     "label": "5 s"
+    },
+    {
+     "value": 10000,
+     "label": "10 s"
+    }
+   ]
+  },
+  {
+   "key": "0xD9B3",
+   "name": "scanResume",
+   "type": "enum",
+   "size": 1,
+   "tab": "Scan",
+   "label": "Scan resumes",
+   "radio_field": "rs.scan_resume (scan_resume_t, the same values)",
+   "min": 0,
+   "max": 2,
+   "options": [
+    {
+     "value": 0,
+     "label": "After the hold time"
+    },
+    {
+     "value": 1,
+     "label": "When the signal ends"
+    },
+    {
+     "value": 2,
+     "label": "Stop on a signal"
+    }
+   ]
+  },
+  {
+   "key": "0xD9B4",
+   "name": "scanHold",
+   "type": "uint",
+   "size": 1,
+   "tab": "Scan",
+   "label": "Scan hold (s)",
+   "radio_field": "rs.scan_hold_s",
+   "min": 0,
+   "max": 255
+  },
+  {
+   "key": "0xD9B5",
+   "name": "vfoScanDwell",
+   "type": "uint",
+   "size": 2,
+   "tab": "Scan",
+   "label": "VFO scan dwell (ms)",
+   "radio_field": "rs.scan_dwell_ms",
+   "min": 0,
+   "max": 5000
+  },
+  {
+   "key": "0xD9B6",
+   "name": "scanPriority",
+   "type": "uint",
+   "size": 1,
+   "tab": "Scan",
+   "label": "Priority channel",
+   "radio_field": "rs.scan_priority (a bool: 0 off, 1 zone scan revisits the start channel between the others)",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD9C0",
+   "name": "roamSurvey",
+   "type": "enum",
+   "size": 1,
+   "tab": "Roaming & SFR",
+   "label": "Roaming site survey",
+   "radio_field": "rs.roam_survey: key 0 = 1 (together), 1 = 2 (per site), 2 = 0 (off)",
+   "min": 0,
+   "max": 2,
+   "options": [
+    {
+     "value": 0,
+     "label": "Beacons together"
+    },
+    {
+     "value": 1,
+     "label": "Beacons per site"
+    },
+    {
+     "value": 2,
+     "label": "Off"
+    }
+   ]
+  },
+  {
+   "key": "0xD9C1",
+   "name": "roamBeaconInterval",
+   "type": "uint",
+   "size": 2,
+   "tab": "Roaming & SFR",
+   "label": "Roaming beacon interval (s)",
+   "radio_field": "rs.roam_beacon_s (0 none, else 10-600 s; Tools > Roaming offers 10, 15, 20, 30, 60, 120, 300, 600 and none)",
+   "min": 0,
+   "max": 600,
+   "radio_values": [
+    0,
+    10,
+    15,
+    20,
+    30,
+    60,
+    120,
+    300,
+    600
+   ],
+   "help": "Must match the repeaters. The radio takes 0 (none) or 10-600 s; 1-9 s is raised to 10."
+  },
+  {
+   "key": "0xD9C2",
+   "name": "roamBeaconLength",
+   "type": "uint",
+   "size": 1,
+   "tab": "Roaming & SFR",
+   "label": "Roaming beacon length (s)",
+   "radio_field": "rs.roam_beacon_len_s",
+   "min": 1,
+   "max": 10
+  },
+  {
+   "key": "0xD9C3",
+   "name": "roamProbe",
+   "type": "bool",
+   "size": 1,
+   "tab": "Roaming & SFR",
+   "label": "Roaming wake probe",
+   "radio_field": "rs.roam_probe",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD9C4",
+   "name": "roamRssi",
+   "type": "int",
+   "size": 1,
+   "tab": "Roaming & SFR",
+   "label": "Roam below (dBm)",
+   "radio_field": "rs.roam_rssi_dbm",
+   "min": -128,
+   "max": 0
+  },
+  {
+   "key": "0xD9C5",
+   "name": "roamHysteresis",
+   "type": "uint",
+   "size": 1,
+   "tab": "Roaming & SFR",
+   "label": "Roaming hysteresis (dB)",
+   "radio_field": "rs.roam_hyst_db",
+   "min": 0,
+   "max": 30
+  },
+  {
+   "key": "0xD9C6",
+   "name": "roamCheck",
+   "type": "uint",
+   "size": 2,
+   "tab": "Roaming & SFR",
+   "label": "Roaming check interval (s)",
+   "radio_field": "rs.roam_check_s",
+   "min": 0,
+   "max": 3600
+  },
+  {
+   "key": "0xD9C7",
+   "name": "rptBeacon",
+   "type": "bool",
+   "size": 1,
+   "tab": "Roaming & SFR",
+   "label": "Repeater beacon",
+   "radio_field": "rs.rpt_beacon",
+   "min": 0,
+   "max": 1
+  },
+  {
+   "key": "0xD9C8",
+   "name": "roamZones",
+   "type": "record",
+   "size": 10,
+   "tab": "Roaming & SFR",
+   "label": "Zones that roam",
+   "radio_field": "st.roam_zones: bit z % 8 of byte z / 8 set = zone slot z (0-79) roams",
+   "help": "The editor shows it as a per-zone checkbox and writes the bits by the zones' slots.",
+   "fields": [
+    {
+     "name": "zones",
+     "offset": 0,
+     "size": 10,
+     "format": "bitmask",
+     "unit": "zone slots 0-79"
+    }
+   ]
+  },
+  {
+   "key": "0xD9D0",
+   "name": "crashReport",
+   "type": "record",
+   "size": 3,
+   "tab": "Advanced",
+   "label": "Crash report",
+   "radio_field": "st.accent bits 4-5 + the contact's spare bits",
+   "fields": [
+    {
+     "name": "mode",
+     "offset": 0,
+     "size": 1,
+     "options": [
+      [
+       0,
+       "Off"
+      ],
+      [
+       1,
+       "Ask"
+      ],
+      [
+       2,
+       "Send automatically"
+      ]
+     ]
+    },
+    {
+     "name": "contact",
+     "offset": 1,
+     "size": 2,
+     "unit": "contact number, 0 = not set"
+    }
+   ]
+  },
+  {
+   "key": "0xD9D1",
+   "name": "rxPastBands",
+   "type": "bool",
+   "size": 1,
+   "tab": "Advanced",
+   "label": "Receive outside the rated bands",
+   "radio_field": "st.cp_flags RX_EXT",
+   "min": 0,
+   "max": 1,
+   "help": "Receive only, 16-1120 MHz."
+  }
+ ]
+}

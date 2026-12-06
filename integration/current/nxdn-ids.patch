@@ -1,0 +1,388 @@
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 83296a0b..b4571e16 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -2003,7 +2003,12 @@ static void copy_name_sized(char *out, size_t len, const char *name)
+ 	memset(out + n, 0, len - n);
+ }
+ 
+-static const char *find_name_text(radio_sm_t *sm, uint32_t id, bool group)
++// The NXDN ID list's directory (docs/spec/dmr-networks.md 4.1): radioid.net's NXDN unit IDs and names
++#define NXDN_ID_DIR_TAG	"NXDNID  "
++
++// nxdn: an NXDN unit ID. NXDN numbers its radios on its own (16 bits, radioid.net's NXDN list), so its private IDs are
++// looked up in the contacts and the NXDN ID list, never in the DMR ID database, where the same number is someone else
++static const char *find_name_text_in(radio_sm_t *sm, uint32_t id, bool group, bool nxdn)
+ {
+ 	if (id == 0)
+ 		return "";
+@@ -2012,15 +2017,30 @@ static const char *find_name_text(radio_sm_t *sm, uint32_t id, bool group)
+ 			return sm->names[i].name;
+ 	}
+ 	for (uint8_t i = 0; i < RADIO_LOOKUPS; i++) {
+-		if (sm->lookups[i].id == id && sm->lookups[i].group == group)
++		if (sm->lookups[i].id == id && sm->lookups[i].group == group && sm->lookups[i].nxdn == nxdn)
+ 			return sm->lookups[i].name;
+ 	}
+ 	radio_lookup_t *n = &sm->lookups[sm->lookup_next];
+ 	sm->lookup_next = (uint8_t)((sm->lookup_next + 1u) % RADIO_LOOKUPS);
+ 	n->id = id;
+ 	n->group = group;
++	n->nxdn = nxdn;
+ 	n->name[0] = '\0';
+ 	contact_t c;
++	if (nxdn) {
++		if (codeplug_contact_find(id, group, &c)) {
++			copy_name_sized(n->name, sizeof n->name, c.name);
++		}
++#if CONFIG_DMR_NETWORKS
++		else if (!group) {
++			net_dir_t d;
++			char dir_name[NET_DIR_NAME_MAX + 1];
++			if (net_dir_open(NXDN_ID_DIR_TAG, &d) && net_dir_name(&d, id, dir_name, sizeof(dir_name)))
++				copy_name_sized(n->name, sizeof n->name, dir_name);
++		}
++#endif
++		return n->name;
++	}
+ #if CONFIG_DMR_NETWORKS
+ 	// A repeater on a network: a talkgroup's name is the network's, from its directory (the prefix taken off)
+ 	uint32_t num;
+@@ -2040,12 +2060,24 @@ static const char *find_name_text(radio_sm_t *sm, uint32_t id, bool group)
+ 	return n->name;
+ }
+ 
++static const char *find_name_text(radio_sm_t *sm, uint32_t id, bool group)
++{
++	return find_name_text_in(sm, id, group, false);
++}
++
+ // Short codeplug-sized names remain unchanged for targets, other modes and legacy consumers.
+ static void find_name(radio_sm_t *sm, uint32_t id, bool group, char *out)
+ {
+ 	copy_name_sized(out, CODEPLUG_NAME_LEN + 1, find_name_text(sm, id, group));
+ }
+ 
++#if CONFIG_NXDN
++static void find_name_nxdn(radio_sm_t *sm, uint32_t id, bool group, char *out)
++{
++	copy_name_sized(out, CODEPLUG_NAME_LEN + 1, find_name_text_in(sm, id, group, true));
++}
++#endif
++
+ #if CONFIG_DMR_NETWORKS
+ // A repeater on a network (docs/spec/dmr-networks.md 1): the channel's binding makes its talk target the network's
+ // talkgroup in use (direct) or its gateway talkgroup (dialed), with the repeater's prefix. Called with the channel's
+@@ -7742,9 +7774,9 @@ static bool air_poll(radio_sm_t *sm, uint32_t now_ms)
+ 	if (nxdn_now(sm)) {
+ 		bool updated = radio_nxdn_poll(&sm->view.nxdn);
+ 		if (updated) {
+-			find_name(sm, sm->view.nxdn.src, false, sm->view.air_src_name);
+-			find_name(sm, sm->view.nxdn.dst, (sm->view.nxdn.flags & RADIO_NXDN_UNIT) == 0,
+-				  sm->view.air_dst_name);
++			find_name_nxdn(sm, sm->view.nxdn.src, false, sm->view.air_src_name);
++			find_name_nxdn(sm, sm->view.nxdn.dst, (sm->view.nxdn.flags & RADIO_NXDN_UNIT) == 0,
++				       sm->view.air_dst_name);
+ 		}
+ 		return updated;
+ 	}
+diff --git a/core/radio/radio_sm.h b/core/radio/radio_sm.h
+index b4dc5788..925b86c3 100644
+--- a/core/radio/radio_sm.h
++++ b/core/radio/radio_sm.h
+@@ -273,6 +273,7 @@ typedef struct {
+ typedef struct {
+ 	uint32_t id;
+ 	bool group;
++	bool nxdn;	// an NXDN unit ID: its own numbering, never the DMR ID database's
+ 	char name[DMR_IDDB_TEXT_MAX + 1];
+ } radio_lookup_t;
+ #endif
+diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
+index 3c7e6963..46d9b0be 100644
+--- a/docs/spec/dmr-networks.md
++++ b/docs/spec/dmr-networks.md
+@@ -174,6 +174,20 @@ record page is its record count (2), then records back to back, the rest 0xFF. A
+ The file is written with page 0 erased first and written last, so a write cut short leaves no file. The radio
+ reads it in place: a lookup reads the index and part of one page; a search by name reads a page a step.
+ 
++### 4.1 The NXDN ID list
++
++NXDN numbers its radios apart from DMR: a unit ID is 16 bits (1 to 65519), and radioid.net keeps a separate NXDN list
++(`nxdn.csv`). The same number in the DMR ID database is someone else. So an NXDN caller's name is looked up in the
++contacts, then in the directory tagged `NXDNID` (a name a record: the call sign and first name), and never in the DMR
++ID database (`find_name_text_in`, `radio_sm.c`). P25 shares DMR's numbering and keeps the DMR ID database.
++
++| Item | |
++|---|---|
++| Tag | `NXDNID`, reserved: no network may use it |
++| Written by | `net_write.py` from the definitions file's `nxdn_ids = "nxdn.csv"` (radioid.net's CSV: RADIO_ID, CALLSIGN, FIRST_NAME, ...; the header line skipped; IDs past 65535 counted in a warning, never kept), and by the web codeplug editor |
++| Without it | NXDN callers show their contact's name, or their number |
++| Cache | The radio core's four looked-up names carry whether they are NXDN, so NXDN 2001 and DMR 2001 are two entries |
++
+ ## 5. State
+ 
+ One record: a layout byte (1), a flags byte (bit 0: keep the talkgroup between repeaters of one network), then 8
+@@ -185,7 +199,7 @@ It is written from the housekeeping task, as every codeplug write is.
+ ## 6. The loader
+ 
+ `tools/net_write.py build|put|show|restore`, over the fast codeplug protocol. Its definitions file is TOML:
+-`[[network]]` tables (name, tag, list, columns, strip_prefix, kind, select, connect_call, gateway, disconnect,
++`nxdn_ids` (4.1), `[[network]]` tables (name, tag, list, columns, strip_prefix, kind, select, connect_call, gateway, disconnect,
+ status, echo, slot_locked, listen_only, module_base, modes, key_time, favorites, own_id) and `[[repeater]]` tables
+ (channel, network, prefix, width, default). A command is a number, or `{ number = N, call = "private" }`. A key
+ that is none of these is an error. A repeater whose prefix can't send its default talkgroup or one of its
+diff --git a/tests/host/netWriteTest.py b/tests/host/netWriteTest.py
+index 95680145..05a3e519 100644
+--- a/tests/host/netWriteTest.py
++++ b/tests/host/netWriteTest.py
+@@ -314,6 +314,43 @@ def dmrgateway_check(d):
+     check(any("longer than 16" in w for w in warnings), f"long channel name warned: {warnings}")
+ 
+ 
++def nxdn_ids_check(d):
++    """radioid.net's NXDN list as the directory NXDNID (dmr-networks.md 4.1): call sign and first name, read back by
++    the firmware's reader; IDs past 16 bits counted, never kept"""
++    csv_path = os.path.join(d, "nxdn.csv")
++    with open(csv_path, "w", encoding="utf-8") as f:
++        f.write("\ufeffRADIO_ID,CALLSIGN,FIRST_NAME,LAST_NAME,CITY,STATE,COUNTRY\n"
++                "2005,QX5NX,Bo,Smith,Town,State,Country\n"
++                "2001,QX2NX,\"Ann, Jr\",Jones,Town,State,Country\n"
++                "2001,QX9DUP,Dup,Name,,,\n"
++                "70000,QX7BIG,Too,Big,,,\n"
++                "3000,QX3NX,,,,,\n")
++    defs_path = os.path.join(d, "n.toml")
++    with open(defs_path, "w", encoding="utf-8") as f:
++        f.write('built = 1795000000\nnxdn_ids = "nxdn.csv"\n')
++    defs, base = nw.load_defs(defs_path)
++    data, _, report = nw.build(defs, base)
++    got = nw.decode_dirs(data)[nw.NXDN_ID_TAG][2]
++    check([(n, name) for n, name, _ in got] == [(2001, b"QX2NX Ann, Jr"), (2005, b"QX5NX Bo"), (3000, b"QX3NX")],
++          f"NXDN ID list: {got}")
++    check(("NXDNID", 3) in report["dirs"] and report.get("unread") == [("nxdn.csv", 1)], f"report: {report}")
++    out = os.path.join(d, "n.bin")
++    with open(out, "wb") as f:
++        f.write(data)
++    rc, head, recs = dump(out, "NXDNID")
++    check(rc == 0 and recs[:2] == [("2001", "QX2NX Ann, Jr", ""), ("2005", "QX5NX Bo", "")], f"the radio reads it: {head} {recs}")
++    for text, why in (('nxdn_id = "nxdn.csv"\n', "no such key 'nxdn_id'"),
++                      ('[[network]]\nname = "X"\ntag = "NXDNID"\n', "NXDN ID list's")):
++        with open(defs_path, "w", encoding="utf-8") as f:
++            f.write(text)
++        try:
++            defs, base = nw.load_defs(defs_path)
++            nw.build(defs, base)
++            check(False, f"refused: {why}")
++        except nw.DefsError as e:
++            check(why in str(e), f"refused: {e}")
++
++
+ def dump(path, tag):
+     r = subprocess.run([os.path.join(HERE, "netCfgTest"), path, tag], capture_output=True)
+     lines = r.stdout.decode("latin-1").split("\n")
+@@ -416,6 +453,8 @@ def main():
+ 
+     with tempfile.TemporaryDirectory() as d:
+         dmrgateway_check(d)
++    with tempfile.TemporaryDirectory() as d:
++        nxdn_ids_check(d)
+ 
+     with tempfile.TemporaryDirectory() as d:
+         defs_path = write_lists(d)
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index 3208565f..e8a9b1b4 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -9802,6 +9802,84 @@ static void nxdn_defaults(void)
+ 	radio_req_nxdn_settings(&nxdn_default_set);
+ }
+ 
++
++#if CONFIG_DMR_NETWORKS
++// An NXDN ID list (the directory NXDNID, docs/spec/dmr-networks.md 4.1) in a flash of its own: names for NXDN unit IDs.
++// The flash is the test's until nxdn_ids_off(): before it the core runs without one
++static const hal_flash_map_t nxdn_ids_map = { .openfw_flash = 0x20000u, .openfw_end = 0x120000u };
++static uint32_t ids_crc(const uint8_t *p, uint32_t n)
++{
++	uint32_t crc = 0xFFFFFFFFu;
++	while (n--) {
++		crc ^= *p++;
++		for (int k = 0; k < 8; k++)
++			crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
++	}
++	return ~crc;
++}
++static void ids_put(uint8_t *p, uint32_t v, unsigned n)
++{
++	for (unsigned i = 0; i < n; i++)
++		p[i] = (uint8_t)(v >> (8u * i));
++}
++static void nxdn_ids_on(void)
++{
++	static const struct { uint32_t id; const char *name; } ids[] = { { 2001, "QX2NX Ann" }, { 2005, "QX5NX Bo" } };
++	static uint8_t f[3 * 4096];
++	memset(f, 0xFF, sizeof f);
++	uint8_t *rec = &f[2 * 4096];
++	unsigned off = 2;
++	uint32_t prev = 0;
++	for (unsigned i = 0; i < 2; i++) {
++		uint32_t v = i == 0 ? ids[i].id : ids[i].id - prev;	// LEB128, the first whole, then differences
++		do {
++			rec[off++] = (uint8_t)((v & 0x7Fu) | (v > 0x7Fu ? 0x80u : 0u));
++			v >>= 7;
++		} while (v != 0u);
++		rec[off] = (uint8_t)strlen(ids[i].name);
++		memcpy(&rec[off + 1], ids[i].name, rec[off]);
++		off += 1u + rec[off];
++		prev = ids[i].id;
++	}
++	ids_put(rec, 2, 2);
++	ids_put(&f[4096], 2001, 4);		// the index: the page's first number, the page, its records
++	ids_put(&f[4096 + 4], 2, 2);
++	ids_put(&f[4096 + 6], 2, 2);
++	uint8_t *row = &f[16];
++	memset(row, 0, 24);
++	memcpy(row, "NXDNID  ", 8);
++	row[9] = 1;				// a name a record
++	ids_put(&row[10], 2, 2);
++	ids_put(&row[12], 1, 2);
++	ids_put(&row[14], 1, 2);
++	ids_put(&row[16], 2, 2);
++	memcpy(f, "NDir", 4);
++	f[4] = 1;
++	f[5] = 1;
++	ids_put(&f[6], 3, 2);
++	ids_put(&f[8], ids_crc(row, 24), 4);
++	ids_put(&f[12], 1795000000u, 4);
++	sim_flash_create(nxdn_ids_map.openfw_end, &nxdn_ids_map);
++	uint32_t base = net_dir_base();
++	CHECK(base == nxdn_ids_map.openfw_end - NET_DIR_SIZE);
++	for (unsigned a = 0; a < sizeof f; a += 4096) {
++		CHECK(sim_flash.erase(base + a));
++		CHECK(sim_flash.write(base + a, &f[a], 4096));
++	}
++	CHECK(net_dir_init());
++}
++static void nxdn_ids_off(void)
++{
++	sim_flash_free();
++	sim_flash.size = 0;
++	sim_flash.map = NULL;
++	(void)net_dir_init();
++}
++#else
++static void nxdn_ids_on(void) {}
++static void nxdn_ids_off(void) {}
++#endif
++
+ static void test_nxdn_rx(void)
+ {
+ 	static char buf[4096];
+@@ -9837,14 +9915,20 @@ static void test_nxdn_rx(void)
+ 	v_decode_hook = dec_hook;
+ 	nfar_next = 0;
+ 	added_contact = (contact_t){ "NX Ops", 20, CONTACT_GROUP, 0 };	// the group's stored contact
++	// The caller's name from the NXDN ID list, never the DMR ID database (where 2001 is someone else)
++	nxdn_ids_on();
++	uint32_t iddb_before = iddb_lookups;
+ 	nfar_begin(true, 1, 2001, false, 20);
+ 	CHECK(nxdn_engine_tx_prepare(&nfar) && nxdn_engine_tx_go(&nfar));
+ 	nfar_tx = true;
+ 	run(1000);
+ 	CHECK(sm.view.state == RS_RX && hw.led[LED_GREEN]);
+ 	CHECK((v->flags & (RADIO_NXDN_RX | RADIO_NXDN_PLAYED)) == (RADIO_NXDN_RX | RADIO_NXDN_PLAYED));
+-	CHECK(strcmp(sm.view.air_src_name, "WX2NX") == 0);
++	// Without the network directories there is no list: no name, and still no DMR ID database lookup
++	CHECK(strcmp(sm.view.air_src_name, CONFIG_DMR_NETWORKS ? "QX2NX Ann" : "") == 0);
+ 	CHECK(strcmp(sm.view.air_dst_name, "NX Ops") == 0);
++	CHECK(iddb_lookups == iddb_before);
++	nxdn_ids_off();
+ 	added_contact.id = 0;
+ 	CHECK(v->src == 2001 && v->dst == 20 && v->ran == 1 && !(v->flags & (RADIO_NXDN_UNIT | RADIO_NXDN_ENC)));
+ 	CHECK(dec_in_order >= 30);
+diff --git a/tools/net_write.py b/tools/net_write.py
+index 331abb8f..c32d45d7 100644
+--- a/tools/net_write.py
++++ b/tools/net_write.py
+@@ -13,7 +13,7 @@ protocol (tools/cps_fast.py). The firmware reads them with core/codeplug/net_dir
+   net_write.py --from-dmrgateway FILE [--definitions DEFS] [--channel-template T] [-o OUT]
+                                          [[repeater]] tables to review, from a copy of a Pi-Star DMRGateway file
+ 
+-DEFS is a TOML file (docs/spec/dmr-networks.md 6): [[network]] tables (name, tag, list, select, gateway, disconnect,
++DEFS is a TOML file (docs/spec/dmr-networks.md 6): nxdn_ids = "nxdn.csv" (radioid.net's NXDN list, 4.1), [[network]] tables (name, tag, list, select, gateway, disconnect,
+ status, echo, slot_locked, modes, favorites, ...) and [[repeater]] tables (channel, network, prefix, width,
+ default). Lists are
+ text files of a number and a name a line, separated by ';' or ','; lines starting with '#' are skipped.
+@@ -61,6 +61,7 @@ NET_KEYS = ("name", "tag", "list", "columns", "strip_prefix", "strip_width", "ki
+             "gateway", "disconnect", "status", "echo", "slot_locked", "listen_only", "module_base", "key_time",
+             "favorites", "own_id")
+ REPEATER_KEYS = ("channel", "network", "prefix", "width", "default")
++TOP_KEYS = ("network", "repeater", "nxdn_ids", "built")
+ 
+ 
+ class DefsError(Exception):
+@@ -297,6 +298,41 @@ def decode_dirs(data):
+     return out
+ 
+ 
++# ── the NXDN ID list (docs/spec/dmr-networks.md 4.1) ──
++NXDN_ID_TAG = b"NXDNID  "
++NXDN_ID_MAX = 65535
++
++
++def read_nxdn_ids(path, report=None):
++    """[(id, name bytes, b"")] of radioid.net's NXDN list (CSV: RADIO_ID, CALLSIGN, FIRST_NAME, LAST_NAME, CITY, STATE,
++    COUNTRY, a header line first): the name is the call sign and first name. NXDN unit IDs are 16 bits and numbered
++    apart from DMR IDs, so they never go in the DMR ID database"""
++    import csv
++    report = report if report is not None else {"replaced": 0, "cut": 0}
++    out, unread = {}, 0
++    with open(path, encoding="utf-8-sig", errors="replace", newline="") as f:
++        for row in csv.reader(f):
++            if not row or not row[0].strip() or row[0].lstrip().startswith("#"):
++                continue
++            first = row[0].strip()
++            if not first.isdigit():
++                if any(ch.isdigit() for ch in first[:1]):
++                    unread += 1
++                continue            # the header line
++            num = int(first)
++            if not 0 < num <= NXDN_ID_MAX:
++                unread += 1
++                continue
++            if num in out:
++                continue
++            words = [c.strip() for c in row[1:3] if c.strip()]
++            name = radio_text(" ".join(words), NAME_MAX, report) or str(num).encode()
++            out[num] = (num, name, b"")
++    if unread:
++        report.setdefault("unread", []).append((os.path.basename(path), unread))
++    return [out[k] for k in sorted(out)]
++
++
+ # ── definitions ──
+ def number_out(prefix, width, number):
+     """A network number as a repeater with this prefix sends it (net_cfg.c net_number_out)"""
+@@ -379,6 +415,9 @@ def load_defs(path):
+         raise DefsError("every network needs a name of its own")
+     # A key that is not one of these would be passed over without a word: a misspelled "modes" gives a network
+     # offered to every mode
++    for k in defs:
++        if k not in TOP_KEYS:
++            raise DefsError(f"no such key {k!r} (a file has [[network]] and [[repeater]] tables, nxdn_ids and built)")
+     for what, tables, keys in (("network", nets, NET_KEYS), ("repeater", defs.get("repeater", []), REPEATER_KEYS)):
+         for t in tables:
+             for k in t:
+@@ -408,6 +447,12 @@ def build(defs, base):
+         dirs.append((tag, kind, 2 if src[2] is not None else 1, recs))
+         recs_of[tag] = {r[0] for r in recs}
+         report["dirs"].append((net["tag"], len(recs)))
++    if NXDN_ID_TAG in seen or any(n.get("tag") == "NXDNID" for n in defs.get("network", [])):
++        raise DefsError("tag NXDNID is the NXDN ID list's: a network can't use it")
++    if defs.get("nxdn_ids"):
++        recs = read_nxdn_ids(os.path.join(base, defs["nxdn_ids"]), report)
++        dirs.append((NXDN_ID_TAG, 0, 1, recs))
++        report["dirs"].append(("NXDNID", len(recs)))
+     for net in defs.get("network", []):
+         known = recs_of.get(tag_bytes(net["tag"])) if net.get("tag") else None
+         if known is not None:

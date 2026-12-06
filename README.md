@@ -60,6 +60,12 @@ python3 build/current/tools/net_write.py --port /dev/ttyUSB0 put my-networks.tom
 
 - **Lists:** `docs/data/` has them in the form the loader reads: `dmr/` (BrandMeister and TGIF talkgroups),
   `p25-nxdn/` (P25 and NXDN reflectors) and `dstar/` (REF, DCS and XRF reflectors with modules).
+- **NXDN caller names:** NXDN numbers its radios apart from DMR (16-bit unit IDs, radioid.net's separate NXDN list), so
+  the radio never looks an NXDN caller up in the DMR ID database. Download radioid.net's `nxdn.csv` yourself and add
+  `nxdn_ids = "nxdn.csv"` to your definitions file; `put` loads it with the lists, and NXDN calls show the caller's
+  call sign and first name ([docs/channel-networks.md](docs/channel-networks.md) 4). The web codeplug editor imports it too
+  (ID databases tab). P25 uses DMR IDs and the DMR ID
+  database as before.
 - **From a Pi-Star hotspot:** `net_write.py --from-dmrgateway dmrgateway` reads a copy of the hotspot's
   `/etc/dmrgateway` and prints a `[[repeater]]` entry for each network it is on, with the hotspot's prefix and
   width. Review them, name your channels in them and add them to your definitions file; nothing is sent to the
@@ -67,8 +73,9 @@ python3 build/current/tools/net_write.py --port /dev/ttyUSB0 put my-networks.tom
 - **In the web codeplug editor** (<https://jeffgus.github.io/dm32-web-cps-flasher/>, the codeplug editor that
   matches each of this branch's releases): a **Networks** tab edits the definitions, and channels get **Network**,
   **Prefix**, **Width**, **Default TG** and **Sends** columns and form rows. It imports your TOML definitions file and
-  a Pi-Star `DMRGateway` file, and writes them with the rest of the codeplug. It does not load the talkgroup lists
-  (the names): `net_write.py put` still writes those ([section 4.2](docs/channel-networks.md#42-in-the-web-codeplug-editor)).
+  a Pi-Star `DMRGateway` file, and writes them with the rest of the codeplug, with the talkgroup and reflector lists
+  and radioid.net's NXDN list ([section 4.2](docs/channel-networks.md#42-in-the-web-codeplug-editor)). Its Settings
+  area has every radio-wide setting, in tabs.
 
 ### Choosing a talkgroup (DMR)
 

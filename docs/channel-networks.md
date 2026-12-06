@@ -139,6 +139,19 @@ separated by a tab, `;` or `,`: the first entry's separator is the file's, and a
 don't count. The loader warns about every line of data it leaves out (another separator, no number it can read, a
 number over 16777215); lines that don't begin as data are headers.
 
+### NXDN caller names
+
+NXDN unit IDs are 16 bits and numbered apart from DMR IDs: radioid.net keeps a separate NXDN list. The radio names an
+NXDN caller from your contacts, then from the NXDN ID list, and never from the DMR ID database, where the same number
+belongs to someone else. Load the list with the definitions file:
+
+```toml
+nxdn_ids = "nxdn.csv"   # radioid.net's NXDN list, downloaded by you
+```
+
+It becomes the directory `NXDNID` (call sign and first name per ID; a header line is skipped and IDs above 65535 are
+counted in a warning). No network may use that tag. P25 shares DMR's numbering and keeps using the DMR ID database.
+
 ### 4.1 From a Pi-Star hotspot
 
 A Pi-Star hotspot's DMRGateway file already says which networks it is on and which prefix each uses. Copy
@@ -183,8 +196,12 @@ The codeplug editor each release of this branch packages (`dm32-codeplug-editor.
 
 Differences from the radio's own editor, left for now: a channel whose mode changes keeps its binding (the radio drops it; the editor warns, and the radio never applies it); networks are offered on a DMR channel in a listen band and on a trunked NXDN channel, which the radio does not offer.
 
-Not in the editor yet: the directories (the talkgroup and reflector names). Write them with `net_write.py put`; a
-definition's directory tag names the list it shows.
+**Directories** (the talkgroup and reflector names): under the Networks table, each directory tag has "Import list…"
+(the same list files and rules as `net_write.py`) and "Remove". The ID databases tab imports radioid.net's
+`nxdn.csv` as the NXDN ID list. Reading the radio reads its directory file; Write to Radio writes the pages that
+changed, header page last. A codeplug file doesn't carry the directories (they would make it about 8 MB); the
+browser's draft does. After New or Open file the radio's directories are unknown and a write leaves them alone,
+unless you import or remove a list, which then replaces the radio's whole set (the page warns).
 
 ## 5. How each mode uses it
 

@@ -439,6 +439,12 @@ def prepare(tree, dstar=False):
 	# Hotspot prefix: the channel editor's Width row and a line of what the default talkgroup is sent as; the loader's
 	# --from-dmrgateway prints [[repeater]] tables to review from a copy of a Pi-Star DMRGateway file
 	run('git', 'apply', '--binary', PATCH_DIR / 'hotspot-prefix.patch', cwd=tree)
+	# NXDN callers' names from radioid.net's NXDN list (the directory NXDNID), never the DMR ID database
+	run('git', 'apply', '--binary', PATCH_DIR / 'nxdn-ids.patch', cwd=tree)
+	# Settings keys: nearly every radio-wide setting as a codeplug settings key (0xD900-0xD9FF), applied and written back
+	# by the housekeeping task; the Settings fixes (one Talk permit list, the VOX row, Reply window's codeplug choice,
+	# what Default does on the side keys, rows for features not built left out, clearer value names)
+	run('git', 'apply', '--binary', PATCH_DIR / 'settings-keys.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 
