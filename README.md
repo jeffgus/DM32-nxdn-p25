@@ -21,6 +21,13 @@ to use on the networks amateurs actually use:
 **Try it in your browser:** [the radio's screens in the UI simulator](https://jeffgus.github.io/DM32-nxdn-p25/)
 (the firmware's own UI code, built for the web from this branch; a stand-in radio, nothing is transmitted).
 
+**Program the radio in your browser:** [the codeplug editor](https://jeffgus.github.io/dm32-web-cps-flasher/en/codeplug/)
+and [the firmware flasher](https://jeffgus.github.io/dm32-web-cps-flasher/en/flash/) (Chrome or Edge on a computer,
+the programming cable; [site](https://jeffgus.github.io/dm32-web-cps-flasher/), a fork of
+[donttellmeimcute's](https://github.com/donttellmeimcute/dm32-web-cps-flasher)). The editor matches this branch's
+latest release: channels by mode, networks and their talkgroup lists, every radio setting. `#sim` after the
+address tries it with a simulated radio.
+
 | Document | What it is |
 |---|---|
 | [docs/network-link-spec.md](docs/network-link-spec.md) | The design this branch builds from |
