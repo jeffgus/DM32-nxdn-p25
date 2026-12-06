@@ -335,12 +335,14 @@ jobs:
       # Optional: with a token that may run workflows in dm32-web-cps-flasher (secret FLASHER_TOKEN), the flasher
       # updates right away; without it, its Sync firmware workflow finds the release on its next scheduled check
       - name: Tell the web flasher
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        # The flasher of this repository's owner (donttellmeimcute's or jeffgus's fork); a manual run on another branch
+        # publishes a pre-release, which the jeffgus flasher installs too
+        if: (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.FLASHER_TOKEN }}
         run: |
           if [ -n "$GH_TOKEN" ]; then
-            gh workflow run sync-firmware.yml --repo donttellmeimcute/dm32-web-cps-flasher
+            gh workflow run sync-firmware.yml --repo "${{ github.repository_owner }}/dm32-web-cps-flasher"
           else
             echo "No FLASHER_TOKEN: the flasher picks the release up on its next scheduled check"
           fi

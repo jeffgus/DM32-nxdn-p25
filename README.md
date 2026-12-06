@@ -64,7 +64,11 @@ python3 build/current/tools/net_write.py --port /dev/ttyUSB0 put my-networks.tom
   `/etc/dmrgateway` and prints a `[[repeater]]` entry for each network it is on, with the hotspot's prefix and
   width. Review them, name your channels in them and add them to your definitions file; nothing is sent to the
   radio and passwords are not read ([section 4.1](docs/channel-networks.md#41-from-a-pi-star-hotspot)).
-- **Later:** a web codeplug editor that edits networks and loads lists is planned; until then the loader is the way.
+- **In the web codeplug editor** (<https://jeffgus.github.io/dm32-web-cps-flasher/>, the codeplug editor that
+  matches each of this branch's releases): a **Networks** tab edits the definitions, and channels get **Network**,
+  **Prefix**, **Width**, **Default TG** and **Sends** columns and form rows. It imports your TOML definitions file and
+  a Pi-Star `DMRGateway` file, and writes them with the rest of the codeplug. It does not load the talkgroup lists
+  (the names): `net_write.py put` still writes those ([section 4.2](docs/channel-networks.md#42-in-the-web-codeplug-editor)).
 
 ### Choosing a talkgroup (DMR)
 

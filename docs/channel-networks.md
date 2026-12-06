@@ -164,6 +164,28 @@ makes up; a radio channel name is 16 characters at most), and add them to your d
 | `[XLX Network]` | A comment only |
 | `Password`, `Options` | Never read, never printed |
 
+### 4.2 In the web codeplug editor
+
+The codeplug editor each release of this branch packages (`dm32-codeplug-editor.zip`; online at
+<https://jeffgus.github.io/dm32-web-cps-flasher/>) edits the definitions and bindings: the same keyed records as
+`net_write.py`, byte for byte (`integration/cps/networks.patch`, tested against the loader's own bytes).
+
+| Where | What |
+|---|---|
+| **Networks** tab | One row per definition (32 at most): name, directory tag, kind, direct or dialed, gateway talkgroup, disconnect, status and echo numbers, modes, favorites, slot lock, listen only. The pencil opens the rest: private command calls, key time, module base, own ID |
+| **Channels** tab | Once the codeplug has a network: Network, Prefix, Width, Default TG and Sends columns, and a Network group in the channel's form, with the radio's rules (section 3): only networks that fit the channel's mode are offered, picking another network clears the prefix and default, a default the prefix can't send is refused ("Too long for the hotspot prefix"), Sends shows the ID it goes out as |
+| **Import networks file** | Your TOML definitions file, checked as the loader checks it. A network with the name of one already in the codeplug replaces it; `[[repeater]]` tables bind the channel of that name. The `list` files are not read |
+| **Import Pi-Star DMRGateway** | A copy of `/etc/dmrgateway`, read by the rules of 4.1. For each enabled network you pick the codeplug's network and the channels that reach it through this hotspot; they get its prefix and width. Passwords are not read |
+| Problems tab | Errors (they block a save or write): a dialed network without a gateway talkgroup, a bad directory tag, two networks of one name, a full settings area. Warnings (the radio stores these and decides at the call, 1.4): a channel on a network that doesn't fit its mode, a prefix that can't send the default talkgroup or one of the network's numbers |
+| Write to Radio | The network records go with the codeplug's settings area. When each network number names the same network on the radio as in the codeplug that was opened, key by key: a key the radio changed since it was read (favorites picked on the radio, the talkgroup kept) stays the radio's. Otherwise (the radio's networks changed, or the file goes to another radio) the codeplug's whole set of definitions and bindings replaces the radio's, so a binding never points at another network |
+| Copy, paste, duplicate | A copy of a bound channel is on the same network; deleting the network unbinds every copy |
+| Import rules | As the loader: names folded to the radio's characters and cut to 16, numbers as Python reads them, `key_time` rounded half to even, a tag of 1 to 8 printable characters without spaces or lower case |
+
+Differences from the radio's own editor, left for now: a channel whose mode changes keeps its binding (the radio drops it; the editor warns, and the radio never applies it); networks are offered on a DMR channel in a listen band and on a trunked NXDN channel, which the radio does not offer.
+
+Not in the editor yet: the directories (the talkgroup and reflector names). Write them with `net_write.py put`; a
+definition's directory tag names the list it shows.
+
 ## 5. How each mode uses it
 
 The same two screens serve every mode: the **directory** (Quick 8) and **Link** (Quick 9 or the Link key). What a

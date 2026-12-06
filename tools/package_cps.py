@@ -45,6 +45,14 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         git("apply", str(ASSETS / "portable-clone.patch"))
         git("apply", str(ASSETS / "ysf-auto-deviation.patch"))
         git("apply", str(ASSETS / "p25-csv-clone-theme.patch"))
+        # Channel networks: the Networks tab, a channel's network and hotspot prefix, the networks file and DMRGateway imports
+        git("apply", str(ASSETS / "networks.patch"))
+        # No donation links or outside counters in this branch's editor (the jeffgus site's choice; see its
+        # tools/debrand.py): support.js becomes inert, the supporter list and visit counter go
+        (tree / "static/js/support.js").write_text("// SPDX-License-Identifier: MIT\n// No donation link after a write.\n"
+                                                   "export function supportAfterSuccess() {}\n")
+        for gone in ("static/js/kofi-supporters.js", "static/js/visit-counter.js"):
+            (tree / gone).unlink(missing_ok=True)
         # The matching package uses the same default signal tools as this firmware.
         shutil.copyfile(ASSETS / "signal-tools-custommodes.js", tree / "static/js/flasher/custommodes.js")
         # The pinned editor predates the DM-36. Its offline catalog drives serial identification.
@@ -67,6 +75,10 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
             labels.update(strings[lang])
             html = html[:mark.start(2)] + json.dumps(labels, ensure_ascii=False) + html[mark.end(2):]
             html = re.sub(r'<script[^>]*src="[^"]*/(?:pwa|kofi-supporters|visit-counter)\.js[^"]*"[^>]*></script>', "", html)
+            html = re.sub(r'\n?<section class="wrap creator-wrap".*?</div>\s*</div>\s*</section>\s*?\n', "\n", html, flags=re.S)
+            html = re.sub(r'[ \t]*<a [^>]*href="https://(?:ko-fi\.com|boosty\.to|throne\.com|youtube\.com/@)[^"]*"[^>]*>.*?</a>[ \t]*\n?', "", html, flags=re.S)
+            html = re.sub(r'[ \t]*<a class="support-nav"[^>]*>.*?</a>[ \t]*\n?', "", html, flags=re.S)
+            html = re.sub(r'[ \t]*<div class="footer-support">\s*</div>[ \t]*\n?', "", html)
             p.write_text(html)
         # Test the actual modules shipped to users as well as their firmware-source equivalents.
         suite = (ROOT / "build/current/site/tests/p25-lists.test.mjs").read_text()
@@ -81,7 +93,7 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         ysf_test = tree / "tests/ysf-deviation.test.mjs"
         ysf_test.write_bytes((ROOT / "build/current/site/tests" / ysf_test.name).read_bytes())
         subprocess.run(["node", "--test", str(test_path), str(write_test), str(transfer_test), str(ysf_test), str(tools_test),
-                        str(tree / "generator/optional-read-pin.test.mjs")], check=True)
+                        str(tree / "generator/optional-read-pin.test.mjs"), str(tree / "tests/networks.test.mjs")], check=True)
         paths = ["LICENSE", "NOTICE", "codeplug/index.html", "en/codeplug/index.html", "manifest.webmanifest"]
         for directory in ("static", "data"):
             paths.extend(p.relative_to(tree).as_posix() for p in sorted((tree / directory).rglob("*")) if p.is_file())
