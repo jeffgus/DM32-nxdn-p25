@@ -1,6 +1,6 @@
 # P25 and NXDN reflector names (research data)
 
-A hotspot's own talk group lists, copied on 2026-11-26. The loader (`build/current/tools/net_write.py`) reads them
+A hotspot's own talk group lists, copied on 2026-11-26. The loader (`net_write.py`, in a release's `dm32-pc-tools.zip`) reads them
 as they are, for a P25 or NXDN channel on a network (`docs/network-link-spec.md` 11.4).
 
 | File | Rows | Columns (`;` separated) | Source |

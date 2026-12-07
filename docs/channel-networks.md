@@ -80,7 +80,9 @@ FM, Fusion and M17 channels have no Network row. Fusion and M17 need none (secti
 ## 4. The network files
 
 `net_write.py` reads one TOML file and the list files it names, builds the directory file, and writes it with the
-definitions and bindings.
+definitions and bindings. It is in each [release](https://github.com/jeffgus/DM32-nxdn-p25/releases)'s `dm32-pc-tools.zip` (`tools/net_write.py`, with the
+lists under `data/` and an example `my-networks.toml`), or at `build/current/tools/net_write.py` after a local build.
+The commands below are run from the unpacked folder.
 
 ```toml
 [[network]]
@@ -158,7 +160,7 @@ A Pi-Star hotspot's DMRGateway file already says which networks it is on and whi
 `/etc/dmrgateway` off the hotspot (Pi-Star's configuration editor shows it too), then:
 
 ```sh
-python3 build/current/tools/net_write.py --from-dmrgateway dmrgateway --definitions my-networks.toml -o hotspot.toml
+python3 tools/net_write.py --from-dmrgateway dmrgateway --definitions my-networks.toml -o hotspot.toml
 ```
 
 It prints (or writes, with `-o`) `[[repeater]]` tables to review; it does not touch the radio. Read them, change each

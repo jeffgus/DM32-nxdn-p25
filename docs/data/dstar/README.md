@@ -1,7 +1,7 @@
 # D-STAR reflector module names (research data)
 
 Lists gathered on 2026-11-25 and 2026-11-26 to give D-STAR reflector modules friendly names. The loader
-(`build/current/tools/net_write.py`, a network of kind `modules`) reads them as they are. Nothing in the firmware
+(`net_write.py`, in a release's `dm32-pc-tools.zip`, a network of kind `modules`) reads them as they are. Nothing in the firmware
 is built from them.
 
 | File | Rows | Columns (tab separated) | Source |

@@ -58,13 +58,18 @@ the upstream's code was kept and this branch's settings and screens put on top, 
 
 The radio holds no networks or lists of its own. Until they are loaded it shows numbers only: talkgroups and
 reflectors have no names, and the channel editor has no Network row. They go in over the programming cable with
-`net_write.py` (`build/current/tools/net_write.py`, after `python3 tools/build_current.py`), from a short definitions
+`net_write.py`, from a short definitions
 file in TOML that names each network, its list, and which of your channels is on which network
-([docs/channel-networks.md](docs/channel-networks.md) section 4):
+([docs/channel-networks.md](docs/channel-networks.md) section 4). It comes ready to run in each
+[release](https://github.com/jeffgus/DM32-nxdn-p25/releases)'s `dm32-pc-tools.zip`, with the repeater list tools, the lists below and an example
+`my-networks.toml`; it needs Python 3.11 or newer (and `pip install pyserial` for a programming cable). From the
+unpacked folder:
 
 ```sh
-python3 build/current/tools/net_write.py --port /dev/ttyUSB0 put my-networks.toml   # saves what it replaces first
+python3 tools/net_write.py --port /dev/ttyUSB0 put my-networks.toml   # saves what it replaces first; Windows: --port COM3
 ```
+
+A local build also makes it: `build/current/tools/net_write.py`, after `python3 tools/build_current.py`.
 
 - **Lists:** `docs/data/` has them in the form the loader reads: `dmr/` (BrandMeister and TGIF talkgroups),
   `p25-nxdn/` (P25 and NXDN reflectors) and `dstar/` (REF, DCS and XRF reflectors with modules).
@@ -268,8 +273,8 @@ the list. On a repeater, **Try** tunes the radio to it for now so you can listen
 in the mode you picked, with its tone, colour code, NAC, CAN or D-STAR route.
 
 Build a list from Icom's repeater list, BrandMeister or your own RepeaterBook export
-([docs/repeater-sources.md](docs/repeater-sources.md)) and load it with `python3 build/current/tools/net_write.py
-repeaters repeaters.rlst`. The simulator ([in the browser](https://jeffgus.github.io/DM32-nxdn-p25/): **Repeaters near
+([docs/repeater-sources.md](docs/repeater-sources.md)) and load it with `python3 tools/net_write.py
+repeaters repeaters.rlst` from the release's `dm32-pc-tools.zip` (its README has the steps). The simulator ([in the browser](https://jeffgus.github.io/DM32-nxdn-p25/): **Repeaters near
 Boston**) has a made-up list of 28 repeaters ([docs/data/repeaters/sample.csv](docs/data/repeaters/sample.csv)).
 
 | Nearby | A repeater | Trying it |

@@ -9,7 +9,7 @@ Notes:
 
 - The file's comment header is taken off here; the rows are as downloaded.
 - No reuse terms are stated in the file. Check before the list is shipped with anything.
-- The loader (`build/current/tools/net_write.py`) reads it with the name in the third column. `tools/ui_live.py`
+- The loader (`net_write.py`, in a release's `dm32-pc-tools.zip`) reads it with the name in the third column. `tools/ui_live.py`
   loads it into the UI simulator's BrandMeister network.
 - The list goes stale. Download it again before relying on a row.
 

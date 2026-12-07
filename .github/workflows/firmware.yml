@@ -279,6 +279,16 @@ jobs:
       - name: Package the matching codeplug editor
         run: python3 tools/package_cps.py
 
+      # net_write.py (networks, lists, the repeater list) and the repeater list builder, runnable with Python alone:
+      # net_write.py exists only in the built tree. The script runs the bundle from the zip before it is kept
+      - name: Package the computer tools
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          set -eu
+          python3 tools/package_pctools.py --tree build/current --out dist/dm32-pc-tools.zip --version "$VERSION"
+          (cd dist && sha256sum dm32-pc-tools.zip >> SHA256SUMS && sha256sum -c SHA256SUMS)
+
       - name: Keep as artifact
         uses: actions/upload-artifact@v4
         with:
