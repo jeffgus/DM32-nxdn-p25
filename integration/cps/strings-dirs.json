@@ -49,7 +49,8 @@
     "editor.nxdn.unread": "{n} línea(s) omitida(s): sin un ID NXDN (1 a 65535).",
     "editor.nxdn.undo_import": "Importar ID NXDN",
     "editor.nxdn.undo_remove": "Quitar ID NXDN",
-    "editor.net.tag_help": "La etiqueta del directorio de grupos, de 1 a 8 mayúsculas o dígitos. La radio muestra de él los nombres; importa su lista en Directorios, bajo las redes."
+    "editor.net.tag_help": "La etiqueta del directorio de grupos, de 1 a 8 mayúsculas o dígitos. La radio muestra de él los nombres; importa su lista en Directorios, bajo las redes.",
+    "editor.dirs.warn_zone": "{n} entrada(s) de enrutamiento por zona ('/' y un repetidor): una llamada a todos en ese repetidor, que la mayoría de usuarios y redes desaconsejan. Prefiera una estación o un grupo."
   },
   "en": {
     "editor.tab.iddb": "ID databases",
@@ -101,6 +102,7 @@
     "editor.nxdn.unread": "{n} line(s) left out: no NXDN ID (1 to 65535).",
     "editor.nxdn.undo_import": "Import NXDN IDs",
     "editor.nxdn.undo_remove": "Remove NXDN IDs",
-    "editor.net.tag_help": "The talkgroup directory's tag, 1 to 8 capital letters or digits. The radio shows talkgroup names from it; import its list under Directories, below the networks."
+    "editor.net.tag_help": "The talkgroup directory's tag, 1 to 8 capital letters or digits. The radio shows talkgroup names from it; import its list under Directories, below the networks.",
+    "editor.dirs.warn_zone": "{n} zone routing entr(ies) ('/' and a repeater): a call to everyone on that repeater, which most users and networks discourage. Prefer a station or a group."
   }
 }

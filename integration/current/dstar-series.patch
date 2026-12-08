@@ -295,7 +295,7 @@ index 0000000..ddad566
 +
 +#endif
 diff --git a/core/dstar/radio_dstar.c b/core/dstar/radio_dstar.c
-index 952cd9b..29d22db 100644
+index 952cd9b..a9beb5a 100644
 --- a/core/dstar/radio_dstar.c
 +++ b/core/dstar/radio_dstar.c
 @@ -51,6 +51,17 @@ typedef struct {
@@ -333,7 +333,7 @@ index 952cd9b..29d22db 100644
 +	STORE(cmd_on, ur != NULL);
 +}
 +
-+// A destination for our voice (radio.h radio_req_dstar_parrot: the gateway's echo): while on, and no command is, a
++// A destination for our voice (radio.h radio_req_dstar_to: a call sign, or the gateway's echo): while on, and no command is, a
 +// transmission's destination is dest_ur in place of the channel's; its voice and position go as on any other
 +static uint8_t dest_ur[8];
 +static bool dest_on;

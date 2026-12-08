@@ -29,7 +29,7 @@ below run on. Each service has its own switch.
 
 | Service | Runs on | Switch | In this image | What it is for |
 |---|---|---|---|---|
-| HTTP status page | TCP, port 80 | `CONFIG_NET_HTTP` | yes | A read-only page in a browser (details below) |
+| HTTP status page | TCP, port 80 | `CONFIG_NET_HTTP` | no (since 2026-12-08: its 4.7 KB of flash went to D-STAR call routing) | A read-only page in a browser (details below) |
 | KISS over TCP | TCP, port 8001 | `CONFIG_NET_KISS` | yes | APRS programs (Xastir, YAAC, APRSdroid) use the radio as their TNC. Needs **KISS on USB** on in Tools > APRS. The radio sends only packets from your own call sign |
 | Web control | TCP, port 80 | `CONFIG_NET_WEBCTL` | no | The radio's front panel in a browser: live screen, clickable keys, PTT, receive audio. Replaces the status page when on |
 | Hamlib rig control | TCP, port 4532 | `CONFIG_NET_RIGCTL` | no | Loggers, SDR and satellite programs read and set the frequency, read the mode and S meter, key PTT |

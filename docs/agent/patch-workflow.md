@@ -29,7 +29,8 @@ absolute path and `dstar=True`: `b.prepare(pathlib.Path('build/current').resolve
 ## Building
 
 - The firmware without the script (keeps your edits): in `build/current`, first `make BOARD=dm32 CROSS=<repo>/toolchain/bin/csky-elf- registry`, then
-  `make -j16 BOARD=dm32 CROSS=... CONFIG_M17=y CONFIG_MDC1200=y CONFIG_DSTAR=y CONFIG_HOTSPOT=n CONFIG_NET_HTTP=y CONFIG_SFR=y all stack-check`.
+  `make -j16 BOARD=dm32 CROSS=... CONFIG_M17=y CONFIG_MDC1200=y CONFIG_DSTAR=y CONFIG_HOTSPOT=n CONFIG_NET_HTTP=n CONFIG_SFR=y all stack-check`
+  (the release's options: the HTTP status page has been off since 2026-12-08, its flash went to D-STAR call routing).
   `csky-elf-size build/dm32/rfoundry_dm32.elf` gives the sizes.
 - Off-switch builds: `make ... CONFIG_X=n BUILD=build/t-x all`, then `rm -rf build/t-x`. A whole-file `#if` guard is
   common: code appended to such a file goes inside it, and a definition is guarded like its callers.

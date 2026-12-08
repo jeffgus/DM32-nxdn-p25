@@ -188,6 +188,15 @@ screens, in every mode. Picking an entry to talk to it works on DMR; on the othe
 
 Not tried on the air yet: whether your gateway answers the D-STAR echo, room 00001 and an XLX echo module.
 
+### D-STAR call routing: calling a station or a group
+
+On D-STAR a call can go to one station or a group instead of everyone, by call sign: the network finds where the
+station was last heard. Load a **D-STAR call list** in the web editor (QuadNet's Smart Groups, such as DSTAR1
+"QuadNet Array", are one click), then **Link**, **Call station/group**, and pick one: PTT goes there until you
+change channel, and Home shows its name. **Leave group** leaves a Smart Group, **CQCQCQ** goes back to everyone, and
+**OK** on a D-STAR station in Recent calls it back. The channel needs its repeater or hotspot call signs (RPT1, RPT2).
+To make room, this branch's release no longer has the small HTTP status page over the serial link.
+
 ### What the radio can know about a link
 
 Whether the radio can show what a repeater or hotspot is linked to depends on the mode, not on this firmware.

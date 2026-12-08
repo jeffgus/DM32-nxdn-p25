@@ -451,6 +451,9 @@ def prepare(tree, dstar=False):
 	# Parrot (echo test) on every mode's Link (D-STAR: PTT to the gateway's echo until off; YSF: room 00001) and one
 	# Recent for every digital mode, our own calls included (tester requests, 2026-12-08)
 	run('git', 'apply', '--binary', PATCH_DIR / 'parrot-recent.patch', cwd=tree)
+	# D-STAR call routing: a call list (a network of kind calls, one for every D-STAR channel) picked from Link, PTT's
+	# destination for now (Parrot's), Leave group, reply from Recent (owner's design, 2026-12-08)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dstar-calls.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 
@@ -517,9 +520,10 @@ def main():
 	git_time = out('git', 'log', '-1', '--format=%ct', 'HEAD', cwd=ROOT)
 	# Reserve more main RAM for the private D-STAR build while keeping the host link and APRS enabled.
 	dstar_options = ('CONFIG_NET_HTTP=n', 'CONFIG_SFR=n') if dstar or 'satellite' in args.with_modules else ()
-	# Without the hotspot there is room for both, with every mode on (docs/ram-report.md)
+	# Without the hotspot there is room for SFR with every mode on (docs/ram-report.md). The HTTP status page is off: its
+	# 4.7 KB of flash went to D-STAR call routing (owner's decision, 2026-12-08)
 	if not args.hotspot:
-		dstar_options = ('CONFIG_HOTSPOT=n', 'CONFIG_NET_HTTP=y', 'CONFIG_SFR=y')
+		dstar_options = ('CONFIG_HOTSPOT=n', 'CONFIG_NET_HTTP=n', 'CONFIG_SFR=y')
 	variant = ('VARIANT=' + args.variant,) if args.variant != 'full' else ()
 	bench_options = ()
 	if args.bench_tx_1p25m:

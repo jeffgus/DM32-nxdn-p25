@@ -122,7 +122,7 @@ same frequency, bound to that network with that network's prefix.
 | Key | Effect on the radio |
 |---|---|
 | `tag` | Which directory the definition reads |
-| `kind` | `talkgroups` and `reflectors` are lists of numbers. `modules` is D-STAR's: an entry is a reflector and a module |
+| `kind` | `talkgroups` and `reflectors` are lists of numbers. `modules` is D-STAR's: an entry is a reflector and a module. `calls` is the D-STAR call list (call routing): a call sign PTT sends to, a name and a group's leave call sign a line (`DSTAR1;QuadNet Array;DSTAR1 T`); one list for every D-STAR channel, picked from Link's "Call station/group", never bound to a channel (`docs/data/dstar/dstar-calls-quadnet.txt` is QuadNet's Smart Groups) |
 | `modes` | Which channels the editor offers the network to |
 | `select` | `direct` or `dialed`: what picking an entry does (section 5.1) |
 | `gateway` | A dialed network's talkgroup for PTT |

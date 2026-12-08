@@ -116,7 +116,8 @@
     "editor.field.netNetwork": "red",
     "editor.field.netPrefix": "prefijo del hotspot",
     "editor.field.netWidth": "ancho",
-    "editor.field.netDefault": "grupo inicial"
+    "editor.field.netDefault": "grupo inicial",
+    "editor.net.kind.calls": "Llamadas D-STAR"
   },
   "en": {
     "editor.channels.insert_above": "Insert above",
@@ -235,6 +236,7 @@
     "editor.field.netNetwork": "network",
     "editor.field.netPrefix": "hotspot prefix",
     "editor.field.netWidth": "width",
-    "editor.field.netDefault": "default talkgroup"
+    "editor.field.netDefault": "default talkgroup",
+    "editor.net.kind.calls": "D-STAR calls"
   }
 }

@@ -10,7 +10,7 @@ without a directory prefix are relative to `build/current`. The web editor is `.
 `cps-work/`).
 
 **Build.** The DM-32 release build is `CONFIG_M17=y CONFIG_MDC1200=y CONFIG_DSTAR=y CONFIG_HOTSPOT=n
-CONFIG_NET_HTTP=y CONFIG_SFR=y`, plus the Makefile, `boards/dm32/config.mk` and `config/features.mk` defaults. The
+CONFIG_NET_HTTP=n CONFIG_SFR=y` (the HTTP status page off since 2026-12-08), plus the Makefile, `boards/dm32/config.mk` and `config/features.mk` defaults. The
 switches were resolved with `make BOARD=dm32 ... print-config`. Switches that matter below:
 
 - **On:** `UI_SETTINGS`, `KEY_ASSIGN`, `DUAL_WATCH`, `SCAN`, `VFO`, `BCAST_FM`, `DMR_REPLAY`, `VOX`,

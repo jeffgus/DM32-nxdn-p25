@@ -1,0 +1,249 @@
+diff --git a/static/js/codeplug/bundled.js b/static/js/codeplug/bundled.js
+index 223ee4a..cea1db7 100644
+--- a/static/js/codeplug/bundled.js
++++ b/static/js/codeplug/bundled.js
+@@ -4,7 +4,7 @@
+ // tools/package_cps.py and refreshed there by a monthly job): one click puts a network's list in place, adding the
+ // network's definition when the codeplug has none (as docs/channel-networks.md's example defines it).
+ 
+-import { readList, newReport, KINDS } from "./netdir.js";
++import { readList, readCalls, newReport, KINDS } from "./netdir.js";
+ import { newNetwork, NET_MAX } from "./networks.js";
+ 
+ // network: the definition added when no network has the tag (networks.js fields)
+@@ -13,6 +13,11 @@ export const BUNDLED = [
+ 		network: { name: "BrandMeister", tag: "BM", kind: KINDS.talkgroups, modes: 1, disconnect: 4000, echo: 9990, echoPrivate: true } },
+ 	{ id: "tgif", name: "TGIF", tag: "TGIF", file: "TGList_TGIF.txt", nameCol: 1,
+ 		network: { name: "TGIF", tag: "TGIF", kind: KINDS.talkgroups, modes: 1 } },
++	// QuadNet's Smart Groups, a starter D-STAR call list (subscribe call sign; name; leave call sign), from openquad.net's
++	// list of 2026-12-08: groups come and go, so the about line says when (about: in place of lists.json's entry)
++	{ id: "quadnet", name: "QuadNet Smart Groups", tag: "DSCALL", file: "dstar-calls-quadnet.txt", calls: true,
++		about: { updated: "2026-12-08", source: "openquad.net" },
++		network: { name: "D-STAR calls", tag: "DSCALL", kind: KINDS.calls, modes: 8 } },
+ ];
+ 
+ // The list file's text and the lists' index ({id: {updated, count, source}}); fetchImpl for tests
+@@ -33,7 +38,7 @@ export async function bundledIndex(fetchImpl = (u) => fetch(u)) {
+ // A list's records, as net_write.py reads it with the definition's columns
+ export function bundledRecords(item, text) {
+ 	const report = newReport();
+-	return { records: readList(text, { nameCol: item.nameCol, report }), report };
++	return { records: item.calls ? readCalls(text, { report }) : readList(text, { nameCol: item.nameCol, report }), report };
+ }
+ 
+ // What loading item does to model m: the network that gets the list (an existing one with the tag, else a new one), and
+diff --git a/static/js/codeplug/netdir.js b/static/js/codeplug/netdir.js
+index d84cc50..82f4725 100644
+--- a/static/js/codeplug/netdir.js
++++ b/static/js/codeplug/netdir.js
+@@ -22,7 +22,38 @@ export const LINE_MAX = 40;
+ const PAGE_FILL = 3686;				// a record page is closed at 90 %, as the ID database's
+ const ROW = 24;
+ const INDEX_ENTRY = 8;
+-export const KINDS = { talkgroups: 0, reflectors: 1, modules: 2 };
++export const KINDS = { talkgroups: 0, reflectors: 1, modules: 2, calls: 3 };
++
++// --- The D-STAR call list (net_write.py read_calls; dmr-networks.md 9.4) ---
++// A destination call sign as its eight characters (upper case, spaces after), null when it is none
++export function callField(s) {
++	const v = String(s ?? "").replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "").toUpperCase();	// (spaces around it are not part of it)
++	return v && v.length <= 8 && /^[A-Z0-9 /]+$/.test(v) ? v.padEnd(8, " ") : null;
++}
++
++// [[number, name bytes, line bytes]] of a call list's text: a line each, the call sign PTT sends to, its name and a
++// group's leave call sign (tab, ';' or ','), numbered in the file's order; the line holds the two call signs. report
++// gains the lines left out (unread) and the zone routing entries ('/', zone)
++export function readCalls(text, { report = newReport() } = {}) {
++	const out = [];
++	for (const raw of lines(text)) {
++		const row = raw.replace(/[\r\n]+$/, "");
++		if (!row.trim() || row.trimStart().startsWith("#")) continue;
++		const sep = row.includes("\t") ? "\t" : row.includes(";") ? ";" : ",";
++		const cols = row.split(sep);
++		const ur = callField(cols[0]);
++		const off = cols.length > 2 && cols[2].trim() ? callField(cols[2]) : " ".repeat(8);
++		if (ur === null || off === null || ["CQCQCQ", "UR", "CALL", "CALLSIGN"].includes(ur.trim())) {	// (or a header)
++			report.unread++;
++			continue;
++		}
++		if (ur.startsWith("/")) report.zone = (report.zone ?? 0) + 1;
++		const nm = cols.length > 1 ? cols[1].replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "") : "";
++		const name = radioText(nm || ur.trim(), NAME_MAX, report);
++		out.push([out.length + 1, name, ascii(ur + off)]);
++	}
++	return out;
++}
+ export const NXDN_ID_TAG = "NXDNID";		// the NXDN ID list's tag (4.1): no network may use it
+ export const NXDN_ID_MAX = 65535;
+ 
+diff --git a/static/js/codeplug/networks.js b/static/js/codeplug/networks.js
+index 3f9524c..1053d18 100644
+--- a/static/js/codeplug/networks.js
++++ b/static/js/codeplug/networks.js
+@@ -24,7 +24,7 @@ export const NAME_MAX = 16;
+ export const TAG_MAX = 8;
+ export const ID_MAX = 16776415;	// the largest DMR ID the radio sends (CODEPLUG_DMR_ID_MAX)
+ export const NUM_MAX = 0xFFFFFF;	// a 3-byte number
+-export const KINDS = ["talkgroups", "reflectors", "modules"];
++export const KINDS = ["talkgroups", "reflectors", "modules", "calls"];
+ export const MODES = { dmr: 1, p25: 2, nxdn: 4, dstar: 8 };	// bits 4-7 of octet 31
+ export const DEFAULT_WIDTH = 6;
+ // A directory tag as net_write.py's tag_bytes takes it: 1 to 8 ASCII characters, no space, no lower case
+@@ -238,7 +238,7 @@ export function sends(c) {
+ // Whether a network fits a channel (10, Fits): D-STAR channels take kind 2 only, DMR, P25 and NXDN every other kind,
+ // a dialed one DMR only; a network that names its modes only those. mode: "dmr", "p25", "nxdn" or "dstar"
+ export function fits(net, mode) {
+-	if (!MODES[mode]) return false;
++	if (!MODES[mode] || net.kind === 3) return false;	// (3: the D-STAR call list, every D-STAR channel's, bound to none)
+ 	if (net.modes && !(net.modes & MODES[mode])) return false;
+ 	if (mode === "dstar") return net.kind === 2;
+ 	if (net.kind === 2) return false;
+diff --git a/static/js/editor/dirsview.js b/static/js/editor/dirsview.js
+index c44ba56..99a7c2d 100644
+--- a/static/js/editor/dirsview.js
++++ b/static/js/editor/dirsview.js
+@@ -5,7 +5,7 @@
+ // databases tab, the NXDN ID list (4.1) from radioid.net's nxdn.csv. Both live in the model's dirs (netdir.js) and go
+ // to the radio with a write; a codeplug file doesn't carry them.
+ 
+-import { readList, readNxdnIds, newReport, withDirectory, findDir, dirsUse, textOf, moduleText, DirError, KINDS, NXDN_ID_TAG, DIR_MAX } from "../codeplug/netdir.js";
++import { readList, readCalls, readNxdnIds, newReport, withDirectory, findDir, dirsUse, textOf, moduleText, DirError, KINDS, NXDN_ID_TAG, DIR_MAX } from "../codeplug/netdir.js";
+ import { BUNDLED, bundledText, bundledIndex, bundledRecords, bundledPlan } from "../codeplug/bundled.js";
+ import { RadioIdApi, NXDN_CSV } from "../codeplug/sources/radioid.js?v=c16ffd9bbf";
+ 
+@@ -25,7 +25,8 @@ function pickFile(accept, then) {
+ 
+ // A directory's first entries as the radio shows them: "91 Worldwide, 93 North America, …"
+ export function preview(d, n = PREVIEW) {
+-	const one = ([num, name]) => {
++	const one = ([num, name, line]) => {
++		if (d.kind === KINDS.calls) return `${textOf(name)} (${textOf(line ?? []).slice(0, 8).trim()})`;
+ 		const label = d.kind === KINDS.modules ? moduleText(num) || String(num) : String(num);
+ 		const text = textOf(name);
+ 		return text === label ? label : `${label} ${text}`;
+@@ -33,11 +34,21 @@ export function preview(d, n = PREVIEW) {
+ 	return d.records.slice(0, n).map(one).join(", ") + (d.records.length > n ? ", …" : "");
+ }
+ 
++// A D-STAR call list's entries that route to a whole repeater ('/' and its call sign): allowed, but discouraged
++export function zoneCount(d) {
++	return d?.kind === KINDS.calls ? d.records.filter(([, , line]) => line?.[0] === 0x2F).length : 0;
++}
++function zoneNote(t, h, d) {
++	const n = zoneCount(d);
++	return n ? h("p", { class: "notice warn small" }, t("editor.dirs.warn_zone", { n })) : null;
++}
++
+ // The warnings of a list's report, worded
+ function warnings(t, r) {
+ 	return [
+ 		r.skipped && t("editor.dirs.warn_skipped", { n: r.skipped }),
+ 		r.unread && t("editor.dirs.warn_unread", { n: r.unread }),
++		r.zone && t("editor.dirs.warn_zone", { n: r.zone }),
+ 		r.cut && t("editor.dirs.warn_cut", { n: r.cut }),
+ 		r.replaced && t("editor.dirs.warn_replaced", { n: r.replaced }),
+ 	].filter(Boolean);
+@@ -90,7 +101,7 @@ export function directoriesPanel(api) {
+ 			h("td", {}, u.unused ? h("span", { class: "muted" }, t("editor.dirs.unused")) : u.names.join(", ")),
+ 			h("td", {}, t(`editor.net.kind.${KIND_NAMES[d?.kind ?? u.kind] ?? "talkgroups"}`)),
+ 			h("td", { class: "num" }, d ? String(d.records.length) : h("span", { class: "muted" }, t("editor.dirs.empty"))),
+-			h("td", { class: "small" }, d ? preview(d) : ""),
++			h("td", { class: "small" }, d ? preview(d) : "", zoneNote(t, h, d)),
+ 			h("td", {},
+ 				u.unused ? null : button(t("editor.dirs.import"), () => importList(api, tag, u.kind), { quiet: true }),
+ 				d ? button(t("editor.dirs.remove"), () => apply(api, t("editor.dirs.undo_remove"), tag, null), { quiet: true, danger: true }) : null));
+@@ -111,7 +122,7 @@ export function directoriesPanel(api) {
+ export function importList(api, tag, kind) {
+ 	pickFile(".txt,.csv,.tsv,*", (fileName, text) => {
+ 		const report = newReport();
+-		const records = readList(text, { modules: kind === KINDS.modules, report });
++		const records = kind === KINDS.calls ? readCalls(text, { report }) : readList(text, { modules: kind === KINDS.modules, report });
+ 		listDialog(api, tag, kind, fileName, records, report);
+ 	});
+ }
+@@ -138,7 +149,7 @@ function listDialog(api, tag, kind, fileName, records, report, { lead = null, on
+ 		dialog(t("editor.dirs.import_title", { tag }), body.filter(Boolean), t("editor.net.import"), (close) => {
+ 			close();
+ 			if (onTake) onTake(records);
+-			else apply(api, t("editor.dirs.undo_import"), tag, { kind, strings: 1, records });
++			else apply(api, t("editor.dirs.undo_import"), tag, { kind, strings: kind === KINDS.calls ? 2 : 1, records });
+ 		});
+ 	}
+ }
+@@ -155,13 +166,13 @@ async function loadBundled(api, item) {
+ 		return say(t("editor.dirs.bundled_failed", { name: item.name, error: e.message }), "bad");
+ 	}
+ 	const { records, report } = bundledRecords(item, text);
+-	const info = index[item.id] ?? {};
++	const info = index[item.id] ?? item.about ?? {};
+ 	const lead = [t("editor.dirs.bundled_about", { name: item.name, updated: info.updated ?? "?", source: info.source ?? "" }),
+ 		plan.add ? t("editor.dirs.bundled_adds", { name: item.network.name, tag: item.tag }) : t("editor.dirs.bundled_into", { name: plan.network.name, tag: item.tag })].join(" ");
+ 	listDialog(api, item.tag, item.network.kind, item.file, records, report, { lead, onTake: (recs) => {
+ 		let next;
+ 		try {
+-			next = withDirectory(m.dirs, item.tag, { kind: item.network.kind, strings: 1, records: recs });
++			next = withDirectory(m.dirs, item.tag, { kind: item.network.kind, strings: item.calls ? 2 : 1, records: recs });
+ 		} catch (e) {
+ 			if (!(e instanceof DirError)) throw e;
+ 			return say(dirError(t, e), "bad");
+diff --git a/tests/dstar-calls.test.mjs b/tests/dstar-calls.test.mjs
+new file mode 100644
+index 0000000..a1f7ca1
+--- /dev/null
++++ b/tests/dstar-calls.test.mjs
+@@ -0,0 +1,55 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 Jeff Gustafson
++// The D-STAR call list in the codeplug editor (DM32-nxdn-p25 docs/spec/dmr-networks.md 9.4): read as
++// tools/net_write.py read_calls reads it, stored with the two call signs in the entry's line, offered to no channel,
++// and QuadNet's Smart Groups as a one-click starter list.
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { readFileSync } from "node:fs";
++import { readCalls, callField, newReport, withDirectory, decodeDirs, dirsFile, KINDS, textOf } from "../static/js/codeplug/netdir.js";
++import { fits, KINDS as NET_KINDS } from "../static/js/codeplug/networks.js";
++import { BUNDLED, bundledRecords } from "../static/js/codeplug/bundled.js";
++import { zoneCount } from "../static/js/editor/dirsview.js";
++
++const LIST = "# made up\nQSTAR1;Q Array;QSTAR1 T\nqnet20 c\tQ Tech Chat\tQNET20 Z\nQX1ABC,Q Friend\n/QX1RPTB;Q Repeater\n" +
++	"CQCQCQ;not a call\nTOO LONG CALL;x\nQX2BAD!;x\nQX3ABC\n";
++
++test("a call list reads as net_write.py reads it", () => {
++	const report = newReport();
++	const recs = readCalls(LIST, { report });
++	assert.deepEqual(recs.map(([n, name, line]) => [n, textOf(name), textOf(line)]), [
++		[1, "Q Array", "QSTAR1  QSTAR1 T"], [2, "Q Tech Chat", "QNET20 CQNET20 Z"], [3, "Q Friend", "QX1ABC          "],
++		[4, "Q Repeater", "/QX1RPTB        "], [5, "QX3ABC", "QX3ABC          "]]);
++	assert.equal(report.unread, 3);
++	assert.equal(report.zone, 1);
++	assert.equal(callField("dstar1"), "DSTAR1  ");
++	assert.equal(callField("WAY TOO LONG"), null);
++	// spaces around a field are not part of it; a header line is no entry
++	const two = readCalls("Callsign;Name;Leave\n  QSTAR1 ; Q Array ; QSTAR1 T \n");
++	assert.deepEqual(two.map(([n, name, line]) => [n, textOf(name), textOf(line)]), [[1, "Q Array", "QSTAR1  QSTAR1 T"]]);
++});
++
++test("stored with the line, read back the same; one zone entry noted", () => {
++	const recs = readCalls(LIST);
++	const dirs = withDirectory(null, "DSCALL", { kind: KINDS.calls, strings: 2, records: recs }, 1795000000);
++	const back = decodeDirs(dirsFile(dirs)).list.find((d) => d.tag === "DSCALL");
++	assert.equal(back.kind, 3);
++	assert.equal(back.strings, 2);
++	assert.equal(textOf(back.records[0][2]), "QSTAR1  QSTAR1 T");
++	assert.equal(zoneCount(back), 1);
++});
++
++test("the call list is no channel's network", () => {
++	assert.equal(NET_KINDS[3], "calls");
++	for (const mode of ["dmr", "p25", "nxdn", "dstar"]) assert.equal(fits({ kind: 3, modes: 8, dialed: false }, mode), false);
++});
++
++test("QuadNet's Smart Groups load as a call list", () => {
++	const item = BUNDLED.find((b) => b.id === "quadnet");
++	assert.ok(item && item.calls && item.network.kind === KINDS.calls && item.tag === "DSCALL");
++	const text = readFileSync(new URL(`../static/js/codeplug/lists/${item.file}`, import.meta.url), "utf8");
++	const { records, report } = bundledRecords(item, text);
++	assert.equal(report.unread, 0);
++	assert.equal(textOf(records[0][1]), "QuadNet Array");
++	assert.equal(textOf(records[0][2]), "DSTAR1  DSTAR1 T");
++});

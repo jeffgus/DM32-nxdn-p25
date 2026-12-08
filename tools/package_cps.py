@@ -60,6 +60,8 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         git("apply", str(ASSETS / "channel-tabs.patch"))
         # One-click talkgroup lists (BrandMeister, TGIF, packaged below) and RadioID's NXDN list downloaded
         git("apply", str(ASSETS / "lists.patch"))
+        # The D-STAR call list (call routing): the "calls" kind, its reader and QuadNet's Smart Groups as a starter list
+        git("apply", str(ASSETS / "dstar-calls.patch"))
         # No donation links or outside counters in this branch's editor (the jeffgus site's choice; see its
         # tools/debrand.py): support.js becomes inert, the supporter list and visit counter go
         (tree / "static/js/support.js").write_text("// SPDX-License-Identifier: MIT\n// No donation link after a write.\n"
@@ -75,6 +77,7 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         lists.mkdir(parents=True, exist_ok=True)
         for name in ("brandmeister-talkgroups.txt", "TGList_TGIF.txt", "lists.json"):
             shutil.copyfile(ROOT / "docs/data/dmr" / name, lists / name)
+        shutil.copyfile(ROOT / "docs/data/dstar/dstar-calls-quadnet.txt", lists / "dstar-calls-quadnet.txt")
         # The matching package uses the same default signal tools as this firmware.
         shutil.copyfile(ASSETS / "signal-tools-custommodes.js", tree / "static/js/flasher/custommodes.js")
         # The pinned editor predates the DM-36. Its offline catalog drives serial identification.
@@ -117,7 +120,8 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         subprocess.run(["node", "--test", str(test_path), str(write_test), str(transfer_test), str(ysf_test), str(tools_test),
                         str(tree / "generator/optional-read-pin.test.mjs"), str(tree / "tests/networks.test.mjs"),
                         str(tree / "tests/netdir.test.mjs"), str(tree / "tests/settings-keys.test.mjs"),
-                        str(tree / "tests/channel-tabs.test.mjs"), str(tree / "tests/bundled-lists.test.mjs")], check=True)
+                        str(tree / "tests/channel-tabs.test.mjs"), str(tree / "tests/bundled-lists.test.mjs"),
+                        str(tree / "tests/dstar-calls.test.mjs")], check=True)
         paths = ["LICENSE", "NOTICE", "codeplug/index.html", "en/codeplug/index.html", "manifest.webmanifest"]
         for directory in ("static", "data"):
             paths.extend(p.relative_to(tree).as_posix() for p in sorted((tree / directory).rglob("*")) if p.is_file())
