@@ -33,3 +33,24 @@ Notes:
 - Three early DCS rows were repaired by hand: control characters removed from `DCS002A`, unreadable bytes removed
   from `DCS008A`, and `DCS017S` decoded to "São-Paulo".
 - The lists go stale. Fetch them again before relying on a row.
+
+## Refreshing the lists: `tools/reflectors.py`
+
+`python3 tools/reflectors.py` gathers the lists again in one pass (about 15 minutes; also in a release's
+`dm32-pc-tools.zip`): the hotspot host files (www.pistar.uk), the XLX network's registry (xlxapi.rlx.lu, http only),
+dstarinfo's REF modules (http only) and each XLX, URF, DCS and XRF address's own dashboard. DVRef is not fetched (its
+robots.txt turns automated agents away). It writes, into `research/reflectors/` (ignored by git), or `reflectors/` beside
+the zip's tools:
+
+| File | What it holds |
+|---|---|
+| `reflectors.json` | Every reflector: its kind, address, the XLX server behind a DCS, XRF or REF name (same number and address), software (xlxd, urfd, xrfd, dcs, dplus), description and country, the modes that reach it (by host list and address), modes its operator's comment claims, and per module its name and, where the dashboard or comment says, whether it is transcoded or for one mode only. Also the survey's counts |
+| The five `.tsv` lists | In this folder's formats |
+| `lists/dstar-ref.txt`, `dstar-dcs.txt`, `dstar-xrf.txt`, `dstar-all.txt` | Ready for a D-STAR network of kind `modules` (the editor's Directories, Import, or `net_write.py`): a module per line, default names (`Int.`, `Regional`) after the reflector's country, unused ones (`TBD`, `Reserved`) left out, `TC` after a transcoded module's name, modules for another mode only left out. Reflectors with a letter in their number are left out: the radio links three digits |
+| `lists/xlx-dmr/xlxnnn-dmr.txt` | Each XLX reflector's modules through a hotspot's XLX network over DMR: `64000 + n;letter name` |
+
+`--no-dashboards` reads the lists only; `--from-json FILE` writes the lists again from an earlier run, fetching nothing;
+pages are cached in `cache/` so a second run asks nobody again. The survey of 2026-12-08: 899 of 988 addresses
+answered, 725 dashboards name modules, one (a URF dashboard) says per module whether it is transcoded or for one mode;
+of the DCS, XRF and REF names, all but 168 are XLX or URF servers.
+

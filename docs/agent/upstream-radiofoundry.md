@@ -37,6 +37,18 @@ modes RadioFoundry has not merged (D-STAR #809, YSF #833/#999, dPMR #868 are ope
   checked on a radio, remove `build/ci` afterwards.
 - Each PR is rebuilt on RadioFoundry's current main, not copied: our patches sit on an old pin.
 
+## RadioFoundry fixes in this build
+
+Our RadioFoundry pin (`e89121e9`, 2026-11-17) predates most DM-32UV fixes upstream. Where a later RadioFoundry fix is
+in the image, it came one of two ways:
+
+| RadioFoundry PR | How it is in | Patch |
+|---|---|---|
+| **#1377** (open): DM-32UV digital transmit signal (DMR, NXDN, P25) | **Pulled in by this branch, by hand.** The only RadioFoundry PR we ported ourselves | `pr1377-dm32-tx.patch` (our series) |
+| **#1156** (merged 2026-11-26): FD6818 TX words, set-up B ("Board B", the newer RF section) | Through the upstream fork: donttellmeimcute ported its set-up B changes (0x7D = E92C, the 0x28 receive gate, the old 0x50 TX sequence removed) and added a DMR 0x48 level fix; we got them by merging the fork (`1dd05d4`). This is what made Board B radios heard on transmit | the fork's `dec02-radio-cps.patch` (`edc1b90`), `dec05-radio-fixes.patch` |
+
+When telling users what changed, credit #1377 to this branch and the Board B fix to RadioFoundry #1156 via the fork.
+
 ## Related upstream work
 
 - **#977** (open, P25 talker aliases): decodes the A4 two-part alias and the MFID 0x90 multi-block alias from link

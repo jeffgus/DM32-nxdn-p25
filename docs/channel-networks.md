@@ -176,7 +176,7 @@ makes up; a radio channel name is 16 characters at most), and add them to your d
 | Two different prefixes, or a range rule of another form | A warning, and the table is commented when the prefix can't be told |
 | A prefix and width beyond the largest DMR ID (prefix 2 to 9 with width 7) | A warning, and the table is commented: no talkgroup could go out |
 | A channel name over 16 characters (from `--channel-template`) | A warning |
-| `[XLX Network]` | A comment only |
+| `[XLX Network]` | A `[[network]]` table, its list `xlxnnn-dmr.txt` and a `[[repeater]]` table: the hotspot's one reflector (`Startup`), its modules picked by a private call to `Base` + n (64001 = A), unlink a private call to `Base`, PTT on `TG`, no prefix. `--reflectors FILE` names the modules from `tools/reflectors.py`'s output; `UserControl=0` comments the tables |
 | `Password`, `Options` | Never read, never printed |
 
 ### 4.2 In the web codeplug editor

@@ -147,7 +147,7 @@ status. How the talkgroup is dialed (which kind of call, to which number) is to 
 | Connect | A private call to 64001 (module A) through 64026 (Z); talk on TG 6 (guides, for WPSD and Pi-Star) |
 | Disconnect, status | 64000, 65000 |
 | The node answers | By voice, made by the hotspot from what it asked for. The reflector confirms nothing |
-| Changing reflector from the radio | Unclear; one guide describes it |
+| Changing reflector from the radio | No: the hotspot links the one reflector its DMRGateway `Startup` names (checked on the owner's hotspot, 2026-12-08). The radio picks the module. `net_write.py --from-dmrgateway` makes the network and its module list |
 
 ### 3.6 A hotspot on several DMR networks
 

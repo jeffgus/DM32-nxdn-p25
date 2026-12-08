@@ -1,0 +1,334 @@
+diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
+index 28b42576..ce2cb50d 100644
+--- a/docs/spec/dmr-networks.md
++++ b/docs/spec/dmr-networks.md
+@@ -209,7 +209,7 @@ that is none of these is an error. A repeater whose prefix can't send its defaul
+ network's numbers (gateway, disconnect, status, echo) is an error. The loader binds by channel name and does not
+ look at the channel's mode. `modes` is a list of `dmr`, `p25`, `nxdn`, `dstar`: the channel editor offers the network to those only. A repeater names a channel that is already stored. List files are a number and a name a line. The separator is the file's: a tab, else whichever of `;` and `,` comes first on its first entry (a name may hold the other); whitespace at either end of a line, a trailing tab among it, is not looked at. A later line of entries in another separator is left out, and the loader counts and names them in a warning. So is a line that begins as an entry (a digit, or a reflector's type and a digit) and can't be read as one, and an entry whose number the radio can't hold (0, or over 16777215): no line of data is left out without a warning. Lines that begin otherwise are headers.
+ 
+-`net_write.py --from-dmrgateway FILE [--definitions DEFS] [--channel-template T] [-o OUT]` reads a copy of a Pi-Star
++`net_write.py --from-dmrgateway FILE [--definitions DEFS] [--channel-template T] [-o OUT] [--reflectors FILE]` reads a copy of a Pi-Star
+ DMRGateway file (an INI file, `/etc/dmrgateway` on the hotspot) and prints `[[repeater]]` tables for the user to review
+ and add to a definitions file; it never talks to a radio. For each `[DMR Network N]` with `Enabled=1`:
+ 
+@@ -218,7 +218,18 @@ and add to a definitions file; it never talks to a radio. For each `[DMR Network
+ | Network | The address's host by a table: `brandmeister.network` and its subdomains BrandMeister, `tgif.network` TGIF, `*.freestar.network` SystemX, `*.freedmr.*` FreeDMR. With `--definitions`, the definition whose name matches the table's network or the section's `Name` (letters and digits, either containing the other, one match only). None: the section's `Name`, and the table is commented |
+ | Prefix and width | A rule `TGRewriteN=slot,FROM,slot,TO,RANGE` with TO 1, FROM = P x 10^w + 1 (P 1 to 9) and RANGE 10^w - 1 gives prefix P, width w. A single-talkgroup rule (RANGE 1) and a pass-through (FROM = TO) give none. No such rule: no prefix (`PassAllTG` noted). Two prefixes: a warning and a commented table. A range rule of another form: a warning; the table is commented if it gives no prefix |
+ | Channel | `--channel-template`, default `Hotspot {network}`; the output's header says to change it to the radio's channel name |
+-| Left out | A section not enabled (a comment says so); `[XLX Network]` (a comment with its slot, talkgroup and startup reflector). Password, Options and every key not named here are never read |
++| Left out | A section not enabled (a comment says so). Password, Options and every key not named here are never read |
++
++`[XLX Network]` with `Enabled=1` gives a `[[network]]` table, its list file and a `[[repeater]]` table. The hotspot
++links one reflector, `Startup`, and the radio cannot change it; a private call to `Base` + n (default 64000) links
++module n (A = 1), one to `Base` unlinks, and PTT talks on `TG` on `Slot`:
++
++| Item | Rule |
++|---|---|
++| Network | Named `XLXnnn`, tag the same, kind `reflectors`, `modes = ["dmr"]`, dialed, connect by private call, gateway `TG`, timeslot locked, disconnect a private call to `Base`; status a private call to 65000 only when `Base` is 64000 (from guides, not checked on the air) |
++| List | `xlxnnn-dmr.txt`, written beside `-o OUT` (or in the current folder; keep it beside the definitions file, whose folder `list` is read from): 26 lines, `Base + n;letter name`. Names from `--reflectors FILE` (`tools/reflectors.py`'s `reflectors.json`, or a list of `xlx-modules.tsv`'s form), with the shipped `data/dstar/xlx-modules.tsv` filling gaps; a placeholder name (the set `PLACEHOLDER` in `net_write.py`: `Int.`, `Regional`, `TBD`, `Free`, `Reserved`, `Guest` and the like) leaves the letter alone; a module marked transcoded, or for other modes only, says so in brackets, the name shortened so the bracket stays within the 24 characters; `;`, tabs and line breaks in a name become spaces |
++| Binding | `Hotspot XLXnnn`, no prefix, no `default` (a dialed network shows the entry it last asked for, 1.2); the `Module` setting is named in a comment |
++| Commented | `UserControl=0` (the hotspot ignores the module calls; absent counts as 1), with a warning. No table, a comment says why: no `Startup`, a `Startup` of more than three digits (1 to 3 digits are padded: 7 is XLX007), a `Base` below 1 or with `Base` + 26 past 16776415, a `TG` that is not a DMR number. `Slot` other than 1 or 2: a warning, the table kept. `Enabled=0`: a comment says so |
+ 
+ ## 7. Screens
+ 
+diff --git a/tests/host/netWriteTest.py b/tests/host/netWriteTest.py
+index c5a2ab8c..7bd27fda 100644
+--- a/tests/host/netWriteTest.py
++++ b/tests/host/netWriteTest.py
+@@ -5,6 +5,7 @@
+ (netCfgTest FILE TAG), names in the radio's text bytes, the definition and binding records, the keyed area kept key
+ for key, and put / show / restore against cpsSim. Run by `make -C tests/host`."""
+ import io
++import json
+ import os
+ import struct
+ import subprocess
+@@ -273,22 +274,29 @@ def dmrgateway_check(d):
+     mine = os.path.join(d, "mine.toml")
+     with open(mine, "w", encoding="utf-8") as f:
+         f.write('[[network]]\nname = "TGIF"\n\n[[network]]\nname = "Ham Digital"\n\n[[network]]\nname = "BrandMeister"\n')
+-    text, warnings = nw.from_dmrgateway(ini)
++    # Module names for the XLX network's list, made up: one named, one a placeholder (listed by its letter)
++    tsv = os.path.join(d, "xlx-modules.tsv")
++    with open(tsv, "w", encoding="utf-8") as f:
++        f.write("XLX950A\tQ Test Net\nXLX950B\tRegional\nXLX951A\tOther reflector\n")
++    files = {}
++    text, warnings = nw.from_dmrgateway(ini, modules_source=tsv, files=files)
+     check("secret" not in text and "PASSWORD" not in text and "StartRef" not in text and "passw0rd" not in text,
+           "a password or an option printed")
+     import tomllib
+-    reps = tomllib.loads(text)["repeater"]
++    parsed = tomllib.loads(text)
++    xlx_check(parsed, files, text, d)
++    reps = [r for r in parsed["repeater"] if r["network"] != "XLX950"]
+     check([(r["network"], r.get("prefix"), r.get("width")) for r in reps] == [("BrandMeister", None, None), ("TGIF", 5, 6)],
+           f"BrandMeister without a prefix, TGIF with 5, SystemX left out: {reps}")
+     check(reps[0]["channel"] == "Hotspot BrandMeister" and "takes every talkgroup" in text, "the channel name")
+-    check("# XLX Network: slot 2, talkgroup 6, startup 950" in text, "XLX: a comment")
++    check("# XLX Network: slot 2, talkgroup 6, startup 950" in text, "XLX: what the hotspot has")
+     check("# DMR Network 3: SystemX_Example: not enabled" in text, "SystemX not enabled")
+     check('# network = "DMR+_Example"' in text and '# network = "Ham_Digital"' in text, "unknown networks commented")
+     check("# prefix = 6" in text and any("more than one prefix" in w for w in warnings) and
+           any("Mixed" in w for w in warnings), f"conflicting rules commented, a warning {warnings}")
+     defs = nw.load_defs(mine)[0]
+-    text, warnings = nw.from_dmrgateway(ini, defs, "HS {network}")
+-    reps = tomllib.loads(text)["repeater"]
++    text, warnings = nw.from_dmrgateway(ini, defs, "HS {network}", tsv)
++    reps = [r for r in tomllib.loads(text)["repeater"] if r["network"] != "XLX950"]
+     check([(r["channel"], r["network"], r.get("prefix"), r.get("width")) for r in reps] ==
+           [("HS BrandMeister", "BrandMeister", None, None), ("HS TGIF", "TGIF", 5, 6),
+            ("HS Ham Digital", "Ham Digital", 8, 6)], f"matched by the definitions' names: {reps}")
+@@ -314,6 +322,57 @@ def dmrgateway_check(d):
+     check(any("longer than 16" in w for w in warnings), f"long channel name warned: {warnings}")
+ 
+ 
++def xlx_check(parsed, files, text, d):
++    """DMRGateway's XLX network: one reflector (Startup), its modules picked by a private call to Base + n"""
++    nets = parsed.get("network", [])
++    check(len(nets) == 1 and nets[0]["name"] == "XLX950", f"one XLX network table: {nets}")
++    n = nets[0]
++    check((n["select"], n["connect_call"], n["gateway"], n["slot_locked"], n["kind"], n["modes"]) ==
++          ("dialed", "private", 6, True, "reflectors", ["dmr"]), f"a dialed network, private calls, TG 6: {n}")
++    check(n["disconnect"] == {"number": 64000, "call": "private"} and n["status"]["number"] == 65000,
++          f"unlink is a private call to the base: {n}")
++    check(list(files) == ["xlx950-dmr.txt"] and n["list"] == "xlx950-dmr.txt", f"the list file: {list(files)}")
++    lines = [ln for ln in files["xlx950-dmr.txt"].splitlines() if not ln.startswith("#")]
++    check(len(lines) == 26 and lines[0] == "64001;A Q Test Net" and lines[1] == "64002;B" and lines[25] == "64026;Z",
++          f"A named, B's placeholder dropped, through Z: {lines[:3]} {lines[-1]}")
++    rep = [r for r in parsed["repeater"] if r["network"] == "XLX950"]
++    check(len(rep) == 1 and "prefix" not in rep[0] and "default" not in rep[0], f"bound with no prefix: {rep}")
++    check("only its module" in text, "says the reflector is fixed by the hotspot")
++    b = nw.encode_def(n)    # spec 2.2: kind 1, dialed + slot locked + DMR, private connect/disconnect/status, numbers
++    u24 = lambda o: int.from_bytes(b[o:o + 3], "little")  # noqa: E731
++    check((b[30], b[31], b[32], u24(33), u24(36), u24(39), u24(42)) == (1, 0x13, 0x07, 6, 64000, 65000, 0),
++          f"the definition record: {b[30:45].hex()}")
++    # another base, a startup module, UserControl off, a reflectors.json with a transcoded and a D-STAR-only module
++    js = os.path.join(d, "r.json")
++    with open(js, "w", encoding="utf-8") as f:
++        json.dump({"reflectors": [{"name": "XLX950", "modules": {"A": {"name": "Q Wide", "transcoded": True},
++                                                                  "C": {"name": "Q Star", "modes": ["dstar"]},
++                                                                  "D": {"name": "Q Bad;name\n64099;Q In"},
++                                                                  "E": {"name": "Q A Very Long Module Name", "transcoded": True}}}]}, f)
++    keys = {"startup": "950", "base": "65100", "tg": "9", "slot": "1", "usercontrol": "0", "module": "C"}
++    t2, f2, notes, warns = nw.xlx_from_dmrgateway(lambda k, d="": keys.get(k, d), nw.reflector_modules("950", js))
++    lines = [ln for ln in f2["xlx950-dmr.txt"].splitlines() if not ln.startswith("#")]
++    check(lines[0] == "65101;A Q Wide (transcoded)" and lines[2] == "65103;C Q Star (DSTAR only)",
++          f"notes from reflectors.json: {lines[:3]}")
++    check(len(lines) == 26 and lines[3] == "65104;D Q Bad name 64099 Q In" and lines[4] == "65105;E Q A Very (transcoded)"
++          and all(len(ln.split(";", 1)[1]) <= 24 for ln in lines),
++          f"separators taken out of a name, the note kept within 24 characters: {lines[3:5]}")
++    check(all(ln.startswith("# ") for ln in t2.strip().splitlines() if ln) and any("UserControl" in w for w in warns),
++          f"UserControl=0: the tables commented, a warning: {warns}")
++    check("status" not in t2 and "default" not in t2 and "gateway = 9" in t2 and any("starts on module C" in x for x in notes),
++          "no guessed status number off the usual base; a dialed network has no default, the startup module is a note")
++    for bad, why in (({"startup": "950", "base": "0"}, "base 0"), ({"startup": "950", "base": "-20"}, "negative base"),
++                     ({"startup": "950", "base": "16776390"}, "base past the largest ID"),
++                     ({"startup": "4001"}, "four digits")):
++        tb = nw.xlx_from_dmrgateway(lambda k, dd="", kk=bad: kk.get(k, dd), {})[0]
++        check(tb is None, f"no table: {why}")
++    t4, _, notes4, w4 = nw.xlx_from_dmrgateway(lambda k, dd="": {"startup": "7", "slot": "two"}.get(k, dd), {})
++    check(t4 is not None and 'name = "XLX007"' in t4 and any("Slot" in w for w in w4),
++          "Startup 7 is XLX007; an unreadable Slot warns and keeps the table")
++    t3, f3, notes, _ = nw.xlx_from_dmrgateway(lambda k, d="": {"startup": ""}.get(k, d), {})
++    check(t3 is None and not f3 and "no Startup" in notes[0], "no startup reflector: no table")
++
++
+ def nxdn_ids_check(d):
+     """radioid.net's NXDN list as the directory NXDNID (dmr-networks.md 4.1): call sign and first name, read back by
+     the firmware's reader; IDs past 16 bits counted, never kept"""
+diff --git a/tools/net_write.py b/tools/net_write.py
+index 4095b854..356dcfb0 100644
+--- a/tools/net_write.py
++++ b/tools/net_write.py
+@@ -10,8 +10,9 @@ protocol (tools/cps_fast.py). The firmware reads them with core/codeplug/net_dir
+   net_write.py show [--port PORT]        what the radio holds: networks, repeaters, directories, room left
+   net_write.py restore FILE [--port PORT]  put back the backup a put saved
+   net_write.py repeaters FILE [--port PORT]  write a repeater list file (docs/spec/repeater-list.md), "-" erases it
+-  net_write.py --from-dmrgateway FILE [--definitions DEFS] [--channel-template T] [-o OUT]
+-                                         [[repeater]] tables to review, from a copy of a Pi-Star DMRGateway file
++  net_write.py --from-dmrgateway FILE [--definitions DEFS] [--channel-template T] [-o OUT] [--reflectors FILE]
++                                         [[repeater]] tables to review, from a copy of a Pi-Star DMRGateway file;
++                                         its XLX network also gives a [[network]] table and the module list
+ 
+ DEFS is a TOML file (docs/spec/dmr-networks.md 6): nxdn_ids = "nxdn.csv" (radioid.net's NXDN list, 4.1), [[network]] tables (name, tag, list, select, gateway, disconnect,
+ status, echo, slot_locked, modes, favorites, ...) and [[repeater]] tables (channel, network, prefix, width,
+@@ -19,6 +20,7 @@ default). Lists are
+ text files of a number and a name a line, separated by ';' or ','; lines starting with '#' are skipped.
+ """
+ import argparse
++import json
+ import os
+ import re
+ import struct
+@@ -796,9 +798,115 @@ def toml_str(s):
+     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+ 
+ 
+-def from_dmrgateway(path, defs=None, template="Hotspot {network}"):
++MODULES = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
++# Module names nobody chose: the reflector software's defaults and placeholders. A module so named is listed by its
++# letter alone
++PLACEHOLDER = {"", "int.", "regional", "national", "tbd", "free", "free use", "reserved", "guest", "none", "-", "n/a",
++               "test", "private", "disponibile", "libre", "frei"}
++
++
++def reflector_modules(xlx, source=None):
++    """{letter: (name, note)} the gathered data gives XLX reflector xlx ('307'): source is tools/reflectors.py's
++    reflectors.json or a list of docs/data/dstar's xlx-modules.tsv form; None looks for the latter beside this tool
++    (data/dstar in the computer tools zip, docs/data/dstar in the repository). Empty when nothing is known"""
++    here = os.path.dirname(os.path.abspath(__file__))
++    shipped = next((c for c in (os.path.join(here, "..", "data", "dstar", "xlx-modules.tsv"),
++                                os.path.join(here, "..", "..", "..", "docs", "data", "dstar", "xlx-modules.tsv"))
++                    if os.path.exists(c)), None)
++    if source is None:
++        return reflector_modules(xlx, shipped) if shipped else {}
++    out, want = {}, "XLX" + xlx
++    with open(source, encoding="utf-8-sig", errors="replace") as f:
++        text = f.read()
++    if text.lstrip().startswith("{"):
++        recs = {r.get("name"): r for r in json.loads(text).get("reflectors", [])}
++        for letter, m in (recs.get(want) or {}).get("modules", {}).items():
++            modes = m.get("modes") or []
++            note = ("transcoded" if m.get("transcoded") else
++                    (" ".join(x.upper() for x in modes) + " only") if modes and "dmr" not in modes else
++                    "DMR only" if modes == ["dmr"] else "")
++            out[letter] = ((m.get("name") or "").strip(), note)
++        # the shipped list names modules a dashboard showed then and not now
++        if shipped and os.path.abspath(shipped) != os.path.abspath(source):
++            for letter, (n, _) in reflector_modules(xlx, shipped).items():
++                if not (out.get(letter, ("", ""))[0]) and n:
++                    out[letter] = (n, out.get(letter, ("", ""))[1])
++        return out
++    for line in text.splitlines():
++        f = line.split("\t")
++        if len(f) >= 2 and f[0][:-1].upper() == want and f[0][-1:].upper() in MODULES:
++            out[f[0][-1].upper()] = (f[1].strip(), "")
++    if shipped and os.path.abspath(shipped) != os.path.abspath(source):
++        for letter, (n, _) in reflector_modules(xlx, shipped).items():
++            if not out.get(letter, ("", ""))[0] and n:
++                out[letter] = (n, "")
++    return out
++
++
++def xlx_from_dmrgateway(get, modules):
++    """(TOML of the XLX network, {file name: text of its list}, notes, warnings) of DMRGateway's [XLX Network]: the
++    hotspot links the one reflector Startup names; a private call to Base + n picks its module n (A = 1), one to Base
++    unlinks, and PTT talks on TG (docs/spec/dmr-networks.md 6, the XLX network)"""
++    notes, warnings = [], []
++    startup = re.sub(r"\D", "", get("startup", ""))
++    try:
++        base, tg = int(get("base", "64000")), int(get("tg", "6"))
++    except ValueError:
++        return None, {}, ["Base or TG is not a number: no table"], ["XLX Network: Base or TG unreadable"]
++    slot = get("slot", "2").strip()
++    if slot not in ("1", "2"):
++        notes.append(f"Slot={slot or '(none)'} is not 1 or 2: set the channel's timeslot to the hotspot's by hand")
++        warnings.append(f"XLX Network: Slot {slot!r} is not 1 or 2")
++    if not startup:
++        return None, {}, ["no Startup reflector: no table (the hotspot links no reflector by itself)"], []
++    if len(startup) > 3:
++        return None, {}, [f"Startup {get('startup')} is not a reflector number (3 digits): no table"], \
++            [f"XLX Network: Startup {get('startup')!r} unreadable"]
++    xlx = startup.zfill(3)
++    name = f"XLX{xlx}"
++    if not (1 <= base and base + len(MODULES) <= ID_MAX) or not 0 < tg <= ID_MAX:
++        return None, {}, [f"Base {base} or TG {tg} is not a DMR number: no table"], [f"{name}: Base or TG out of range"]
++    commented = get("usercontrol", "1").strip() != "1"
++    if commented:
++        notes.append("UserControl=0: the hotspot ignores the radio's module calls; set it to 1 to pick modules")
++        warnings.append(f"{name}: UserControl is off, so module calls do nothing")
++    known = {k: v for k, v in modules.items() if k in MODULES}
++    lines = []
++    for i, letter in enumerate(MODULES, 1):
++        mname, note = known.get(letter, ("", ""))
++        mname = re.sub(r"[;\t\r\n\x00-\x1f]+", " ", mname).strip()     # (a ';' or a line break would split the entry)
++        tail = f" ({note})" if note else ""
++        room = NAME_MAX - 2 - len(tail)
++        mname = "" if mname.lower() in PLACEHOLDER else mname[:room].rstrip()
++        label = (f"{letter} {mname}" if mname else letter) + tail
++        lines.append(f"{base + i};{label}")
++    lst = f"{name.lower()}-dmr.txt"
++    notes.append(f"its list, {lst}, is written beside the output: keep it beside your definitions file")
++    files = {lst: f"# {name} modules through a hotspot's XLX network: a private call to {base} + n picks module n\n" +
++             "\n".join(lines) + "\n"}
++    if not any(n for n, _ in known.values() if n.lower() not in PLACEHOLDER):
++        notes.append("no module names known for this reflector: the list names the letters only")
++    start = get("module", "").strip().upper()[:1]
++    table = ["[[network]]", f"name = {toml_str(name)}", f"tag = {toml_str(name)}", f"list = {toml_str(lst)}",
++             'kind = "reflectors"', 'modes = ["dmr"]', 'select = "dialed"', 'connect_call = "private"',
++             f"gateway = {tg}", "slot_locked = true", f'disconnect = {{ number = {base}, call = "private" }}']
++    if base == 64000:
++        table.append('status = { number = 65000, call = "private" }    # from guides: not yet checked on the air')
++    notes.append(f"one reflector, {name}, fixed by the hotspot's Startup: the radio picks only its module. "
++                 f"Channel: timeslot {slot}, no prefix")
++    rep = ["[[repeater]]", f'channel = {toml_str("Hotspot " + name)}', f"network = {toml_str(name)}"]
++    if start and start in MODULES:
++        notes.append(f"the hotspot starts on module {start} ({base + MODULES.index(start) + 1}); the radio shows the "
++                     "module it last asked for (a dialed network keeps no default)")
++    text = "\n".join(("# " if commented else "") + t for t in table) + "\n\n" + \
++        "\n".join(("# " if commented else "") + t for t in rep) + "\n"
++    return text, files, notes, warnings
++
++
++def from_dmrgateway(path, defs=None, template="Hotspot {network}", modules_source=None, files=None):
+     """(TOML text of [[repeater]] tables, [warnings]) for the enabled networks of a DMRGateway file. defs: the user's
+-    definitions, whose network names are matched by the address's network or the section's name"""
++    definitions, whose network names are matched by the address's network or the section's name. The XLX network
++    also gives a [[network]] table and its list: files, when given, receives {file name: text}"""
+     names = [n["name"] for n in (defs or {}).get("network", [])]
+     out = ["# [[repeater]] tables from a Pi-Star DMRGateway file, made by net_write.py --from-dmrgateway.",
+            "# Review them before you add them to your definitions file: change each channel to the name of the radio's",
+@@ -810,8 +918,21 @@ def from_dmrgateway(path, defs=None, template="Hotspot {network}"):
+         enabled = get("enabled", "0").strip() == "1"
+         if section.lower() == "xlx network":
+             if enabled:
+-                out += [f"# XLX Network: slot {get('slot', '?')}, talkgroup {get('tg', '?')}, startup "
+-                        f"{get('startup', 'none') or 'none'}: no table. Reach the XLX reflector through its own channel", ""]
++                startup = re.sub(r"\D", "", get("startup", ""))
++                mods = reflector_modules(startup.zfill(3), modules_source) if 0 < len(startup) <= 3 else {}
++                text, lists, notes, warn = xlx_from_dmrgateway(get, mods)
++                out.append(f"# XLX Network: slot {get('slot', '?')}, talkgroup {get('tg', '?')}, startup "
++                           f"{get('startup', 'none') or 'none'}, base {get('base', '?')}")
++                out += [f"# {n}" for n in notes]
++                if text:
++                    out.append(text)
++                    if files is not None:
++                        files.update(lists)
++                else:
++                    out.append("")
++                warnings += warn
++            else:
++                out += ["# XLX Network: not enabled, left out", ""]
+             continue
+         m = re.fullmatch(r"dmr network (\d+)", section.lower())
+         if not m:
+@@ -888,6 +1009,9 @@ def main(argv=None):
+     ap.add_argument("--channel-template", default="Hotspot {network}",
+                     help="with --from-dmrgateway: the channel name of each table (default: %(default)s)")
+     ap.add_argument("-o", "--output", metavar="OUT", help="with --from-dmrgateway: write the tables here")
++    ap.add_argument("--reflectors", metavar="FILE",
++                    help="with --from-dmrgateway: module names for the XLX network's list, from tools/reflectors.py's "
++                         "reflectors.json or an xlx-modules.tsv (default: data/dstar/xlx-modules.tsv when there)")
+     sub = ap.add_subparsers(dest="cmd")
+     b = sub.add_parser("build", help="the directory file from a definitions file")
+     b.add_argument("defs")
+@@ -904,12 +1028,18 @@ def main(argv=None):
+     if a.from_dmrgateway:
+         try:
+             defs = load_defs(a.definitions)[0] if a.definitions else None
+-            text, warnings = from_dmrgateway(a.from_dmrgateway, defs, a.channel_template)
++            lists = {}
++            text, warnings = from_dmrgateway(a.from_dmrgateway, defs, a.channel_template, a.reflectors, lists)
+             if a.output:
+                 with open(a.output, "w", encoding="utf-8") as f:
+                     f.write(text)
+             else:
+                 sys.stdout.write(text)
++            where = os.path.dirname(os.path.abspath(a.output)) if a.output else os.getcwd()
++            for fn, body in lists.items():
++                with open(os.path.join(where, fn), "w", encoding="utf-8") as f:
++                    f.write(body)
++                print(f"wrote {os.path.join(where, fn)}: the list the XLX network's table names", file=sys.stderr)
+         except (DefsError, OSError, KeyError, ValueError) as e:
+             print(f"error: {e}", file=sys.stderr)
+             return 1

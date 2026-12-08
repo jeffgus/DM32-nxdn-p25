@@ -96,9 +96,19 @@ checks a definitions file without a radio. `--from-dmrgateway FILE` turns a copy
 
 `data/repeaters/sample.rlst` is a made-up list to try (`rptlist.py show data/repeaters/sample.rlst`).
 
+## Reflector lists (D-STAR REF, DCS, XRF; XLX over DMR)
+
+    python3 tools/reflectors.py          # about 15 minutes: visits every reflector's dashboard once
+
+writes `reflectors/lists/`: `dstar-all.txt` (or `dstar-ref.txt`, `dstar-dcs.txt`, `dstar-xrf.txt`) for a D-STAR
+network of kind `modules`, and `xlx-dmr/xlxNNN-dmr.txt` for a hotspot's XLX network over DMR (a private call to
+64000 + n picks module n). Load them in the web editor (Directories, Import) or name them in `my-networks.toml`.
+`--no-dashboards` reads the lists only (a minute). `net_write.py --from-dmrgateway` makes the XLX network's table
+from your hotspot's `/etc/dmrgateway`. The sources state no reuse terms: the lists are for your own radio.
+
 ## Licences
 
-`tools/net_write.py` and `tools/repeaters/` are GPL-3.0-or-later (LICENSE). `tools/cps_*.py`, `tools/rfoundry_debug.py`,
+`tools/net_write.py`, `tools/reflectors.py` and `tools/repeaters/` are GPL-3.0-or-later (LICENSE). `tools/cps_*.py`, `tools/rfoundry_debug.py`,
 `tools/rfoundry/` and `stub/` are RadioFoundry's, MIT (LICENSE-RadioFoundry). Each file's SPDX line says which.
 """
 
@@ -116,6 +126,7 @@ def package(tree, out, version):
                     add(p, p.relative_to(tree).as_posix())
         for p in sorted((ROOT / "tools/repeaters").glob("*.py")):
             add(p, f"tools/repeaters/{p.name}")
+        add(ROOT / "tools/reflectors.py", "tools/reflectors.py")
         for d in DATA:
             for p in sorted((ROOT / "docs/data" / d).iterdir()):
                 if p.is_file():
@@ -136,6 +147,7 @@ def self_test(out):
         assert "2 directories" in report and (top / "dir.bin").stat().st_size > 0, report
         assert "repeaters" in run("tools/net_write.py", "--help")
         assert run("tools/repeaters/rptlist.py", "show", "data/repeaters/sample.rlst").strip()
+        assert "reflectors.json" in run("tools/reflectors.py", "--help")
         # the helpers net_write.py imports when it talks to a radio
         run("-c", "import sys; sys.path[:0] = ['tools', 'stub']; import cps_fast, cps_client, rfoundry_debug, stubtool")
     print(f"package_pctools: {out.name} runs on its own")

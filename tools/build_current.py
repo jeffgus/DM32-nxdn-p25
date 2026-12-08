@@ -445,6 +445,9 @@ def prepare(tree, dstar=False):
 	# by the housekeeping task; the Settings fixes (one Talk permit list, the VOX row, Reply window's codeplug choice,
 	# what Default does on the side keys, rows for features not built left out, clearer value names)
 	run('git', 'apply', '--binary', PATCH_DIR / 'settings-keys.patch', cwd=tree)
+	# XLX over DMR: --from-dmrgateway turns the hotspot's XLX network into a dialed network whose list picks the startup
+	# reflector's modules by private call (Base + n), named from the gathered reflector data
+	run('git', 'apply', '--binary', PATCH_DIR / 'xlx-dmr.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 
