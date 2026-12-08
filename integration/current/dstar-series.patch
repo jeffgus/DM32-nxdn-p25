@@ -295,7 +295,7 @@ index 0000000..ddad566
 +
 +#endif
 diff --git a/core/dstar/radio_dstar.c b/core/dstar/radio_dstar.c
-index 952cd9b..f960241 100644
+index 952cd9b..29d22db 100644
 --- a/core/dstar/radio_dstar.c
 +++ b/core/dstar/radio_dstar.c
 @@ -51,6 +51,17 @@ typedef struct {
@@ -316,7 +316,7 @@ index 952cd9b..f960241 100644
  	uint32_t message_version;
  	char message[DSTAR_MESSAGE_CHARS + 1];
  	dstar_header_t header;
-@@ -62,6 +73,38 @@ typedef struct {
+@@ -62,6 +73,50 @@ typedef struct {
  
  static const hal_audio_t *audio;
  static dstar_radio_t *radio;
@@ -331,6 +331,18 @@ index 952cd9b..f960241 100644
 +	if (ur != NULL)
 +		memcpy(cmd_ur, ur, sizeof(cmd_ur));
 +	STORE(cmd_on, ur != NULL);
++}
++
++// A destination for our voice (radio.h radio_req_dstar_parrot: the gateway's echo): while on, and no command is, a
++// transmission's destination is dest_ur in place of the channel's; its voice and position go as on any other
++static uint8_t dest_ur[8];
++static bool dest_on;
++
++void radio_dstar_dest(const char *ur)
++{
++	if (ur != NULL)
++		memcpy(dest_ur, ur, sizeof(dest_ur));
++	STORE(dest_on, ur != NULL);
 +}
 +
 +#if CONFIG_DSTAR_GPS
@@ -355,7 +367,7 @@ index 952cd9b..f960241 100644
  #ifdef HAL_VOCODER_WINDOW
  static void *stack_top;
  #else
-@@ -147,6 +190,82 @@ static bool get(voice_queue_t *q, uint8_t gen, uint8_t *frame)
+@@ -147,6 +202,82 @@ static bool get(voice_queue_t *q, uint8_t gen, uint8_t *frame)
  	return false;
  }
  
@@ -438,7 +450,7 @@ index 952cd9b..f960241 100644
  static void receive_message(const char text[DSTAR_MESSAGE_CHARS + 1], void *ctx)
  {
  	dstar_radio_t *r = ctx;
-@@ -155,6 +274,8 @@ static void receive_message(const char text[DSTAR_MESSAGE_CHARS + 1], void *ctx)
+@@ -155,6 +286,8 @@ static void receive_message(const char text[DSTAR_MESSAGE_CHARS + 1], void *ctx)
  	for (unsigned i = 0; i <= DSTAR_MESSAGE_CHARS; i++)
  		STORE(r->message[i], text ? text[i] : 0);
  	STORE(r->message_version, version + 2u);
@@ -447,7 +459,7 @@ index 952cd9b..f960241 100644
  	if (text && text[0]) {
  		radio_dstar_received_t record;
  		if (received_source(r, &record)) {
-@@ -172,7 +293,8 @@ static void receive_data(const uint8_t *line, unsigned length, void *ctx)
+@@ -172,7 +305,8 @@ static void receive_data(const uint8_t *line, unsigned length, void *ctx)
  	if (!received_source(ctx, &record))
  		return;
  	int32_t lat = 0, lon = 0;
@@ -457,7 +469,7 @@ index 952cd9b..f960241 100644
  	if (result == DSTAR_POSITION_NONE)
  		return;
  	record.has_position = result == DSTAR_POSITION_FIX;
-@@ -180,6 +302,12 @@ static void receive_data(const uint8_t *line, unsigned length, void *ctx)
+@@ -180,6 +314,12 @@ static void receive_data(const uint8_t *line, unsigned length, void *ctx)
  	record.lon_e7 = lon;
  	record.position_ms = hal_millis();
  	received_store(&record);
@@ -470,7 +482,7 @@ index 952cd9b..f960241 100644
  }
  
  static void start(const dstar_header_t *header, void *ctx)
-@@ -190,9 +318,27 @@ static void start(const dstar_header_t *header, void *ctx)
+@@ -190,9 +330,27 @@ static void start(const dstar_header_t *header, void *ctx)
  		STORE(r->source[i], ch >= ' ' && ch <= '~' ? ch : ' ');
  	}
  	receive_message(NULL, r);
@@ -498,7 +510,7 @@ index 952cd9b..f960241 100644
  static void voice(const uint8_t frame[DSTAR_VOICE_BYTES], void *ctx)
  {
  	dstar_radio_t *r = ctx;
-@@ -208,7 +354,10 @@ static void end(void *ctx)
+@@ -208,7 +366,10 @@ static void end(void *ctx)
  static bool tx_voice(uint8_t frame[DSTAR_VOICE_BYTES], void *ctx)
  {
  	dstar_radio_t *r = ctx;
@@ -510,7 +522,7 @@ index 952cd9b..f960241 100644
  }
  
  static void speaker(dstar_radio_t *r, bool on)
-@@ -432,6 +581,25 @@ bool radio_dstar_set_tx_route(const channel_t *channel, uint16_t number)
+@@ -432,6 +593,25 @@ bool radio_dstar_set_tx_route(const channel_t *channel, uint16_t number)
  	return radio && dstar_channel_route(number, channel, &radio->header);
  }
  
@@ -536,7 +548,17 @@ index 952cd9b..f960241 100644
  bool radio_dstar_poll(radio_dstar_view_t *view)
  {
  	radio_dstar_view_t v = {0};
-@@ -491,11 +659,9 @@ static uint8_t tx_fault(void)
+@@ -457,7 +637,8 @@ bool radio_dstar_poll(radio_dstar_view_t *view)
+ 			v.source[i - 1] = '\0';
+ 	}
+ 	if (r && LOAD(r->keyed)) {
+-		const uint8_t *ur = r->header.ur;
++		// What the transmission is sent to: a command's, else our voice's destination, else the channel's
++		const uint8_t *ur = LOAD(cmd_on) ? cmd_ur : LOAD(dest_on) ? dest_ur : r->header.ur;
+ 		unsigned first = 0, end = sizeof r->header.ur;
+ 		while (first < end && ur[first] == ' ')
+ 			first++;
+@@ -491,11 +672,9 @@ static uint8_t tx_fault(void)
  
  static void tx_data(dstar_radio_t *r)
  {
@@ -549,7 +571,7 @@ index 952cd9b..f960241 100644
  	// Snapshot before audio starts: changing the menu takes effect on the next PTT.
  	STORE(r->tx_eq_mode, dstar_tx_eq_mode(settings.dstar_tx_eq));
  #endif
-@@ -515,16 +681,13 @@ static void tx_data(dstar_radio_t *r)
+@@ -515,16 +694,13 @@ static void tx_data(dstar_radio_t *r)
  		data->message[0] = '\0';
  
  	data->dprs_len = 0;
@@ -573,13 +595,15 @@ index 952cd9b..f960241 100644
  			data->dprs_len = dstar_dprs_packet(data->dprs, r->header.my, position);
  	}
  #endif
-@@ -544,8 +707,13 @@ static bool tx_prepare(void)
+@@ -544,8 +720,15 @@ static bool tx_prepare(void)
  	STORE(r->tx_gen, (uint8_t)(LOAD(r->tx_gen) + 1u));
  	if (!(r->header.flags[0] & DSTAR_FLAG_REPEATER))
  		air_session_tx_preamble(&r->engine.session, DSTAR_IDLE_DIBITS, SIMPLEX_ACQUIRE_MS);
 +	dstar_header_t header = r->header;
 +	if (LOAD(cmd_on))
 +		memcpy(header.ur, cmd_ur, sizeof(header.ur));
++	else if (LOAD(dest_on))
++		memcpy(header.ur, dest_ur, sizeof(header.ur));
  	tx_data(r);
 -	return dstar_engine_prime(&r->engine, &r->header);
 +	if (LOAD(cmd_on))
@@ -589,7 +613,7 @@ index 952cd9b..f960241 100644
  
  static bool tx_go(void)
 diff --git a/core/dstar/radio_dstar.h b/core/dstar/radio_dstar.h
-index d334efb..33e9d49 100644
+index d334efb..22ec64b 100644
 --- a/core/dstar/radio_dstar.h
 +++ b/core/dstar/radio_dstar.h
 @@ -3,6 +3,7 @@
@@ -600,7 +624,7 @@ index d334efb..33e9d49 100644
  #include "hal_audio.h"
  #include "codeplug/codeplug.h"
  #include "radio/radio_air.h"
-@@ -31,8 +32,27 @@ bool radio_dstar_running(void);
+@@ -31,8 +32,30 @@ bool radio_dstar_running(void);
  bool radio_dstar_streaming(void);
  void radio_dstar_begin(void);
  bool radio_dstar_set_tx_route(const channel_t *channel, uint16_t number);
@@ -615,6 +639,9 @@ index d334efb..33e9d49 100644
 +// Radio task: a command to the gateway. ur: the eight characters sent as the destination ("REF001CL", "       U") in
 +// place of the channel's, with silence for voice, until it is called with NULL
 +void radio_dstar_cmd(const char *ur);
++// Radio task: the destination of our voice transmissions ("       E", the gateway's echo), in place of the channel's,
++// until it is called with NULL. Unlike a command, the voice and our position go as usual; a command takes precedence
++void radio_dstar_dest(const char *ur);
 +#if CONFIG_DSTAR_GPS
 +// Radio task, before a transmission is prepared: our position for it (Settings > Location > Send in calls, as on
 +// every mode), or none (have false). lat, lon: 1e-7 degree; speed_kmh, course: 0xFFFF unknown; alt_m: INT32_MIN

@@ -448,6 +448,9 @@ def prepare(tree, dstar=False):
 	# XLX over DMR: --from-dmrgateway turns the hotspot's XLX network into a dialed network whose list picks the startup
 	# reflector's modules by private call (Base + n), named from the gathered reflector data
 	run('git', 'apply', '--binary', PATCH_DIR / 'xlx-dmr.patch', cwd=tree)
+	# Parrot (echo test) on every mode's Link (D-STAR: PTT to the gateway's echo until off; YSF: room 00001) and one
+	# Recent for every digital mode, our own calls included (tester requests, 2026-12-08)
+	run('git', 'apply', '--binary', PATCH_DIR / 'parrot-recent.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 

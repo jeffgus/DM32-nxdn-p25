@@ -17,6 +17,8 @@ to use on the networks amateurs actually use:
   RadioID database is.
 - **Networks are data.** BrandMeister, TGIF, SystemX, FreeDMR or one that appears next year is a short definition
   and a list. None is built into the firmware.
+- **The same tools in every mode.** **Parrot (echo test)** on the Link screen of every mode, and **Recent** (last
+  heard) that works the same on DMR, P25, NXDN, Fusion, D-STAR and M17, your own transmissions included.
 
 **Try it in your browser:** [the radio's screens in the UI simulator](https://jeffgus.github.io/DM32-nxdn-p25/)
 (the firmware's own UI code, built for the web from this branch; a stand-in radio, nothing is transmitted).
@@ -164,6 +166,27 @@ the module letter, and sends the link command.
 | Link by name | Sending | The gateway's answer |
 |---|---|---|
 | ![Typed](docs/screens/dstar/08-link-by-name.png) | ![Sending](docs/screens/dstar/09-link-by-name-sending.png) | ![Linked](docs/screens/dstar/10-link-by-name-linked.png) |
+
+### Parrot (echo test) and last heard, in every mode
+
+**Parrot (echo test)** is a row of every mode's Link screen (Quick tile 9): pick it, press PTT, talk, and hear
+yourself played back. The radio picks the right target for the mode and network:
+
+| Mode | Parrot |
+|---|---|
+| DMR | The network's echo: BrandMeister's parrot is a private call to 9990. On a hotspot's XLX reflector, the reflector's echo module when one is named so |
+| P25, NXDN | Talk group 10, the hotspot's own parrot |
+| Fusion | The node's parrot room, 00001 (a hotspot's YSFGateway has one) |
+| D-STAR | A switch: while on, every PTT goes to the gateway's echo (`       E`) until you turn it off or change channel |
+| M17 | The destination ECHO |
+
+**Recent** (**OK**, **3**) lists the last 12 calls on every digital mode, newest first: the stations you heard and
+your own transmissions (with an arrow), each mode's on its own channels. DMR, P25 and NXDN show the ID and talk group,
+Fusion the call sign and DG-ID, D-STAR and M17 the call sign (on D-STAR the station that talked, not the reflector:
+a short log of who was on). Commands Link sends are not listed. Home shows the last few under the call on the taller
+screens, in every mode. Picking an entry to talk to it works on DMR; on the other modes Recent is a list to read.
+
+Not tried on the air yet: whether your gateway answers the D-STAR echo, room 00001 and an XLX echo module.
 
 ### What the radio can know about a link
 

@@ -42,7 +42,7 @@ kind = "talkgroups"
 modes = ["dmr"]
 select = "direct"
 disconnect = 4000
-echo = 9990
+echo = { number = 9990, call = "private" }   # BrandMeister's parrot: Link, Parrot (echo test)
 
 [[network]]
 name = "TGIF"

@@ -94,7 +94,7 @@ kind = "talkgroups"             # or "reflectors", or "modules" (D-STAR)
 modes = ["dmr"]                 # the editor offers it to these modes only; left out: any its kind allows
 select = "direct"               # or "dialed"
 disconnect = 4000
-echo = 9990
+echo = { number = 9990, call = "private" }    # the Link screen's Parrot (echo test): BrandMeister's is a private call
 favorites = [3100, 91, 310]
 
 [[network]]
