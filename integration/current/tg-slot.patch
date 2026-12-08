@@ -1,0 +1,226 @@
+diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
+index 5dcbe3fd..7990b89d 100644
+--- a/docs/spec/dmr-networks.md
++++ b/docs/spec/dmr-networks.md
+@@ -171,6 +171,20 @@ record page is its record count (2), then records back to back, the rest 0xFF. A
+ 2. Each string: a length byte, then that many bytes of the radio's text (one byte a character, `ui.md`). A name is
+    at most 24 characters, a second line 40.
+ 
++A talkgroup's timeslot, where its network ties each talkgroup to one (a C-Bridge system such as Western States DMR:
++TS1 wide area, TS2 local and regional), is the first byte of its entry's line: 0x01 TS1, 0x02 TS2, then the line's
++text if any (the byte counts in the line's 40). No such byte: the channel's timeslot. The loader writes it from a list
++column named by the definition's `columns.slot` (1, 2, `TS1`, `TS2`, any case and spacing; empty, or a row shorter than
++the column: none; another value is counted in a warning and gives none), for a list of talkgroups only. Not used yet:
++the firmware reads past it (picking such a talkgroup is to set its timeslot for now, still to be written), and the web
++editor's list import does not take a slot column (a `,` list's slot then shows in its names; its round trip of a
++radio's directory keeps the byte).
++
++`columns` is a table of `name`, `line` and `slot`, each a column number from 1 (the number is column 0), no two the
++same; another key or value is an error. In a `,` list a name may hold a comma only while it is the last column (no
++`line` or `slot` after it): otherwise the name is cut at the comma, and lines with more columns than named are counted
++in a warning (use `;` or a tab). A directory tag belongs to one kind: two networks of different kinds may not share it.
++
+ The file is written with page 0 erased first and written last, so a write cut short leaves no file. The radio
+ reads it in place: a lookup reads the index and part of one page; a search by name reads a page a step.
+ 
+diff --git a/tests/host/netWriteTest.py b/tests/host/netWriteTest.py
+index 8baeb29e..3e829eca 100644
+--- a/tests/host/netWriteTest.py
++++ b/tests/host/netWriteTest.py
+@@ -459,6 +459,58 @@ def dstar_calls_check(d):
+         check("no channel is bound to it" in str(e), f"a binding to the call list refused: {e}")
+ 
+ 
++def slot_column_check(d):
++    """A talkgroup's timeslot (dmr-networks.md 4): a list column named by columns.slot, 1 or 2 ("TS1" too), kept as
++    the first byte of the entry's line before any description; empty: the channel's; another value warned, ignored"""
++    lst = os.path.join(d, "slots.txt")
++    with open(lst, "w", encoding="utf-8") as f:
++        f.write("number;name;slot;about\n3106;Q California;1;state wide\n2;Q Local;TS2;\n91;Q World;;\n8850;Q CORA;3;\n")
++    defs_path = os.path.join(d, "s.toml")
++    with open(defs_path, "w", encoding="utf-8") as f:
++        f.write('built = 1795000000\n[[network]]\nname = "Q Net"\ntag = "QNET"\nlist = "slots.txt"\n'
++                'columns = { name = 1, slot = 2, line = 3 }\n')
++    defs, base = nw.load_defs(defs_path)
++    data, _, report = nw.build(defs, base)
++    got = nw.decode_dirs(data)[nw.tag_bytes("QNET")]
++    check(got[1] == 2 and [(n, line) for n, _, line in got[2]] ==
++          [(2, b"\x02"), (91, b""), (3106, b"\x01state wide"), (8850, b"")],
++          f"slot 1 or 2 first in the line, then the description; none for an empty or wrong one: {got}")
++    check(report.get("slots") == [("QNET", 2)] and report.get("bad_slot") == [("slots.txt", 1)], f"report: {report}")
++    out = os.path.join(d, "s.bin")
++    with open(out, "wb") as f:
++        f.write(data)
++    rc, head, rows = dump(out, "QNET")
++    check(rc == 0 and ("3106", "Q California", "\x01state wide") in rows, f"the radio reads it: {rows}")
++    check(nw.slot_of(" ts 1 ") == 1 and nw.slot_of("") is None and nw.slot_of("x") is False, "slot values")
++    # ',' lists: a name holding a comma is cut there once a slot column is named, and said; a 40-character description
++    # loses its last character to the slot byte, and is counted as cut
++    with open(lst, "w", encoding="utf-8") as f:
++        f.write("3100,Q A, B,2\n")
++    report = {"replaced": 0, "cut": 0}
++    got = nw.read_list(lst, 1, None, None, 6, report, slot_col=2)
++    check(report.get("split") == [("slots.txt", 1)], f"a name's comma cut there is said: {got} {report}")
++    with open(lst, "w", encoding="utf-8") as f:
++        f.write("3101,Q C,1," + "D" * 39 + "E\n")
++    report = {"replaced": 0, "cut": 0}
++    got = nw.read_list(lst, 1, 3, None, 6, report, slot_col=2)
++    check(got[0][2] == b"\x01" + b"D" * 39 and report["cut"] == 1 and "split" not in report,
++          f"the slot byte counts in the line's 40, the cut is counted: {got} {report}")
++    for bad, why in (("columns = { name = 1, slot = 2 }\nkind = \"modules\"\n", "for a list of talkgroups"),
++                     ("columns = { name = 1, slots = 2 }\n", "not 'slots'"),
++                     ("columns = { name = 1, slot = 0 }\n", "column number from 1"),
++                     ("columns = { name = 1, slot = \"2\" }\n", "column number from 1"),
++                     ("columns = { name = 2, slot = 2 }\n", "the same column"),
++                     ("columns = 3\n", "columns is a table"),
++                     ('[[network]]\nname = "Q Calls"\ntag = "QNET"\nkind = "calls"\n', "two kinds share it")):
++        with open(defs_path, "w", encoding="utf-8") as f:
++            f.write('[[network]]\nname = "Q Net"\ntag = "QNET"\nlist = "slots.txt"\n' + bad)
++        try:
++            nw.build(*nw.load_defs(defs_path))
++            check(False, f"refused: {why}")
++        except nw.DefsError as e:
++            check(why in str(e), f"refused: {e}")
++
++
+ def dump(path, tag):
+     r = subprocess.run([os.path.join(HERE, "netCfgTest"), path, tag], capture_output=True)
+     lines = r.stdout.decode("latin-1").split("\n")
+@@ -564,6 +616,7 @@ def main():
+     with tempfile.TemporaryDirectory() as d:
+         nxdn_ids_check(d)
+         dstar_calls_check(d)
++        slot_column_check(d)
+     # A list saved with a byte order mark keeps its first entry
+     with tempfile.TemporaryDirectory() as d:
+         bom = os.path.join(d, "bom.txt")
+diff --git a/tools/net_write.py b/tools/net_write.py
+index a4d0791d..5e181b8a 100644
+--- a/tools/net_write.py
++++ b/tools/net_write.py
+@@ -156,14 +156,30 @@ def starts_like_data(line, modules=False):
+     return s[:3] in MODULE_TYPES and s[3:].lstrip()[:1].isdigit() if modules else s[:1].isdigit()
+ 
+ 
+-def read_list(path, name_col=1, line_col=None, strip_prefix=None, width=6, report=None, modules=False):
++SLOT_MARK = {1: b"\x01", 2: b"\x02"}       # a talkgroup's timeslot: the first byte of its entry's line (spec 4)
++
++
++def slot_of(text):
++    """A timeslot column's value: 1 or 2 ("1", "TS1", "ts 2"), None when empty, False when it is neither"""
++    t = text.strip().upper().replace(" ", "")
++    if not t:
++        return None
++    t = t[2:] if t.startswith("TS") else t
++    return int(t) if t in ("1", "2") else False
++
++
++def read_list(path, name_col=1, line_col=None, strip_prefix=None, width=6, report=None, modules=False, slot_col=None):
+     """[(number, name bytes, line bytes)] of a list file, sorted, the first of each number kept. modules: the first
+-    column is a D-STAR reflector and module in place of a number"""
++    column is a D-STAR reflector and module in place of a number. slot_col: the column of each talkgroup's timeslot
++    (1 or 2, or empty: the channel's), kept as the first byte of the entry's line (SLOT_MARK)"""
+     out = {}
+     report = report if report is not None else {"replaced": 0, "cut": 0}
+     file_sep = None                         # the file's separator, from its first data line
+     skipped = 0                             # lines of data in another separator than the file's: never silently
+     unread = 0                              # lines that begin as data and can't be read: never silently either
++    bad_slot = 0                            # a timeslot that is neither 1 nor 2: the entry kept, its slot the channel's
++    split = 0                               # ',' lines with more columns than named: a name holding a comma, cut there
++    last_col = max(c for c in (name_col, line_col, slot_col) if c is not None)
+     # -sig: a list saved with a byte order mark (Excel, Notepad) keeps its first entry
+     with open(path, encoding="utf-8-sig", errors="replace") as f:
+         for raw in f:
+@@ -194,15 +210,27 @@ def read_list(path, name_col=1, line_col=None, strip_prefix=None, width=6, repor
+             if num in out:
+                 continue
+             # the name may hold the separator itself: with ',' everything after the number is the name
+-            if sep == "," and line_col is None:
++            if sep == "," and (line_col is not None or slot_col is not None) and len(cols) > last_col + 1:
++                split += 1                  # (a name may hold a comma only where it is the line's last column)
++            if sep == "," and line_col is None and slot_col is None:
+                 parts = row.split(sep, name_col)
+                 name = parts[name_col] if len(parts) > name_col else ""
+             else:
+                 name = cols[name_col] if len(cols) > name_col else ""
+             line = cols[line_col] if line_col is not None and len(cols) > line_col else ""
+             nb = radio_text(name, NAME_MAX, report) or (module_text(num) if modules else str(num)).encode()
+-            lb = radio_text(line, LINE_MAX, report)
+-            out[num] = (num, nb, b"" if lb == nb else lb)
++            slot = slot_of(cols[slot_col]) if slot_col is not None and len(cols) > slot_col else None
++            if slot is False:
++                bad_slot += 1
++            lb = radio_text(line, LINE_MAX - (1 if slot else 0), report)   # (the slot byte counts in the 40)
++            lb = b"" if lb == nb else lb
++            if slot:
++                lb = SLOT_MARK[slot] + lb
++            out[num] = (num, nb, lb)
++    if bad_slot:
++        report.setdefault("bad_slot", []).append((os.path.basename(path), bad_slot))
++    if split:
++        report.setdefault("split", []).append((os.path.basename(path), split))
+     if skipped:
+         report.setdefault("skipped", []).append((os.path.basename(path), skipped))
+     if unread:
+@@ -480,8 +508,19 @@ def build(defs, base):
+             continue
+         tag = tag_bytes(net["tag"])
+         cols = net.get("columns", {})
++        if not isinstance(cols, dict):
++            raise DefsError(f"{net['name']}: columns is a table, as columns = {{ name = 1, slot = 2 }}")
++        for k, v in cols.items():
++            if k not in ("name", "line", "slot"):
++                raise DefsError(f"{net['name']}: columns are name, line and slot, not {k!r}")
++            if not isinstance(v, int) or isinstance(v, bool) or not 1 <= v <= 15:
++                raise DefsError(f"{net['name']}: columns.{k} is a column number from 1 (the number is column 0)")
++        if len(set(cols.values())) != len(cols):
++            raise DefsError(f"{net['name']}: two of columns name the same column")
++        if cols.get("slot") is not None and net.get("kind", "talkgroups") != "talkgroups":
++            raise DefsError(f"{net['name']}: a timeslot column is for a list of talkgroups")
+         src = (os.path.join(base, net["list"]), cols.get("name", 1), cols.get("line"), net.get("strip_prefix"),
+-               net.get("strip_width", 6))
++               net.get("strip_width", 6), cols.get("slot"))
+         if tag in seen:
+             if seen[tag] != src:
+                 raise DefsError(f"tag {net['tag']}: two networks give it different lists")
+@@ -492,8 +531,11 @@ def build(defs, base):
+             recs = read_calls(src[0], report)
+             dirs.append((tag, kind, 2, recs))
+         else:
+-            recs = read_list(*src, report=report, modules=kind == KINDS["modules"])
+-            dirs.append((tag, kind, 2 if src[2] is not None else 1, recs))
++            recs = read_list(*src[:5], report=report, modules=kind == KINDS["modules"], slot_col=src[5])
++            dirs.append((tag, kind, 2 if src[2] is not None or src[5] is not None else 1, recs))
++            n_slot = sum(1 for r in recs if r[2][:1] in (b"\x01", b"\x02"))
++            if n_slot:
++                report.setdefault("slots", []).append((net["tag"], n_slot))
+         recs_of[tag] = {r[0] for r in recs}
+         report["dirs"].append((net["tag"], len(recs)))
+     if NXDN_ID_TAG in seen or any(n.get("tag") == "NXDNID" for n in defs.get("network", [])):
+@@ -502,6 +544,12 @@ def build(defs, base):
+         recs = read_nxdn_ids(os.path.join(base, defs["nxdn_ids"]), report)
+         dirs.append((NXDN_ID_TAG, 0, 1, recs))
+         report["dirs"].append(("NXDNID", len(recs)))
++    kinds = {}
++    for n in defs.get("network", []):
++        if n.get("tag"):
++            k = n.get("kind", "talkgroups")
++            if kinds.setdefault(tag_bytes(n["tag"]), k) != k:
++                raise DefsError(f"tag {n['tag']}: networks of two kinds share it (a directory is one kind's)")
+     calls = {n["name"] for n in defs.get("network", []) if n.get("kind") == "calls"}
+     for rep in defs.get("repeater", []):
+         if rep.get("network") in calls:
+@@ -534,6 +582,13 @@ def print_report(report, out=sys.stdout):
+         print(f"  note: favorite {f} of {name} is not in its list", file=out)
+     for text in report.get("notes", []):
+         print(f"  note: {text}", file=out)
++    for tag, n in report.get("slots", []):
++        print(f"  {tag}: {n} talkgroup(s) with their own timeslot", file=out)
++    for name, n in report.get("split", []):
++        print(f"  warning: {n} line(s) of {name} have more ',' columns than the list names: a name holding a comma "
++              "is cut there (use ';' or a tab to separate)", file=out)
++    for name, n in report.get("bad_slot", []):
++        print(f"  warning: {n} line(s) of {name} have a timeslot that is neither 1 nor 2: the channel's is used", file=out)
+ 
+ 
+ # ── the keyed area (docs/spec/codeplug-settings.md 2) ──

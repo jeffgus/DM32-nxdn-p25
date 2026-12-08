@@ -129,7 +129,7 @@ same frequency, bound to that network with that network's prefix.
 | `disconnect`, `status`, `echo` | The numbers the Link screen calls. A row is left out when its number is missing |
 | `connect_call`, and `call = "private"` on a command | Whether that command is a private or a group call |
 | `slot_locked` | The timeslot can't be changed from the Quick menu |
-| `columns`, `strip_prefix` | Which column of the list holds the name; a digit to take off the front of the list's numbers |
+| `columns`, `strip_prefix` | Which column of the list holds the name (`name`), a second line (`line`) and each talkgroup's timeslot (`slot`: 1, 2, `TS1`, `TS2`, or empty for the channel's), as in `columns = { name = 1, slot = 2 }` for a `number;name;slot` list; a digit to take off the front of the list's numbers. The timeslot is for systems that tie each talkgroup to one slot (Western States DMR); the loader stores it, the radio's use of it is still to come |
 | `key_time`, `own_id` | A command's key time in seconds; this radio's ID on the network |
 | `[[repeater]]` | Writes a binding, the same record the editor's rows write. It also takes `width`, the digits after the prefix |
 

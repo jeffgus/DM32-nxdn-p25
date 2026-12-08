@@ -454,6 +454,8 @@ def prepare(tree, dstar=False):
 	# D-STAR call routing: a call list (a network of kind calls, one for every D-STAR channel) picked from Link, PTT's
 	# destination for now (Parrot's), Leave group, reply from Recent (owner's design, 2026-12-08)
 	run('git', 'apply', '--binary', PATCH_DIR / 'dstar-calls.patch', cwd=tree)
+	# A talkgroup's timeslot from a list column (columns.slot), kept first in its entry's line: the loader only so far
+	run('git', 'apply', '--binary', PATCH_DIR / 'tg-slot.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 
