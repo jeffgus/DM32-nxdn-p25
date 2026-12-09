@@ -30,7 +30,7 @@ Open in Chrome or Edge. Use the programming cable with the radio booted normally
 def package(out, source=URL, firmware_dir=ROOT / "dist"):
     strings = json.loads((ASSETS / "strings.json").read_text())
     # Later files override earlier ones (strings-dirs.json renames the ID database tab)
-    for extra in ("strings-dirs.json", "strings-settings.json", "strings-ctabs.json"):
+    for extra in ("strings-dirs.json", "strings-settings.json", "strings-ctabs.json", "strings-aprs.json"):
         more = json.loads((ASSETS / extra).read_text())
         for lang in strings:
             strings[lang].update(more[lang])
@@ -62,6 +62,9 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         git("apply", str(ASSETS / "lists.patch"))
         # The D-STAR call list (call routing): the "calls" kind, its reader and QuadNet's Smart Groups as a starter list
         git("apply", str(ASSETS / "dstar-calls.patch"))
+        # APRS symbols by name in Settings > APRS details: an emoji where Unicode has a clear match, else an icon of our
+        # own (tools/aprs_symbols.py writes the module and integration/cps/strings-aprs.json)
+        git("apply", str(ASSETS / "aprs-symbols.patch"))
         # No donation links or outside counters in this branch's editor (the jeffgus site's choice; see its
         # tools/debrand.py): support.js becomes inert, the supporter list and visit counter go
         (tree / "static/js/support.js").write_text("// SPDX-License-Identifier: MIT\n// No donation link after a write.\n"
@@ -115,13 +118,15 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         transfer_test.write_bytes((ASSETS / transfer_test.name).read_bytes())
         tools_test = tree / "tests/signal-tools.test.mjs"
         tools_test.write_bytes((ASSETS / tools_test.name).read_bytes())
+        aprs_test = tree / "tests/aprs-symbols.test.mjs"
+        aprs_test.write_bytes((ASSETS / aprs_test.name).read_bytes())
         ysf_test = tree / "tests/ysf-deviation.test.mjs"
         ysf_test.write_bytes((ROOT / "build/current/site/tests" / ysf_test.name).read_bytes())
         subprocess.run(["node", "--test", str(test_path), str(write_test), str(transfer_test), str(ysf_test), str(tools_test),
                         str(tree / "generator/optional-read-pin.test.mjs"), str(tree / "tests/networks.test.mjs"),
                         str(tree / "tests/netdir.test.mjs"), str(tree / "tests/settings-keys.test.mjs"),
                         str(tree / "tests/channel-tabs.test.mjs"), str(tree / "tests/bundled-lists.test.mjs"),
-                        str(tree / "tests/dstar-calls.test.mjs")], check=True)
+                        str(tree / "tests/dstar-calls.test.mjs"), str(aprs_test)], check=True)
         paths = ["LICENSE", "NOTICE", "codeplug/index.html", "en/codeplug/index.html", "manifest.webmanifest"]
         for directory in ("static", "data"):
             paths.extend(p.relative_to(tree).as_posix() for p in sorted((tree / directory).rglob("*")) if p.is_file())

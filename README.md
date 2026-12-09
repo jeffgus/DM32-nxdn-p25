@@ -21,8 +21,12 @@ to use on the networks amateurs actually use:
   heard) that works the same on DMR, P25, NXDN, Fusion, D-STAR and M17, your own transmissions included.
 - **Balanced APRS tones.** The DM-32UV sent APRS's 2200 Hz tone 3.5 dB louder than its 1200 Hz tone (measured off
   air). The radio now evens them out, which helps weak-signal digipeaters and iGates decode it. The APRS level sets
-  the deviation of both tones (42 gives about 2.7 kHz, the default 50 about 3.2 kHz); it is set over the programming
-  cable with `tools/rfoundry_debug.py aprs set level N`.
+  the deviation of both tones (42 gives about 2.7 kHz, the default 50 about 3.2 kHz): the codeplug editor's
+  **Settings → Location & APRS → APRS details → AFSK level**, or `tools/rfoundry_debug.py aprs set level N` over the
+  programming cable.
+- **APRS symbols by name.** The codeplug editor's APRS details row picks the symbol from a searchable list of all 146
+  APRS symbols, grouped (vehicles, places, weather, radio). Each shows an emoji where Unicode has a clear match, or an
+  icon drawn for this editor (MIT) where it doesn't. The table and code boxes stay for an overlay character.
 
 **Try it in your browser:** [the radio's screens in the UI simulator](https://jeffgus.github.io/DM32-nxdn-p25/)
 (the firmware's own UI code, built for the web from this branch; a stand-in radio, nothing is transmitted).
