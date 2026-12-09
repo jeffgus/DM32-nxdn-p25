@@ -19,6 +19,10 @@ to use on the networks amateurs actually use:
   and a list. None is built into the firmware.
 - **The same tools in every mode.** **Parrot (echo test)** on the Link screen of every mode, and **Recent** (last
   heard) that works the same on DMR, P25, NXDN, Fusion, D-STAR and M17, your own transmissions included.
+- **Balanced APRS tones.** The DM-32UV sent APRS's 2200 Hz tone 3.5 dB louder than its 1200 Hz tone (measured off
+  air). The radio now evens them out, which helps weak-signal digipeaters and iGates decode it. The APRS level sets
+  the deviation of both tones (42 gives about 2.7 kHz, the default 50 about 3.2 kHz); it is set over the programming
+  cable with `tools/rfoundry_debug.py aprs set level N`.
 
 **Try it in your browser:** [the radio's screens in the UI simulator](https://jeffgus.github.io/DM32-nxdn-p25/)
 (the firmware's own UI code, built for the web from this branch; a stand-in radio, nothing is transmitted).

@@ -456,6 +456,8 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'dstar-calls.patch', cwd=tree)
 	# A talkgroup's timeslot from a list column (columns.slot), kept first in its entry's line: the loader only so far
 	run('git', 'apply', '--binary', PATCH_DIR / 'tg-slot.patch', cwd=tree)
+	# APRS AFSK twist: a board's 1200 Hz tone gain over 2200 Hz; the DM-32 sent 2200 Hz 3.5 dB louder (measured off air)
+	run('git', 'apply', '--binary', PATCH_DIR / 'afsk-twist.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 
