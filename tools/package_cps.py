@@ -65,6 +65,8 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         # APRS symbols by name in Settings > APRS details: an emoji where Unicode has a clear match, else an icon of our
         # own (tools/aprs_symbols.py writes the module and integration/cps/strings-aprs.json)
         git("apply", str(ASSETS / "aprs-symbols.patch"))
+        # SmartBeaconing's seven settings (record 0xD970, Kenwood's units), in the APRS sub-tab
+        git("apply", str(ASSETS / "aprs-smart.patch"))
         # No donation links or outside counters in this branch's editor (the jeffgus site's choice; see its
         # tools/debrand.py): support.js becomes inert, the supporter list and visit counter go
         (tree / "static/js/support.js").write_text("// SPDX-License-Identifier: MIT\n// No donation link after a write.\n"

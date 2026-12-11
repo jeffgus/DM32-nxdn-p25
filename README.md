@@ -27,6 +27,10 @@ to use on the networks amateurs actually use:
 - **APRS symbols by name.** The codeplug editor's APRS details row picks the symbol from a searchable list of all 146
   APRS symbols, grouped (vehicles, places, weather, radio). Each shows an emoji where Unicode has a clear match, or an
   icon drawn for this editor (MIT) where it doesn't. The table and code boxes stay for an overlay character.
+- **SmartBeaconing with Kenwood's settings.** Tools → APRS → SmartBeaconing (and the codeplug editor's Location &
+  APRS tab) sets the seven standard SmartBeaconing values: low and high speed, slow and fast rate, turn angle, turn
+  slope and turn time, with Kenwood's defaults and units (5 mph, 70 mph, 30 min, 120 s, 28°, 26, 30 s). A turn after
+  a stop now counts at once instead of waiting for the next timed beacon.
 
 **Try it in your browser:** [the radio's screens in the UI simulator](https://jeffgus.github.io/DM32-nxdn-p25/)
 (the firmware's own UI code, built for the web from this branch; a stand-in radio, nothing is transmitted).

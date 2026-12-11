@@ -1486,6 +1486,74 @@
    ]
   },
   {
+   "key": "0xD970",
+   "name": "aprsSmart",
+   "type": "record",
+   "size": 8,
+   "tab": "Location & APRS",
+   "label": "SmartBeaconing settings",
+   "radio_field": "aprs_cfg_t.sb (no settings_t copy: the key is the only stored copy; absent = Kenwood's defaults)",
+   "help": "Kenwood's SmartBeaconing settings in Kenwood's units. Taken only whole: a field out of range, or a high speed not above the low speed, reads as absent.",
+   "fields": [
+    {
+     "name": "lowSpeed",
+     "offset": 0,
+     "size": 1,
+     "min": 1,
+     "max": 30,
+     "unit": "mph (default 5)"
+    },
+    {
+     "name": "highSpeed",
+     "offset": 1,
+     "size": 1,
+     "min": 2,
+     "max": 90,
+     "unit": "mph (default 70), above the low speed"
+    },
+    {
+     "name": "slowRate",
+     "offset": 2,
+     "size": 2,
+     "min": 60,
+     "max": 6000,
+     "unit": "s (default 1800)"
+    },
+    {
+     "name": "fastRate",
+     "offset": 4,
+     "size": 1,
+     "min": 10,
+     "max": 180,
+     "unit": "s (default 120)"
+    },
+    {
+     "name": "turnAngle",
+     "offset": 5,
+     "size": 1,
+     "min": 5,
+     "max": 90,
+     "unit": "degrees (default 28)"
+    },
+    {
+     "name": "turnSlope",
+     "offset": 6,
+     "size": 1,
+     "min": 1,
+     "max": 255,
+     "unit": "10 degrees x mph (default 26)"
+    },
+    {
+     "name": "turnTime",
+     "offset": 7,
+     "size": 1,
+     "min": 5,
+     "max": 180,
+     "unit": "s (default 30)"
+    }
+   ]
+  },
+  {
    "key": "0xD980",
    "name": "answerRadioCheck",
    "type": "bool",

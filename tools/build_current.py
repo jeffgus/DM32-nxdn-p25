@@ -458,6 +458,8 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'tg-slot.patch', cwd=tree)
 	# APRS AFSK twist: a board's 1200 Hz tone gain over 2200 Hz; the DM-32 sent 2200 Hz 3.5 dB louder (measured off air)
 	run('git', 'apply', '--binary', PATCH_DIR / 'afsk-twist.patch', cwd=tree)
+	# SmartBeaconing settings (Kenwood's units and defaults) on their own page, codeplug key aprsSmart 0xD970
+	run('git', 'apply', '--binary', PATCH_DIR / 'smartbeaconing.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 
