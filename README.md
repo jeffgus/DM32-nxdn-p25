@@ -31,6 +31,12 @@ to use on the networks amateurs actually use:
   APRS tab) sets the seven standard SmartBeaconing values: low and high speed, slow and fast rate, turn angle, turn
   slope and turn time, with Kenwood's defaults and units (5 mph, 70 mph, 30 min, 120 s, 28°, 26, 30 s). A turn after
   a stop now counts at once instead of waiting for the next timed beacon.
+- **The upstream fork's D-STAR transmit update (11 December 2026).** D-STAR now transmits a Gaussian-filtered GMSK
+  signal through the modem's sample memory instead of the old path, with the RF-B waveform and off-air pulse
+  correction tested by 9V1BF against an IC-705, a ±2100 level on RF-A radios, late-entry header recovery, and an
+  optional four-character MYCALL suffix (Settings → My radio → D-STAR suffix). Carried from the fork's commits
+  c03650c to 64f7a23 ahead of the rest of its newer work. Tried on the air with this branch on 11 December 2026:
+  simplex with an Icom radio, and through an MMDVM hotspot (echo, unlink and status) with about 1% bit errors.
 
 **Try it in your browser:** [the radio's screens in the UI simulator](https://jeffgus.github.io/DM32-nxdn-p25/)
 (the firmware's own UI code, built for the web from this branch; a stand-in radio, nothing is transmitted).

@@ -129,7 +129,7 @@ diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
 index 0fe3ead9..7153034c 100644
 --- a/boards/dm32/radio_dm32.c
 +++ b/boards/dm32/radio_dm32.c
-@@ -323,13 +323,19 @@ static void burst_on(hrc_rfburst_wait_fn at, hrc_rfburst_wait_fn wait)
+@@ -339,8 +357,12 @@ static void burst_on(hrc_rfburst_wait_fn at, hrc_rfburst_wait_fn wait)
  	}
  }
  
@@ -144,7 +144,10 @@ index 0fe3ead9..7153034c 100644
  static void burst_off(void)
  {
  	pa_off();
- 	fd6818_dmr_burst_at(&fd, false, fd.variant->bw_dmr, synth_hz(rx_hz));
+@@ -356,7 +378,9 @@ static void burst_off(void)
+ 	{
+ 		fd6818_dmr_burst_at(&fd, false, fd.variant->bw_dmr, synth_hz(rx_hz));
+ 	}
 -	lna(rx_hz, true);
 +	if (!dmr_keyed || hrc_dmr_tx_listening()) {
 +		lna(rx_hz, true);
@@ -455,18 +458,26 @@ diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
 index 8c9c8515..96160366 100644
 --- a/boards/dm32/radio_dm32.c
 +++ b/boards/dm32/radio_dm32.c
-@@ -259,12 +259,14 @@ static bool ref_trim(int16_t ppb)
+@@ -253,7 +259,8 @@ static bool ref_trim(int16_t ppb)
  #endif
  
  // The LNA off and the FD6818 idle then TX, on the TX frequency (a split channel's one synthesizer moves for the burst
 -// and back)
-+// and back). Set-up B unmutes 0x50's TX audio at every burst; set-up A keeps it muted through the transmission (tx)
- static void burst_switch(void)
- {
- 	lna(tx_hz, false);
- 	fd6818_dmr_burst_at(&fd, true, fd.variant->bw_dmr, synth_hz(tx_hz));
++// and back). Set-up B unmutes 0x50's TX audio at every burst; set-up A keeps it muted through the transmission (tx).
++// The raw GMSK (D-STAR) burst unmutes it on both, as the fork's dstar-tx-gmsk.patch does
+ #if CONFIG_DSTAR_TX_GMSK
+ // Owned by the RF burst task until it restores receive.
+ static bool raw_gmsk_fm;
+@@ -277,7 +284,13 @@ static void burst_switch(void)
+ 	{
+ 		fd6818_dmr_burst_at(&fd, true, fd.variant->bw_dmr, synth_hz(tx_hz));
+ 	}
 -	fd6818_tx_audio(&fd, true);
-+	if (rf_b) {
++	bool unmute = rf_b;
++#if CONFIG_DSTAR_TX_GMSK
++	unmute = unmute || raw_gmsk_fm;
++#endif
++	if (unmute) {
 +		fd6818_tx_audio(&fd, true);
 +	}
  }

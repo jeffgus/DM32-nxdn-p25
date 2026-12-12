@@ -16,9 +16,10 @@ diff --git a/config/features.mk b/config/features.mk
 index 589288fa..aa3ee065 100644
 --- a/config/features.mk
 +++ b/config/features.mk
-@@ -350,8 +350,8 @@ CONFIG_DSTAR ?= n
+@@ -350,9 +350,9 @@ CONFIG_DSTAR ?= n
  # Selectable transmit microphone tone shaping before the D-STAR encoder; Normal bypasses it.
  CONFIG_DSTAR_TX_EQ ?= $(CONFIG_DSTAR)
+ CONFIG_DSTAR_TX_GMSK ?= $(CONFIG_DSTAR)
  # A D-STAR caller's position on Home (docs/spec/position.md 8): from the D-PRS lines and NMEA sentences
 -# core/dstar/dv_data.c reads, shown as distance and bearing with its speed, course and altitude. Sending is D-STAR's
 -# own "D-PRS on PTT" setting. Needs DSTAR
@@ -31,8 +32,11 @@ diff --git a/core/config.h b/core/config.h
 index afb773ba..419616b2 100644
 --- a/core/config.h
 +++ b/core/config.h
-@@ -381,7 +381,7 @@
+@@ -381,10 +381,10 @@
  #define CONFIG_DSTAR_TX_EQ		CONFIG_DSTAR
+ #endif
+ #ifndef CONFIG_DSTAR_TX_GMSK
+ #define CONFIG_DSTAR_TX_GMSK		0
  #endif
  // A D-STAR caller's position on Home (docs/spec/position.md 8): from the lines core/dstar/dv_data.c reads (D-PRS and
 -// NMEA), with its speed, course and altitude. Sending is D-STAR's own "D-PRS on PTT" setting

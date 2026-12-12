@@ -105,7 +105,7 @@ index 4d3c314..0a7810b 100644
 +
  #endif
 diff --git a/core/dstar/dv_engine.c b/core/dstar/dv_engine.c
-index 33ab2cd..ba10764 100644
+index c4402a7..5825091 100644
 --- a/core/dstar/dv_engine.c
 +++ b/core/dstar/dv_engine.c
 @@ -80,10 +80,14 @@ static void fill(void *ctx)
@@ -295,7 +295,7 @@ index 0000000..ddad566
 +
 +#endif
 diff --git a/core/dstar/radio_dstar.c b/core/dstar/radio_dstar.c
-index 952cd9b..a9beb5a 100644
+index 11242ac..2607ed9 100644
 --- a/core/dstar/radio_dstar.c
 +++ b/core/dstar/radio_dstar.c
 @@ -51,6 +51,17 @@ typedef struct {
@@ -481,10 +481,10 @@ index 952cd9b..a9beb5a 100644
 +#endif
  }
  
- static void start(const dstar_header_t *header, void *ctx)
-@@ -190,9 +330,27 @@ static void start(const dstar_header_t *header, void *ctx)
- 		STORE(r->source[i], ch >= ' ' && ch <= '~' ? ch : ' ');
- 	}
+ static void receive_source(dstar_radio_t *r, const dstar_header_t *header)
+@@ -206,9 +346,27 @@ static void start(const dstar_header_t *header, void *ctx)
+ 	dstar_radio_t *r = ctx;
+ 	receive_source(r, header);
  	receive_message(NULL, r);
 +#if CONFIG_DSTAR_GPS
 +	position(r, 0, 0, NULL);	// a call says where it is itself, or nothing is known
@@ -510,7 +510,7 @@ index 952cd9b..a9beb5a 100644
  static void voice(const uint8_t frame[DSTAR_VOICE_BYTES], void *ctx)
  {
  	dstar_radio_t *r = ctx;
-@@ -208,7 +366,10 @@ static void end(void *ctx)
+@@ -224,7 +382,10 @@ static void end(void *ctx)
  static bool tx_voice(uint8_t frame[DSTAR_VOICE_BYTES], void *ctx)
  {
  	dstar_radio_t *r = ctx;
@@ -522,7 +522,7 @@ index 952cd9b..a9beb5a 100644
  }
  
  static void speaker(dstar_radio_t *r, bool on)
-@@ -432,6 +593,25 @@ bool radio_dstar_set_tx_route(const channel_t *channel, uint16_t number)
+@@ -449,6 +610,25 @@ bool radio_dstar_set_tx_route(const channel_t *channel, uint16_t number)
  	return radio && dstar_channel_route(number, channel, &radio->header);
  }
  
@@ -548,7 +548,7 @@ index 952cd9b..a9beb5a 100644
  bool radio_dstar_poll(radio_dstar_view_t *view)
  {
  	radio_dstar_view_t v = {0};
-@@ -457,7 +637,8 @@ bool radio_dstar_poll(radio_dstar_view_t *view)
+@@ -474,7 +654,8 @@ bool radio_dstar_poll(radio_dstar_view_t *view)
  			v.source[i - 1] = '\0';
  	}
  	if (r && LOAD(r->keyed)) {
@@ -558,7 +558,7 @@ index 952cd9b..a9beb5a 100644
  		unsigned first = 0, end = sizeof r->header.ur;
  		while (first < end && ur[first] == ' ')
  			first++;
-@@ -491,11 +672,9 @@ static uint8_t tx_fault(void)
+@@ -508,11 +689,9 @@ static uint8_t tx_fault(void)
  
  static void tx_data(dstar_radio_t *r)
  {
@@ -571,7 +571,7 @@ index 952cd9b..a9beb5a 100644
  	// Snapshot before audio starts: changing the menu takes effect on the next PTT.
  	STORE(r->tx_eq_mode, dstar_tx_eq_mode(settings.dstar_tx_eq));
  #endif
-@@ -515,16 +694,13 @@ static void tx_data(dstar_radio_t *r)
+@@ -532,16 +711,13 @@ static void tx_data(dstar_radio_t *r)
  		data->message[0] = '\0';
  
  	data->dprs_len = 0;
@@ -595,9 +595,9 @@ index 952cd9b..a9beb5a 100644
  			data->dprs_len = dstar_dprs_packet(data->dprs, r->header.my, position);
  	}
  #endif
-@@ -544,8 +720,15 @@ static bool tx_prepare(void)
- 	STORE(r->tx_gen, (uint8_t)(LOAD(r->tx_gen) + 1u));
+@@ -571,8 +747,15 @@ static bool tx_prepare(void)
  	if (!(r->header.flags[0] & DSTAR_FLAG_REPEATER))
+ #endif
  		air_session_tx_preamble(&r->engine.session, DSTAR_IDLE_DIBITS, SIMPLEX_ACQUIRE_MS);
 +	dstar_header_t header = r->header;
 +	if (LOAD(cmd_on))

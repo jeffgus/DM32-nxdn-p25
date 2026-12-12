@@ -376,6 +376,13 @@ def prepare(tree, dstar=False):
 	for patch in ('morse-fm-rx-platform.patch', 'morse-audio-dsp.patch',
 	              'morse-audio-receive.patch', 'morse-rx-source-ui.patch', 'morse-request-test.patch'):
 		run('git', 'apply', '--binary', PATCH_DIR / patch, cwd=tree)
+	# The fork's D-STAR transmit update (fork commits c03650c..64f7a23, 2026-12-10/11): Gaussian GMSK through the
+	# HR_C7000 sample RAM (CONFIG_DSTAR_TX_GMSK, on with D-STAR), the RF-B raw waveform and late-entry header recovery
+	# with the MYCALL suffix (key 0x000B), and the RF-A +-2100 profile
+	if dstar:
+		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-tx-gmsk.patch', cwd=tree)
+		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-rfb-interop.patch', cwd=tree)
+		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-rfa-2100.patch', cwd=tree)
 	# This branch's D-STAR changes (gateway commands, positions sent and heard, the last text), on the fork's D-STAR
 	# sources and patches; src/dstar stays as the fork has it
 	if dstar:
@@ -460,6 +467,9 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'afsk-twist.patch', cwd=tree)
 	# SmartBeaconing settings (Kenwood's units and defaults) on their own page, codeplug key aprsSmart 0xD970
 	run('git', 'apply', '--binary', PATCH_DIR / 'smartbeaconing.patch', cwd=tree)
+	# The fork's D-STAR suffix key (0x000B, dstar-rfb-interop.patch) in the codeplug key table, which check_keys reads
+	if dstar:
+		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-suffix-key-doc.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 
