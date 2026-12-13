@@ -470,6 +470,11 @@ def prepare(tree, dstar=False):
 	# The fork's D-STAR suffix key (0x000B, dstar-rfb-interop.patch) in the codeplug key table, which check_keys reads
 	if dstar:
 		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-suffix-key-doc.patch', cwd=tree)
+	# D-STAR transmit audio fix (the rest of it is in dstar-series.patch: the EQ, the encoder's voicing gate): the
+	# DM-32's D-STAR voice sounded muffled next to an Icom's. Microphone preamp +30 dB, Treble the default TX tone, the
+	# voicing estimator's per-frame threshold (mbe_est_state_t.confident; P25 leaves it off). Off-air tests 2026-12-12
+	if dstar:
+		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-voice-tone.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 
