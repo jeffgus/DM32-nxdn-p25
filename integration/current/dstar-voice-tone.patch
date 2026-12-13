@@ -89,7 +89,7 @@ index ddc68cdc..c0d72742 100644
  	int8_t digital_bass_db, digital_treble_db; // previously zero-filled padding
  } settings_t;
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index 8858cf1b..a02c8753 100644
+index 8858cf1b..5cc6e56a 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
 @@ -5092,6 +5092,11 @@ msgctxt "SET_VALUE_DSTAR_TONE_CUT12"
@@ -98,14 +98,14 @@ index 8858cf1b..a02c8753 100644
  
 +#: core/ui/ui_menus.c
 +msgctxt "SET_VALUE_DSTAR_TONE_TREBLE"
-+msgid "Treble +6 dB"
-+msgstr "Agudos +6 dB"
++msgid "Treble"
++msgstr "Agudos"
 +
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_VOX_ALL_FM"
  msgid "All FM channels"
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index 73a04f1e..d2fff03d 100644
+index 73a04f1e..857aa8b4 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
 @@ -5092,6 +5092,11 @@ msgctxt "SET_VALUE_DSTAR_TONE_CUT12"
@@ -114,14 +114,14 @@ index 73a04f1e..d2fff03d 100644
  
 +#: core/ui/ui_menus.c
 +msgctxt "SET_VALUE_DSTAR_TONE_TREBLE"
-+msgid "Treble +6 dB"
-+msgstr "Aigus +6 dB"
++msgid "Treble"
++msgstr "Aigus"
 +
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_VOX_ALL_FM"
  msgid "All FM channels"
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index 9114e40d..a5494f50 100644
+index 9114e40d..fd86a0b3 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
 @@ -5092,6 +5092,11 @@ msgctxt "SET_VALUE_DSTAR_TONE_CUT12"
@@ -130,14 +130,14 @@ index 9114e40d..a5494f50 100644
  
 +#: core/ui/ui_menus.c
 +msgctxt "SET_VALUE_DSTAR_TONE_TREBLE"
-+msgid "Treble +6 dB"
-+msgstr "Acuti +6 dB"
++msgid "Treble"
++msgstr "Acuti"
 +
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_VOX_ALL_FM"
  msgid "All FM channels"
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index 3ea972f5..83f63150 100644
+index 3ea972f5..f7cd5ec4 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
 @@ -5094,6 +5094,11 @@ msgctxt "SET_VALUE_DSTAR_TONE_CUT12"
@@ -146,8 +146,8 @@ index 3ea972f5..83f63150 100644
  
 +#: core/ui/ui_menus.c
 +msgctxt "SET_VALUE_DSTAR_TONE_TREBLE"
-+msgid "Treble +6 dB"
-+msgstr "高音 +6 dB"
++msgid "Treble"
++msgstr "高音"
 +
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_VOX_ALL_FM"
@@ -166,7 +166,7 @@ index f0b8c498..672d4061 100644
  	CODEPLUG_KEY_ROW(CODEPLUG_KEY_POSITION_FORMAT, CODEPLUG_T_ENUM, 1, ui_keys_t, pos_format, 0, CONFIG_GPS_UTM ? 3 : 2),
  	CODEPLUG_KEY_ROW(CODEPLUG_KEY_POSITION_SOURCE, CODEPLUG_T_ENUM, CONFIG_POSITION, ui_keys_t, pos_source, 0, 3),
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 59ff9b57..0344aa6d 100644
+index 59ff9b57..d2ff88e6 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
 @@ -9641,9 +9641,11 @@ static const set_item_t s_display[] = {
@@ -179,7 +179,7 @@ index 59ff9b57..0344aa6d 100644
  static const tr_id_t n_dstar_tx_eq[] = { TRN(SET_VALUE_DSTAR_TONE_FLAT, "Flat"),
 -	TRN(SET_VALUE_DSTAR_TONE_CUT6, "Bass cut -6 dB"), TRN(SET_VALUE_DSTAR_TONE_CUT12, "Bass cut -12 dB") };
 +	TRN(SET_VALUE_DSTAR_TONE_CUT6, "Bass cut -6 dB"), TRN(SET_VALUE_DSTAR_TONE_CUT12, "Bass cut -12 dB"),
-+	TRN(SET_VALUE_DSTAR_TONE_TREBLE, "Treble +6 dB") };
++	TRN(SET_VALUE_DSTAR_TONE_TREBLE, "Treble") };
  #endif
  #if CONFIG_VOX
  // radio_settings_t.vox: off, every FM channel, or each channel's own VOX row (Quick tile 6 turns it off or on all)
@@ -206,7 +206,7 @@ index 26343258..e0049b22 100644
  		return true;
  #endif
 diff --git a/docs/spec/radio-features.md b/docs/spec/radio-features.md
-index 731ba348..7a4c1b73 100644
+index 731ba348..c93eefa2 100644
 --- a/docs/spec/radio-features.md
 +++ b/docs/spec/radio-features.md
 @@ -407,19 +407,33 @@ Without `CONFIG_DMR` and without the hook the row is dimmed.
@@ -216,7 +216,7 @@ index 731ba348..7a4c1b73 100644
 -encoder. Normal is the default and keeps the existing PCM, gain, peak limiting and encoder compensation unchanged.
 -Low cut reduces the low-frequency shelf by 6 dB; Bright reduces it by 12 dB. Both shelves turn near 578 Hz on
 -the 8 kHz stream and approach unity gain at high frequencies. These are tonal choices to compare with the
-+encoder. Treble +6 dB is the default; Flat (Normal) keeps the existing PCM, gain, peak limiting and encoder
++encoder. Treble is the default; Flat (Normal) keeps the existing PCM, gain, peak limiting and encoder
 +compensation unchanged. Low cut reduces the low-frequency shelf by 6 dB; Bright reduces it by 12 dB. Both shelves
 +turn near 578 Hz on the 8 kHz stream and approach unity gain at high frequencies. Treble moves the shelf up
 +(coefficient 6/16, 12 dB), adds a first-order high-pass near 160 Hz and a top lift (the sample plus 3/32 of its second
@@ -248,7 +248,7 @@ index 731ba348..7a4c1b73 100644
  checks the setting through encoded frames, call reset and the current-PTT snapshot. Listening tests against other
  receivers are still needed to choose a preferred tone.
 diff --git a/docs/spec/settings-keys.md b/docs/spec/settings-keys.md
-index 5f034468..90671be3 100644
+index 5f034468..8b4b984a 100644
 --- a/docs/spec/settings-keys.md
 +++ b/docs/spec/settings-keys.md
 @@ -108,7 +108,7 @@ settings. The value column gives the key's values; where the radio's differ, the
@@ -256,12 +256,12 @@ index 5f034468..90671be3 100644
  | 0xD93F | voxDelay | uint | 2 | 0-5000, steps of 100 | rs.vox_tail_ms | radio core | `CONFIG_VOX` |
  | 0xD940 | vox | enum | 1 | 0 Off; 1 All FM channels; 2 Per channel | rs.vox: key 0 = RADIO_VOX_OFF, 1 = RADIO_VOX_ALL, 2 = RADIO_VOX_CHANNEL | radio core | `CONFIG_VOX` |
 -| 0xD941 | dstarTxTone | enum | 1 | 0 Flat; 1 Bass cut -6 dB; 2 Bass cut -12 dB | st.dstar_tx_eq | UI | `CONFIG_DSTAR_TX_EQ` |
-+| 0xD941 | dstarTxTone | enum | 1 | 0 Treble +6 dB (the default); 1 Bass cut -6 dB; 2 Bass cut -12 dB; 3 Flat | st.dstar_tx_eq | UI | `CONFIG_DSTAR_TX_EQ` |
++| 0xD941 | dstarTxTone | enum | 1 | 0 Treble (the default); 1 Bass cut -6 dB; 2 Bass cut -12 dB; 3 Flat | st.dstar_tx_eq | UI | `CONFIG_DSTAR_TX_EQ` |
  | 0xD942 | totWarning | uint | 1 | 0-60 | rs.tot_warn_s | radio core | none |
  | 0xD943 | busyLockout | enum | 1 | 0 Off; 1 Busy carrier; 2 Wrong tone | rs.bcl (radio_bcl_t, the same values) | radio core | none |
  | 0xD944 | txInhibit | bool | 1 | 0 off, 1 on | rs.tx_inhibit | radio core | none |
 diff --git a/docs/user/17-settings.md b/docs/user/17-settings.md
-index e220fa3a..c36b2b24 100644
+index e220fa3a..0051919a 100644
 --- a/docs/user/17-settings.md
 +++ b/docs/user/17-settings.md
 @@ -91,7 +91,7 @@ Some settings are on the menu before the feature behind them exists, or don't ap
@@ -269,7 +269,7 @@ index e220fa3a..c36b2b24 100644
  | Mic AGC | On, Off | Off | Evens out your level on DMR. While it is on, DMR uses the board's base level and the vocoder controls gain. Dimmed on radios whose voice codec can't do it | Needs an on-air check (DMR) |
  | Mic noise reduction | On, Off | On | Reduces steady background noise (fans, engines, wind) in what you send on DMR, also between words. Turn it off if a steady sound you want heard is cut. Dimmed on radios whose voice codec can't do it | Needs an on-air check (DMR) |
 -| D-STAR TX tone | Flat, Bass cut −6 dB, Bass cut −12 dB | Flat | Changes the tone of your transmitted D-STAR voice. The bass cuts lower the band below about 580 Hz by 6 or 12 dB for clearer presence. Flat keeps the original sound. Compare with the receiving station and choose your preferred setting; Mic gain still controls level. Saved across restart and applied at the next PTT. Available when D-STAR TX EQ is built in | Checked in simulation; comparison with physical receivers pending |
-+| D-STAR TX tone | Flat, Bass cut −6 dB, Bass cut −12 dB, Treble +6 dB | Treble +6 dB | Changes the tone of your transmitted D-STAR voice. The bass cuts lower the band below about 580 Hz by 6 or 12 dB for clearer presence. Treble +6 dB lifts 2.5 to 4 kHz about 7 to 9 dB over 750 Hz, and trims the deep bass below about 200 Hz, for a microphone path that measured short of treble and long on bass against an Icom. Flat keeps the original sound. Compare with the receiving station and choose your preferred setting; Mic gain still controls level. Saved across restart and applied at the next PTT. Available when D-STAR TX EQ is built in | Checked in simulation; comparison with physical receivers pending |
++| D-STAR TX tone | Flat, Bass cut −6 dB, Bass cut −12 dB, Treble | Treble | Changes the tone of your transmitted D-STAR voice. The bass cuts lower the band below about 580 Hz by 6 or 12 dB for clearer presence. Treble lifts 2.5 to 4 kHz about 7 to 9 dB over 750 Hz, and trims the deep bass below about 200 Hz, for a microphone path that measured short of treble and long on bass against an Icom. Flat keeps the original sound. Compare with the receiving station and choose your preferred setting; Mic gain still controls level. Saved across restart and applied at the next PTT. Available when D-STAR TX EQ is built in | Checked in simulation; comparison with physical receivers pending |
  | Monitor by default | On, Off | Off | Digital monitor (DMR: every talkgroup, promiscuous) goes on each time you select a DMR channel, and applies at digital stops during a zone scan, even when starting on FM. Changing the setting during a zone scan takes effect immediately. **Back** on Home turns it off until the next channel | Works |
  | Show talker alias | On, Off | On | Show received talker aliases (names) under the caller's ID. Also the name a P25 caller sends ([Name in P25 calls](07-channels-zones-vfo.md#name-in-p25-calls)) | Works |
  | Dual watch talk back | On, Off | Off | Off: a call on the other channel never moves **PTT**. On: when a call ends on the other channel, that channel becomes the selected one for 10 s (restarting with each reply and call there), so **PTT** answers there ([Dual watch](12-scan.md#talk-back)) | Works |
@@ -406,7 +406,7 @@ index 31a4c01c..a7a5e2b9 100644
  	CHECK(!ui_svc_setting_set(UI_SET_DSTAR_TX_EQ, DSTAR_TX_EQ_COUNT));
  	radio_set_mic_gain(MIC_GAIN_UNITY);
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 26fe21ca..7436388a 100644
+index 26fe21ca..1d8d2580 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
 @@ -1500,7 +1500,8 @@ static const flow_t flows[] = {
@@ -414,7 +414,7 @@ index 26fe21ca..7436388a 100644
  	{ "S D-STAR tone bass cut 6 dB", "ok 7 3 up", "ok", "focus=D-STAR_TX_tone shows=Bass_cut_-6_dB", 1, false },
  	{ "S D-STAR tone bass cut 12 dB", "ok 7 3 up ok", "ok", "focus=D-STAR_TX_tone shows=Bass_cut_-12_dB", 1, false },
 -	{ "S D-STAR tone returns to Flat", "ok 7 3 up ok ok", "ok", "focus=D-STAR_TX_tone shows=Flat", 1, false },
-+	{ "S D-STAR tone treble 6 dB", "ok 7 3 up ok ok", "ok", "focus=D-STAR_TX_tone shows=Treble_+6_dB", 1, false },
++	{ "S D-STAR tone treble", "ok 7 3 up ok ok", "ok", "focus=D-STAR_TX_tone shows=Treble", 1, false },
 +	{ "S D-STAR tone returns to Flat", "ok 7 3 up ok ok ok", "ok", "focus=D-STAR_TX_tone shows=Flat", 1, false },
  #endif
  	{ "S message tone", "", "msg:9991234,Hi", "beep=2", 0, false },
