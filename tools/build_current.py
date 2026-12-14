@@ -179,7 +179,7 @@ def out(*args, cwd=None):
 	return subprocess.check_output([str(a) for a in args], cwd=cwd, text=True).strip()
 
 
-def prepare(tree, dstar=False):
+def prepare(tree, dstar=False, capsule=False):
 	if not (tree / '.git').exists():
 		tree.mkdir(parents=True, exist_ok=True)
 		if any(tree.iterdir()):
@@ -475,6 +475,15 @@ def prepare(tree, dstar=False):
 	# voicing estimator's per-frame threshold (mbe_est_state_t.confident; P25 leaves it off). Off-air tests 2026-12-12
 	if dstar:
 		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-voice-tone.patch', cwd=tree)
+	# W5ADH's Bubble UI (github.com/w5adh/W5ADH-2, custom-ui.patch), merged onto this branch: Settings > Display >
+	# Visual style gains Charcoal, Tan, Olive, Navy, Dark, Purple, Blue, Gray, Green, Light Blue, Red White Blue,
+	# Oklahoma, Matrix and Redline (the Saira font, bubble Home and menus), and a Li-ion battery percentage
+	run('git', 'apply', '--binary', PATCH_DIR / 'custom-ui.patch', cwd=tree)
+	if capsule:
+		# W5ADH's Capsule extras (--capsule): its startup logo when no owner image is loaded, and its default side keys
+		# (SK1 Scan, held: broadcast FM and back; SK2 dual watch on/off)
+		run('git', 'apply', '--binary', PATCH_DIR / 'capsule-splash.patch', cwd=tree)
+		run('git', 'apply', '--binary', PATCH_DIR / 'capsule-keys.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 
@@ -514,6 +523,8 @@ def main():
 	                     'single-frequency repeater are then left out to make room (docs/ram-report.md)')
 	ap.add_argument('--no-m17', action='store_true', help='build with CONFIG_M17=n (M17 voice; Codec 2 real time on the MCU unverified)')
 	ap.add_argument('--no-mdc1200', action='store_true', help='build with CONFIG_MDC1200=n (MDC-1200 ID on FM channels)')
+	ap.add_argument('--capsule', action='store_true',
+	                help="add W5ADH's Capsule startup logo and default side keys to the Bubble UI")
 	ap.add_argument('--bench-tx-1p25m', action='store_true',
 	                help='write the 220–230 MHz bench build with a separate name and output directory')
 	ap.add_argument('--monitor-cw-tests-only', action='store_true',
@@ -535,7 +546,7 @@ def main():
 	if args.no_mdc1200 or 'aprs' in disabled:
 		disabled.add('mdc1200')
 	dstar = 'dstar' not in disabled
-	prepare(tree, dstar)
+	prepare(tree, dstar, args.capsule)
 	# The version is this repository's commit, the time its commit time: the patched tree is never committed
 	version = out('git', 'rev-parse', '--short=8', 'HEAD', cwd=ROOT)
 	git_time = out('git', 'log', '-1', '--format=%ct', 'HEAD', cwd=ROOT)
