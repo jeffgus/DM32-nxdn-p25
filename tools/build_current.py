@@ -29,7 +29,9 @@ OPTIONAL_MODULES = {
 	'nxdn': 'NXDN', 'p25': 'P25', 'rssi-graph': 'RSSI_GRAPH', 'ysf': 'YSF',
 	**SIGNAL_MODULES,
 }
-EXPERIMENTAL_MODULES = {'monitor-scan': 'MONITOR_SCAN', 'cw': 'CW', 'satellite': 'SATELLITE_TLE'}
+# The Spanish menus are left out by default to make room for the Bubble UI (flash was 99.99% full before it, W5ADH's
+# Capsule does the same); --with spanish puts them back where something else is left out
+EXPERIMENTAL_MODULES = {'monitor-scan': 'MONITOR_SCAN', 'cw': 'CW', 'satellite': 'SATELLITE_TLE', 'spanish': 'LANG_ES'}
 PATCHES = (
 	'base.patch', 'channel-aes-ysf.patch', 'vfo-rx-bands.patch', 'ysf-tx-pcm.patch',
 	'ysf-vfo-identity.patch',
