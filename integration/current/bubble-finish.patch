@@ -1,0 +1,761 @@
+diff --git a/config/features.mk b/config/features.mk
+index 58544f0..bdbaac6 100644
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -179,8 +179,8 @@ CONFIG_FONT_AA ?= n
+ CONFIG_FONT_BIG ?= n
+ # Spanish on the radio (Settings > Display > Language; core/ui/lang/es.po, docs/dev/translating.md). About 28 KB with
+ # the lookup and the accented letters of every font (7.5 KB), which the first language brings; each further one adds
+-# its text only (about 17 KB)
+-CONFIG_LANG_ES ?= y
++# its text only (about 17 KB). DM32-nxdn-p25 builds English-only (no Language row): off by default
++CONFIG_LANG_ES ?= n
+ # Italian on the radio (core/ui/lang/it.po): off by default, listed dimmed; the web flasher offers it to Italian
+ # browsers. About 17 KB with Spanish on
+ CONFIG_LANG_IT ?= n
+diff --git a/core/ui/custom_ui.inc b/core/ui/custom_ui.inc
+index 03abb1d..9520e98 100644
+--- a/core/ui/custom_ui.inc
++++ b/core/ui/custom_ui.inc
+@@ -830,6 +830,114 @@ static void cu_heard(const radio_view_t *v, const ui_state_t *s, int y, int rows
+ 
+ // Conditions the Classic style also hands back to the stock screens: they carry warnings or detail this layout has no
+ // room for (a denied TX with its reason, trunk following, a hotspot, an emergency, a withheld encrypted call ...)
++// ---- a stock page inside the style ----------------------------------------------------------------------------
++
++// A page this style doesn't draw itself (a text page, trunking, a denied TX, Link, Tools ...) is the stock page drawn
++// in a view (gfx_view) on the inside of the body's bubble. ui_host_begin sets the view up before each page; the pages
++// this style draws itself pause it (cu_host_pause) and resume it when they hand a state back to the stock page;
++// ui_host_end then draws this style's status strip, the bubble's edge and its key bar around what the page drew
++static struct {
++	bool on;
++	uint8_t st;		// radio_state_t: the state the page's status strip names (the hotspot's own)
++	int x, y, w, h;		// the bubble's inside
++	ui_layout_t layout;	// as before the page: its last lines (the activity area) give up what it is too tall for
++	color_t bg;
++	char hint[48];		// the page's hint, for the key bar
++} cu_host;
++
++static void cu_host_resume(void)
++{
++	if (cu_host.on || !custom_ui_enabled() || gfx_bpp() == 1 || gfx_width() < 200 || gfx_height() < 300)
++		return;		// off, or a display too small for the style: the stock page as it is
++	cu_pal();
++	int w = gfx_width(), h = gfx_height();
++	int my = CU_BODY_Y, mh = h - CU_BAR_H - CU_STRIP_Y - CU_GAP - my, mw = w - 2 * CU_STRIP_X_PAD;
++	cu_host.x = CU_STRIP_X_PAD + 7;
++	cu_host.y = my + 5;
++	cu_host.w = mw - 14;
++	cu_host.h = mh - 10;
++	cu_host.layout = ui_layout;
++	cu_host.bg = ui_col.bg;
++	int dy = cu_host.y - ui_layout.strip_h;	// the page's own status strip goes above the bubble, its hint row below
++	int over = ui_layout.hint_y + dy - (cu_host.y + cu_host.h);
++	if (over > 0) {
++		ui_layout.hint_y -= over;
++		ui_layout.activity_h = ui_layout.activity_h > over ? ui_layout.activity_h - over : 0;
++	}
++	ui_col.bg = CU_BOX;
++	gfx_view(cu_host.x, dy, cu_host.w, h, cu_host.x, cu_host.y, cu_host.x + cu_host.w, cu_host.y + cu_host.h);
++	cu_host.on = true;
++}
++
++static void cu_host_pause(void)
++{
++	if (!cu_host.on)
++		return;
++	cu_host.on = false;
++	gfx_view_off();
++	ui_layout = cu_host.layout;
++	ui_col.bg = cu_host.bg;
++}
++
++void ui_host_begin(const radio_view_t *v, bool hostable)
++{
++	cu_host.st = (uint8_t)v->state;
++	cu_host.hint[0] = 0;
++	if (hostable)
++		cu_host_resume();
++}
++
++// The page's status strip: this style's, drawn after the page; the page's title stays, on the bubble's first line
++static __attribute__((noinline)) bool cu_top_hosted(const radio_view_t *v, radio_state_t st, const ui_state_t *s,
++						    const char *prefix, const char *name, int *y)
++{
++	(void)v;
++	(void)s;
++	if (!cu_host.on)
++		return false;
++	cu_host.st = (uint8_t)st;
++	*y = ui_layout.strip_h;
++	if (prefix != NULL || name != NULL) {
++		const font_t *f = ui_layout.small;
++		ui_draw_title(f, 0, *y + 1, gfx_width(), prefix, name, CU_TAN);
++		gfx_hline(0, *y + f->h + 1, gfx_width(), CU_LINE);
++		*y += f->h + 2;
++	}
++	return true;
++}
++
++static bool cu_hint_hosted(const char *text, bool toast)
++{
++	if (!cu_host.on)
++		return false;
++	if (!toast && text != NULL)
++		str_copy(cu_host.hint, sizeof cu_host.hint, text);
++	return true;	// a toast: the key bar shows ui_state_t.toast itself
++}
++
++void ui_host_end(const radio_view_t *v, const ui_state_t *s)
++{
++	if (!cu_host.on)
++		return;
++	cu_host_pause();
++	// Around the inside the page drew: four bands, each the black and the bubble's edge in it
++	int w = gfx_width(), h = gfx_height(), x1 = cu_host.x + cu_host.w, y1 = cu_host.y + cu_host.h;
++	const int band[4][4] = {
++		{ 0, 0, w, cu_host.y }, { 0, y1, w, h - y1 },
++		{ 0, cu_host.y, cu_host.x, cu_host.h }, { x1, cu_host.y, w - x1, cu_host.h },
++	};
++	int my = CU_BODY_Y, mh = h - CU_BAR_H - CU_STRIP_Y - CU_GAP - my;
++	for (int i = 0; i < 4; i++) {
++		gfx_clip(band[i][0], band[i][1], band[i][2], band[i][3]);
++		gfx_fill(band[i][0], band[i][1], band[i][2], band[i][3], CU_BG);
++		cu_bubble(CU_STRIP_X_PAD, my, w - 2 * CU_STRIP_X_PAD, mh, 10, CU_BOX);
++	}
++	gfx_clip_off();
++	cu_strip(v, s, (radio_state_t)cu_host.st, NULL);
++	cu_bar(s, "", cu_host.hint, "");
++	ui_draw_banner(s);
++}
++
+ static bool cu_single_ok(const radio_view_t *v, const ui_state_t *s)
+ {
+ 	if (v->hotspot || v->am_unavailable || v->state == RS_TX_DENIED || s->dmr_off)
+@@ -1165,4 +1273,7 @@ static __attribute__((noinline)) bool cu_quick(const radio_view_t *v, const ui_s
+ 	return true;
+ }
+ 
++#else
++void ui_host_begin(const radio_view_t *v, bool hostable) { (void)v; (void)hostable; }
++void ui_host_end(const radio_view_t *v, const ui_state_t *s) { (void)v; (void)s; }
+ #endif	// CONFIG_UI_KAWAII
+diff --git a/core/ui/gfx.c b/core/ui/gfx.c
+index 526ea23..14e24b1 100644
+--- a/core/ui/gfx.c
++++ b/core/ui/gfx.c
+@@ -11,6 +11,10 @@ static int width, height, bpp, stride;	// stride in bytes
+ static int clip_x0, clip_y0, clip_x1, clip_y1;	// panel coordinates, x1, y1 exclusive
+ // The viewport (the board's safe area): every drawing call takes coordinates relative to it
+ static int ox, oy, vw, vh;
++// gfx_view: the display's own view while another is in force (base_vw 0: none), and the panel rectangle drawing is
++// kept to
++static int base_ox, base_oy, base_vw, base_vh;
++static int lim_x0, lim_y0, lim_x1, lim_y1;
+ static uint32_t row_hash[GFX_MAX_ROWS];
+ static bool all_dirty;
+ static volatile uint32_t frames_begun, frames_done;
+@@ -148,6 +152,11 @@ bool gfx_init(const hal_display_t *disp)
+ 		vw = width;
+ 		vh = height;
+ 	}
++	base_vw = 0;
++	lim_x0 = ox;
++	lim_y0 = oy;
++	lim_x1 = ox + vw;
++	lim_y1 = oy + vh;
+ 	gfx_clip_off();
+ #if GFX_INDEXED
+ 	pal_reset(0);		// the frame buffer starts as zeros
+@@ -162,20 +171,77 @@ int gfx_height(void) { return vh; }
+ int gfx_bpp(void) { return bpp; }
+ const void *gfx_framebuffer(void) { return fb_words; }
+ 
++static int clamp(int v, int lo, int hi)
++{
++	return v < lo ? lo : v > hi ? hi : v;
++}
++
+ void gfx_clip(int x, int y, int w, int h)
+ {
+-	clip_x0 = x < 0 ? ox : ox + x;
+-	clip_y0 = y < 0 ? oy : oy + y;
+-	clip_x1 = x + w > vw ? ox + vw : ox + x + w;
+-	clip_y1 = y + h > vh ? oy + vh : oy + y + h;
++	clip_x0 = clamp(x < 0 ? ox : ox + x, lim_x0, lim_x1);
++	clip_y0 = clamp(y < 0 ? oy : oy + y, lim_y0, lim_y1);
++	clip_x1 = clamp(x + w > vw ? ox + vw : ox + x + w, lim_x0, lim_x1);
++	clip_y1 = clamp(y + h > vh ? oy + vh : oy + y + h, lim_y0, lim_y1);
+ }
+ 
+ void gfx_clip_off(void)
+ {
+-	clip_x0 = ox;
+-	clip_y0 = oy;
+-	clip_x1 = ox + vw;
+-	clip_y1 = oy + vh;
++	clip_x0 = clamp(ox, lim_x0, lim_x1);
++	clip_y0 = clamp(oy, lim_y0, lim_y1);
++	clip_x1 = clamp(ox + vw, lim_x0, lim_x1);
++	clip_y1 = clamp(oy + vh, lim_y0, lim_y1);
++}
++
++void gfx_view(int dx, int dy, int w, int h, int x0, int y0, int x1, int y1)
++{
++	if (base_vw == 0) {
++		base_ox = ox;
++		base_oy = oy;
++		base_vw = vw;
++		base_vh = vh;
++	}
++	ox = base_ox + dx;
++	oy = base_oy + dy;
++	vw = w;
++	vh = h;
++	lim_x0 = clamp(base_ox + x0, base_ox, base_ox + base_vw);
++	lim_y0 = clamp(base_oy + y0, base_oy, base_oy + base_vh);
++	lim_x1 = clamp(base_ox + x1, lim_x0, base_ox + base_vw);
++	lim_y1 = clamp(base_oy + y1, lim_y0, base_oy + base_vh);
++	gfx_clip_off();
++}
++
++void gfx_display_size(int *w, int *h)
++{
++	*w = base_vw != 0 ? base_vw : vw;
++	*h = base_vw != 0 ? base_vh : vh;
++}
++
++static color_t raw_pixel(int x, int y);
++
++color_t gfx_display_pixel(int x, int y)
++{
++	int w, h;
++	gfx_display_size(&w, &h);
++	if (x < 0 || y < 0 || x >= w || y >= h)
++		return 0;
++	return raw_pixel(x + (base_vw != 0 ? base_ox : ox), y + (base_vw != 0 ? base_oy : oy));
++}
++
++void gfx_view_off(void)
++{
++	if (base_vw != 0) {
++		ox = base_ox;
++		oy = base_oy;
++		vw = base_vw;
++		vh = base_vh;
++		base_vw = 0;
++	}
++	lim_x0 = ox;
++	lim_y0 = oy;
++	lim_x1 = ox + vw;
++	lim_y1 = oy + vh;
++	gfx_clip_off();
+ }
+ 
+ // Fill a span of one row, already clipped
+@@ -239,8 +305,10 @@ static void edge_pixel(int x, int y, color_t fg, unsigned a)
+ #ifdef GFX_FIT_TRACE
+ static void trace(gfx_trace_kind_t kind, int x, int y, int w, int h, const char *s)
+ {
+-	const int clip[4] = { clip_x0 - ox, clip_y0 - oy, clip_x1 - ox, clip_y1 - oy };
+-	gfx_draw_trace(kind, x, y, w, h, clip, s);
++	// In the display's own coordinates, a view's (gfx_view) too, so the layout check compares like with like
++	int bx = base_vw != 0 ? base_ox : ox, by = base_vw != 0 ? base_oy : oy;
++	const int clip[4] = { clip_x0 - bx, clip_y0 - by, clip_x1 - bx, clip_y1 - by };
++	gfx_draw_trace(kind, x + ox - bx, y + oy - by, w, h, clip, s);
+ }
+ #endif
+ 
+@@ -282,6 +350,11 @@ void gfx_clear(color_t c)
+ #ifdef GFX_FIT_TRACE
+ 	trace(GFX_TRACE_CLEAR, 0, 0, vw, vh, NULL);
+ #endif
++	if (base_vw != 0) {	// a view (gfx_view): only its rectangle, and the palette keeps what is drawn around it
++		for (int y = lim_y0; y < lim_y1; y++)
++			span(lim_x0, lim_x1, y, c);
++		return;
++	}
+ #if GFX_INDEXED
+ 	if (bpp == 4) {		// nothing drawn before is left: the palette starts over with c
+ 		pal_reset(c);
+diff --git a/core/ui/gfx.h b/core/ui/gfx.h
+index a4d7ad8..8fa1051 100644
+--- a/core/ui/gfx.h
++++ b/core/ui/gfx.h
+@@ -42,6 +42,14 @@ const void *gfx_framebuffer(void);
+ // Drawing is clipped to this rectangle (and always to the screen)
+ void gfx_clip(int x, int y, int w, int h);
+ void gfx_clip_off(void);
++// Draw a screen laid out for the whole display into part of it: the view's origin moves by (dx, dy) from the display's
++// own and its size becomes w x h (what gfx_width and gfx_height say); nothing is drawn outside the rectangle x0, y0 to
++// x1, y1 (exclusive, the display's own coordinates), which gfx_clear fills instead of the panel. gfx_view_off goes back
++void gfx_view(int dx, int dy, int w, int h, int x0, int y0, int x1, int y1);
++void gfx_view_off(void);
++// The display's own size, whatever view is in force (the layout check)
++void gfx_display_size(int *w, int *h);
++color_t gfx_display_pixel(int x, int y);
+ 
+ void gfx_pixel(int x, int y, color_t c);
+ color_t gfx_get_pixel(int x, int y);	// RGB565, or 0 / 1 on a 1 bpp panel
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index 47aacbd..4e4166d 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -5064,7 +5064,7 @@ msgstr "Color del texto de Inicio"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_HOME_COMPACT_DUAL"
+-msgid "Hide second watch pane"
++msgid "Hide 2nd watch pane"
+ msgstr "Ocultar segundo canal"
+ 
+ #: core/ui/ui_menus.c
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index f41ac1e..41dd5d6 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -5064,7 +5064,7 @@ msgstr "Couleur du texte accueil"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_HOME_COMPACT_DUAL"
+-msgid "Hide second watch pane"
++msgid "Hide 2nd watch pane"
+ msgstr "Masquer le second canal"
+ 
+ #: core/ui/ui_menus.c
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index b394238..7c9d4e0 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -5064,7 +5064,7 @@ msgstr "Colore testo Home"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_HOME_COMPACT_DUAL"
+-msgid "Hide second watch pane"
++msgid "Hide 2nd watch pane"
+ msgstr "Nascondi il secondo canale"
+ 
+ #: core/ui/ui_menus.c
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index 4aa9f78..b1f2c1e 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -5066,7 +5066,7 @@ msgstr "主页文字颜色"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_HOME_COMPACT_DUAL"
+-msgid "Hide second watch pane"
++msgid "Hide 2nd watch pane"
+ msgstr "只显示当前信道"
+ 
+ #: core/ui/ui_menus.c
+diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
+index f3ec899..9891911 100644
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -3770,7 +3770,9 @@ void ui_app_draw(void)
+ #if CONFIG_VOLUME_BAR
+ 	uint32_t hints = ui_hint_draws;
+ #endif
++	ui_host_begin(view, !(ui_scr[stack[sp].scr]->flags & SF_NO_STRIP));	// such a page starts at the top
+ 	draw_screen();
++	ui_host_end(view, &ui_st);
+ #if CONFIG_VOLUME_BAR
+ 	volbar_top = ui_hint_draws == hints;
+ 	if (ui_st.volbar >= 0 && stack[sp].scr != SCR_VOLUME)
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 76df7ba..52f59b5 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -9639,7 +9639,7 @@ static const set_item_t s_display[] = {
+ 	LIST(TRN(SET_LABEL_HOME_TEXT_COLOR, "Home text color"), "home foreground", UI_SET_HOME_TEXT_COLOR, v_accent, n_accent),
+ #endif
+ #if CONFIG_DUAL_WATCH
+-	TOGGLE(TRN(SET_LABEL_HOME_COMPACT_DUAL, "Hide second watch pane"), "compact display dual watch", UI_SET_HOME_COMPACT_DUAL),
++	TOGGLE(TRN(SET_LABEL_HOME_COMPACT_DUAL, "Hide 2nd watch pane"), "compact display dual watch", UI_SET_HOME_COMPACT_DUAL),
+ #endif
+ #if CONFIG_SCAN
+ 	TOGGLE(TRN(SET_LABEL_SCAN_CHANNEL_NUMBER, "Scan channel number"), "hide prefix zone scan name",
+@@ -9647,9 +9647,11 @@ static const set_item_t s_display[] = {
+ #endif
+ 	LIST(TRN(SET_LABEL_UNITS, "Units"), "metric imperial miles km feet mph distance speed altitude", UI_SET_UNITS,
+ 		v_units, n_units),
++#if CONFIG_LANG_ANY
+ 	// Last, so the rows above keep their places; its search words are "language" in other languages, for a user who
+-	// can't read the English
++	// can't read the English. An English-only image (no language built) has no Language row
+ 	ACTION(TRN(SET_LABEL_LANGUAGE, "Language"), "idioma langue sprache lingua taal jezyk", SA_LANGUAGE),
++#endif
+ };
+ #if CONFIG_DSTAR_TX_EQ
+ static const int16_t v_dstar_tx_eq[] = { DSTAR_TX_EQ_NORMAL, DSTAR_TX_EQ_LOW_CUT, DSTAR_TX_EQ_BRIGHT,
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index 252c53d..632f1c9 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -84,6 +84,11 @@ static void custom_palette(void);
+ static bool cu_home(const radio_view_t *v, const ui_state_t *s);
+ static bool cu_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l);
+ static bool cu_quick(const radio_view_t *v, const ui_state_t *s);
++static bool cu_top_hosted(const radio_view_t *v, radio_state_t st, const ui_state_t *s, const char *prefix,
++			  const char *name, int *y);
++static bool cu_hint_hosted(const char *text, bool toast);
++static void cu_host_pause(void);
++static void cu_host_resume(void);
+ #if CONFIG_DUAL_WATCH
+ static bool cu_home_dual(const radio_view_t *v, const ui_state_t *s);
+ #endif
+@@ -713,6 +718,13 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
+ 		       const char *mode)
+ {
+ 	ui_strip_draws++;
++#if CONFIG_UI_KAWAII
++	{	// A Custom style: a page it doesn't draw itself goes inside its bubble, under its own status strip
++		int top;
++		if (custom_ui_enabled() && cu_top_hosted(v, st, s, prefix, name, &top))
++			return top;
++	}
++#endif
+ 	const ui_layout_t *L = &ui_layout;
+ 	const font_t *f = L->small;
+ 	int w = gfx_width();
+@@ -1103,6 +1115,10 @@ void ui_draw_hint(const char *text, bool toast)
+ {
+ #if CONFIG_VOLUME_BAR
+ 	ui_hint_draws++;
++#endif
++#if CONFIG_UI_KAWAII
++	if (cu_hint_hosted(text, toast))
++		return;		// the style's key bar says it (ui_host_end)
+ #endif
+ 	// The key names go into each alternate once it is picked, in buffers this function has anyway: no static (RAM is
+ 	// tight on some radios) and no more stack (the UI task's deepest chain runs through here, docs/dev/stack-check.md)
+@@ -2973,6 +2989,13 @@ static int draw_recent(const radio_view_t *v, const ui_state_t *s, int y)
+ 			sb_chr(&b, ' ');
+ 		sb_age(&b, s->now_ms - r->ms);
+ 		const font_t *row = f;
++		// A call we made to a named contact: when the name and the number don't both fit, the name stays whole and
++		// the number goes ("PC 1s ago")
++		if (r->out && !by_call && r->name[0] && gfx_text_width(row, who) + row->w + gfx_text_width(row, right) > w) {
++			sb_init(&b, right, sizeof right);
++			sb_str(&b, r->group ? "TG " : "PC ");
++			sb_age(&b, s->now_ms - r->ms);
++		}
+ 		// Keep a received callsign whole; use the smaller font when a long
+ 		// portable call and its destination/age need more room.
+ 		if (!r->out && gfx_text_width(row, who) + row->w + gfx_text_width(row, right) > w)
+@@ -4679,9 +4702,12 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
+ {
+ #if CONFIG_UI_KAWAII
+ 	if (custom_ui_enabled()) {
++		cu_host_pause();
+ 		if (cu_home(v, s))
+ 			return;
+-		// Broadcast FM, a denied TX, scan and the other stock pages keep their layout in the style's font
++		cu_host_resume();
++		// Trunking, a denied TX, scan and the other states this style has no page of its own for: the stock page in
++		// the style's font, inside the style's bubble (ui_host_begin)
+ 		ui_custom_cells(true);
+ 		ui_draw_home_stock(v, s);
+ 		ui_custom_cells(false);
+@@ -5376,8 +5402,12 @@ void ui_draw_home_dual(const radio_view_t *v, const ui_state_t *s)
+ 	const ui_layout_t *L = &ui_layout;
+ 	int w = gfx_width();
+ #if CONFIG_UI_KAWAII
+-	if (custom_ui_enabled() && cu_home_dual(v, s))
+-		return;
++	if (custom_ui_enabled()) {
++		cu_host_pause();
++		if (cu_home_dual(v, s))
++			return;
++		cu_host_resume();
++	}
+ #endif
+ 	gfx_clear(ui_col.bg);
+ 	ui_draw_top(v, s, NULL, NULL);
+@@ -5887,15 +5917,31 @@ static __attribute__((noinline)) int factory_hub_icon(int x, int y, int row_h, c
+     return x + sz + 3;
+ }
+ 
++static void ui_draw_list_stock(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l);
++
+ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l)
+ {
+-	const ui_layout_t *L = &ui_layout;
+-	const font_t *f = L->small;
+-	int w = gfx_width();
+ #if CONFIG_UI_KAWAII
+-	if (custom_ui_enabled() && cu_list(v, s, l))
++	if (custom_ui_enabled()) {
++		cu_host_pause();
++		if (cu_list(v, s, l))
++			return;
++		cu_host_resume();
++		// A text page or search results: the stock list in the style's font, inside its bubble (ui_host_begin)
++		ui_custom_cells(true);
++		ui_draw_list_stock(v, s, l);
++		ui_custom_cells(false);
+ 		return;
++	}
+ #endif
++	ui_draw_list_stock(v, s, l);
++}
++
++static void ui_draw_list_stock(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l)
++{
++	const ui_layout_t *L = &ui_layout;
++	const font_t *f = L->small;
++	int w = gfx_width();
+ 	gfx_clear(ui_col.bg);
+ 	int y = list_top(v, s, l, true);
+ 	int y_end = list_bottom(s);
+@@ -6784,8 +6830,12 @@ static void __attribute__((noinline)) draw_quick_tiles(const radio_view_t *v, co
+ void ui_draw_quick(const radio_view_t *v, const ui_state_t *s)
+ {
+ #if CONFIG_UI_KAWAII
+-	if (custom_ui_enabled() && cu_quick(v, s))
+-		return;
++	if (custom_ui_enabled()) {
++		cu_host_pause();
++		if (cu_quick(v, s))
++			return;
++		cu_host_resume();
++	}
+ #endif
+ 	if (gfx_width() < 150)
+ 		draw_quick_list(v, s);
+@@ -6807,6 +6857,9 @@ uint8_t ui_diag_next_page(uint8_t first_line)
+ 
+ void ui_draw_diag(const radio_view_t *v, uint32_t keys, int32_t enc_total, uint8_t first_line)
+ {
++#if CONFIG_UI_KAWAII
++	cu_host_pause();	// a raw page of lines from the top: a Custom style leaves it as it is
++#endif
+ 	const ui_layout_t *L = &ui_layout;
+ 	const font_t *f = L->tiny != NULL ? L->tiny : L->small;	// small print: as many lines as fit
+ 	char buf[40];
+diff --git a/core/ui/ui_screens.h b/core/ui/ui_screens.h
+index d403c44..e6654db 100644
+--- a/core/ui/ui_screens.h
++++ b/core/ui/ui_screens.h
+@@ -221,6 +221,9 @@ typedef struct {
+ 	color_t strip_warn;		// warnings on it
+ } ui_colors_t;
+ extern ui_colors_t ui_col;
++// Around each page: a Custom style draws a page it has no layout of its own for inside its frame (custom_ui.inc)
++void ui_host_begin(const radio_view_t *v, bool hostable);
++void ui_host_end(const radio_view_t *v, const ui_state_t *s);
+ // Color theme on color displays (Settings > Display): 0 dark, 1 light, 2 high contrast. After ui_layout_init
+ enum { UI_THEME_DARK, UI_THEME_LIGHT, UI_THEME_HIGH_CONTRAST, UI_THEME_NIGHT, UI_THEME_BLACK_ORANGE, UI_THEME_COUNT };
+ void ui_theme_set(uint8_t theme);
+diff --git a/docs/spec/settings-store.md b/docs/spec/settings-store.md
+index 1c6e87d..d882918 100644
+--- a/docs/spec/settings-store.md
++++ b/docs/spec/settings-store.md
+@@ -179,7 +179,7 @@ callsign. The own DMR ID is always the codeplug's.
+ | Black/orange theme | `home_flags` bit 3 selects theme 4. The original theme byte keeps its two palette bits and the crash-contact bits above them; theme 4 stores Dark in the original palette bits so older firmware has a valid fallback. `settings_theme()` and `settings_set_theme()` handle both parts. The layout and existing field offsets do not change. |
+ | Digital RX level | Page 1 uses the former `reserved_ui` byte as `digital_rx_trim`, 0 for the original level, 1–3 for attenuation, 4–5 for boost in 6 dB steps, 6 for Auto up (a gain for quiet voices) or 7 for Auto level (a gain that levels every talker). An older record or an unknown value keeps the original level, so a firmware without Auto reads 6 and 7 as 0 dB. |
+ | talk permit style | The appended `rs_permit_style` byte lets the owner pick a chirp or three beeps across modes. Zero keeps each mode's original behavior. The existing flags still store talk-permit enable and FM roger beep. |
+-| visual style | Page 1: `classic_style` uses the first byte reserved after the VFO digital settings. Zero uses the build's default style. One uses RadioFoundry styling and boot artwork. Two uses the centered Home layout with RadioFoundry boot artwork. The appended byte `home_name_first` is 1 for a larger channel name on Pink Home, 0 for the default frequency emphasis. Older records read 0. |
++| visual style | Page 1: `classic_style` uses the first byte reserved after the VFO digital settings. Zero uses the build's default style. One uses RadioFoundry styling and boot artwork. Two uses the centered Home layout with RadioFoundry boot artwork. Three is Factory Classic; 4 to 17 are the Custom (Bubble) styles, in Settings order: Charcoal, Tan, Olive, Navy, Dark, Purple, Blue, Gray, Green, Light Blue, Red White Blue, Oklahoma, Matrix, Redline. The appended byte `home_name_first` is 1 for a larger channel name on Pink Home, 0 for the default frequency emphasis. Older records read 0. |
+ 
+ All of these are still layout 1: they were appended before any firmware with the settings store shipped. Page 0
+ is full: its later fields went into reserved bytes where 0 already meant
+diff --git a/docs/spec/ui.md b/docs/spec/ui.md
+index cb78d1a..1714fe2 100644
+--- a/docs/spec/ui.md
++++ b/docs/spec/ui.md
+@@ -104,6 +104,22 @@ independently of Large text. Pink Home can give the stored channel name priority
+ When Scan channel number is off, the standard, Centered and Pink Home layouts omit the channel number prefix
+ throughout a zone scan, including while held on a channel. The channel name can use the space the prefix occupied.
+ 
++The Custom visual styles (Charcoal, Tan, Olive, Navy, Dark, Purple, Blue, Gray, Green, Light Blue, Red White Blue,
++Oklahoma, Matrix and Redline: `UI_STYLE_CUSTOM` and after, `core/ui/custom_ui.inc`) need a color panel at least
++200 x 300 px; a smaller one keeps the stock layouts. They share one layout in fourteen palettes: a status strip bubble
++at the top, the body in one rounded bubble, and a key bar bubble at the bottom (a toast takes the key bar's place),
++on black, in Saira Semi Condensed Bold. The style draws Home (single and dual watch), every list screen and Quick
++settings itself. Every other page that draws a status strip is the stock page inside the body bubble: `ui_app_draw`
++calls `ui_host_begin` before the page and `ui_host_end` after it. Between them the page draws into a view
++(`gfx_view`) on the bubble's inside, as wide as the inside and as tall as the screen, moved down so the page's own
++status strip falls above the bubble and is not drawn (`draw_top_as` draws only the page's title, on the bubble's first
++line) and its hint row falls below it (`ui_draw_hint` keeps the hint for the key bar instead). A page taller than the
++bubble gives up the difference from its activity area (`ui_layout.activity_h`). That covers trunking (DMR Tier III,
++P25, NXDN), a hotspot, a denied transmission, an encrypted or emergency call, Monitor Scan, text pages, search results
++and the Tools pages. The style's own pages pause the view (`cu_host_pause`) and resume it when they hand a state to the
++stock page. Pages flagged `SF_NO_STRIP` (About, a message, the splash preview, the PIN) and the diagnostics page start
++at the top of the screen and keep their stock layout, in the style's palette and font.
++
+ Settings > Display > Units (`UI_SET_UNITS`, stored as `SETTINGS_HOME_IMPERIAL` in `home_flags`) picks metric or
+ imperial for every distance, speed and altitude on screen. The text builders in `fmt.c` read `fmt_imperial`, which
+ the UI sets from the setting: `sb_distance` and `sb_range` (m, 0.1 km to 100 km, whole km; imperial ft under what
+@@ -423,7 +439,7 @@ shown as it is. The tables are built by `tools/i18n.py` from the marks and `core
+ 
+ | Rule | |
+ |---|---|
+-| Which languages | Every catalog is listed in Settings > Display > Language. Each has a build switch, `CONFIG_LANG_<CODE>` (section 5); one built without is dimmed |
++| Which languages | Every catalog is listed in Settings > Display > Language. Each has a build switch, `CONFIG_LANG_<CODE>` (section 5); one built without is dimmed. An image built with none (`CONFIG_LANG_ANY` 0, the DM32-nxdn-p25 default: `CONFIG_LANG_ES` is off) is English only and has no Language row |
+ | Switching | At once, no restart; nothing caches translated text. Stored in `settings_t.lang` ([settings-store.md](settings-store.md) 3); a stored language the image lacks reads as English |
+ | Default | Until the user picks one (the setting empty, also after a factory reset), the build's default: the language whose `CONFIG_LANG_DEFAULT_<CODE>` is on, else English. Picking English stores `en`, so it stays English in any build. The web flasher sets the switch from its Radio language choice |
+ | Characters | One byte a character: ASCII, the glyph bytes of `font.h`, and Latin-1 0xA0..0xFF. The fonts carry the Latin-1 glyphs only in a build with a language (`CONFIG_LANG_ANY`); the 5x8 font has none. Without them a Latin-1 byte is drawn as its letter without the accent ("Espanol"), so names stay readable |
+diff --git a/docs/user/17-settings.md b/docs/user/17-settings.md
+index 0051919..c8fc4ee 100644
+--- a/docs/user/17-settings.md
++++ b/docs/user/17-settings.md
+@@ -66,7 +66,7 @@ Some settings are on the menu before the feature behind them exists, or don't ap
+ | Theme | Dark, Light, High contrast, Night (red), Black/orange | Dark | The screen colors. Black/orange gives black backgrounds with orange text and numbers, including menus. It uses a plain status bar and its own highlight and Home colors; the previous choices return when another theme is selected. Not on radios with a monochrome screen | Works |
+ | Highlight color | Theme's, Red, Orange, Yellow, Teal, Light blue, Purple, Pink | Theme's | The color of the selected row or tile and of the channel number on Home. Not on radios with a monochrome screen | Works |
+ | Filled status bar | On, Off | On | Fills the top status line with the highlight color (light gray with Default, white in the high-contrast theme) and draws its text black. Not on radios with a monochrome screen | Works |
+-| Visual style | Pink, Classic, Centered Home, Factory Classic | Pink | Available on supported large color screens. Centered Home uses the existing themes and emphasizes the channel and talk target | Works |
++| Visual style | Pink, Classic, Centered Home, Factory Classic, and the Bubble styles: Charcoal, Tan, Olive, Navy, Dark, Purple, Blue, Gray, Green, Light Blue, Red White Blue, Oklahoma, Matrix, Redline | Pink | Available on supported large color screens. Centered Home uses the existing themes and emphasizes the channel and talk target. The Bubble styles draw every screen in rounded bubbles with a status bubble at the top and a key bar at the bottom; they differ only in color. Screens they have no layout of their own for (trunking, hotspot, Tools pages) appear inside the main bubble | Works |
+ | Large text | On, Off | Off | Home shows only the status line, the channel and the talk target, large | Works |
+ | Large channel name | On, Off | Off | On Pink Home, emphasizes a stored channel’s name and keeps the frequency visible | Works |
+ | Zone name on Home | On, Off | On | Shows the active zone when there is room. The VFO still shows its frequency information. | Works |
+@@ -77,7 +77,7 @@ Some settings are on the menu before the feature behind them exists, or don't ap
+ | Units | Metric, Imperial | Metric | How every distance, speed and altitude shows: kilometers, km/h and meters, or miles, mph and feet. Imperial gives distances in tenths of a mile (whole miles from 100), and in feet under about 0.05 mile. It covers a caller's range and movement on Home, the call log, Stations heard and APRS stations, the GPS screen, nearby channels, Tools > Repeaters and its search radius, the D-STAR position details, and the weather sonde (feet per second and Fahrenheit). Only the display changes: what the radio sends is the same in both. | Works |
+ | Hint row | On, Off | On | The bottom line with key hints | Works |
+ | Talkgroup name first | On, Off | Off | Home's talk line reads "World TG 91" instead of "TG 91 World": on a small screen the name is what fits. A side key set to **TG name / number** switches it too. On radios with DMR | Works |
+-| Language | English, Español, Italiano | English, or the Radio language picked in the web installer | The language of the menus and messages. A factory reset goes back to that default. The list shows every language RadioFoundry has; one that isn't in your firmware is dimmed. Pick it when you install with the web flasher to get it ([Installing](02-installing.md)). Names, callsigns and the standard radio abbreviations (TG, CC, VFO) stay as they are | Works |
++| Language | English, Español, Italiano | English, or the Radio language picked in the web installer | The language of the menus and messages. A factory reset goes back to that default. The list shows every language RadioFoundry has; one that isn't in your firmware is dimmed. Pick it when you install with the web flasher to get it ([Installing](02-installing.md)). Names, callsigns and the standard radio abbreviations (TG, CC, VFO) stay as they are. The DM32-nxdn-p25 firmware is English only and has no Language row | Works |
+ 
+ ### Talk & listen (key 3)
+ 
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index a196d60..9987d43 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -222,7 +222,8 @@ int sim_text_x(const char *text)
+ 
+ void gfx_draw_trace(gfx_trace_kind_t kind, int x, int y, int w, int h, const int clip[4], const char *s)
+ {
+-	int vw = gfx_width(), vh = gfx_height();
++	int vw, vh;
++	gfx_display_size(&vw, &vh);	// a hosted page's view (gfx_view) traces in the display's coordinates
+ 	if (kind == GFX_TRACE_CLEAR) {
+ 		layout_reset();
+ 		return;
+@@ -240,10 +241,10 @@ void gfx_draw_trace(gfx_trace_kind_t kind, int x, int y, int w, int h, const int
+ 			// Covered: no ink of the text (a pixel unlike the cell's background, its top-left corner) is left
+ 			// outside the box, or none is under it (only the cell's blank margin is)
+ 			bool covers = true, touches = false;
+-			color_t paper = gfx_get_pixel(live[i].x0, live[i].y0);
++			color_t paper = gfx_display_pixel(live[i].x0, live[i].y0);
+ 			for (int py = live[i].y0; py < live[i].y1; py++) {
+ 				for (int px = live[i].x0; px < live[i].x1; px++) {
+-					if (gfx_get_pixel(px, py) == paper)
++					if (gfx_display_pixel(px, py) == paper)
+ 						continue;
+ 					bool in = px >= x0 && px < x1 && py >= y0 && py < y1;
+ 					touches |= in;
+@@ -297,11 +298,11 @@ void gfx_draw_trace(gfx_trace_kind_t kind, int x, int y, int w, int h, const int
+ 	// Invisible: a whole text (not one its box cuts) whose cells are one color after it is drawn, its ink the
+ 	// color of what is under it (the high-contrast theme's white idle pill had white text)
+ 	if (x0 == x && y0 == y && x1 == x + w && y1 == y + h) {
+-		color_t c0 = gfx_get_pixel(x0, y0);
++		color_t c0 = gfx_display_pixel(x0, y0);
+ 		bool one = true;
+ 		for (int py = y0; py < y1 && one; py++)
+ 			for (int px = x0; px < x1 && one; px++)
+-				one = gfx_get_pixel(px, py) == c0;
++				one = gfx_display_pixel(px, py) == c0;
+ 		if (one)
+ 			issue("invisible", s, x, y, w, h, NULL);
+ 	}
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index f932ab6..335a589 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -890,14 +890,18 @@ static const flow_t flows[] = {
+ #endif
+ 	// Settings > Display > Language, the last row (i18n.h; set78 = UI_SET_LANGUAGE, 'e' << 8 | 's' = 25971 Spanish,
+ 	// 'e' << 8 | 'n' = 25966 English picked; 0 never picked)
++#if CONFIG_LANG_ANY
+ 	{ "S language list", "", "ok 7 2 up ok", "screen=language shows=English", 5, false },
++#else
++	{ "S English only: no Language row, Units is last", "", "ok 7 2 up", "focus=Units hides=Language", 4, false },
++#endif
+ #if CONFIG_LANG_ES
+ 	{ "S language: Spanish", "", "ok 7 2 up ok down ok", "set78=25971 screen=group shows=Idioma", 7, false },
+ 	// A long banner title breaks before the station's name, also at a name that holds the word (" de ")
+ 	{ "S language: a banner keeps the name whole", "ok 7 2 up ok down ok back back back", "privcall:9991500,Maria_de_la_Cruz",
+ 	  "shows=Llamada_privada shows=Maria_de_la_Cruz", 0, false },
+ 	{ "S language: back to English", "ok 7 2 up ok down ok", "ok up ok", "set78=25966 shows=Language", 3, false },
+-#else
++#elif CONFIG_LANG_ANY
+ 	{ "S language not in this build: dimmed", "", "ok 7 2 up ok down ok",
+ 	  "set78=0 toast=Not_in_this_build screen=language", 7, false },
+ #endif
+@@ -1609,8 +1613,13 @@ static const flow_t flows[] = {
+ 	  "focus=Reply_window shows=Codeplug_hang_time set10=-1", 12, false },
+ 	{ "S reply window typed again", "ok 7 3 ok", "1 0 ok", "focus=Reply_window shows=10_s set10=10", 3, false },
+ 	// DMR release beep: the local tone's name (nothing goes on air)
++#if CONFIG_MDC1200	// MDC-1200 puts two rows (FM MDC PTT ID, FM MDC unit ID) above it
++	{ "S DMR release beep", "ok 7 1", "down down down down down down down down down down down down down down",
++	  "focus=DMR_release_beep", 14, false },
++#else
+ 	{ "S DMR release beep", "ok 7 1", "down down down down down down down down down down down down",
+ 	  "focus=DMR_release_beep", 12, false },
++#endif
+ 	{ "S mode tile in the VFO", "ok 4 up ok", "quick 4", "toast=VFO:_DMR mode=dmr temporary=0 vfo=1", 2, false },
+ 	{ "S VFO manual AM uses quick tile 4", "amvfo vfokey", "quick 4 4 4",
+ 	  "toast=VFO:_AM_RX shows=AM_RX mode=fm vfo=1", 4, false },
+@@ -3177,7 +3186,9 @@ static void scan_channel_number_checks(void)
+ 			continue;
+ 		}
+ 		int name_height = sim_text_height(name);
+-		if (!sim_run("back ok 7 2 up up up expect:focus=Scan_channel_number ok long:back wait:2000",
++		// Up from the first row wraps to the last: Language (when a language is built), then the rows above it
++		if (!sim_run(CONFIG_LANG_ANY ? "back ok 7 2 up up up expect:focus=Scan_channel_number ok long:back wait:2000" :
++			     "back ok 7 2 up up expect:focus=Scan_channel_number ok long:back wait:2000",
+ 			     error, sizeof error) || ui_svc_setting_get(UI_SET_SCAN_CHANNEL_NUMBER) != 0 ||
+ 		    !sim_run("reboot expect:scanning=0", error, sizeof error) || !sim_text_height(number) ||
+ 		    !sim_run("scankey expect:scanning=1 expect:shows=SCAN", error, sizeof error) ||
+@@ -3812,6 +3823,40 @@ static void custom_ui_checks(void)
+ 
+ #if CONFIG_UI_KAWAII && CONFIG_UI_COLOR
+ // Every screen the Tools and My radio menus reach, drawn in a Custom style, for the shot directory
++// The pages the Custom style has no layout of its own for: the stock page inside its bubble (custom_ui.inc,
++// ui_host_begin), checked for text cut off like the style's own pages
++static void custom_hosted_checks(void)
++{
++    static const char *const sizes[] = { "240x320", "240x320i10x5" };
++    const char *shots = getenv("CUSTOM_UI_SHOTS");
++    static const struct { const char *name, *script; } steps[] = {
++        { "hosted-tx-timeout", "pttdown wait:500 timeout wait:100 expect:screen=home" },
++        { "hosted-rx-encrypted", "rx:9995599,3100,e wait:300 expect:screen=home expect:shows=Encrypted:_not_played" },
++        { "hosted-hotspot", "hotspot:on wait:500 expect:hotspot=1 expect:shows=Hotspot" },
++#if CONFIG_DMR_TRUNK
++        { "hosted-dmr-trunk", "t3 dlpos:3 wait:300 expect:screen=home expect:shows=County expect:shows=Ready" },
++        { "hosted-dmr-trunk-hunt", "t3 dlpos:3 t3state:hunt wait:300 expect:screen=home expect:shows=Searching" },
++#endif
++#if CONFIG_P25_TRUNK
++        { "hosted-p25-trunk", "p25 chkind:3,p25 up down p25t:2 wait:300 expect:screen=home" },
++#endif
++        { "hosted-tools-page", "ok 6 1 wait:200" },
++    };
++    for (unsigned g = 0; g < sizeof sizes / sizeof sizes[0]; g++)
++        for (unsigned i = 0; i < sizeof steps / sizeof steps[0]; i++) {
++            char err[240] = "", issues[1][160], cmd[320];
++            sim_reset(sim_geom_find(sizes[g]), SIM_MAP_K);
++            ui_svc_setting_set(UI_SET_CLASSIC_STYLE, UI_STYLE_CUSTOM);
++            ui_apply_setting(UI_SET_CLASSIC_STYLE, UI_STYLE_CUSTOM);
++            if (shots) sim_set_shot_dir(shots, g ? "hosted-inset" : "hosted-full");
++            snprintf(cmd, sizeof cmd, "%s%s%s", steps[i].script, shots ? " shot:" : "", shots ? steps[i].name : "");
++            if (!sim_run(cmd, err, sizeof err) || sim_layout_issues(issues, 1)) {
++                printf("FAIL Custom %s [%s]: %s %s\n", steps[i].name, sizes[g], err, err[0] ? "" : issues[0]);
++                fails++;
++            } else printf("# PASS Custom %s [%s]\n", steps[i].name, sizes[g]);
++        }
++}
++
+ static void custom_screens_checks(void)
+ {
+     const char *shots = getenv("CUSTOM_UI_SHOTS");
+@@ -3852,7 +3897,7 @@ int main(int argc, char **argv)
+     if (argc > 1 && !strcmp(argv[1], "--black-orange")) { black_orange_checks(); return fails != 0; }
+ #endif
+ #if CONFIG_UI_KAWAII && CONFIG_UI_COLOR
+-    if (argc > 1 && !strcmp(argv[1], "--custom")) { custom_ui_checks(); return fails != 0; }
++    if (argc > 1 && !strcmp(argv[1], "--custom")) { custom_ui_checks(); custom_hosted_checks(); return fails != 0; }
+     if (argc > 1 && !strcmp(argv[1], "--custom-screens")) { custom_screens_checks(); return 0; }
+     if (argc > 1 && !strcmp(argv[1], "--menu-icons")) { factory_menu_icon_checks(); return fails != 0; }
+     if (argc > 1 && !strcmp(argv[1], "--classic")) {
