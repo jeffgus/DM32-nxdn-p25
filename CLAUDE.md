@@ -27,6 +27,7 @@ below in the brief.
    service or into a tracked file (beyond the copyright lines already there). `research/p25-capture/` holds private
    recordings: describe them only in aggregate. Sample data uses Q-prefix call signs, which are never issued.
 5. **No transmitting** and no touching a connected radio without the owner.
-6. Host tests for new behavior, spec and user docs updated, SPDX headers on new files, zero new warnings, every
-   `TR()` string translated (es, fr, it, zh; zh only with glyphs `tools/i18n.py --check` accepts).
+6. Host tests for new behavior, spec and user docs updated, SPDX headers on new files, zero new warnings. The
+   firmware is English only since 2026-12-15 (owner's decision: no language packs, no Language row), so new `TR()`
+   strings need no translations; keep `tools/i18n.py --sync` and `--check --allow-pending` passing.
 7. **Opening PRs, forking repos or posting anywhere public needs the owner's go-ahead each time.**

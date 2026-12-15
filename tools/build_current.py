@@ -29,11 +29,7 @@ OPTIONAL_MODULES = {
 	'nxdn': 'NXDN', 'p25': 'P25', 'rssi-graph': 'RSSI_GRAPH', 'ysf': 'YSF',
 	**SIGNAL_MODULES,
 }
-# Translation packs are left out by default to make room for the Bubble UI; each can be restored explicitly.
-EXPERIMENTAL_MODULES = {
-	'monitor-scan': 'MONITOR_SCAN', 'cw': 'CW', 'satellite': 'SATELLITE_TLE',
-	'spanish': 'LANG_ES', 'italian': 'LANG_IT', 'french': 'LANG_FR', 'chinese': 'LANG_ZH',
-}
+EXPERIMENTAL_MODULES = {'monitor-scan': 'MONITOR_SCAN', 'cw': 'CW', 'satellite': 'SATELLITE_TLE'}
 PATCHES = (
 	'base.patch', 'channel-aes-ysf.patch', 'vfo-rx-bands.patch', 'ysf-tx-pcm.patch',
 	'ysf-vfo-identity.patch',
@@ -483,10 +479,12 @@ def prepare(tree, dstar=False, capsule=False):
 	# Visual style gains Charcoal, Tan, Olive, Navy, Dark, Purple, Blue, Gray, Green, Light Blue, Red White Blue,
 	# Oklahoma, Matrix and Redline (the Saira font, bubble Home and menus), and a Li-ion battery percentage
 	run('git', 'apply', '--binary', PATCH_DIR / 'custom-ui.patch', cwd=tree)
+	# Bubble UI follow-ups: every page it has no layout of its own for (trunking, a denied TX, hotspot, Link, Tools
+	# ...) drawn inside its frame (gfx_view); English only (no Language row); the layout and MDC test fixes
+	run('git', 'apply', '--binary', PATCH_DIR / 'bubble-finish.patch', cwd=tree)
 	if capsule:
-		# W5ADH's Capsule extras (--capsule): its startup logo when no owner image is loaded, and its default side keys
-		# (SK1 Scan, held: broadcast FM and back; SK2 dual watch on/off)
-		run('git', 'apply', '--binary', PATCH_DIR / 'capsule-splash.patch', cwd=tree)
+		# W5ADH's Capsule side-key defaults (--capsule): SK1 Scan, held: broadcast FM and back; SK2 dual watch on/off.
+		# The Capsule startup logo is left out: it is GPL-3.0-or-later and this repository's firmware code is MIT
 		run('git', 'apply', '--binary', PATCH_DIR / 'capsule-keys.patch', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
@@ -528,7 +526,7 @@ def main():
 	ap.add_argument('--no-m17', action='store_true', help='build with CONFIG_M17=n (M17 voice; Codec 2 real time on the MCU unverified)')
 	ap.add_argument('--no-mdc1200', action='store_true', help='build with CONFIG_MDC1200=n (MDC-1200 ID on FM channels)')
 	ap.add_argument('--capsule', action='store_true',
-	                help="add W5ADH's Capsule startup logo and default side keys to the Bubble UI")
+	                help="add W5ADH's Capsule default side keys (SK1 Scan, SK2 dual watch) to the Bubble UI")
 	ap.add_argument('--bench-tx-1p25m', action='store_true',
 	                help='write the 220–230 MHz bench build with a separate name and output directory')
 	ap.add_argument('--monitor-cw-tests-only', action='store_true',
