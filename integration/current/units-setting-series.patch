@@ -418,10 +418,10 @@ index 9c3ec05..407344d 100644
  		break;
  	default: break;
 diff --git a/core/ui/ui_gps.c b/core/ui/ui_gps.c
-index 42f1887..855e590 100644
+index 7d523d5..bd65e62 100644
 --- a/core/ui/ui_gps.c
 +++ b/core/ui/ui_gps.c
-@@ -335,8 +335,7 @@ static void draw_status(const ui_position_t *p, int y)
+@@ -289,8 +289,7 @@ static void draw_status(const ui_position_t *p, int y)
  	// Keep the speed and coordinates above secondary data on displays with few rows.
  	if (p->fix && p->speed_kmh != 0xFFFFu) {
  		sb_init(&b, buf, sizeof buf);
@@ -431,7 +431,7 @@ index 42f1887..855e590 100644
  		if (p->course != 0xFFFFu) {
  			sb_chr(&b, ' ');
  			sb_compass(&b, p->course);
-@@ -355,8 +354,7 @@ static void draw_status(const ui_position_t *p, int y)
+@@ -309,8 +308,7 @@ static void draw_status(const ui_position_t *p, int y)
  		return;
  	if (p->fix && p->alt_ok) {
  		sb_init(&b, buf, sizeof buf);

@@ -809,7 +809,7 @@ index 31587fb..45fc8c2 100644
  
  With **Settings > Location > Send in calls** on, a YSF call (DN or V/D mode 1) and an M17 call carry your position,
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 389a615..4af0f2d 100644
+index d676bdf..d594fd4 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -456,7 +456,8 @@ dstarTxEqTest: dstarTxEqTest.c $(CORE)/dstar/tx_eq.h $(CORE)/radio/mic_gain_pcm.

@@ -3905,7 +3905,7 @@ index 839849f..0ce1adf 100644
  switch = "IDDB_COMPACT"
  spec = "docs/spec/iddb-compact.md"
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index ce8d41c..c02ad1a 100644
+index e642961..80c601a 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -399,7 +399,7 @@ RCORE   := radioCoreTest.c $(CORE)/radio/radio_sm.c $(CORE)/codeplug/codeplug_ke
@@ -3934,7 +3934,7 @@ index ce8d41c..c02ad1a 100644
  UIDEPS  := $(UIAPP) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/fonts/*.inc sim/ui_sim.h)
  uiFlowTest: UIFLAGS += -DCONFIG_M17=1
  TESTS   += uiFlowTest uiFlowTestNoColor uiFlowTestNxdnScrambler uiSim
-@@ -1792,6 +1792,17 @@ run-cpkv: codeplugKvTest
+@@ -1801,6 +1801,17 @@ run-cpkv: codeplugKvTest
  	./codeplugKvTest
  .PHONY: run-cpkv
  
@@ -3952,7 +3952,7 @@ index ce8d41c..c02ad1a 100644
  # The generic channel-mode layer (core/codeplug/codeplug_tag.c, codeplug_records.c) with a synthetic kind: tags, the
  # live rule, writes that rename, make plain or meet a stale tag, unknown kinds, a full area, the mode record families
  TESTS   += codeplugTagTest
-@@ -1926,11 +1937,12 @@ cpsSim: cpsSim.c $(CPS) $(SIMDL) $(CORE)/codeplug/dmr_iddb.c $(wildcard $(CORE)/
+@@ -1935,11 +1946,12 @@ cpsSim: cpsSim.c $(CPS) $(SIMDL) $(CORE)/codeplug/dmr_iddb.c $(wildcard $(CORE)/
  	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_TFTP=0 -o $@ cpsSim.c $(CPS) $(SIMDL) $(CORE)/codeplug/dmr_iddb.c
  
  run: run-cpsclient

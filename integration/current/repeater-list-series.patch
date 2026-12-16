@@ -59,10 +59,10 @@ index bf5c25d..c062786 100644
  		end -= NET_DIR_SIZE;
 diff --git a/core/codeplug/rpt_list.c b/core/codeplug/rpt_list.c
 new file mode 100644
-index 0000000..799dbb0
+index 0000000..ef1465b
 --- /dev/null
 +++ b/core/codeplug/rpt_list.c
-@@ -0,0 +1,500 @@
+@@ -0,0 +1,502 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +// Copyright (c) 2026 Jeff Gustafson
 +// The repeater list (see rpt_list.h, docs/spec/repeater-list.md): read in place, a few octets a step. Nothing of the
@@ -374,8 +374,10 @@ index 0000000..799dbb0
 +	int64_t dlat = (int64_t)km * 10000000 * 102 / (1112 * 10);
 +	int64_t lo_lat = lat_e7 - dlat, hi_lat = lat_e7 + dlat;
 +	int64_t far = (lat_e7 < 0 ? -lat_e7 : lat_e7) + dlat;
-+	float c = far >= 900000000 ? 0.0f : cos_small((float)far * (3.14159265f / 1800000000.0f));
-+	int64_t dlon = c < 0.01f ? 1800000000 : (int64_t)((float)dlat / c);
++	// Below 90 degrees far and dlat fit in 32 bits: int32 casts keep libgcc's int64/float (and double) code out
++	float c = far >= 900000000 ? 0.0f : cos_small((float)(int32_t)far * (3.14159265f / 1800000000.0f));
++	float q = c < 0.01f ? 0.0f : (float)(int32_t)dlat / c;
++	int64_t dlon = c < 0.01f || q >= 1.8e9f ? 1800000000 : (int64_t)(int32_t)q;
 +	int lo_b = band_of(lo_lat), hi_b = band_of(hi_lat);
 +	// One or two longitude windows (across 180 degrees), in the file's units
 +	int32_t wa[2], wb[2];
@@ -703,7 +705,7 @@ index 112917a..7bab3ca 100644
  bool radio_req_satellite_tracking(bool enabled, uint8_t record_index);
  void radio_req_satellite_arm(void);
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index 722acfc..c32546f 100644
+index c78af25..438fd40 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
 @@ -8459,7 +8459,13 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
@@ -890,7 +892,7 @@ index 6cc467c..25991d8 100644
  // Hotspot frequencies the board can use: RX in a band, TX in a band that allows transmit (the amateur band plan does
  // not apply, docs/spec/gotchas.md 8.7)
 diff --git a/core/radio/radio_task.c b/core/radio/radio_task.c
-index 4f4a83f..d99e78f 100644
+index 4c774df..035ea40 100644
 --- a/core/radio/radio_task.c
 +++ b/core/radio/radio_task.c
 @@ -64,6 +64,11 @@
@@ -944,7 +946,7 @@ index 4f4a83f..d99e78f 100644
  bool radio_req_satellite_tracking(bool enabled, uint8_t record_index)
  {
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index 737d231..a9b840b 100644
+index 4c49a8d..ca674c2 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
 @@ -412,6 +412,11 @@ msgctxt "TALK_TOAST_DEFAULT"
@@ -998,7 +1000,7 @@ index 737d231..a9b840b 100644
  #: core/ui/ui_menus.c
  msgctxt "WORD_DUAL_WATCH"
  msgid "Dual watch"
-@@ -6267,6 +6277,151 @@ msgctxt "POS_TOAST_RANGE"
+@@ -6272,6 +6282,151 @@ msgctxt "POS_TOAST_RANGE"
  msgid "Up to 90 N/S, 180 E/W"
  msgstr "Hasta 90 N/S, 180 E/W"
  
@@ -1150,7 +1152,7 @@ index 737d231..a9b840b 100644
  #: core/ui/ui_rssi.c
  msgctxt "RSSI_GRAPH_HINT"
  msgid "Up/Down Time  OK Scale"
-@@ -6447,6 +6602,11 @@ msgctxt "TOP_CHIP_ROAM"
+@@ -6452,6 +6607,11 @@ msgctxt "TOP_CHIP_ROAM"
  msgid "ROAM"
  msgstr "ROAM"
  
@@ -1163,7 +1165,7 @@ index 737d231..a9b840b 100644
  msgctxt "HOME_LABEL_STEP"
  msgid "Step "
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index 08652e8..83bdece 100644
+index 630d893..a31bb76 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
 @@ -412,6 +412,11 @@ msgctxt "TALK_TOAST_DEFAULT"
@@ -1217,7 +1219,7 @@ index 08652e8..83bdece 100644
  #: core/ui/ui_menus.c
  msgctxt "WORD_DUAL_WATCH"
  msgid "Dual watch"
-@@ -6267,6 +6277,151 @@ msgctxt "POS_TOAST_RANGE"
+@@ -6272,6 +6282,151 @@ msgctxt "POS_TOAST_RANGE"
  msgid "Up to 90 N/S, 180 E/W"
  msgstr "Max 90 N/S, 180 E/O"
  
@@ -1369,7 +1371,7 @@ index 08652e8..83bdece 100644
  #: core/ui/ui_rssi.c
  msgctxt "RSSI_GRAPH_HINT"
  msgid "Up/Down Time  OK Scale"
-@@ -6447,6 +6602,11 @@ msgctxt "TOP_CHIP_ROAM"
+@@ -6452,6 +6607,11 @@ msgctxt "TOP_CHIP_ROAM"
  msgid "ROAM"
  msgstr "RMNG"
  
@@ -1382,7 +1384,7 @@ index 08652e8..83bdece 100644
  msgctxt "HOME_LABEL_STEP"
  msgid "Step "
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index c2283fe..febad81 100644
+index 2d1a59d..10159dd 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
 @@ -412,6 +412,11 @@ msgctxt "TALK_TOAST_DEFAULT"
@@ -1436,7 +1438,7 @@ index c2283fe..febad81 100644
  #: core/ui/ui_menus.c
  msgctxt "WORD_DUAL_WATCH"
  msgid "Dual watch"
-@@ -6267,6 +6277,151 @@ msgctxt "POS_TOAST_RANGE"
+@@ -6272,6 +6282,151 @@ msgctxt "POS_TOAST_RANGE"
  msgid "Up to 90 N/S, 180 E/W"
  msgstr "Fino a 90 N/S, 180 E/O"
  
@@ -1588,7 +1590,7 @@ index c2283fe..febad81 100644
  #: core/ui/ui_rssi.c
  msgctxt "RSSI_GRAPH_HINT"
  msgid "Up/Down Time  OK Scale"
-@@ -6447,6 +6602,11 @@ msgctxt "TOP_CHIP_ROAM"
+@@ -6452,6 +6607,11 @@ msgctxt "TOP_CHIP_ROAM"
  msgid "ROAM"
  msgstr "ROAM"
  
@@ -1601,7 +1603,7 @@ index c2283fe..febad81 100644
  msgctxt "HOME_LABEL_STEP"
  msgid "Step "
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index 81cb07b..050eed8 100644
+index 6f1e93e..5f7fa18 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
 @@ -414,6 +414,11 @@ msgctxt "TALK_TOAST_DEFAULT"
@@ -1655,7 +1657,7 @@ index 81cb07b..050eed8 100644
  #: core/ui/ui_menus.c
  msgctxt "WORD_DUAL_WATCH"
  msgid "Dual watch"
-@@ -6269,6 +6279,151 @@ msgctxt "POS_TOAST_RANGE"
+@@ -6274,6 +6284,151 @@ msgctxt "POS_TOAST_RANGE"
  msgid "Up to 90 N/S, 180 E/W"
  msgstr "北南 90，东西 180"
  
@@ -1807,7 +1809,7 @@ index 81cb07b..050eed8 100644
  #: core/ui/ui_rssi.c
  msgctxt "RSSI_GRAPH_HINT"
  msgid "Up/Down Time  OK Scale"
-@@ -6449,6 +6604,11 @@ msgctxt "TOP_CHIP_ROAM"
+@@ -6454,6 +6609,11 @@ msgctxt "TOP_CHIP_ROAM"
  msgid "ROAM"
  msgstr "漫游"
  
@@ -1849,7 +1851,7 @@ index 856305c..79a372e 100644
  	ui_wiresx_reset();
  #endif
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 839dfea..0871315 100644
+index 4d6bb40..0204879 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
 @@ -8197,7 +8197,7 @@ static bool mixed_rx_start(void)
@@ -1890,7 +1892,7 @@ index 839dfea..0871315 100644
  	default: break;
  	}
  }
-@@ -11556,4 +11564,7 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+@@ -11560,4 +11568,7 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
  	[SCR_WIRESX] = &ui_wiresx_screen, [SCR_WIRESX_ROOMS] = &ui_wiresx_rooms_screen,
  	[SCR_WIRESX_DIR] = &ui_wiresx_dir_screen,
  #endif
@@ -2703,7 +2705,7 @@ index e4c8632..18dbbae 100644
  	const char *split_hint = quick_split_hint(v, s, label, sizeof label);
  
 diff --git a/docs/build-config.md b/docs/build-config.md
-index c21a09e..33eb399 100644
+index c455a44..fc78b9b 100644
 --- a/docs/build-config.md
 +++ b/docs/build-config.md
 @@ -191,6 +191,7 @@ below are for an STM32F4 radio.
@@ -2873,7 +2875,7 @@ index 0241998..79d77be 100644
  
  Some radios also receive the aircraft band in AM and FM broadcast stations ([Radio reference](23-radios.md)). There is
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index e7609e5..9ce8d0d 100644
+index eeaf3b3..8b0e6ba 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -409,7 +409,7 @@ RCORE   := radioCoreTest.c $(CORE)/radio/radio_sm.c $(CORE)/codeplug/codeplug_ke
@@ -2905,7 +2907,7 @@ index e7609e5..9ce8d0d 100644
  UIDEPS  := $(UIAPP) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/fonts/*.inc sim/ui_sim.h)
  uiFlowTest: UIFLAGS += -DCONFIG_M17=1
  TESTS   += uiFlowTest uiFlowTestNoColor uiFlowTestNxdnScrambler uiSim
-@@ -955,10 +957,10 @@ uiFlowTestBubble uiFlowTestBubbleCompact: UIFLAGS += -DCONFIG_UI_BUBBLES=1 -DCON
+@@ -964,10 +966,10 @@ uiFlowTestBubble uiFlowTestBubbleCompact: UIFLAGS += -DCONFIG_UI_BUBBLES=1 -DCON
  uiFlowTestBubbleCompact: UIFLAGS += -DCONFIG_UI_BUBBLE_FONT=0
  uiFlowTestBubble uiFlowTestBubbleCompact: $(CORE)/ui/custom_ui.inc
  uiFlowTestClassic uiFlowTestBubble uiFlowTestBubbleCompact: uiFlowTest.c $(UIDEPS) $(CORE)/ui/factory_hub_art.inc
@@ -2918,7 +2920,7 @@ index e7609e5..9ce8d0d 100644
  check-classic-ui: uiFlowTestClassic check-bubble-ui
  	./uiFlowTestClassic --classic
  	./uiFlowTestClassic --factory-centered
-@@ -976,14 +978,14 @@ uiFlowTest: uiFlowTest.c $(UIDEPS)
+@@ -985,14 +987,14 @@ uiFlowTest: uiFlowTest.c $(UIDEPS)
  
  TESTS += uiFlowTestDstar
  uiFlowTestDstar: uiFlowTest.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/dstar/dstar_codeplug.h $(CORE)/aprs/aprs_fmt.c
@@ -2936,7 +2938,7 @@ index e7609e5..9ce8d0d 100644
  
  uiFlowTestNxdnScrambler: uiFlowTest.c $(UIDEPS)
  	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_YSF_WIRESX=1 -DCONFIG_NXDN_SCRAMBLER=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
-@@ -1831,6 +1833,10 @@ run-cpkv: codeplugKvTest
+@@ -1840,6 +1842,10 @@ run-cpkv: codeplugKvTest
  
  # DMR repeaters on a network (CONFIG_DMR_NETWORKS, docs/spec/dmr-networks.md): the directory file read in place and the
  # definitions, bindings, prefix and favorites; netWriteTest.py checks tools/net_write.py's file against the reader
@@ -2947,7 +2949,7 @@ index e7609e5..9ce8d0d 100644
  TESTS   += netCfgTest
  netCfgTest: netCfgTest.c $(CPEDIT) $(CORE)/codeplug/net_dir.c $(CORE)/codeplug/net_cfg.c $(CORE)/codeplug/dmr_iddb.c $(CORE)/ui/ui_svc_net.c $(CORE)/ui/ui_svc.h $(wildcard $(CORE)/codeplug/*.h $(CORE)/storage/*.h sim/sim_flash.h)
  	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_DMR_NETWORKS=1 -o $@ netCfgTest.c $(CPEDIT) $(CORE)/codeplug/net_dir.c $(CORE)/codeplug/net_cfg.c $(CORE)/codeplug/dmr_iddb.c $(CORE)/ui/ui_svc_net.c
-@@ -1974,7 +1980,7 @@ cpsSim: cpsSim.c $(CPS) $(SIMDL) $(CORE)/codeplug/dmr_iddb.c $(wildcard $(CORE)/
+@@ -1983,7 +1989,7 @@ cpsSim: cpsSim.c $(CPS) $(SIMDL) $(CORE)/codeplug/dmr_iddb.c $(wildcard $(CORE)/
  	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_TFTP=0 -o $@ cpsSim.c $(CPS) $(SIMDL) $(CORE)/codeplug/dmr_iddb.c
  
  run: run-cpsclient
@@ -2956,7 +2958,7 @@ index e7609e5..9ce8d0d 100644
  ifneq ($(PYTHON),)
  	$(PYTHON) -B cpsClientTest.py
  	$(PYTHON) -B cpsFastClientTest.py
-@@ -2175,7 +2181,7 @@ run-boards::
+@@ -2184,7 +2190,7 @@ run-boards::
  # Every test in TESTS must be run by a group: run: $(TESTS) above expands before the later TESTS += lines, so a test
  # missing from its group's run lines is built by no rule and run by none (two were, unnoticed). HELPERS are programs
  # a test script drives, not tests of their own
@@ -3108,7 +3110,7 @@ index f679668..1088eb0 100644
              f.write(text.replace(names[second].decode("latin-1"), "No such channel"))
          r = run("put", defs_path)
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index b56406d..0cc69bb 100644
+index 1632e3a..9bf3d4b 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
 @@ -3088,6 +3088,88 @@ static void test_vfo_dmr(void)
@@ -3200,7 +3202,7 @@ index b56406d..0cc69bb 100644
  // Copy to VFO (RREQ_VFO_COPY, docs/spec/dmr-voice.md 2.2): what is in effect on the channel becomes the VFO's own
  // settings, the VFO opens, the channel stays as it was
  static void test_vfo_copy(void)
-@@ -16891,6 +16973,9 @@ int main(int argc, char **argv)
+@@ -16900,6 +16982,9 @@ int main(int argc, char **argv)
  	test_vfo_no_dmr();
  #endif
  	test_vfo_copy();
@@ -3573,7 +3575,7 @@ index 8f32dde..a2d357b 100644
  	if (strcmp(t, "dlmode") == 0 && arg != NULL && strcmp(arg, "m17") == 0) {
  		ui_svc_mode(RADIO_MODE_M17);
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index a7365cc..1ab8fac 100644
+index f2551a0..cb22188 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
 @@ -33,10 +33,21 @@

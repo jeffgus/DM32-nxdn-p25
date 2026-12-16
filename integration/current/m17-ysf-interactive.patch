@@ -3954,7 +3954,7 @@ index c9f5033..aafb728 100644
  ### Speaker tests
  
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 1cd1dbc..ce8d41c 100644
+index 16f0660..e642961 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -153,10 +153,14 @@ nxdnEngineTestScramble: nxdnEngineTest.c $(CORE)/nxdn/nxdn_engine.c $(NXDN) $(SC
@@ -3999,7 +3999,7 @@ index 1cd1dbc..ce8d41c 100644
             $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_edit.c $(CORE)/codeplug/zone_shift.c $(CORE)/radio/radio_am.c \
             $(CORE)/radio/radio_bcast.c sim/ui_sim.c sim/ui_png.c
  # The About page's data header, as the firmware build makes it (tools/gen_about.py; the STM32F4 list stands in)
-@@ -946,6 +951,11 @@ uiSimDstar: uiSim.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/aprs/aprs_f
+@@ -955,6 +960,11 @@ uiSimDstar: uiSim.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/aprs/aprs_f
  uiFlowTestNxdnScrambler: uiFlowTest.c $(UIDEPS)
  	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_YSF_WIRESX=1 -DCONFIG_NXDN_SCRAMBLER=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
  
@@ -4011,7 +4011,7 @@ index 1cd1dbc..ce8d41c 100644
  # ... and with the FM signaling ID rows (MDC-1200 PTT ID) in the channel editor
  TESTS   += uiFlowTestMdc
  uiFlowTestMdc: uiFlowTest.c $(UIDEPS)
-@@ -1005,7 +1015,7 @@ ui-sheets: uiSim
+@@ -1014,7 +1024,7 @@ ui-sheets: uiSim
  	UI_GALLERY_COLORS="$(UI_GALLERY_COLORS)" ./uiSim --sheets out/sheets $(GEOM)
  
  run: run-ui
@@ -4020,7 +4020,7 @@ index 1cd1dbc..ce8d41c 100644
  	./gfxTest
  	./gfxTestZh
  	./i18nTest
-@@ -1015,6 +1025,7 @@ run-ui: gfxTest gfxTestZh i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiF
+@@ -1024,6 +1034,7 @@ run-ui: gfxTest gfxTestZh i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiF
  	./uiFlowTestNoColor
  	./uiFlowTestMdc
  	./uiFlowTestNxdnScrambler

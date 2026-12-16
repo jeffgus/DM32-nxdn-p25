@@ -357,10 +357,10 @@ index 4f5c3b2..99cc216 100644
  	ACT_COUNT
  } input_action_t;
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 9a76983..e7609e5 100644
+index 8fd3ac2..eeaf3b3 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -955,10 +955,10 @@ uiFlowTestBubble uiFlowTestBubbleCompact: UIFLAGS += -DCONFIG_UI_BUBBLES=1 -DCON
+@@ -964,10 +964,10 @@ uiFlowTestBubble uiFlowTestBubbleCompact: UIFLAGS += -DCONFIG_UI_BUBBLES=1 -DCON
  uiFlowTestBubbleCompact: UIFLAGS += -DCONFIG_UI_BUBBLE_FONT=0
  uiFlowTestBubble uiFlowTestBubbleCompact: $(CORE)/ui/custom_ui.inc
  uiFlowTestClassic uiFlowTestBubble uiFlowTestBubbleCompact: uiFlowTest.c $(UIDEPS) $(CORE)/ui/factory_hub_art.inc
@@ -373,7 +373,7 @@ index 9a76983..e7609e5 100644
  check-classic-ui: uiFlowTestClassic check-bubble-ui
  	./uiFlowTestClassic --classic
  	./uiFlowTestClassic --factory-centered
-@@ -982,8 +982,8 @@ uiSimDstar: uiSim.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/aprs/aprs_f
+@@ -991,8 +991,8 @@ uiSimDstar: uiSim.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/aprs/aprs_f
  	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_P25=1 -DCONFIG_NXDN=1 -DCONFIG_DSTAR=1 -o $@ uiSim.c $(UIAPP) $(CORE)/dstar/dstar_codeplug.c $(CORE)/aprs/aprs_fmt.c $(CJK) -lz -lm
  
  # uiSim with every mode's screens, to try the UI by hand: uiSimAll --live (tools/ui_live.py is its window)

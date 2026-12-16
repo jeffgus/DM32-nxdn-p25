@@ -3482,7 +3482,7 @@ index 1375cbf..9a81335 100644
  | P25 ID | Shows the radio-wide P25 unit ID. Type 1–16777214, then press **OK**. Enter 0 to use the DMR ID. A channel or system with its own unit ID takes priority |
  | YSF callsign, downlink, uplink | **OK** edits each of the three Fusion callsign fields, up to 10 characters each. Clear **YSF callsign** to use **Radio name** |
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index b9db66b..25d8f14 100644
+index f4ac43a..387d60d 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -266,7 +266,7 @@ sigToneTest: sigToneTest.c $(CORE)/radio/sigtone.c $(CORE)/radio/sigtone.h $(COR

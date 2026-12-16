@@ -787,6 +787,13 @@ def main():
 	run('git', 'apply', '--binary', PATCH_DIR / 'aprs-symbol-comment.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'my-radio-digital-identity.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'squelch-level-one.patch', cwd=tree)
+	# The start-up task's deepest path without the settings copy on it: more of its stack free
+	run('git', 'apply', '--binary', PATCH_DIR / 'start-identity-stack.patch', cwd=tree)
+	# UTM / MGRS in integers (and the iMet coordinates, experimental/sonde/imet.h): nothing else links double and its
+	# libm, about 8 KB of flash
+	run('git', 'apply', '--binary', PATCH_DIR / 'gps-integer-math.patch', cwd=tree)
+	# The 64-bit divisions in one assembly body for the four: smaller than libgcc's and no slower in any case
+	run('git', 'apply', '--binary', PATCH_DIR / 'div64.patch', cwd=tree)
 	# This branch's series, after every patch of the fork's (it has the fork's caller, networks, repeater and units
 	# overlays built in)
 	apply_branch_series(tree)

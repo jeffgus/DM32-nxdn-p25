@@ -19,6 +19,13 @@ state.md's 887,820 B without bubble lists; the +888 below was measured on an ear
 
 Whole series: **+52,172 B** of flash over the fork-only build.
 
+Since 2026-12-16 (`research/tle-fit`): fork PR #510 (by ea1nk, open, not merged) is carried ahead of the fork's merge
+(`start-identity-stack`, `gps-integer-math`, `div64`, applied as the PR wires them, after `squelch-level-one` and
+before our series) and `repeater-list-series` searches with int32: the release image is **878,172 B** (22,948 B left;
+888,724 B before, −10,552 B), RAM unchanged, start task 124 B free (was 68), UI 44 B. The per-patch sizes below were
+measured without #510. The satellite TLE store (the fork's, about 30.4 KB) is on hold: with it the image overflows by
+7,512 B.
+
 ## A. Features the fork does not have at all
 
 | Feature (what the user gets) | Our patch(es) | Flash / RAM | Fork PR | Tests | Depends on | Standalone overlay or default patch? |
@@ -58,7 +65,7 @@ those `--extension` names ("this branch builds it in already"); only `saver` is 
 | Feature | Our patch(es) | Flash / RAM | Fork overlay, PR | Tests |
 |---|---|---|---|---|
 | Networks: repeaters and hotspots on a network, directories, Link/unlink/status on DMR, P25, NXDN and D-STAR; channel editor Network row, hotspot prefix width, NXDN caller names, XLX over DMR import, refusals | `dmr-networks`, `link-p25-nxdn`, `link-dstar`, `channel-network`, `network-fixes`, `network-bugfixes`, `network-followups`, `network-mode-guard`, `hotspot-prefix`, `nxdn-ids`, `xlx-dmr`, `net-cmd-refusal` (+116) | about 14.5 KB together (DMR_NETWORKS off saves −14,556) | `--extension networks` = `repeater-networks.patch`, #426 merged; build fix #454 merged | netCfgTest, netWriteTest, radioCoreTest, uiFlowTest, keyassignTest |
-| Tools > Repeaters: repeater list, nearby/search, Try, Add | `repeater-list-series` | +9,996 / +904 | `--extension repeaters` = `repeater-list.patch`, #427 merged | rptListTest, netWriteTest, radioCoreTest, uiFlowTest |
+| Tools > Repeaters: repeater list, nearby/search, Try, Add | `repeater-list-series` | +9,996 / +904 (before the int32 search of 2026-12-16, which saves its share of libgcc's int64/float code) | `--extension repeaters` = `repeater-list.patch`, #427 merged | rptListTest, netWriteTest, radioCoreTest, uiFlowTest |
 | Settings > Display > Units (miles, mph, feet) | `units-setting-series` | +920 / +8 | `--extension units` = `units-setting.patch`, #408 merged | gfxTest, uiFlowTest |
 | Caller position, range, speed, course, altitude on Home (YSF, M17, D-STAR, P25) | `call-position`, `p25-position` | +1,716 / +40; +480 / +8 | caller family: #410 (P25), #419 (D-STAR), #421 (YSF), #423 (M17) merged; their build fix #472 merged | ysfGpsTest, p25Test, radioCoreTest, uiFlowTest |
 | P25 Soft ID: caller name from low speed data, our name sent | `p25-alias`, `p25-alias-tx` | +660 / +48; +348 / +8 | caller family: #411, #412 merged | p25Test, radioCoreTest, uiFlowTest |
@@ -102,7 +109,7 @@ patch where the two differ. States from `gh pr list`, 2026-12-16.
 
 | PR | Branch | State | Diff | Notes |
 |---|---|---|---|---|
-| #512 More start-task stack for LTO builds | `pr/lto-stacks` | open | 2 files, +27 | `dm32-lto-start-stack.patch`; ours is `lto-stacks` |
+| #512 More start-task stack for LTO builds | `pr/lto-stacks` | open | 2 files, +27 | `dm32-lto-start-stack.patch`; ours is `lto-stacks`. Separate from the fork's #510 (ea1nk), which saves start-task stack use rather than sizing the stack: both can merge |
 | #513 Docs: codeplug keys 0x000A, 0x000B, 0x1E00, 0x1F00 | `pr/dstar-suffix-key-doc` | open | 2 files, +25 | `codeplug-key-docs.patch`; ours is `dstar-suffix-key-doc` |
 | #514 Bubble UI: lists with a body or header as bubbles | `pr/ui-bubble-lists` | open | 2 files, +351 | same feature as our uncommitted `ui-bubble-lists` |
 | #515 Recent on every digital mode, own calls included | `pr/recent-all-modes` | open | 2 files, +640 | `recent-all-modes.patch`, `CONFIG_RECENT_ALL_MODES` default on, no networks needed; ours is the Recent half of `parrot-recent`. Flash 0 to +728 B per image, RAM 0 to −56 B |
@@ -111,6 +118,12 @@ patch where the two differ. States from `gh pr list`, 2026-12-16.
 
 Wave 2 after #6, not started: #7 list import log (`net_write.py` only), #8 editor directories (split of #451 if over
 1,500 lines), #9 Parrot on the networks overlay's Link. Wave 3 only if the author wants them (see the plan).
+
+## E2. Others' fork PRs we carry ahead of the fork's merge
+
+| PR | Author | State | Our copy | Notes |
+|---|---|---|---|---|
+| #510 Free 10.2 KB of flash: GPS in integers, one 64-bit division, start-up stack | ea1nk | open (head 7421f66e) | `start-identity-stack.patch`, `gps-integer-math.patch`, `div64.patch`, `experimental/sonde/imet.h`, byte for byte the PR's; the same three `run()` lines after `squelch-level-one` | On our image −4.6 KB (integer GPS/iMet), −2.8 KB (division), +32 B (start stack; 56 B more start stack free). Carried since 2026-12-16 for the flash (owner's choice); when the fork merges it unchanged, nothing to re-fit |
 
 ## F. Stays ours only
 

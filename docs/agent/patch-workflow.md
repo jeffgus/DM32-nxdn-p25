@@ -4,7 +4,8 @@
 The firmware source is not in this repository. `tools/build_current.py` assembles it in the ignored `build/current`:
 RadioFoundry at `PIN` (`e89121e9`), then the fork's patches, then ours, all from `integration/current/`. The fork's
 patches are applied in two places: `prepare()`, then about 40 more in `main()` (weak-uhf-rx through
-squelch-level-one, the opt-in `--extension` overlays among them). Ours are in `apply_branch_series()`, called in `main()`
+squelch-level-one, the opt-in `--extension` overlays among them; then the three of the fork's open PR #510 by ea1nk,
+`start-identity-stack`, `gps-integer-math` and `div64`, which this branch carries ahead of the fork's merge). Ours are in `apply_branch_series()`, called in `main()`
 after the last of the fork's, so a new fork patch added to either place goes before ours. It starts with
 `i18n.py --sync` (the fork syncs only after its last patch, so our patches carry only their own strings). After ours
 the fork's last steps run: `i18n.py --sync` (then a no-op), `tools/pack_ui_assets.py` (packs the Latin fonts and the

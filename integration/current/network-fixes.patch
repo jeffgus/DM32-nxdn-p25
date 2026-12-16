@@ -490,10 +490,10 @@ index b33a674..324d87c 100644
 +default image of the first radio it was built for: 1740 bytes of flash, 56 of RAM. Host tested (`uiFlowTest`
  "Net editor", `netCfgTest`, `netWriteTest.py`), not on a radio.
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 5a84975..9270858 100644
+index 4e66afc..52bce1c 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -1802,8 +1802,8 @@ run-cpkv: codeplugKvTest
+@@ -1811,8 +1811,8 @@ run-cpkv: codeplugKvTest
  # DMR repeaters on a network (CONFIG_DMR_NETWORKS, docs/spec/dmr-networks.md): the directory file read in place and the
  # definitions, bindings, prefix and favorites; netWriteTest.py checks tools/net_write.py's file against the reader
  TESTS   += netCfgTest

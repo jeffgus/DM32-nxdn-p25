@@ -3887,7 +3887,7 @@ index d54b284..839849f 100644
  [feature.air_aes]
  switch = "AIR_AES"
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 31ed66d..1cd1dbc 100644
+index d0af625..16f0660 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -154,11 +154,14 @@ nxdnEngineTestScramble: nxdnEngineTest.c $(CORE)/nxdn/nxdn_engine.c $(NXDN) $(SC
@@ -3952,7 +3952,7 @@ index 31ed66d..1cd1dbc 100644
             $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_edit.c $(CORE)/codeplug/zone_shift.c $(CORE)/radio/radio_am.c \
             $(CORE)/radio/radio_bcast.c sim/ui_sim.c sim/ui_png.c
  # The About page's data header, as the firmware build makes it (tools/gen_about.py; the STM32F4 list stands in)
-@@ -930,22 +934,22 @@ check-bubble-ui: uiFlowTestBubble uiFlowTestBubbleCompact
+@@ -939,22 +943,22 @@ check-bubble-ui: uiFlowTestBubble uiFlowTestBubbleCompact
  	./uiFlowTestBubbleCompact --bubbles
  
  uiFlowTest: uiFlowTest.c $(UIDEPS)
