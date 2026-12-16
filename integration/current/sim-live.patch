@@ -1,8 +1,8 @@
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index e086affb..188db5b6 100644
+index 4af0f2d..5a84975 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -931,6 +931,10 @@ uiFlowTestDstar: uiFlowTest.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/d
+@@ -951,6 +951,10 @@ uiFlowTestDstar: uiFlowTest.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/d
  uiSimDstar: uiSim.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/aprs/aprs_fmt.c $(CJK)
  	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_P25=1 -DCONFIG_NXDN=1 -DCONFIG_DSTAR=1 -o $@ uiSim.c $(UIAPP) $(CORE)/dstar/dstar_codeplug.c $(CORE)/aprs/aprs_fmt.c $(CJK) -lz -lm
  
@@ -14,10 +14,10 @@ index e086affb..188db5b6 100644
  	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_YSF_WIRESX=1 -DCONFIG_NXDN_SCRAMBLER=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
  
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index d80be79d..d33a08f7 100644
+index fa8fdd9..37463b6 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -1599,8 +1599,78 @@ static const struct { uint32_t num; const char *name; } net_sim_modules[] = {
+@@ -1614,8 +1614,78 @@ static const struct { uint32_t num; const char *name; } net_sim_modules[] = {
  #define NET_SIM_MODULES	(sizeof net_sim_modules / sizeof net_sim_modules[0])
  static uint8_t net_sim_any(void);
  
@@ -96,7 +96,7 @@ index d80be79d..d33a08f7 100644
  	if (net_sim_any() == NET_SIM_DS) {
  		if (i >= NET_SIM_MODULES)
  			return false;
-@@ -1623,7 +1693,24 @@ static bool net_sim_entry(uint16_t i, uint32_t *num, char *name, size_t len)
+@@ -1638,7 +1708,24 @@ static bool net_sim_entry(uint16_t i, uint32_t *num, char *name, size_t len)
  static bool net_sim_lookup(uint32_t num, char *name, size_t len)
  {
  	uint32_t n;
@@ -122,7 +122,7 @@ index d80be79d..d33a08f7 100644
  		if (net_sim_entry(i, &n, name, len) && n == num)
  			return true;
  	name[0] = '\0';
-@@ -1682,7 +1769,8 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
+@@ -1697,7 +1784,8 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
  	out->has_status = k != NET_SIM_BM && k != NET_SIM_AIR;
  	out->has_disconnect = true;
  	out->has_echo = true;
@@ -132,7 +132,7 @@ index d80be79d..d33a08f7 100644
  	if (k == NET_SIM_DS) {
  		out->fav_n = 0;
  		return true;
-@@ -1700,10 +1788,15 @@ uint16_t ui_svc_net_seek(uint32_t number)
+@@ -1715,10 +1803,15 @@ uint16_t ui_svc_net_seek(uint32_t number)
  {
  	char name[UI_NET_NAME];
  	uint32_t n;
@@ -153,7 +153,7 @@ index d80be79d..d33a08f7 100644
  bool ui_svc_net_name(uint32_t number, char *name, size_t len)
  {
 diff --git a/tests/host/sim/ui_sim.h b/tests/host/sim/ui_sim.h
-index c168dce9..4f211593 100644
+index 44f975b..eda06c0 100644
 --- a/tests/host/sim/ui_sim.h
 +++ b/tests/host/sim/ui_sim.h
 @@ -61,6 +61,9 @@ int sim_presses(void);
@@ -167,7 +167,7 @@ index c168dce9..4f211593 100644
  // palette PNG (all cells must be the same display class)
  void sim_sheet_begin(int count, int scale);
 diff --git a/tests/host/uiSim.c b/tests/host/uiSim.c
-index 1794277e..3324a367 100644
+index 1794277..3324a36 100644
 --- a/tests/host/uiSim.c
 +++ b/tests/host/uiSim.c
 @@ -661,12 +661,42 @@ static int run_sheets(const char *dir, const char *geom)

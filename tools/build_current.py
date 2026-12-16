@@ -6,6 +6,7 @@ fork: mode row with AM, extended RX, digital monitor on P25/NXDN, AES-256 for P2
 fetches the AMBE codec.
 
     python3 tools/build_current.py [--tree build/current] [--cross PREFIX] [--jobs N]
+                                   [--lang zh fr] [--default-lang zh]
 
 The image is TREE/build/dm32/rfoundry_dm32.bin; package it with TREE/tools/release.py.
 """
@@ -27,9 +28,26 @@ SIGNAL_MODULES = {'monitor-scan': 'MONITOR_SCAN', 'cw': 'CW'}
 OPTIONAL_MODULES = {
 	'aprs': 'APRS', 'dstar': 'DSTAR', 'm17': 'M17', 'mdc1200': 'MDC1200',
 	'nxdn': 'NXDN', 'p25': 'P25', 'rssi-graph': 'RSSI_GRAPH', 'ysf': 'YSF',
-	**SIGNAL_MODULES,
+	**SIGNAL_MODULES, 'satellite': 'SATELLITE_TLE',
 }
 EXPERIMENTAL_MODULES = {'monitor-scan': 'MONITOR_SCAN', 'cw': 'CW', 'satellite': 'SATELLITE_TLE'}
+# UI catalogs that have a CONFIG_LANG_<CODE> switch. English is always built in and needs no switch.
+LANGUAGES = {'es': 'ES', 'it': 'IT', 'fr': 'FR', 'zh': 'ZH'}
+LANGUAGE_CODES = ('en', *LANGUAGES)
+
+
+def language_codes(value):
+	"""One --lang word: a code or several codes separated by commas or spaces."""
+	codes = [code for code in value.replace(',', ' ').split() if code]
+	if not codes:
+		raise argparse.ArgumentTypeError('expected a language code: ' + ', '.join(LANGUAGE_CODES))
+	unknown = [code for code in codes if code not in LANGUAGE_CODES]
+	if unknown:
+		raise argparse.ArgumentTypeError('unknown language %s: choose from %s'
+		                                 % (', '.join(unknown), ', '.join(LANGUAGE_CODES)))
+	return codes
+
+
 PATCHES = (
 	'base.patch', 'channel-aes-ysf.patch', 'vfo-rx-bands.patch', 'ysf-tx-pcm.patch',
 	'ysf-vfo-identity.patch',
@@ -201,8 +219,10 @@ def prepare(tree, dstar=False):
 		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-channels.patch', cwd=tree)
 		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-hotspot-routing.patch', cwd=tree)
 		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-channel-editor.patch', cwd=tree)
-		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-gmsk-rx.patch', cwd=tree)
 		shutil.copytree(ROOT / 'src/dstar', tree / 'core/dstar')
+	# This patch introduces the shared per-profile fit threshold consumed by
+	# M17 and P25. It adds no D-STAR sources or enabled modes to lean builds.
+	run('git', 'apply', '--binary', PATCH_DIR / 'dstar-gmsk-rx.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'rssi-graph.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'scan-delay-monitor-fields.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'dmr-roger.patch', cwd=tree)
@@ -376,20 +396,109 @@ def prepare(tree, dstar=False):
 	for patch in ('morse-fm-rx-platform.patch', 'morse-audio-dsp.patch',
 	              'morse-audio-receive.patch', 'morse-rx-source-ui.patch', 'morse-request-test.patch'):
 		run('git', 'apply', '--binary', PATCH_DIR / patch, cwd=tree)
-	# The fork's D-STAR transmit update (fork commits c03650c..64f7a23, 2026-12-10/11): Gaussian GMSK through the
-	# HR_C7000 sample RAM (CONFIG_DSTAR_TX_GMSK, on with D-STAR), the RF-B raw waveform and late-entry header recovery
-	# with the MYCALL suffix (key 0x000B), and the RF-A +-2100 profile
+	run('git', 'apply', '--binary', PATCH_DIR / 'ysf-station-info.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'ysf-voice-start.patch', cwd=tree)
+	run('git', 'apply', '--binary', '-C1', PATCH_DIR / 'auto-digital.patch', cwd=tree)
+	run('git', 'apply', '--binary', '-C1', PATCH_DIR / ('auto-digital-dstar.patch' if dstar else 'auto-digital-nodstar.patch'), cwd=tree)
+	run('git', 'apply', '--binary', '-C1', PATCH_DIR / 'auto-mappings.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'aprs-gps-beacon.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dm32-fm-noise-scale.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dual-am-ysf-dgid.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'p25-grant-diagnostics.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'nxdn-trunk-scrambler-rx.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'morse-send-key-tone.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'aprs-rx-mute.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'monitor-analog-listen.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'squelch-default-quick-menu.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dtmf-sidetone.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'p25-hotspot-rx-padding.patch', cwd=tree)
+	# P25 Phase 1: receive Motorola patch grants through the configured talkgroup filter.
+	run('git', 'apply', '--binary', PATCH_DIR / 'p25-motorola-patch-rx.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dm32-defer-keyed-rx-status.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'cps-bulk-dmr-privacy.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'cps-protected-backup.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'p25-ignore-stale-voice-terminator.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'nxdn-encrypted-voice-rx.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'aprs-fm-dmr-setup.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'encrypted-scan-late-entry.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'adaptive-zone-scan.patch', cwd=tree)
+	# DMR: only digital monitor hears every talkgroup; a leftover FM monitor latch no longer does (#289)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dmr-hear-all-fm-monitor-latch.patch', cwd=tree)
+	# DMR: an EMB privacy bit no longer mutes a clear call whose LC decoded, and burst F's reverse channel is not
+	# privacy (#321)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dmr-emb-pi-call-privacy.patch', cwd=tree)
+	# DTMF: no speaker copy of a digit where the sidetone reaches the transmitter and over-deviates it (#311, #326)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dtmf-sidetone-off-air.patch', cwd=tree)
+	# YSF: DG-ID up and down as side key functions (#307)
+	run('git', 'apply', '--binary', PATCH_DIR / 'ysf-dgid-side-keys.patch', cwd=tree)
+	# Dual watch: what the Left/Right (P1/P2) keys do by default and when assigned to the zone functions (#308)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dual-watch-zone-key-docs.patch', cwd=tree)
+	# Stock codeplug import: DCS words are BCD nibbles, not a decimal number (#338)
+	run('git', 'apply', '--binary', PATCH_DIR / 'stock-dcs-bcd.patch', cwd=tree)
+	# DMR without an AES engine (DMR + FM preset): refuse AES and Enhanced Privacy channels with the mode reason (#338)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dmr-aes-not-in-build.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dm32-zone-scan-lists.patch', cwd=tree)
+	# The scan lists' tab count builds in every host test, with the board macro unset
+	run('git', 'apply', '--binary', PATCH_DIR / 'dm32-zone-scan-lists-host-build.patch', cwd=tree)
+	# DMR: once an LC names a call only its privacy option and a PI header decide; the EMB PI bit is not privacy (#321)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dmr-emb-pi-named-call.patch', cwd=tree)
+	# VFO: manual AM on every receivable frequency and the 25/8.33 kHz airband step setting (#346, #347)
+	run('git', 'apply', '--binary', PATCH_DIR / 'vfo-am-rx-and-airband-step.patch', cwd=tree)
+	# Zone scan: dwell on the control channel of a P25 trunked channel (#324)
+	run('git', 'apply', '--binary', PATCH_DIR / 'p25-trunk-zone-scan.patch', cwd=tree)
+	# The graphics tests link radio_am.c, which now calls radio_bcast_band
+	run('git', 'apply', '--binary', PATCH_DIR / 'vfo-am-rx-gfx-link.patch', cwd=tree)
+	# AUTO acquisition and the adaptive empty-stop path shared by VFO and zone scans
+	run('git', 'apply', '--binary', PATCH_DIR / 'auto-scan-acquisition.patch', cwd=tree)
+	# DM32's hardware-assisted FM frequency and tone capture
+	run('git', 'apply', '--binary', PATCH_DIR / 'frequency-copy.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'fd6818-dcs-copy.patch', cwd=tree)
+	# Home names the last P25 and NXDN call, a scan says SCAN not DMon (#363); the channel editor offers dPMR (#362)
+	run('git', 'apply', '--binary', PATCH_DIR / 'ui-air-last-heard-scan-word-dpmr.patch', cwd=tree)
 	if dstar:
 		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-tx-gmsk.patch', cwd=tree)
 		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-rfb-interop.patch', cwd=tree)
 		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-rfa-2100.patch', cwd=tree)
+		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-audio.patch', cwd=tree)
+		# Jeff Gustafson's D-STAR TX audio update, jeffgus/DM32-nxdn-p25 b50da3a8.
+		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-voice-tone.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'talkaround-key-vfo-home.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'battery-poll.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'p25-trunk-display.patch', cwd=tree)
 	# This branch's D-STAR changes (gateway commands, positions sent and heard, the last text), on the fork's D-STAR
 	# sources and patches; src/dstar stays as the fork has it
+	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
+
+
+def check_monitor_cw():
+	"""Run portable RX scan and Morse tests using a native compiler, not C-SKY."""
+	root = ROOT / 'experimental/monitor-cw'
+	with tempfile.TemporaryDirectory(prefix='dm32-monitor-cw-') as tmp:
+		binary = Path(tmp) / 'monitor-cw-test'
+		run(*shlex.split(os.environ.get('HOSTCC', 'cc')), '-std=c11',
+		    '-Wall', '-Wextra', '-Werror', '-pedantic', '-Os',
+		    root / 'test.c', '-o', binary)
+		run(binary)
+	with tempfile.TemporaryDirectory(prefix='dm32-imet-') as tmp:
+		binary = Path(tmp) / 'imet-test'
+		run(*shlex.split(os.environ.get('HOSTCC', 'cc')), '-std=c11',
+		    '-Wall', '-Wextra', '-Werror', '-pedantic', '-Os',
+		    ROOT / 'experimental/sonde/test_imet.c', '-lm', '-o', binary)
+		run(binary)
+
+
+def apply_branch_series(tree, dstar=True):
+	"""This branch's patches (jeffgus), on top of every patch of the fork's, including those main() applies after
+	prepare()"""
+	# The catalogs synced with the fork's sources first (the fork syncs them after its last patch): this branch's
+	# patches carry only their own strings
+	run('python3', tree / 'tools/i18n.py', '--sync', cwd=tree)
 	if dstar:
 		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-series.patch', cwd=tree)
 	# This branch's series, on top of the fork's own (re-fitted 2026-12-02 onto the fork's main).
 	# YSF: Wires-X node control behind the common Link screen (status, room list, search, connect, disconnect);
-	# CONFIG_YSF_WIRESX. It takes the place of the fork's ysf-wiresx.patch above: the patch backs that one out first
+	# CONFIG_YSF_WIRESX. It takes the place of the fork's ysf-wiresx.patch and ysf-wiresx-reply.patch: the patch backs
+	# those out first (the fork's shared receiver fixes, ysf-wiresx-soft-rx.patch, stay)
 	run('git', 'apply', '--binary', PATCH_DIR / 'link-wiresx.patch', cwd=tree)
 	# M17 Quick menu, gateway commands and META; YSF position; Wires-X favorites
 	run('git', 'apply', '--binary', PATCH_DIR / 'm17-ysf-interactive.patch', cwd=tree)
@@ -419,10 +528,10 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'i18n-catalogs.patch', cwd=tree)
 	# The repeater list (Tools > Repeaters): find repeaters near the position or by call or name, try one on the VFO,
 	# add it to the channels; its own strings and their translations come with it (CONFIG_REPEATER_LIST)
-	run('git', 'apply', '--binary', PATCH_DIR / 'repeater-list.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'repeater-list-series.patch', cwd=tree)
 	# Settings > Display > Units: every distance, speed and altitude the radio shows in metric or imperial (miles,
 	# mph, feet); its own strings and their translations come with it
-	run('git', 'apply', '--binary', PATCH_DIR / 'units-setting.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'units-setting-series.patch', cwd=tree)
 	# Tools > Caller details: the last station heard in any mode (its call sign or name, where its call went, its
 	# text, position, distance and movement), in place of the D-STAR-only Tools > D-STAR RX
 	run('git', 'apply', '--binary', PATCH_DIR / 'caller-details.patch', cwd=tree)
@@ -470,36 +579,36 @@ def prepare(tree, dstar=False):
 	# The fork's D-STAR suffix key (0x000B, dstar-rfb-interop.patch) in the codeplug key table, which check_keys reads
 	if dstar:
 		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-suffix-key-doc.patch', cwd=tree)
-	# D-STAR transmit audio fix (the rest of it is in dstar-series.patch: the EQ, the encoder's voicing gate): the
-	# DM-32's D-STAR voice sounded muffled next to an Icom's. Microphone preamp +30 dB, Treble the default TX tone, the
-	# voicing estimator's per-frame threshold (mbe_est_state_t.confident; P25 leaves it off). Off-air tests 2026-12-12
+	# The D-STAR transmit audio fix is the fork's now (its dstar-voice-tone.patch, ported from ours, b50da3a8); this is
+	# what settings-keys needs of it: the D-STAR TX tone key's fourth value (0xD941, 0 Treble to 3 Normal)
 	if dstar:
-		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-voice-tone.patch', cwd=tree)
-	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
-
-
-def check_monitor_cw():
-	"""Run portable RX scan and Morse tests using a native compiler, not C-SKY."""
-	root = ROOT / 'experimental/monitor-cw'
-	with tempfile.TemporaryDirectory(prefix='dm32-monitor-cw-') as tmp:
-		binary = Path(tmp) / 'monitor-cw-test'
-		run(*shlex.split(os.environ.get('HOSTCC', 'cc')), '-std=c11',
-		    '-Wall', '-Wextra', '-Werror', '-pedantic', '-Os',
-		    root / 'test.c', '-o', binary)
-		run(binary)
-	with tempfile.TemporaryDirectory(prefix='dm32-imet-') as tmp:
-		binary = Path(tmp) / 'imet-test'
-		run(*shlex.split(os.environ.get('HOSTCC', 'cc')), '-std=c11',
-		    '-Wall', '-Wextra', '-Werror', '-pedantic', '-Os',
-		    ROOT / 'experimental/sonde/test_imet.c', '-lm', '-o', binary)
-		run(binary)
+		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-tone-key.patch', cwd=tree)
+	# Key assignments in the upstream fork's numbers (layout 3, marker 0x4B03): this branch's earlier releases stored
+	# Link as 23 and Timeslot as 24, which the fork now uses for DG-ID up and down; layout 2 is read with those moved
+	# to 27 and 28, so a key set before keeps its function (owner's decision, 2026-12-12)
+	run('git', 'apply', '--binary', PATCH_DIR / 'keyfn-migrate.patch', cwd=tree)
+	# Network command calls: a refusal ends by itself (no PTT is held to let go of), and in dual watch a P25, NXDN or
+	# D-STAR command goes out on the selected channel, as PTT does (found by the verifier while porting to the fork).
+	# Also uiSignalToolsTest finds the DTMF row by its label: Repeaters follows it in Tools
+	run('git', 'apply', '--binary', PATCH_DIR / 'net-cmd-refusal.patch', cwd=tree)
+	# List import log: every line of a talkgroup, reflector, call or NXDN ID list that the loader leaves out or changes
+	# is listed with its line number and the reason (a number in the second column says to put it first; a repeated
+	# number names the line it is on); repeats are counted in a warning
+	run('git', 'apply', '--binary', PATCH_DIR / 'list-import-log.patch', cwd=tree)
+	# Every mode linked with LTO (the DM-32's default since fork 11fd0ff): the UI task 32 words more (its deepest path was
+	# 84 bytes over), the start task 16, and the heap as much more (boards/dm32/freertos_board.h)
+	run('git', 'apply', '--binary', PATCH_DIR / 'lto-stacks.patch', cwd=tree)
 
 
 def main():
 	ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-	ap.add_argument('--tree', type=Path, default=ROOT / 'build/current',
+	ap.add_argument('--tree', type=Path,
 	                help='dedicated build directory (must be empty on first use)')
 	ap.add_argument('--cross', default=os.environ.get('CROSS', str(ROOT / 'toolchain/bin/csky-elf-')))
+	ap.add_argument('--extension', action='append', default=[], choices=(
+		'units', 'saver', 'p25-gps', 'p25-alias', 'dstar-gps', 'ysf-gps', 'm17-gps', 'networks', 'repeaters'),
+		help='opt-in feature for a custom image, repeatable within the same family')
+	ap.add_argument('--lto', action='store_true', help='enable link-time optimization for the firmware image')
 	ap.add_argument('--jobs', type=int, default=min(os.cpu_count() or 2, 8))
 	ap.add_argument('--variant', choices=RELEASE_VARIANTS, default='full', help='firmware preset')
 	ap.add_argument('--without', action='append', choices=OPTIONAL_MODULES, default=[], metavar='MODULE',
@@ -507,24 +616,44 @@ def main():
 	ap.add_argument('--with', dest='with_modules', action='append', choices=EXPERIMENTAL_MODULES, default=[],
 	                metavar='EXPERIMENTAL_MODULE',
 	                help='enable a module (repeatable; Frequency Scan and Morse are already on): ' + ', '.join(EXPERIMENTAL_MODULES))
+	ap.add_argument('--lang', action='append', nargs='+', type=language_codes, default=[], metavar='CODE',
+	                help='select the UI languages to compile (comma or space separated, repeatable): '
+	                + ', '.join(LANGUAGE_CODES) + '. English is always built; without --lang the tree defaults apply')
+	ap.add_argument('--default-lang', choices=LANGUAGE_CODES, default=None, metavar='CODE',
+	                help='the language the radio starts in (default: en): ' + ', '.join(LANGUAGE_CODES)
+	                + '; its catalog is built in even without --lang')
 	ap.add_argument('--dstar', action=argparse.BooleanOptionalAction, default=True,
 	                help='build experimental D-STAR DV for the VFO and stored channels (RF unverified)')
+	ap.add_argument('--dstar-tx-gmsk', action='store_true',
+	                help='use the experimental Gaussian D-STAR transmitter through the modem FM sample RAM')
 	ap.add_argument('--hotspot', action=argparse.BooleanOptionalAction, default=False,
 	                help='build the MMDVM hotspot mode (11 KB of main RAM): the HTTP status page and the '
 	                     'single-frequency repeater are then left out to make room (docs/ram-report.md)')
+	ap.add_argument('--ui-kawaii', action=argparse.BooleanOptionalAction, default=True,
+	                help="build the upstream fork's cute-style UI layer (CONFIG_UI_KAWAII, which turns on its Bubble UI: "
+	                     'bubbles, photo, palettes; about 53 KB of flash, which the full image has only with LTO)')
 	ap.add_argument('--no-m17', action='store_true', help='build with CONFIG_M17=n (M17 voice; Codec 2 real time on the MCU unverified)')
 	ap.add_argument('--no-mdc1200', action='store_true', help='build with CONFIG_MDC1200=n (MDC-1200 ID on FM channels)')
+	ap.add_argument('--weak-uhf-rx', action=argparse.BooleanOptionalAction, default=True,
+	                help='experimental adaptive receive gain on 600-900 MHz (default on)')
+	ap.add_argument('--p25-phase2', action='store_true',
+	                help='enable experimental P25 Phase 2 trunked voice')
+	ap.add_argument('--p25-phase2-calibration', type=Path, metavar='FILE',
+	                help='override the measured Phase 2 TX profiles in targets/dm32-p25-phase2-tx.json')
 	ap.add_argument('--bench-tx-1p25m', action='store_true',
 	                help='write the 220–230 MHz bench build with a separate name and output directory')
 	ap.add_argument('--monitor-cw-tests-only', action='store_true',
 	                help='run native Monitor Scan/CW regression tests without fetching or building firmware')
 	args = ap.parse_args()
+	if args.p25_phase2_calibration and not args.p25_phase2:
+		ap.error('--p25-phase2-calibration requires --p25-phase2')
+	if args.p25_phase2 and 'p25' in args.without:
+		ap.error('--p25-phase2 requires P25')
 	if set(args.without) & set(args.with_modules):
 		ap.error('the same module cannot be both enabled and disabled')
 	check_monitor_cw()
 	if args.monitor_cw_tests_only:
 		return
-	tree = args.tree.resolve()
 	disabled = set(args.without)
 	if not args.dstar or args.variant != 'full' or 'p25' in disabled:
 		disabled.add('dstar')
@@ -535,36 +664,190 @@ def main():
 	if args.no_mdc1200 or 'aprs' in disabled:
 		disabled.add('mdc1200')
 	dstar = 'dstar' not in disabled
-	prepare(tree, dstar)
+	if args.dstar_tx_gmsk and not dstar:
+		ap.error('--dstar-tx-gmsk requires the full build with D-STAR enabled')
+	build_tree = 'p25-phase2' if args.p25_phase2 else 'current'
+	if args.dstar_tx_gmsk:
+		build_tree += '-dstar-gmsk'
+	tree = (args.tree or ROOT / 'build' / build_tree).resolve()
+	# Release presets share the same prepared source tree; CONFIG_DSTAR selects what is compiled.
+	# --lang selects the catalogs to compile; English is always built. The start language is English unless
+	# --default-lang names another one, whose catalog is then built in too.
+	languages = {LANGUAGES[code] for group in args.lang for codes in group for code in codes if code in LANGUAGES}
+	default_lang = args.default_lang or 'en'
+	if default_lang != 'en':
+		languages.add(LANGUAGES[default_lang])
+	extra = set(args.extension)
+	# This branch's series has the caller, networks, repeater and units features built in (the fork's overlays of them
+	# are this branch's pull requests); only the battery saver is the fork's own
+	if extra - {'saver'}:
+		ap.error('--extension %s: this branch builds it in already' % ', '.join(sorted(extra - {'saver'})))
+	caller = extra & {'p25-gps', 'p25-alias', 'dstar-gps', 'ysf-gps', 'm17-gps'}
+	directory = extra & {'networks', 'repeaters'}
+	if sum((bool(caller), bool(directory), 'units' in extra)) > 1:
+		ap.error('caller metadata, networks/repeaters and display units use separate source overlays')
+	for feature in sorted(caller):
+		if feature.split('-')[0] in disabled:
+			ap.error('--extension %s needs its digital mode enabled' % feature)
+	prepare(tree, dstar=True)
+	if args.p25_phase2:
+		run('git', 'apply', '--binary', PATCH_DIR / 'p25-phase2.patch', cwd=tree)
+		run('git', 'apply', '--binary', PATCH_DIR / 'p25-phase2-rx-acquisition.patch', cwd=tree)
+		run('git', 'apply', '--binary', PATCH_DIR / 'p25-phase2-follow-clock.patch', cwd=tree)
+		run('git', 'apply', '--binary', PATCH_DIR / 'p25-phase2-sync-fade.patch', cwd=tree)
+		run('git', 'apply', '--binary', PATCH_DIR / 'p25-phase2-display-test.patch', cwd=tree)
+		run('git', 'apply', '--binary', PATCH_DIR / 'p25-retry-voice-tap.patch', cwd=tree)
+		run('git', 'apply', '--binary', PATCH_DIR / 'p25-phase2-factory-tx.patch', cwd=tree)
+		run('git', 'apply', '--binary', PATCH_DIR / 'p25-phase2-build-budget.patch', cwd=tree)
+		calibration = args.p25_phase2_calibration
+		default_calibration = ROOT / 'targets' / 'dm32-p25-phase2-tx.json'
+		if calibration is None and default_calibration.is_file():
+			calibration = default_calibration
+		if calibration is not None:
+			from p25_phase2_profiles import write_profiles
+			try:
+				write_profiles(tree, 'dm32', calibration)
+			except (KeyError, OSError, TypeError, ValueError) as error:
+				ap.error(f'P25 Phase 2 TX calibration {calibration}: {error}')
+	if args.weak_uhf_rx:
+		run('git', 'apply', '--binary', PATCH_DIR / 'weak-uhf-rx.patch', cwd=tree)
+	for patch in ('ui-bubble-palettes.patch', 'startup-cat.patch', 'ui-bubble-light-pink.patch'):
+		run('git', 'apply', '--binary', PATCH_DIR / patch, cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'zone-history-reception.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'p25-retry-rx-open.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'nxdn-passive-type-d.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'broadcast-rds.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'codec2-share-q15-rom.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'reject-erased-modulation.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'rfkv-tag-continuation.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'ysf-vw-mic-start.patch', cwd=tree)
+	# FM: reject isolated noise spikes on DM32 and hold a new dual-watch reply before the next peek.
+	run('git', 'apply', '--binary', PATCH_DIR / 'fm-rx-continuity.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'broadcast-key-dpmr446.patch', cwd=tree)
+	run('git', 'apply', '-C1', '--directory=site', ROOT / 'integration/cps/dpmr446.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'night-shift-green.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'ui-bubble-channels.patch', cwd=tree)
+	# WIRES-X acquisition and reply handling on YSF channels and the VFO
+	run('git', 'apply', '--binary', PATCH_DIR / 'ysf-wiresx-reply.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'ysf-wiresx-soft-rx.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'update-cat.patch', cwd=tree)
+	run('git', 'apply', '-C1', PATCH_DIR / 'p25-adp.patch', cwd=tree)
+	if args.p25_phase2:
+		run('git', 'apply', '--binary', PATCH_DIR / 'p25-sync-entry.patch', cwd=tree)
+	for patch in ('m17-rx-recovery.patch', 'scan-and-fm.patch'):
+		run('git', 'apply', '--binary', PATCH_DIR / patch, cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'p25-simulcast.patch', cwd=tree)
+	if args.p25_phase2:
+		run('git', 'apply', '--binary', PATCH_DIR / 'p25-phase2-rx-tracking.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dtmf-memory-quick-power.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'radio-feedback-and-alias.patch', cwd=tree)
+	if args.weak_uhf_rx:
+		run('git', 'apply', '--binary', PATCH_DIR / 'upper-uhf-headroom.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'fd6818-dcs-turnoff.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dm32-airband-unmute.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dcs-qualified-release.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'capacity-plus.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'air-grid-dtmf.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'easy-controls.patch', cwd=tree)
+	# Keep all existing styles and use the supported size optimization on full images.
+	for patch in ('factory-centered-scroll.patch', 'factory-centered-scroll-tests.patch'):
+		run('git', 'apply', '--binary', '-C1', PATCH_DIR / patch, cwd=tree)
+	# Optional overlays are independent of the shipped presets. Keep explicit selections
+	# and fail the build on overflow rather than switching off an existing mode.
+	if 'saver' in extra:
+		for patch in ('battery-saver-ratios.patch', 'battery-saver-long-ratios.patch', 'dm32-saver-listen.patch'):
+			run('git', 'apply', '--binary', '-C1', PATCH_DIR / patch, cwd=tree)
+	if caller:
+		for patch in ('p25-caller-position.patch', 'p25-soft-id.patch', 'p25-soft-id-tx.patch',
+		              'dstar-caller-position.patch', 'ysf-caller-position.patch', 'm17-caller-position.patch'):
+			run('git', 'apply', '--binary', PATCH_DIR / patch, cwd=tree)
+	if directory:
+		for patch in ('repeater-networks.patch', 'repeater-list.patch'):
+			run('git', 'apply', '--binary', PATCH_DIR / patch, cwd=tree)
+	if 'units' in extra:
+		run('git', 'apply', '--binary', '-C1', PATCH_DIR / 'units-setting.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'radio-issues-dec14.patch', cwd=tree)
+	run('git', 'apply', '--binary', '-C1', PATCH_DIR / 'factory-centered-scroll-ci.patch', cwd=tree)
+	# P1 / P2 on Home step past the last zone to the VFO, the GPS pages and the APRS stations heard
+	run('git', 'apply', '--binary', PATCH_DIR / 'fast-keys-home.patch', cwd=tree)
+	# APRS: the beacon symbol and comment set on the radio
+	run('git', 'apply', '--binary', PATCH_DIR / 'aprs-symbol-comment.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'my-radio-digital-identity.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'squelch-level-one.patch', cwd=tree)
+	# This branch's series, after every patch of the fork's (it has the fork's caller, networks, repeater and units
+	# overlays built in)
+	apply_branch_series(tree)
+	run('python3', tree / 'tools/i18n.py', '--sync', cwd=tree)
+	# Pack the final generated UI assets, without dropping languages or visual styles.
+	run('python3', ROOT / 'tools/pack_ui_assets.py', tree, cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'lossless-ui-decode.patch', cwd=tree)
 	# The version is this repository's commit, the time its commit time: the patched tree is never committed
 	version = out('git', 'rev-parse', '--short=8', 'HEAD', cwd=ROOT)
 	git_time = out('git', 'log', '-1', '--format=%ct', 'HEAD', cwd=ROOT)
+	p25_phase2_options = ()
+	if args.p25_phase2:
+		version += '-p25p2'
+		p25_phase2_options = ('CONFIG_P25=y', 'CONFIG_P25_TRUNK=y', 'CONFIG_DMR_REPLAY=n', 'CONFIG_AIR_RAW=n')
+	if args.dstar_tx_gmsk:
+		# The CPS firmware-version field carries at most 15 characters.
+		version = version[:7] + '-p2gmsk' if args.p25_phase2 else version + '-gmsk'
 	# Reserve more main RAM for the private D-STAR build while keeping the host link and APRS enabled.
-	dstar_options = ('CONFIG_NET_HTTP=n', 'CONFIG_SFR=n') if dstar or 'satellite' in args.with_modules else ()
-	# Without the hotspot there is room for SFR with every mode on (docs/ram-report.md). The HTTP status page is off: its
-	# 4.7 KB of flash went to D-STAR call routing (owner's decision, 2026-12-08)
+	dstar_options = ('CONFIG_NET_HTTP=n', 'CONFIG_SFR=n') if dstar or 'satellite' in args.with_modules or args.p25_phase2 else ()
+	# Without the hotspot. The HTTP status page is off: its 4.7 KB of flash went to D-STAR call routing (owner's
+	# decision, 2026-12-08). The single-frequency repeater is off too: with the upstream fork's f899bdb work the image
+	# was 45 KB over flash, and the owner chose SFR and the fork's Kawaii UI layer to go (2026-12-12). The Kawaii UI
+	# (and with it the Bubble UI) is back on since the re-fit onto fork 11fd0ff, linked with LTO (the full variant
+	# always is). The fork's satellite TLE store (about 30 KB) stays out: the full image is a custom preset here, so the
+	# fork's Full-only SATELLITE_TLE=y below does not apply (--with satellite builds it, without D-STAR and M17)
 	if not args.hotspot:
-		dstar_options = ('CONFIG_HOTSPOT=n', 'CONFIG_NET_HTTP=n', 'CONFIG_SFR=y')
+		dstar_options = ('CONFIG_HOTSPOT=n', 'CONFIG_NET_HTTP=n', 'CONFIG_SFR=n')
 	variant = ('VARIANT=' + args.variant,) if args.variant != 'full' else ()
 	bench_options = ()
 	if args.bench_tx_1p25m:
 		variant_suffix = '' if args.variant == 'full' else '-' + args.variant
 		bench_options = (f'BUILD=build/dm32{variant_suffix}-bench-1p25m',)
 		version += '-bench-1p25m'
-	custom = args.without or args.with_modules or not args.dstar or args.no_m17 or args.no_mdc1200 or bench_options or not args.hotspot
+	custom = (args.without or args.with_modules or not args.dstar or args.no_m17 or args.no_mdc1200 or bench_options
+	          or args.p25_phase2 or args.dstar_tx_gmsk or args.lang or args.default_lang or args.lto or extra
+	          or not args.hotspot or not args.ui_kawaii)
 	preset = 'custom' if custom else args.variant
 	options = {name: 'n' for key, name in OPTIONAL_MODULES.items() if key in disabled}
 	options['M17'] = 'n' if 'm17' in disabled else 'y'
 	options['MDC1200'] = 'n' if 'mdc1200' in disabled else 'y'
 	options['DSTAR'] = 'y' if dstar else 'n'
+	options['UI_KAWAII'] = 'y' if args.ui_kawaii else 'n'
+	# --lang is a selection: the languages it does not name are left out, so several catalogs share the flash.
+	# Without it, the tree's own defaults apply; --default-lang only adds its catalog and the start switch.
+	if args.lang:
+		options.update({f'LANG_{code}': 'y' if code in languages else 'n' for code in LANGUAGES.values()})
+	elif languages:
+		options.update({f'LANG_{code}': 'y' for code in sorted(languages)})
+	if args.default_lang:
+		options.update({f'LANG_DEFAULT_{code}': 'y' if code == LANGUAGES.get(default_lang) else 'n'
+		                for code in LANGUAGES.values()})
+	if args.dstar_tx_gmsk:
+		options['DSTAR_TX_GMSK'] = 'y'
 	options.update({name: 'y' if key in args.with_modules or (key in SIGNAL_MODULES and key not in disabled)
 	                else 'n' for key, name in EXPERIMENTAL_MODULES.items()})
+	# The published Full image has a satellite store. Keep the dedicated
+	# --with satellite preset and custom/Phase 2 configurations independent.
+	if preset == 'full':
+		options['SATELLITE_TLE'] = 'y'
+	for feature in sorted(caller):
+		options[feature.upper().replace('-', '_')] = 'y'
+	if 'units' in extra:
+		options['UNITS'] = 'y'
+	if 'networks' in extra:
+		options['DMR_NETWORKS'] = 'y'
+	if 'repeaters' in extra:
+		options['REPEATER_LIST'] = 'y'
+	lto_options = ('LTO=1',) if args.lto or args.variant == 'full' else ()
 	# The board registry first, by itself: its rule reads every board's switches, and the CONFIG_ values below
 	# reach it through the environment (CONFIG_NET_HTTP=y stops on a board without TCP)
 	run('make', 'BOARD=dm32', 'CROSS=' + args.cross, 'registry', cwd=tree)
 	run('make', '-j%d' % args.jobs, 'BOARD=dm32', 'CROSS=' + args.cross, 'GITVERSION=' + version,
-	    'GITDIRTY=', 'RFOUNDRY_GIT_TIME=' + git_time, 'RFOUNDRY_PRESET=' + preset, *variant, *bench_options,
-	    *(f'CONFIG_{name}={value}' for name, value in options.items()), *dstar_options, 'all', 'stack-check', cwd=tree)
+	    'GITDIRTY=', 'RFOUNDRY_GIT_TIME=' + git_time, 'RFOUNDRY_PRESET=' + preset, *variant, *bench_options, *lto_options,
+	    *(f'CONFIG_{name}={value}' for name, value in options.items()), *dstar_options, *p25_phase2_options, 'all', 'stack-check', cwd=tree)
 
 
 if __name__ == '__main__':

@@ -31,7 +31,7 @@ index e0156e4..4ae078a 100644
  .sig-section { display: grid; gap: var(--space-2); }
  .sig-section > h3, .sig-section > p { margin: 0; }
 diff --git a/static/js/codeplug/channelmodes.js b/static/js/codeplug/channelmodes.js
-index 1e23bd0..221e73b 100644
+index 7b60c36..fc25220 100644
 --- a/static/js/codeplug/channelmodes.js
 +++ b/static/js/codeplug/channelmodes.js
 @@ -16,7 +16,7 @@
@@ -43,7 +43,7 @@ index 1e23bd0..221e73b 100644
  import { BOOT_IMAGE_KEY, bootImageValid } from "./bootimage.js?v=e2482525d8";
  import { getName, putName } from "./fields.js?v=c16ffd9bbf";
  import { redactDmrBasicKeys, aniByte, LIMITS } from "./records.js?v=4a6f63fa1c";
-@@ -423,6 +423,21 @@ export function modeEntries(m, entries, baseNames = () => new Map()) {
+@@ -425,6 +425,21 @@ export function modeEntries(m, entries, baseNames = () => new Map()) {
  			if (value === null) del(row.key);
  			else if (recordValid(row, value)) set(row.key, recordValue(value, getValue(out, row.key)));
  		}
@@ -65,7 +65,7 @@ index 1e23bd0..221e73b 100644
  		const image = m.general.bootImage;
  		if (bootImageValid(image)) set(BOOT_IMAGE_KEY, image);
  		else if (image === null && bootImageValid(getValue(out, BOOT_IMAGE_KEY))) del(BOOT_IMAGE_KEY);
-@@ -430,6 +445,20 @@ export function modeEntries(m, entries, baseNames = () => new Map()) {
+@@ -432,6 +447,20 @@ export function modeEntries(m, entries, baseNames = () => new Map()) {
  	return out;
  }
  
@@ -86,7 +86,7 @@ index 1e23bd0..221e73b 100644
  // The model's modes written into the image's settings area, only when they change it. An area of a newer version is
  // never written (validate() warns)
  export function encodeModes(m, b, baseNames) {
-@@ -585,7 +614,24 @@ export const validKeyHex = (alg, s) => keyAlg(alg) != null && typeof s === "stri
+@@ -588,7 +617,24 @@ export const validKeyHex = (alg, s) => keyAlg(alg) != null && typeof s === "stri
  
  // The families that hold secrets: system secrets and traffic keys
  const SECRET_FAMILIES = [[MODE_KEY.secret, 0x100], [0x1900, 0x400]];
@@ -367,10 +367,10 @@ index 198ff63..ea2464e 100644
 +	settings: dstarSettings,
  };
 diff --git a/static/js/codeplug/model.js b/static/js/codeplug/model.js
-index 1ef9b85..f239cfc 100644
+index cfa652f..8fade85 100644
 --- a/static/js/codeplug/model.js
 +++ b/static/js/codeplug/model.js
-@@ -16,7 +16,7 @@ import {
+@@ -17,7 +17,7 @@ import {
  } from "./records.js?v=4a6f63fa1c";
  import { parseTone } from "./fields.js?v=c16ffd9bbf";
  import { readHeader } from "./iddb.js?v=c16ffd9bbf";
@@ -379,7 +379,7 @@ index 1ef9b85..f239cfc 100644
  import { decodeModes, encodeModes, modeEntries, syncModes, setKind, removeModes, validateModes, MODE_LIMITS } from "./channelmodes.js?v=dfce712279";
  
  import { encodeBootColor } from "./bootimage.js?v=e2482525d8";
-@@ -68,7 +68,7 @@ export function decode(image) {
+@@ -69,7 +69,7 @@ export function decode(image) {
  		const r = b.subarray(ZONE_DATA + slot * rec, ZONE_DATA + (slot + 1) * rec);
  		if (r[0] === 0x00 || r[0] === 0xFF) continue;
  		const z = decodeZone(r, per);
@@ -388,7 +388,7 @@ index 1ef9b85..f239cfc 100644
  	}
  	return m;
  }
-@@ -330,6 +330,14 @@ export function validate(m, { bands = null, features = null } = {}) {
+@@ -333,6 +333,14 @@ export function validate(m, { bands = null, features = null } = {}) {
  	for (const row of areaKeys) {
  		if (!keyValid(row, g[row.name])) err("general", null, row.name, "range", { min: row.min, max: row.max });
  	}
@@ -405,26 +405,30 @@ index 1ef9b85..f239cfc 100644
  		if (!recordValid(row, g[row.name])) err("general", null, row.name, "sig_range", { hz: 3400, ms: 900 });
 diff --git a/static/js/codeplug/quickkeys.js b/static/js/codeplug/quickkeys.js
 new file mode 100644
-index 0000000..2e102e0
+index 0000000..e271c4b
 --- /dev/null
 +++ b/static/js/codeplug/quickkeys.js
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,135 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 Jeff Gustafson
 +// The side key assignment (RadioFoundry core/input/keyassign.h, docs/spec/ui.md 3.1): what the DM-32UV's
 +// reassignable keys do on a press and on a long press, kept in the open-firmware codeplug's ten quick-key slots
-+// (EEPROM 0x7524, 10 x 2 bytes little endian). Slot 0 holds the marker 0x4B02; slot 1 + role then holds the role's
-+// press in its low byte and its long press in its high byte. Marker 0x4B01 is the first layout (slot 1 + 2 role the
-+// press, 2 + 2 role the long press, three roles), read as it is and rewritten as the second by the first change; slots
-+// without a marker are another firmware's and read as Default everywhere. The roles are the board's side keys top to
++// (EEPROM 0x7524, 10 x 2 bytes little endian). Slot 0 holds the marker 0x4B03; slot 1 + role then holds the role's
++// press in its low byte and its long press in its high byte, in the upstream fork's numbers (layout 3). Marker 0x4B02
++// is the same layout with this branch's earlier numbers: 23 is read as Link (27) and 24 as Timeslot (28). Marker 0x4B01
++// is the first layout (slot 1 + 2 role the press, 2 + 2 role the long press, three roles), read as it is. Both are
++// rewritten as layout 3 by the first change; slots without a marker are another firmware's and read as Default
++// everywhere. The roles are the board's side keys top to
 +// bottom, then its home keys (boards/dm32/board.c: SK1, SK2, then P1 and P2, the arrows left and right of the 4-way key).
 +
 +import { EE } from "./image.js?v=c16ffd9bbf";
 +
 +export const QUICK_KEYS = EE + 0x7524;
 +export const QUICK_SLOTS = 10;
-+export const KEY_MARKER = 0x4B02, KEY_MARKER_V1 = 0x4B01;
++export const KEY_MARKER = 0x4B03, KEY_MARKER_V2 = 0x4B02, KEY_MARKER_V1 = 0x4B01;
 +const ROLES = 9, V1_ROLES = 3;
++// Layout 2's numbers that moved: this branch's earlier Link and Timeslot
++const V2_FN = new Map([[23, 27], [24, 28]]);
 +
 +// The functions (keyfn_t: stored numbers, never renumbered). press / hold: where one may go; home: allowed on a home key
 +// (an arrow: nothing held for as long as the key is, no Emergency); feature: the VERSION switch it needs, where one says
@@ -451,8 +455,12 @@ index 0000000..2e102e0
 +	{ fn: 20, token: "replay" },
 +	{ fn: 21, token: "scan_skip", feature: "SCAN" },
 +	{ fn: 22, token: "monitor_toggle" },
-+	{ fn: 23, token: "link" },
-+	{ fn: 24, token: "timeslot" },
++	{ fn: 23, token: "dgid_up", feature: "YSF" },
++	{ fn: 24, token: "dgid_down", feature: "YSF" },
++	{ fn: 25, token: "talkaround", feature: "TALKAROUND" },
++	{ fn: 26, token: "bcast_fm", feature: "BCAST_FM" },
++	{ fn: 27, token: "link", feature: "DMR_NETWORKS" },
++	{ fn: 28, token: "timeslot", feature: "DMR_NETWORKS" },
 +];
 +const FN = new Map(KEY_FNS.map((f) => [f.fn, f]));
 +
@@ -479,7 +487,10 @@ index 0000000..2e102e0
 +// not allowed there
 +function getFn(slots, role, hold, home) {
 +	let v;
-+	if (slots[0] === KEY_MARKER && role < ROLES) v = hold ? slots[1 + role] >> 8 : slots[1 + role] & 0xFF;
++	if ((slots[0] === KEY_MARKER || slots[0] === KEY_MARKER_V2) && role < ROLES) {
++		v = hold ? slots[1 + role] >> 8 : slots[1 + role] & 0xFF;
++		if (slots[0] === KEY_MARKER_V2) v = V2_FN.get(v) ?? v;
++	}
 +	else if (slots[0] === KEY_MARKER_V1 && role < V1_ROLES) v = slots[1 + 2 * role + (hold ? 1 : 0)];
 +	else return 0;
 +	return keyFnAllowed(v, hold, home) ? v : 0;
@@ -491,13 +502,14 @@ index 0000000..2e102e0
 +	return Object.fromEntries(DM32_KEYS.map((k) => [k.token, { press: getFn(slots, k.role, false, k.home), hold: getFn(slots, k.role, true, k.home) }]));
 +}
 +
-+// keyassign_set: a role's slot set, the slots converted to the second layout first (another firmware's: cleared)
++// keyassign_set: a role's slot set, the slots converted to layout 3 first (another firmware's: cleared)
 +function setFn(slots, role, hold, fn, home) {
 +	if (slots[0] !== KEY_MARKER) {
-+		const v2 = Array(QUICK_SLOTS).fill(0);
-+		v2[0] = KEY_MARKER;
-+		for (let r = 0; r < V1_ROLES; r++) v2[1 + r] = getFn(slots, r, false, false) | (getFn(slots, r, true, false) << 8);
-+		slots.splice(0, QUICK_SLOTS, ...v2);
++		const now = Array(QUICK_SLOTS).fill(0);
++		now[0] = KEY_MARKER;
++		const roles = slots[0] === KEY_MARKER_V2 ? ROLES : V1_ROLES;
++		for (let r = 0; r < roles; r++) now[1 + r] = getFn(slots, r, false, false) | (getFn(slots, r, true, false) << 8);
++		slots.splice(0, QUICK_SLOTS, ...now);
 +	}
 +	const v = keyFnAllowed(fn, hold, home) ? fn : 0;
 +	slots[1 + role] = hold ? (slots[1 + role] & 0xFF) | (v << 8) : (slots[1 + role] & 0xFF00) | v;
@@ -565,7 +577,7 @@ index 7095190..4c58291 100644
 +	encodeKeyAssign(s.keyAssign, b);
  }
 diff --git a/static/js/editor/app.js b/static/js/editor/app.js
-index ed11c65..9ca712b 100644
+index 7e5d118..8c03ad1 100644
 --- a/static/js/editor/app.js
 +++ b/static/js/editor/app.js
 @@ -16,21 +16,22 @@ import { LIMITS, decodeGeneral } from "../codeplug/records.js?v=4a6f63fa1c";
@@ -631,7 +643,7 @@ index ed11c65..9ca712b 100644
  	if (tab === "iddb") return view.replaceChildren(extensions.iddbTab(api()), nxdnSection(api()));
  	if (tab === "systems") return view.replaceChildren(systemsTab(api(), features()));
  	if (tab === "problems") return view.replaceChildren(problemsTab(p));
-@@ -493,7 +495,7 @@ function bootImageField(g) {
+@@ -503,7 +505,7 @@ function bootImageField(g) {
  		h("span", { class: "small muted" }, t("editor.general.boot_image_help")), err);
  }
  
@@ -640,7 +652,7 @@ index ed11c65..9ca712b 100644
  	const g = S.model.general;
  	const field = (key, label, max, help, parse) => {
  		const input = h("input", { type: "text", value: g[key] ?? "", maxlength: max, id: "g-" + key, spellcheck: "false" });
-@@ -514,72 +516,52 @@ function radioTab() {
+@@ -524,72 +526,52 @@ function radioTab() {
  		const n = Number(v.trim() || 0);
  		return Number.isInteger(n) && n >= lo && n <= hi ? { value: n } : { error: t("editor.err.range", { min: lo, max: hi }) };
  	};
@@ -755,7 +767,7 @@ index ed11c65..9ca712b 100644
  }
  
  // --- Signaling tone roll and preview ---
-@@ -643,7 +625,7 @@ function signalingTones(general) {
+@@ -653,7 +635,7 @@ function signalingTones(general) {
  				h("span", { class: tone.hz[i] === 0 ? "sig-pause" : "", style:
  					`width:${ms / SIG_MS_MAX * 100}%;height:${Math.max(8, tone.hz[i] / SIG_HZ_MAX * 100)}%` })));
  		}
@@ -764,7 +776,7 @@ index ed11c65..9ca712b 100644
  		update();
  		return h("details", { class: "sig-card", open: current != null },
  			h("summary", {}, h("strong", {}, title), summary),
-@@ -700,11 +682,14 @@ async function playSignalingTone(tone, row) {
+@@ -710,11 +692,14 @@ async function playSignalingTone(tone, row) {
  function problemsTab(p) {
  	if (!p.length) return notice(t("editor.problems.none"), "ok");
  	const rows = p.map((x) => {
@@ -781,7 +793,7 @@ index ed11c65..9ca712b 100644
  		const actions = [go];
  		if (x.table === "channels" && x.code === "duplicate") {
  			const label = t("editor.problems.unique");
-@@ -827,7 +812,15 @@ function saveFile(kind) {
+@@ -837,7 +822,15 @@ function saveFile(kind) {
  	if (errors.length) return say(t("editor.err.fix_first", { n: errors.length }), "bad");
  	const img = encode(S.model);
  	withoutSecrets(img.bytes);
@@ -799,7 +811,7 @@ index ed11c65..9ca712b 100644
  
  function saveImage(kind, img) {
 diff --git a/static/js/editor/modesview.js b/static/js/editor/modesview.js
-index 97d8676..aa3fe55 100644
+index db41093..c198754 100644
 --- a/static/js/editor/modesview.js
 +++ b/static/js/editor/modesview.js
 @@ -253,12 +253,13 @@ function cell(h, t, col, r) {
@@ -1313,10 +1325,10 @@ index 0000000..f16deec
 +}
 diff --git a/tests/settings-keys.test.mjs b/tests/settings-keys.test.mjs
 new file mode 100644
-index 0000000..42be346
+index 0000000..15e8be1
 --- /dev/null
 +++ b/tests/settings-keys.test.mjs
-@@ -0,0 +1,228 @@
+@@ -0,0 +1,237 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 Jeff Gustafson
 +// The radio's settings in the codeplug editor (DM32-nxdn-p25 docs/plans/settings-keys.json): each key of the settings
@@ -1459,22 +1471,31 @@ index 0000000..42be346
 +	const img = encode(m);
 +	const slots = (b) => Array.from({ length: 10 }, (_, i) => b[QUICK_KEYS + 2 * i] | (b[QUICK_KEYS + 2 * i + 1] << 8));
 +	const put = (b, s) => s.forEach((v, i) => { b[QUICK_KEYS + 2 * i] = v & 0xFF; b[QUICK_KEYS + 2 * i + 1] = v >> 8; });
-+	// another firmware's slots: Default everywhere, kept until a change; the change writes layout 2 cleared
++	// another firmware's slots: Default everywhere, kept until a change; the change writes layout 3 cleared
 +	put(img.bytes, [0x1111, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
 +	assert.deepEqual(decodeKeyAssign(img.bytes).sk1, { press: 0, hold: 0 });
 +	const before = img.bytes.slice();
 +	encodeKeyAssign(decodeKeyAssign(img.bytes), img.bytes);
 +	assert.deepEqual(img.bytes, before);
 +	encodeKeyAssign({ ...decodeKeyAssign(img.bytes), sk2: { press: 7, hold: 8 } }, img.bytes);
-+	assert.deepEqual(slots(img.bytes), [0x4B02, 0, 0x0807, 0, 0, 0, 0, 0, 0, 0]);
-+	// layout 2: press low byte, hold high; P1 and P2 are roles 2 and 3; Monitor can't be a home key's
-+	put(img.bytes, [0x4B02, 0x0002, 0x0F10, 0x0002, 0x0B04, 0, 0, 0, 0, 0]);
++	assert.deepEqual(slots(img.bytes), [0x4B03, 0, 0x0807, 0, 0, 0, 0, 0, 0, 0]);
++	// layout 3: press low byte, hold high; P1 and P2 are roles 2 and 3; Monitor can't be a home key's; 23-28 the
++	// upstream fork's numbers (DG-ID up, down, Talkaround, Broadcast FM, Link, Timeslot)
++	put(img.bytes, [0x4B03, 0x0002, 0x0F10, 0x0002, 0x0B04, 0, 0, 0, 0, 0]);
 +	assert.deepEqual(decodeKeyAssign(img.bytes), { sk1: { press: 2, hold: 0 }, sk2: { press: 16, hold: 15 }, p1: { press: 0, hold: 0 }, p2: { press: 4, hold: 11 } });
-+	// layout 1: role r's press at 1 + 2r, hold at 2 + 2r; rewritten as layout 2 by a change
++	put(img.bytes, [0x4B03, 23 | (24 << 8), 27 | (28 << 8), 25 | (26 << 8), 0, 0, 0, 0, 0, 0]);
++	assert.deepEqual(decodeKeyAssign(img.bytes), { sk1: { press: 23, hold: 24 }, sk2: { press: 27, hold: 28 }, p1: { press: 25, hold: 26 }, p2: { press: 0, hold: 0 } });
++	// layout 2 (this branch's earlier releases): 23 reads as Link (27), 24 as Timeslot (28); a change rewrites every
++	// role as layout 3
++	put(img.bytes, [0x4B02, 23 | (24 << 8), 0x0F10, 0, 0, 0, 0, 0, 0, 24]);
++	assert.deepEqual(decodeKeyAssign(img.bytes).sk1, { press: 27, hold: 28 });
++	encodeKeyAssign({ ...decodeKeyAssign(img.bytes), p2: { press: 13, hold: 0 } }, img.bytes);
++	assert.deepEqual(slots(img.bytes), [0x4B03, 27 | (28 << 8), 0x0F10, 0, 13, 0, 0, 0, 0, 28]);
++	// layout 1: role r's press at 1 + 2r, hold at 2 + 2r; rewritten as layout 3 by a change
 +	put(img.bytes, [0x4B01, 7, 8, 16, 15, 5, 6, 0, 0, 0]);
 +	assert.deepEqual(decodeKeyAssign(img.bytes).p1, { press: 5, hold: 6 });
 +	encodeKeyAssign({ ...decodeKeyAssign(img.bytes), p2: { press: 13, hold: 0 } }, img.bytes);
-+	assert.deepEqual(slots(img.bytes), [0x4B02, 0x0807, 0x0F10, 0x0605, 13, 0, 0, 0, 0, 0]);
++	assert.deepEqual(slots(img.bytes), [0x4B03, 0x0807, 0x0F10, 0x0605, 13, 0, 0, 0, 0, 0]);
 +	// through the model
 +	const back = decode(img);
 +	assert.deepEqual(back.general.keyAssign.p2, { press: 13, hold: 0 });

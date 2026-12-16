@@ -8,6 +8,11 @@ before you install it:
 - Transmit on a trunked system only if its administrator authorized you and assigned your unit ID.
 - Protected calls play when the radio supports the selected algorithm and has its key. For NXDN conventional voice, see [NXDN 15-bit scrambler](#nxdn-15-bit-scrambler).
 
+## Display style
+
+Choose **Settings → Display → Visual style → Light Pink** for the pastel Bubbles palette.
+It uses blush cards, plum text and a darker pink selection. The Spanish menu calls it **Rosa claro**.
+
 ## Channel modes
 
 | Mode | Screen | What it is |
@@ -24,6 +29,11 @@ receive-only tuning above those bands. At 800 MHz, the synthesizer lock and usef
 have not been confirmed. Tune the actual output frequency and compare with an independent receiver before
 diagnosing a trunking or channel-plan problem.
 
+From **600 to 900 MHz**, [experimental adaptive receive gain](weak-uhf-rx.md)
+is active by default on weak signals with a locked synthesizer. The receiver
+returns to normal gain on strong signals. Sensitivity has not been measured
+in this range. Check successful decodes and dropouts when comparing builds.
+
 ### NXDN 15-bit scrambler
 
 1. In the web CPS, open **Radio → Keyring** and add an **NXDN scrambler** key. Enter the key as a decimal number from 1 to 32767. Assign a key ID from 0 to 63.
@@ -31,6 +41,8 @@ diagnosing a trunking or channel-plan problem.
 3. Write the codeplug. A saved conventional NXDN channel can also select an installed key from **Channels → [channel] → NXDN scrambler** on the radio. Hold **OK** to save.
 
 Both radios must use the same seed and key ID. A scrambled memory with a missing key refuses PTT. The scrambler is for conventional voice. AES-256 and Type-C channels retain their existing settings.
+
+For interoperability checks, Debug Link **view nxdn** reports `nxdn.rx_cipher` and `nxdn.rx_key_id` after decoding the call's signaling. Cipher 1 means 15-bit Scrambler, 2 means DES and 3 means AES. These fields identify the on-air settings without exposing key material.
 
 CSVs carry the rate, key ID and **NXDN Scrambler TX**, while the base **RX Only** column is set for compatibility with older editors. CSVs and shared zones omit the seed. Use a private backup to retain keys.
 
@@ -45,6 +57,16 @@ USB debug view `nxdn_trunk` shows valid and failed control frames, the decoded s
 for which the tuner rejects the frequency leaves the receiver on control. To read the counters, run
 `python3 tools/rfoundry_debug.py view --section nxdn_trunk` from the composed RadioFoundry tree. The firmware
 handles voice. Data, status and short-message transactions use other NXDN services.
+
+## Frequency Copy on the DM-32UV
+
+On the listening radio, select an FM channel or set the VFO to FM in the band to search. Open **Tools → Frequency Copy**
+and transmit nearby in FM on the other radio. The copy tool searches 136–174 MHz or 400–480 MHz, according to the
+selected band. It displays the detected frequency and any standard CTCSS or DCS tone it finds.
+DCS capture checks both alignments of the FD6818 scan result against the standard code table, for normal and inverted codes.
+
+Choose **Save RX Only** to create a new FM memory with the detected receive frequency and tone. Add it to a zone
+from the channel editor. Leaving the tool restores the channel you were using.
 
 ## Aviation AM receive
 
@@ -276,6 +298,10 @@ Reporting your position to an APRS gateway over DMR is a different thing, set un
 
 Group calls on the channel's talkgroup play, and so do all calls with Hear All Groups. The radio goes to the voice
 channel and comes back to the control channel after the call.
+
+In **RX Only**, Motorola Phase 1 patched calls also follow their assigned voice channel. **Hear All Groups** can
+follow the grant as soon as it is heard. With a selective channel, the control channel must first announce a
+patch that includes the selected talkgroup or a member of the RX group list.
 
 Select **P25 Trunk** in the channel editor or the VFO mode cycle (**\* → 4**). The channel editor includes **WACN** (five hex digits) and **System ID** (three hex digits). Like NAC entry, number keys enter digits and the knob/arrow keys cycle the last digit through A–F. Zero accepts any system for receive.
 

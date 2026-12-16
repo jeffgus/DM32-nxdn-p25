@@ -1,8 +1,8 @@
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index 83296a0b..b4571e16 100644
+index e1245ad..54f72cd 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
-@@ -2003,7 +2003,12 @@ static void copy_name_sized(char *out, size_t len, const char *name)
+@@ -2168,7 +2168,12 @@ static void copy_name_sized(char *out, size_t len, const char *name)
  	memset(out + n, 0, len - n);
  }
  
@@ -16,7 +16,7 @@ index 83296a0b..b4571e16 100644
  {
  	if (id == 0)
  		return "";
-@@ -2012,15 +2017,30 @@ static const char *find_name_text(radio_sm_t *sm, uint32_t id, bool group)
+@@ -2177,15 +2182,30 @@ static const char *find_name_text(radio_sm_t *sm, uint32_t id, bool group)
  			return sm->names[i].name;
  	}
  	for (uint8_t i = 0; i < RADIO_LOOKUPS; i++) {
@@ -48,7 +48,7 @@ index 83296a0b..b4571e16 100644
  #if CONFIG_DMR_NETWORKS
  	// A repeater on a network: a talkgroup's name is the network's, from its directory (the prefix taken off)
  	uint32_t num;
-@@ -2040,12 +2060,24 @@ static const char *find_name_text(radio_sm_t *sm, uint32_t id, bool group)
+@@ -2205,12 +2225,24 @@ static const char *find_name_text(radio_sm_t *sm, uint32_t id, bool group)
  	return n->name;
  }
  
@@ -73,7 +73,7 @@ index 83296a0b..b4571e16 100644
  #if CONFIG_DMR_NETWORKS
  // A repeater on a network (docs/spec/dmr-networks.md 1): the channel's binding makes its talk target the network's
  // talkgroup in use (direct) or its gateway talkgroup (dialed), with the repeater's prefix. Called with the channel's
-@@ -7742,9 +7774,9 @@ static bool air_poll(radio_sm_t *sm, uint32_t now_ms)
+@@ -8266,9 +8298,9 @@ static bool air_poll(radio_sm_t *sm, uint32_t now_ms)
  	if (nxdn_now(sm)) {
  		bool updated = radio_nxdn_poll(&sm->view.nxdn);
  		if (updated) {
@@ -87,10 +87,10 @@ index 83296a0b..b4571e16 100644
  		return updated;
  	}
 diff --git a/core/radio/radio_sm.h b/core/radio/radio_sm.h
-index b4dc5788..925b86c3 100644
+index f33b0e8..5677c93 100644
 --- a/core/radio/radio_sm.h
 +++ b/core/radio/radio_sm.h
-@@ -273,6 +273,7 @@ typedef struct {
+@@ -307,6 +307,7 @@ typedef struct {
  typedef struct {
  	uint32_t id;
  	bool group;
@@ -99,7 +99,7 @@ index b4dc5788..925b86c3 100644
  } radio_lookup_t;
  #endif
 diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
-index 3c7e6963..46d9b0be 100644
+index 3c7e696..46d9b0b 100644
 --- a/docs/spec/dmr-networks.md
 +++ b/docs/spec/dmr-networks.md
 @@ -174,6 +174,20 @@ record page is its record count (2), then records back to back, the rest 0xFF. A
@@ -133,7 +133,7 @@ index 3c7e6963..46d9b0be 100644
  (channel, network, prefix, width, default). A command is a number, or `{ number = N, call = "private" }`. A key
  that is none of these is an error. A repeater whose prefix can't send its default talkgroup or one of its
 diff --git a/tests/host/netWriteTest.py b/tests/host/netWriteTest.py
-index 95680145..05a3e519 100644
+index 9568014..05a3e51 100644
 --- a/tests/host/netWriteTest.py
 +++ b/tests/host/netWriteTest.py
 @@ -314,6 +314,43 @@ def dmrgateway_check(d):
@@ -190,10 +190,10 @@ index 95680145..05a3e519 100644
      with tempfile.TemporaryDirectory() as d:
          defs_path = write_lists(d)
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index 3208565f..e8a9b1b4 100644
+index 8c2d5f8..f478468 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -9802,6 +9802,84 @@ static void nxdn_defaults(void)
+@@ -10419,6 +10419,84 @@ static void nxdn_defaults(void)
  	radio_req_nxdn_settings(&nxdn_default_set);
  }
  
@@ -278,7 +278,7 @@ index 3208565f..e8a9b1b4 100644
  static void test_nxdn_rx(void)
  {
  	static char buf[4096];
-@@ -9837,14 +9915,20 @@ static void test_nxdn_rx(void)
+@@ -10454,14 +10532,20 @@ static void test_nxdn_rx(void)
  	v_decode_hook = dec_hook;
  	nfar_next = 0;
  	added_contact = (contact_t){ "NX Ops", 20, CONTACT_GROUP, 0 };	// the group's stored contact
@@ -301,7 +301,7 @@ index 3208565f..e8a9b1b4 100644
  	CHECK(v->src == 2001 && v->dst == 20 && v->ran == 1 && !(v->flags & (RADIO_NXDN_UNIT | RADIO_NXDN_ENC)));
  	CHECK(dec_in_order >= 30);
 diff --git a/tools/net_write.py b/tools/net_write.py
-index 331abb8f..c32d45d7 100644
+index 331abb8..c32d45d 100644
 --- a/tools/net_write.py
 +++ b/tools/net_write.py
 @@ -13,7 +13,7 @@ protocol (tools/cps_fast.py). The firmware reads them with core/codeplug/net_dir

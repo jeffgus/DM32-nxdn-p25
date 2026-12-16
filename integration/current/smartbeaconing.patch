@@ -1,5 +1,5 @@
 diff --git a/core/aprs/aprs.c b/core/aprs/aprs.c
-index 78b95ea3..8369748d 100644
+index a66697f..e845f12 100644
 --- a/core/aprs/aprs.c
 +++ b/core/aprs/aprs.c
 @@ -10,7 +10,7 @@
@@ -19,7 +19,7 @@ index 78b95ea3..8369748d 100644
  	c->level = APRS_LEVEL_DEFAULT;
  	c->txdelay = APRS_TXDELAY_DEFAULT;
  	c->via = APRS_VIA_RF;
-@@ -130,13 +131,7 @@ static void apply_cfg(void)
+@@ -133,13 +134,7 @@ static void apply_cfg(void)
  	b->auto_on = c->tx_on;
  	b->interval_s = c->interval_s;
  	b->smart = c->smart;
@@ -34,7 +34,7 @@ index 78b95ea3..8369748d 100644
  	b->distance_m = c->distance_m;
  	b->after_ptt = c->after_ptt;
  	b->ptt_gap_s = PTT_GAP_S;
-@@ -144,6 +139,7 @@ static void apply_cfg(void)
+@@ -147,6 +142,7 @@ static void apply_cfg(void)
  	b->min_s = AUTO_MIN_S;
  }
  
@@ -42,7 +42,7 @@ index 78b95ea3..8369748d 100644
  static void reload_cfg(void)
  {
  	settings_t st;
-@@ -151,6 +147,7 @@ static void reload_cfg(void)
+@@ -154,6 +150,7 @@ static void reload_cfg(void)
  	settings_read(&st);
  	cfg_from_settings(&st, &c);
  	LOCK();
@@ -50,7 +50,7 @@ index 78b95ea3..8369748d 100644
  	aprs_s.cfg = c;
  	apply_cfg();
  	UNLOCK();
-@@ -194,6 +191,7 @@ static bool beacon(uint8_t why, const position_fix_t *f)
+@@ -197,6 +194,7 @@ static bool beacon(uint8_t why, const position_fix_t *f)
  void aprs_init(uint32_t now_ms)
  {
  	memset(&aprs_s, 0, sizeof(aprs_s));
@@ -58,7 +58,7 @@ index 78b95ea3..8369748d 100644
  	aprs_s.now = now_ms;
  	aprs_ax25_init(now_ms);
  	reload_cfg();
-@@ -244,6 +242,7 @@ void aprs_tick(const aprs_radio_t *r, uint32_t now_ms)
+@@ -254,6 +252,7 @@ void aprs_tick(const aprs_radio_t *r, uint32_t now_ms)
  		bp.speed_kmh = f->speed_kmh;
  		bp.course = f->course;
  	}
@@ -66,7 +66,7 @@ index 78b95ea3..8369748d 100644
  	uint8_t why = aprs_beacon_due(&aprs_s.bc, &aprs_s.bcfg, &bp, now_ms);
  	if (why != APRS_WHY_NONE && f != NULL) {
  		if (beacon(why, f)) {
-@@ -346,6 +345,9 @@ void aprs_set_cfg(const aprs_cfg_t *c, uint32_t now_ms)
+@@ -356,6 +355,9 @@ void aprs_set_cfg(const aprs_cfg_t *c, uint32_t now_ms)
  	settings_end(now_ms);
  	LOCK();
  	bool was_on = aprs_s.cfg.tx_on;
@@ -77,7 +77,7 @@ index 78b95ea3..8369748d 100644
  	apply_cfg();
  	if (v.tx_on && !was_on) {
 diff --git a/core/aprs/aprs.h b/core/aprs/aprs.h
-index f39d025e..8be13d48 100644
+index ac07c09..4ab4887 100644
 --- a/core/aprs/aprs.h
 +++ b/core/aprs/aprs.h
 @@ -19,6 +19,7 @@
@@ -88,7 +88,7 @@ index f39d025e..8be13d48 100644
  #include "position/position.h"
  
  #define APRS_TOCALL		"APZRDF"	// destination: the experimental APZ block (docs/spec/aprs.md 4.2)
-@@ -55,6 +56,7 @@ typedef struct {
+@@ -56,6 +57,7 @@ typedef struct {
  	bool messaging;		// we take messages
  	uint16_t interval_s;	// 0 = none
  	bool smart;
@@ -97,7 +97,7 @@ index f39d025e..8be13d48 100644
  	bool after_ptt;
  	bool boot;
 diff --git a/core/aprs/aprs_beacon.c b/core/aprs/aprs_beacon.c
-index 82cef734..7db8ad74 100644
+index 82cef73..7db8ad7 100644
 --- a/core/aprs/aprs_beacon.c
 +++ b/core/aprs/aprs_beacon.c
 @@ -30,22 +30,78 @@ void aprs_beacon_ptt_end(aprs_beacon_t *b, const aprs_beacon_cfg_t *cfg, uint32_
@@ -263,7 +263,7 @@ index 82cef734..7db8ad74 100644
  		period = m;
  	}
 diff --git a/core/aprs/aprs_beacon.h b/core/aprs/aprs_beacon.h
-index b14c6e5c..6d645e4a 100644
+index b14c6e5..6d645e4 100644
 --- a/core/aprs/aprs_beacon.h
 +++ b/core/aprs/aprs_beacon.h
 @@ -7,7 +7,9 @@
@@ -365,10 +365,10 @@ index b14c6e5c..6d645e4a 100644
  uint16_t aprs_beacon_next_s(const aprs_beacon_t *b, const aprs_beacon_cfg_t *cfg, const aprs_beacon_pos_t *pos,
  			    uint32_t now_ms);
 diff --git a/core/codeplug/codeplug_kv.h b/core/codeplug/codeplug_kv.h
-index 94c15f78..6f477885 100644
+index 2e07991..f142cd9 100644
 --- a/core/codeplug/codeplug_kv.h
 +++ b/core/codeplug/codeplug_kv.h
-@@ -111,6 +111,7 @@
+@@ -114,6 +114,7 @@
  #define CODEPLUG_KEY_APRS_SEND_VIA	0xD96Du	// enum: APRS sent via
  #define CODEPLUG_KEY_APRS_KISS		0xD96Eu	// bool: KISS on USB
  #define CODEPLUG_KEY_APRS_MORE		0xD96Fu	// record: APRS details
@@ -377,7 +377,7 @@ index 94c15f78..6f477885 100644
  #define CODEPLUG_KEY_ANSWER_CALL_ALERT	0xD981u	// bool: Answer call alerts
  #define CODEPLUG_KEY_MESSAGE_FORMAT	0xD982u	// enum: Message format
 diff --git a/core/debuglink/debuglink_aprs.c b/core/debuglink/debuglink_aprs.c
-index d5f5d958..b3927873 100644
+index d5f5d95..b392787 100644
 --- a/core/debuglink/debuglink_aprs.c
 +++ b/core/debuglink/debuglink_aprs.c
 @@ -51,6 +51,9 @@ static void view_settings(dl_text_t *t)
@@ -421,7 +421,7 @@ index d5f5d958..b3927873 100644
  	return DL_ST_OK;
  }
 diff --git a/core/debuglink/debuglink_proto.h b/core/debuglink/debuglink_proto.h
-index 69b7adf2..321efe5b 100644
+index 69b7adf..321efe5 100644
 --- a/core/debuglink/debuglink_proto.h
 +++ b/core/debuglink/debuglink_proto.h
 @@ -231,6 +231,14 @@ enum {
@@ -440,12 +440,12 @@ index 69b7adf2..321efe5b 100644
  
  // DL_CMD_SNMP operations (first payload byte; docs/spec/debuglink.md 3.17)
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index aae0f788..af869254 100644
+index 62a909a..3b90004 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
-@@ -1062,6 +1062,41 @@ msgctxt "HINT_0_9_PICK_BACK"
- msgid "0-9 pick  Back"
- msgstr "0-9 elegir  Atrás"
+@@ -1227,6 +1227,41 @@ msgctxt "APRS_WHY_CANT_RECEIVE"
+ msgid "This radio can't receive APRS"
+ msgstr "Esta radio no recibe APRS"
  
 +#: core/ui/ui_aprs.c
 +msgctxt "APRS_LABEL_LOW_SPEED"
@@ -486,12 +486,12 @@ index aae0f788..af869254 100644
  msgctxt "APRS_DIAG_REFRESH"
  msgid "Refresh"
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index a23328b7..53da0f10 100644
+index fc39bd6..7b967cd 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
-@@ -1062,6 +1062,41 @@ msgctxt "HINT_0_9_PICK_BACK"
- msgid "0-9 pick  Back"
- msgstr "0-9 choix  Retour"
+@@ -1227,6 +1227,41 @@ msgctxt "APRS_WHY_CANT_RECEIVE"
+ msgid "This radio can't receive APRS"
+ msgstr "Pas de RX APRS"
  
 +#: core/ui/ui_aprs.c
 +msgctxt "APRS_LABEL_LOW_SPEED"
@@ -532,12 +532,12 @@ index a23328b7..53da0f10 100644
  msgctxt "APRS_DIAG_REFRESH"
  msgid "Refresh"
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index 10755e1f..e010239b 100644
+index 686951a..8e4980f 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
-@@ -1062,6 +1062,41 @@ msgctxt "HINT_0_9_PICK_BACK"
- msgid "0-9 pick  Back"
- msgstr "0-9 scegli  Indietro"
+@@ -1227,6 +1227,41 @@ msgctxt "APRS_WHY_CANT_RECEIVE"
+ msgid "This radio can't receive APRS"
+ msgstr "Questa radio non riceve APRS"
  
 +#: core/ui/ui_aprs.c
 +msgctxt "APRS_LABEL_LOW_SPEED"
@@ -578,12 +578,12 @@ index 10755e1f..e010239b 100644
  msgctxt "APRS_DIAG_REFRESH"
  msgid "Refresh"
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index dcdbf171..d7c9c0d4 100644
+index 72123c5..9970651 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
-@@ -1064,6 +1064,41 @@ msgctxt "HINT_0_9_PICK_BACK"
- msgid "0-9 pick  Back"
- msgstr "0-9 选  返回"
+@@ -1229,6 +1229,41 @@ msgctxt "APRS_WHY_CANT_RECEIVE"
+ msgid "This radio can't receive APRS"
+ msgstr "本机无法接收 APRS"
  
 +#: core/ui/ui_aprs.c
 +msgctxt "APRS_LABEL_LOW_SPEED"
@@ -624,7 +624,7 @@ index dcdbf171..d7c9c0d4 100644
  msgctxt "APRS_DIAG_REFRESH"
  msgid "Refresh"
 diff --git a/core/ui/ui_aprs.c b/core/ui/ui_aprs.c
-index 2b134580..b987c764 100644
+index 4b55dc9..da1ae57 100644
 --- a/core/ui/ui_aprs.c
 +++ b/core/ui/ui_aprs.c
 @@ -2,8 +2,8 @@
@@ -632,22 +632,22 @@ index 2b134580..b987c764 100644
  // Tools > APRS (docs/spec/aprs.md 10): what APRS is doing (callsign, frequency, position, next beacon, or why nothing
  // can be sent) and the everyday choices, one row each: send now, automatic beacons, the frequency (region), the RF
 -// power (as the channel, or a level of its own), the digipeater path (the hops), our SSID, the interval, SmartBeaconing, the
--// way out (radio / DMR / both), KISS on the host port, and the stations heard (receive builds). Where the position
-+// power (as the channel, or a level of its own), the digipeater path (the hops), our SSID, the interval, SmartBeaconing
-+// (its own page, aprs-smart), the way out (radio / DMR / both), KISS on the host port, and the stations heard (receive builds). Where the position
- // comes from is the position service's (Settings > Location, ui_position.c). The rest (symbol, comment, digital
- // destination, iGate, digipeater) is set with qdmr, the debug link or tools/rfoundry_debug.py (aprs.md 11).
- #include <string.h>
-@@ -295,7 +295,7 @@ static void aprs_select(uint16_t i, bool hold)
+-// way out (radio / DMR / both), the beacon's symbol and comment (RF), KISS on the host port, and the stations heard
++// power (as the channel, or a level of its own), the digipeater path (the hops), our SSID, the interval, SmartBeaconing (its own
++// page, aprs-smart), the way out (radio / DMR / both), the beacon's symbol and comment (RF), KISS on the host port, and the stations heard
+ // (receive builds). Where the position comes from is the position service's (Settings > Location, ui_position.c). The
+ // rest (a symbol outside the list, digital format, iGate, digipeater) is set with qdmr, the debug link or
+ // tools/rfoundry_debug.py (aprs.md 11).
+@@ -462,7 +462,7 @@ static void aprs_select(uint16_t i, bool hold)
  		c.ssid = (uint8_t)((c.ssid + (hold ? 15u : 1u)) % 16u);	// 0-15, wrapping; hold steps back
  		break;
  	case AP_INTERVAL: c.interval_s = intervals[(interval_index(c.interval_s) + 1u) % N_INTERVALS]; break;
 -	case AP_SMART: c.smart = !c.smart; break;
 +	case AP_SMART: ui_push(SCR_APRS_SMART, 0); return;
  	case AP_VIA: c.via = (uint8_t)((c.via + 1u) % APRS_VIA_COUNT); break;
- 	case AP_KISS: c.kiss = !c.kiss; break;
- 	case AP_HEARD:
-@@ -323,6 +323,112 @@ const ui_scr_def_t ui_aprs_screen = {
+ 	case AP_DMR_DST:
+ 		aprs_begin_edit(AP_DMR_DST);
+@@ -516,6 +516,112 @@ const ui_scr_def_t ui_aprs_screen = {
  	.count = aprs_count, .item = aprs_item, .select = aprs_select, .body = aprs_body,
  };
  
@@ -761,7 +761,7 @@ index 2b134580..b987c764 100644
  #if CONFIG_APRS_RX
  static uint8_t frame_bytes[AX25_FRAME_MAX];
 diff --git a/core/ui/ui_keys.h b/core/ui/ui_keys.h
-index 1ed2b369..f0b8c498 100644
+index 1ed2b36..f0b8c49 100644
 --- a/core/ui/ui_keys.h
 +++ b/core/ui/ui_keys.h
 @@ -16,6 +16,7 @@
@@ -789,10 +789,10 @@ index 1ed2b369..f0b8c498 100644
  	UI_KEY_REC(CODEPLUG_KEY_CRASH_REPORT, CONFIG_CRASH_REPORT, ui_keys_t, crash),
  };
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index b8ac1cba..8d1896f9 100644
+index b5fac2d..c194745 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -85,6 +85,7 @@ extern const ui_scr_def_t ui_find_screen;
+@@ -98,6 +98,7 @@ extern const ui_scr_def_t ui_find_screen;
  extern const ui_scr_def_t ui_dmr_dial_screen;
  #endif
  extern const ui_scr_def_t ui_aprs_screen, ui_aprs_heard_screen, ui_aprs_station_screen;	// ui_aprs.c
@@ -800,7 +800,7 @@ index b8ac1cba..8d1896f9 100644
  #if CONFIG_APRS_RX
  extern const ui_scr_def_t ui_aprs_frame_screen, ui_aprs_scope_screen, ui_aprs_sonde_screen;
  #endif
-@@ -11143,7 +11144,7 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+@@ -11586,7 +11587,7 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
  #endif
  	[SCR_EMERGENCY] = &emergency_screen, [SCR_SCAN] = &scan_screen,
  	[SCR_ROAM] = &roam_screen, [SCR_APRS] = &ui_aprs_screen, [SCR_APRS_HEARD] = &ui_aprs_heard_screen,
@@ -810,10 +810,10 @@ index b8ac1cba..8d1896f9 100644
  	[SCR_APRS_FRAME] = &ui_aprs_frame_screen,
  	[SCR_APRS_SCOPE] = &ui_aprs_scope_screen,
 diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
-index 86dece1b..7415bc96 100644
+index 4c68b2d..772f7cb 100644
 --- a/core/ui/ui_nav.h
 +++ b/core/ui/ui_nav.h
-@@ -70,6 +70,7 @@ typedef enum {
+@@ -73,6 +73,7 @@ typedef enum {
  	SCR_SIGNAL_TOOLS,
  #endif
  	SCR_NEARBY_REPEATERS, SCR_APRS_FRAME, SCR_APRS_SCOPE, SCR_APRS_SONDE,
@@ -822,7 +822,7 @@ index 86dece1b..7415bc96 100644
  	SCR_M17,	// M17 on a channel (ui_m17.c): the destination and the gateway's commands
  #endif
 diff --git a/core/ui/ui_svc_setkeys.c b/core/ui/ui_svc_setkeys.c
-index ac5ce7db..a46677d9 100644
+index ac5ce7d..a46677d 100644
 --- a/core/ui/ui_svc_setkeys.c
 +++ b/core/ui/ui_svc_setkeys.c
 @@ -269,6 +269,7 @@ void ui_keys_unpack(ui_keys_t *k)
@@ -852,7 +852,7 @@ index ac5ce7db..a46677d9 100644
  	}
  #endif
 diff --git a/docs/spec/aprs.md b/docs/spec/aprs.md
-index eb06edf7..6fd6ad06 100644
+index c4fe8a8..b81ec98 100644
 --- a/docs/spec/aprs.md
 +++ b/docs/spec/aprs.md
 @@ -100,8 +100,9 @@ with the DMR backend alone.
@@ -937,19 +937,19 @@ index eb06edf7..6fd6ad06 100644
 +
  ## 8. Positions over DMR
  
- Built with `CONFIG_APRS_DMR`. Send via (AFSK / DMR / Both; DMR always in a build without the AX.25 half): DMR
-@@ -389,7 +439,7 @@ frequency, not amateur, no AFSK), the position and its source, the next beacon a
- position now, Automatic beacons, Frequency (region: N America 144.390, Europe 144.800, Australia 145.175, New Zealand
- 144.575, Japan 144.660, China 144.640, Custom), Power (As channel, then each of the board's levels), Path (the
+ Built with `CONFIG_APRS_DMR`. Send via (FM (AFSK) / DMR / Both; DMR always in a build without the AX.25 half): DMR
+@@ -393,7 +443,7 @@ position now, Automatic beacons, Frequency (region: N America 144.390, Europe 14
+ 144.575, Japan 144.660, China 144.640, Brazil 145.570, Custom; hold OK to enter a custom frequency), Power (As channel,
+ then each of the board's levels), Path (the
  digipeater path of RF packets: None, WIDE1-1, WIDE1-1,WIDE2-1, WIDE2-1, WIDE2-2; OK steps to the next and WIDE2-2
--wraps to None), Interval (Off, 1, 2, 5, 10, 30 min), SmartBeaconing, Send via (AFSK, DMR, Both), KISS on USB, Stations
-+wraps to None), Interval (Off, 1, 2, 5, 10, 30 min), SmartBeaconing (shows On or Off; OK opens its page, below), Send via (AFSK, DMR, Both), KISS on USB, Stations
- heard (RX builds: the list, most recent first, dimmed when heard through a digipeater; a station with a position shows
- its distance and compass point from ours, `position_now` as DMR GPS Info uses it, "14.5 km NE" by `sb_range`,
- left out first when the row is too narrow, and nothing without a position on either side; that row's age is the
-@@ -406,6 +456,14 @@ The page shows the rows the build has:
- | No `CONFIG_APRS_DMR` | Send via | the same |
- | No `CONFIG_APRS_AFSK` | Frequency, Power, Path, Send via, Stations heard, SSID; "KISS on USB" reads "NMEA on USB" | position, next beacon, count |
+-wraps to None), Interval (Off, 1, 2, 5, 10, 30 min), SmartBeaconing, Send via (FM (AFSK), DMR, Both), DMR destination
++wraps to None), Interval (Off, 1, 2, 5, 10, 30 min), SmartBeaconing (shows On or Off; OK opens its page, below), Send via (FM (AFSK), DMR, Both), DMR destination
+ (OK opens a numeric editor), Symbol (`CONFIG_APRS_AFSK`: OK steps through a list of common primary-table symbols,
+ `/[` Person, `/>` Car, `/k` Pickup, `/v` Van, `/u` Truck, `/<` Motorcycle, `/b` Bicycle, `/R` RV, `/U` Bus, `/s` Boat,
+ `/Y` Sailboat, `/'` Small aircraft, `/-` House, `/y` House with a yagi, `/;` Campsite, `/_` Weather station; a long
+@@ -415,6 +465,14 @@ The page shows the rows the build has:
+ | No `CONFIG_APRS_DMR` | Send via, DMR destination | the same |
+ | No `CONFIG_APRS_AFSK` | Frequency, Power, Path, Send via, Symbol, Comment, Stations heard, SSID; "KISS on USB" reads "NMEA on USB" | position, next beacon, count |
  
 +SmartBeaconing (`aprs-smart`): SmartBeaconing (On / Off), Low speed, High speed, Slow rate, Fast rate, Turn angle,
 +Turn slope, Turn time, numbered 1-8. OK steps a value up and wraps at its top to its bottom; a long OK steps down and
@@ -962,7 +962,7 @@ index eb06edf7..6fd6ad06 100644
  The digit keys follow the rows shown. Where the position comes from, the fixed position and "Send in calls" are
  in Settings > Location ([position.md](position.md) 6).
  
-@@ -429,7 +487,8 @@ debug link (`rfoundry_debug.py aprs set`) and later by qdmr through the native c
+@@ -438,7 +496,8 @@ debug link (`rfoundry_debug.py aprs set`) and later by qdmr through the native c
  (TX, SmartBeaconing, compressed, after PTT, boot, KISS, narrow, RX), `aprs_flags2` (iGate, iGate TX, messaging, UDT,
  to APRS-IS), `aprs_region`, `aprs_ssid`, `aprs_freq_hz`, `aprs_dmr_dst`, `aprs_interval_s`, `aprs_distance_m`,
  `aprs_symbol`, `aprs_path`, `aprs_level`, `aprs_power` (0 = the radio's current level, n = the board's level n - 1),
@@ -972,7 +972,7 @@ index eb06edf7..6fd6ad06 100644
  `aprs_lon`, `aprs_alt_m`, `aprs_pos_src`, the DMR GPS Info flag, `aprs_misc` bits 4-7) are the position service's
  ([position.md](position.md) 5): APRS never changes them, and its save keeps them. The codeplug's APRS record 1 (EEPROM 0x1588,
  64 bytes each) gives the SSID, path, symbol, comment and ambiguity when present; its fixed position and frequency
-@@ -452,7 +511,7 @@ is taken once at the first start-up, unless it is 0: that first time a 0 is mark
+@@ -468,7 +527,7 @@ is taken once at the first start-up, unless it is 0: that first time a 0 is mark
  SSID (a byte no one set would otherwise drop the SSID from every packet). A later CPS write of another SSID is taken.
  
  Defaults: TX off, region N America, SSID 7, symbol `/[`, path WIDE1-1,WIDE2-1, compressed, interval 10 min,
@@ -981,7 +981,7 @@ index eb06edf7..6fd6ad06 100644
  receive path.
  
  ## 12. Size
-@@ -464,7 +523,8 @@ AX.25, the tone plan, KISS, messages and the receive path.
+@@ -480,7 +539,8 @@ AX.25, the tone plan, KISS, messages and the receive path.
  ## 13. Tests
  
  Host: `make -C tests/host` runs `aprsTest` (spec vectors: AX.25, FCS, stuffing, KISS, every APRS format, NMEA, the
@@ -991,7 +991,7 @@ index eb06edf7..6fd6ad06 100644
  writes `aprs_test_44k1.wav` with three frames) and `aprsRadioTest` (the engine with the radio core: beacons on the
  air decoded back, the minimum interval, CSMA on a busy channel, PTT cutting a transmission, the not-amateur block,
  manual and after-PTT triggers, KISS and NMEA from the host, messages with acks, the station list, digipeating and
-@@ -503,6 +563,8 @@ is still to run on the HR_C7000 boards. Per-radio levels and results are in the
+@@ -519,6 +579,8 @@ is still to run on the HR_C7000 boards. Per-radio levels and results are in the
  ## 14. Open decisions
  
  - Default triggers: SmartBeaconing on with a 10 min interval fallback, after-PTT and boot off.
@@ -1001,7 +1001,7 @@ index eb06edf7..6fd6ad06 100644
  - The LRRP request ID and token for unsolicited reports to BrandMeister; whether LRRP answers should use the APRS
    position when there is no GPS. (Settings > Location > Send position, which drove nothing, is gone: the interval is
 diff --git a/docs/spec/debuglink.md b/docs/spec/debuglink.md
-index 7f74a1ba..addd5e67 100644
+index 773ed74..dfffd1a 100644
 --- a/docs/spec/debuglink.md
 +++ b/docs/spec/debuglink.md
 @@ -345,7 +345,7 @@ short. View 5: the `cps.*` and `cpsf.*` keys moved from `storage` to `cps` (27),
@@ -1013,7 +1013,7 @@ index 7f74a1ba..addd5e67 100644
  | 15 | `dmr_ip` | IP packets over DMR ([dmr-data.md](dmr-data.md) 12.5): `ip.built ip.compress_built ip.confirmed_built`, the settings `ip.compress` (off / auto / all) `ip.confirmed` (off / rules / all) `ip.tries ip.rule0 ip.rule1` (none, `id:N` or `port:N`) `ip.gateway_id` (the off-net route's DMR ID, 0 none), the gateway packet in the service `ip.busy ip.result` (idle / ok / failed ...), compression `ip.sap3 ip.sap4 ip.octets_saved ip.blocks_saved`, the gateway's packets `ip.packets ip.sent ip.failed`, confirmed `ip.cnf ip.cnf_tx ip.cnf_retries ip.cnf_acks ip.cnf_sacks ip.cnf_nacks ip.cnf_resyncs ip.cnf_timeouts ip.cnf_failed ip.cnf_too_long ip.cnf_other ip.cnf_other_last` (responses to us that didn't answer ours, the last packed as in [dmr-data.md](dmr-data.md) 12.5), confirmed data to us `ip.rx_sacks_sent ip.rx_nacks_sent ip.rx_duplicates ip.rx_crc9_mismatch`. Built without the data features: `ip.built=0` |
  | 16 | `net` | the radio's own services on the USB network link: with TCP (`tcp-services.md`) `tcp.open tcp.segs_in tcp.segs_out tcp.retransmits tcp.rst_out tcp.bad_checksum tcp.accepted tcp.refused tcp.no_slot tcp.timeouts` and the TCP services' keys, `net.link_up` and the netif counters; `net.built=0` without any of them (mDNS and TFTP moved to section 25 in view version 4) |
  | 17 | `snmp` | the SNMP agent ([snmp.md](snmp.md) 7): `snmp.built snmp.flags snmp.write_set snmp.trap_port`, counters `snmp.rf_requests rf_answers rf_dropped traps_usb traps_rf traps_dropped` (the protocol counters and the other settings: the MIB). Built without the agent: `snmp.built=0` |
-@@ -678,7 +678,7 @@ The state is in the `aprs` and `aprs_set` view sections.
+@@ -681,7 +681,7 @@ The state is in the `aprs` and `aprs_set` view sections.
  | 2 STATUS | text | a status packet (`>text`); `DL_ST_REFUSED` as above |
  | 3 MESSAGE | `CALL text` (addressee, one space, the text) | an APRS message with acks and retries; `DL_ST_BUSY` while one is still waiting |
  | 4 TEST_CALL | callsign, 0-9 characters | a RAM-only callsign override for bench tests; empty = back to the radio name. Not saved |
@@ -1023,7 +1023,7 @@ index 7f74a1ba..addd5e67 100644
  
  `rfoundry_debug.py aprs send | status TEXT | msg CALL TEXT | call [CALL] | set FIELD VALUE | nmea SENTENCE`.
 diff --git a/docs/spec/settings-keys.md b/docs/spec/settings-keys.md
-index 5a657454..5f034468 100644
+index 5a65745..5f03446 100644
 --- a/docs/spec/settings-keys.md
 +++ b/docs/spec/settings-keys.md
 @@ -127,6 +127,7 @@ settings. The value column gives the key's values; where the radio's differ, the
@@ -1065,19 +1065,19 @@ index 5a657454..5f034468 100644
  
  - The editor that ships with this branch keeps its own key table; `tools/check_keys.py --contract FILE` compares this
 diff --git a/docs/user/13-aprs.md b/docs/user/13-aprs.md
-index 0ddd3000..72893c35 100644
+index 7a16e33..557bd51 100644
 --- a/docs/user/13-aprs.md
 +++ b/docs/user/13-aprs.md
-@@ -36,7 +36,7 @@ frequency, your position and its source, and when the next beacon goes out. If t
+@@ -37,7 +37,7 @@ frequency, your position and its source, and when the next beacon goes out. If t
  | Power | As channel: APRS transmits at the radio's current power level. Or pick a level of its own, for example a low one for a nearby digipeater. Dimmed on radios that can't send APRS over the air |
  | Path | How far digipeaters pass your packets on: None, WIDE1-1, WIDE1-1,WIDE2-1 (the default), WIDE2-1 or WIDE2-2. See Path below. Dimmed on radios that can't send APRS over the air |
  | Interval | How often: Off, 1, 2, 5, 10 or 30 minutes |
 -| SmartBeaconing | More often when you move fast, at once after a turn, rarely when you stand still |
 +| SmartBeaconing | More often when you move fast, at once after a turn, rarely when you stand still. Shows On or Off; **OK** opens its page (see SmartBeaconing below) |
- | Send via | AFSK (on FM), DMR, or both |
- | KISS on USB | The radio works as a KISS TNC for APRS programs on the computer |
- | Stations heard | Stations the radio heard (radios that can receive APRS), newest first. A station that sent its position shows how far away and which way it was from yours, when the radio has a position too; the age on that row is then the age of that position. Other rows show when the station was last heard. Objects and items a station sends don't count as its position, and a position more than a day old is dropped. Select one and choose Message to fill its callsign |
-@@ -118,14 +118,45 @@ works whatever the receive setting. **Stations heard** shows the station and whe
+ | Send via | FM (AFSK), DMR, or Both. Both sends over FM and adds a DMR report when the active channel supports DMR transmission and the radio has a DMR ID |
+ | DMR destination | Private destination ID for digital position reports. Press **OK**, type the gateway ID, then press **OK** to save |
+ | Symbol | The icon your beacon shows on maps: Person (the default), Car, Pickup, Van, Truck, Motorcycle, Bicycle, RV, Bus, Boat, Sailboat, Small aircraft, House, House with a yagi, Campsite or Weather station. **OK** steps to the next one, holding **OK** steps back. Dimmed on radios that can't send APRS over the air |
+@@ -123,14 +123,45 @@ works whatever the receive setting. **Stations heard** shows the station and whe
  
  ## Triggers
  
@@ -1126,10 +1126,10 @@ index 0ddd3000..72893c35 100644
  
  The position comes from:
 diff --git a/tests/host/aprsRadioTest.c b/tests/host/aprsRadioTest.c
-index 82b9aaf9..95236424 100644
+index 353c25f..e6c6a4d 100644
 --- a/tests/host/aprsRadioTest.c
 +++ b/tests/host/aprsRadioTest.c
-@@ -1493,11 +1493,23 @@ static void test_cfg_store(void)
+@@ -1593,11 +1593,23 @@ static void test_cfg_store(void)
  	c.via = APRS_VIA_BOTH;
  	c.dmr_dst = 5057;
  	c.digi = 2;
@@ -1151,10 +1151,10 @@ index 82b9aaf9..95236424 100644
 +	CHECK(memcmp(&b.sb, &sb, sizeof sb) == 0);
 +	c.sb = sb;
  	CHECK(b.tx_on && b.smart && b.compressed && b.after_ptt && b.boot && b.kiss && b.narrow && b.rx_on);
- 	CHECK(b.igate && b.igate_tx && b.messaging && b.dmr_udt && b.to_is && pb.dmr_gps);
+ 	CHECK(b.igate && b.igate_tx && b.messaging && b.dmr_udt && b.to_is && b.rx_mute && pb.dmr_gps);
  	CHECK(b.region == APRS_REGION_CUSTOM && b.freq_hz == 145825000 && b.ssid == 9 && b.sym_table == '\\' &&
 diff --git a/tests/host/aprsTest.c b/tests/host/aprsTest.c
-index 83334a85..0878908b 100644
+index 83334a8..0878908 100644
 --- a/tests/host/aprsTest.c
 +++ b/tests/host/aprsTest.c
 @@ -1070,35 +1070,204 @@ static aprs_beacon_cfg_t cfg_default(void)
@@ -1387,7 +1387,7 @@ index 83334a85..0878908b 100644
  	test_digi();
  
 diff --git a/tests/host/radioKeysTest.c b/tests/host/radioKeysTest.c
-index b09cba28..f4cd7668 100644
+index b09cba2..f4cd766 100644
 --- a/tests/host/radioKeysTest.c
 +++ b/tests/host/radioKeysTest.c
 @@ -286,11 +286,12 @@ static void test_branch_tables(void)
@@ -1405,19 +1405,19 @@ index b09cba28..f4cd7668 100644
  	};
  	for (size_t i = 0; i < sizeof lens / sizeof lens[0]; i++) {
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index 271cf276..a196d604 100644
+index ad8fe56..7f501de 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -563,6 +563,7 @@ static void aprs_sim_reset(void)
- 	aprs_sim.cfg.ssid = 7;
- 	aprs_sim.cfg.path = APRS_PATH_WIDE1_WIDE2;
+@@ -569,6 +569,7 @@ static void aprs_sim_reset(void)
  	aprs_sim.cfg.level = 50;
+ 	aprs_sim.cfg.sym_table = '/';	// the engine's default symbol
+ 	aprs_sim.cfg.sym_code = '[';
 +	aprs_sim.cfg.sb = (aprs_smart_t)APRS_SMART_DEFAULTS;
  }
  bool ui_svc_aprs_view(aprs_view_t *v)
  {
-@@ -4586,6 +4587,10 @@ static bool check(const char *kv, char *err, size_t len)
- 	else if (strcmp(key, "aprs_region") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.region);
+@@ -4676,6 +4677,10 @@ static bool check(const char *kv, char *err, size_t len)
+ 	else if (strcmp(key, "aprs_dmr_dst") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.dmr_dst);
  	else if (strcmp(key, "aprs_interval") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.interval_s);
  	else if (strcmp(key, "aprs_smart") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.smart);
 +	else if (strcmp(key, "aprs_sb") == 0)	// SmartBeaconing: low,high mph, slow,fast s, angle, slope, turn s
@@ -1428,10 +1428,10 @@ index 271cf276..a196d604 100644
  	else if (strcmp(key, "pos_source") == 0) snprintf(got, sizeof got, "%d", (int)ui_svc_setting_get(UI_SET_POS_SOURCE));
  	else if (strcmp(key, "aprs_power") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.power);
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 77d125c7..26fe21ca 100644
+index 1430e0e..ac10af2 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -1774,7 +1774,34 @@ static const flow_t flows[] = {
+@@ -1893,7 +1893,34 @@ static const flow_t flows[] = {
  	{ "A path: WIDE2-2 then none", "ok 6 " SIM_TOOLS_APRS " 5 5", "5", "aprs_path=0 shows=None", 1, false },
  	{ "A path wraps to WIDE1-1", "ok 6 " SIM_TOOLS_APRS " 5 5 5", "5", "aprs_path=1", 1, false },
  	{ "A interval", "", "ok 6 " SIM_TOOLS_APRS " 6", "aprs_interval=60", 4, false },
@@ -1465,10 +1465,10 @@ index 77d125c7..26fe21ca 100644
 +	  " long:ok long:ok long:ok long:ok long:ok long:ok long:ok long:ok long:ok long:ok long:ok", "long:ok",
 +	  "aprs_sb=5,70,1800,180,28,26,30", 1, false },
  	{ "A send via DMR", "", "ok 6 " SIM_TOOLS_APRS " 8", "aprs_via=1", 4, false },
- 	// Settings > Location: what every position report sends (the position service; ui_position.c). The page opens on
- 	// Answer GPS requests (no GPS here: the rows above are dimmed); the position rows follow it
+ 	{ "A send via both", "ok 6 " SIM_TOOLS_APRS " 8", "8", "aprs_via=2", 1, false },
+ 	{ "A DMR destination from the keypad", "ok 6 " SIM_TOOLS_APRS " 8 down ok", "3 3 4 9 9 9 ok",
 diff --git a/tools/rfoundry_debug.py b/tools/rfoundry_debug.py
-index 434a05f2..ea2a1fc1 100644
+index 434a05f..ea2a1fc 100644
 --- a/tools/rfoundry_debug.py
 +++ b/tools/rfoundry_debug.py
 @@ -156,7 +156,8 @@ SNMP_FLAGS = {"off": 0x01, "rf_off": 0x02, "rf_write": 0x04, "usb_traps_off": 0x

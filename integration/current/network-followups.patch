@@ -1,8 +1,8 @@
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index 5d92c647..94746aba 100644
+index 8d8410e..e5b7fe7 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
-@@ -2177,6 +2177,9 @@ static void dmr_load_channel(radio_sm_t *sm)
+@@ -2342,6 +2342,9 @@ static void dmr_load_channel(radio_sm_t *sm)
  			sm->talk_id = sm->vfo_talk_id;
  			sm->talk_private = sm->vfo_talk_private;
  		}
@@ -13,10 +13,10 @@ index 5d92c647..94746aba 100644
  	}
  	uint16_t talk = codeplug_channel_talk_contact(ch);
 diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
-index c9788c9b..d339fa0e 100644
+index 3349f44..5e44b7e 100644
 --- a/core/ui/ui_app.c
 +++ b/core/ui/ui_app.c
-@@ -2121,7 +2121,7 @@ static void quick_activate(int tile)
+@@ -2371,7 +2371,7 @@ static void quick_activate(int tile)
  	case QT_TIMESLOT: {
  		uint8_t ts = view->dmr.ts ? view->dmr.ts : view->ch.timeslot;
  #if CONFIG_DMR_NETWORKS
@@ -25,7 +25,7 @@ index c9788c9b..d339fa0e 100644
  			ui_toast(TR(NET_WHY_SLOT_FIXED, "Slot fixed on this network"));
  			break;
  		}
-@@ -3106,7 +3106,7 @@ void ui_app_key(const input_event_t *ev)
+@@ -3397,7 +3397,7 @@ void ui_app_key(const input_event_t *ev)
  			uint8_t ts = view->dmr.ts ? view->dmr.ts : view->ch.timeslot;
  			if (view->ch.mode != RADIO_MODE_DMR)
  				ui_toast(TR(TALK_WHY_DMR_CHANNELS_ONLY, "Talk target: DMR channels only"));
@@ -34,7 +34,7 @@ index c9788c9b..d339fa0e 100644
  				ui_toast(TR(NET_WHY_SLOT_FIXED, "Slot fixed on this network"));
  			else if (ui_svc_dmr_timeslot(ts == 2 ? 1 : 2))
  				ui_toast(ts == 2 ? TR(QUICK_TOAST_TIMESLOT_1_FOR_NOW, "Timeslot 1 for now") :
-@@ -3365,6 +3365,9 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
+@@ -3660,6 +3660,9 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
  #if CONFIG_DMR_NETWORKS
  	ui_svc_net_poll();	// after the zone's: a binding waits for the channel the editor wrote with it
  #endif
@@ -45,10 +45,10 @@ index c9788c9b..d339fa0e 100644
  	ui_svc_satellite_poll();
  	ui_satellite_passes_tick();
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 4f53dd8b..aa5b02d7 100644
+index b3840d3..41b002d 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -4423,22 +4423,30 @@ static void ced_save(bool as_new)
+@@ -4471,22 +4471,30 @@ static void ced_save(bool as_new)
  		ui_push(SCR_DISCARD, 0);
  		return;
  	}
@@ -91,7 +91,7 @@ index 4f53dd8b..aa5b02d7 100644
  	ced_num = num;
  	ced_src = num;
 diff --git a/core/ui/ui_net.c b/core/ui/ui_net.c
-index d2184bc3..89ed2a10 100644
+index d2184bc..89ed2a1 100644
 --- a/core/ui/ui_net.c
 +++ b/core/ui/ui_net.c
 @@ -181,10 +181,12 @@ static uint32_t in_use(void)
@@ -110,10 +110,10 @@ index d2184bc3..89ed2a10 100644
  
  // A P25 or NXDN channel on a network: tile 9 is Link there, and tile 8 opens the directory
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index 9d616d0b..8e88c396 100644
+index 45835af..fa4deb0 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
-@@ -184,12 +184,14 @@ typedef struct {
+@@ -185,12 +185,14 @@ typedef struct {
  } ui_net_def_t;
  void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b);
  bool ui_svc_net_def(uint8_t n, ui_net_def_t *d);
@@ -131,7 +131,7 @@ index 9d616d0b..8e88c396 100644
  void ui_svc_net_bind_drop(void);
  // Settings > DMR: the talkgroup is kept between repeaters of one network, instead of each repeater's default
  bool ui_svc_net_keep(void);
-@@ -214,6 +216,8 @@ bool ui_svc_wx_fav_toggle(uint32_t id, bool *in);
+@@ -215,6 +217,8 @@ bool ui_svc_wx_fav_toggle(uint32_t id, bool *in);
  // for a room that is not a favorite it does nothing
  void ui_svc_wx_fav_name(uint32_t id, char *name, size_t len);
  void ui_svc_wx_fav_set_name(uint32_t id, const char *name);
@@ -141,7 +141,7 @@ index 9d616d0b..8e88c396 100644
  // The VFO's SFR role (CONFIG_SFR, sfr.md 4): a as a channel's SFR byte A; false: not in this build
  bool ui_svc_vfo_sfr(uint8_t a);
 diff --git a/core/ui/ui_svc_net.c b/core/ui/ui_svc_net.c
-index 55d5327e..0e68de2b 100644
+index 55d5327..0e68de2 100644
 --- a/core/ui/ui_svc_net.c
 +++ b/core/ui/ui_svc_net.c
 @@ -27,8 +27,8 @@ static struct {
@@ -168,10 +168,10 @@ index 55d5327e..0e68de2b 100644
  }
  
 diff --git a/core/ui/ui_svc_radio.c b/core/ui/ui_svc_radio.c
-index b412b169..a9099d47 100644
+index 5beeb70..b942752 100644
 --- a/core/ui/ui_svc_radio.c
 +++ b/core/ui/ui_svc_radio.c
-@@ -399,14 +399,7 @@ static struct {
+@@ -397,14 +397,7 @@ static struct {
  	} v;
  } wx_favs;
  
@@ -187,7 +187,7 @@ index b412b169..a9099d47 100644
  
  static void wx_favs_load(void)
  {
-@@ -470,7 +463,7 @@ bool ui_svc_wx_fav_toggle(uint32_t id, bool *in)
+@@ -468,7 +461,7 @@ bool ui_svc_wx_fav_toggle(uint32_t id, bool *in)
  	}
  	if (at >= 0 || empty >= 0) {
  		wx_favs.dirty = true;
@@ -196,7 +196,7 @@ index b412b169..a9099d47 100644
  	}
  	return at >= 0 || empty >= 0;
  }
-@@ -484,15 +477,34 @@ static struct {
+@@ -482,15 +475,34 @@ static struct {
  	uint8_t v[YSF_WX_NAMES_LEN];
  } wx_names;
  
@@ -232,7 +232,7 @@ index b412b169..a9099d47 100644
  static void wx_names_load(void)
  {
  	if (!wx_names.read) {
-@@ -515,7 +527,7 @@ void ui_svc_wx_fav_set_name(uint32_t id, const char *name)
+@@ -513,7 +525,7 @@ void ui_svc_wx_fav_set_name(uint32_t id, const char *name)
  	wx_names_load();
  	if (ysf_wx_names_put(wx_names.v, id, name, ids, n)) {
  		wx_names.dirty = true;
@@ -242,10 +242,10 @@ index b412b169..a9099d47 100644
  }
  
 diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
-index 4f9aea3a..9b50161c 100644
+index 8e4ce7c..9f270bc 100644
 --- a/core/ui/ui_svc_stub.c
 +++ b/core/ui/ui_svc_stub.c
-@@ -72,6 +72,7 @@ WEAK void ui_svc_net_asked(uint32_t number, uint8_t link) { (void)number; (void)
+@@ -74,6 +74,7 @@ WEAK void ui_svc_net_asked(uint32_t number, uint8_t link) { (void)number; (void)
  WEAK bool ui_svc_net_keep(void) { return false; }
  WEAK void ui_svc_net_set_keep(bool keep) { (void)keep; }
  WEAK void ui_svc_net_poll(void) { }
@@ -253,7 +253,7 @@ index 4f9aea3a..9b50161c 100644
  #endif
  #if CONFIG_M17
  WEAK bool ui_svc_m17_destination(const char *dest) { (void)dest; return false; }
-@@ -88,6 +89,7 @@ WEAK uint8_t ui_svc_wx_favs(uint32_t ids[YSF_WX_FAVS]) { (void)ids; return 0; }
+@@ -90,6 +91,7 @@ WEAK uint8_t ui_svc_wx_favs(uint32_t ids[YSF_WX_FAVS]) { (void)ids; return 0; }
  WEAK bool ui_svc_wx_fav_toggle(uint32_t id, bool *in) { (void)id; (void)in; return false; }
  WEAK void ui_svc_wx_fav_name(uint32_t id, char *name, size_t len) { (void)id; if (len) name[0] = 0; }
  WEAK void ui_svc_wx_fav_set_name(uint32_t id, const char *name) { (void)id; (void)name; }
@@ -262,7 +262,7 @@ index 4f9aea3a..9b50161c 100644
  WEAK bool ui_svc_vfo_sfr(uint8_t a) { (void)a; return false; }
  WEAK bool ui_svc_mode(uint8_t mode) { (void)mode; return false; }
 diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
-index 8eacf2a1..361aad4a 100644
+index 8eacf2a..361aad4 100644
 --- a/docs/spec/dmr-networks.md
 +++ b/docs/spec/dmr-networks.md
 @@ -42,7 +42,9 @@ here applies to it.
@@ -295,10 +295,10 @@ index 8eacf2a1..361aad4a 100644
  | A write that fails | `net_bind_set` failing on the storage task raises `UI_EV_SAVE_FAILED` with the same text |
  | A held write dropped | The foreign codeplug question answered Cancel or Use, or the channel's write failing on the storage task (the channel's own job, or the zone edit that adds a Copy here): the binding saved with the channel is dropped too (`ui_svc_net_bind_drop`), never written |
 diff --git a/docs/spec/ysf.md b/docs/spec/ysf.md
-index a3f6fd18..79c2770b 100644
+index 75783d5..ec56138 100644
 --- a/docs/spec/ysf.md
 +++ b/docs/spec/ysf.md
-@@ -368,6 +368,7 @@ they are sent as an ALL request's (`01001`), which is a guess.
+@@ -395,6 +395,7 @@ they are sent as an ALL request's (`01001`), which is a guess.
  | Rooms kept | 7 (`YSF_WX_KEPT`). One 60-byte request names up to 8 (`YSF_WX_FAVS`) |
  | Ids stored | Keyed record `0xD0F2` in the codeplug's keyed area (development range), 16 bytes, in the order added: 7 places of 2 bytes (the low 16 bits of the room id + 1, little endian; 0 = no room), one byte with bit 16 of place i in bit i, one byte reserved. Not in `settings_t`: its second page is full |
  | Names stored | Keyed record `0xD0F1` in the codeplug's keyed area (development range): byte 0 the layout (1), then 7 places of 19 bytes: the room id + 1 in 3 bytes, little endian (0: empty), and 16 bytes of name padded with zeros. Written by the housekeeping task. The ids in the settings say which rooms are kept; a place whose room is no longer kept is free |
@@ -307,7 +307,7 @@ index a3f6fd18..79c2770b 100644
  | Add | OK held on a room in any `wiresx-rooms` page (`ui_svc_wx_fav_toggle`) |
  | Remove | The same, or OK held on the room in `wiresx-directory` |
 diff --git a/tests/host/netCfgTest.c b/tests/host/netCfgTest.c
-index 191a473f..8486c672 100644
+index 191a473..8486c67 100644
 --- a/tests/host/netCfgTest.c
 +++ b/tests/host/netCfgTest.c
 @@ -492,7 +492,7 @@ static bool write_held;
@@ -392,7 +392,7 @@ index 191a473f..8486c672 100644
  	CHECK(save_failed_n == 1);
  	sim_flash_free();
 diff --git a/tests/host/netWriteTest.py b/tests/host/netWriteTest.py
-index 86c1b594..7303c03a 100644
+index 86c1b59..7303c03 100644
 --- a/tests/host/netWriteTest.py
 +++ b/tests/host/netWriteTest.py
 @@ -263,6 +263,36 @@ def main():
@@ -433,10 +433,10 @@ index 86c1b594..7303c03a 100644
      with tempfile.TemporaryDirectory() as d:
          defs_path = write_lists(d)
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index a1188291..3e2eb259 100644
+index 4af5f8d..b4bc69d 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -730,7 +730,7 @@ static bool kv_held;	// a CPS session holds the flash, or another firmware's cod
+@@ -788,7 +788,7 @@ static bool kv_held;	// a CPS session holds the flash, or another firmware's cod
  static struct {
  	uint16_t key;
  	uint8_t len;
@@ -445,7 +445,7 @@ index a1188291..3e2eb259 100644
  } kv_t3[KV_T3_MAX];
  static uint8_t kv_t3_n;
  static void kv_t3_set(uint16_t key, const void *v, uint8_t len)
-@@ -3951,6 +3951,32 @@ static void test_dmr_networks(void)
+@@ -4248,6 +4248,32 @@ static void test_dmr_networks(void)
  	// (names come from the directory, which this test's board has no flash for)
  	CHECK(d->net_prefix == 4);
  
@@ -478,7 +478,7 @@ index a1188291..3e2eb259 100644
  	// A binding whose channel was renamed is stale: a classic channel again
  	strcpy(chans[4].name, "Renamed");
  	cp_serial++;
-@@ -14295,6 +14321,39 @@ static void test_ysf_wiresx(void)
+@@ -14995,6 +15021,39 @@ static void test_ysf_wiresx(void)
  	storage_job_poll();	// (written by the housekeeping task)
  	CHECK(codeplug_kv_get(0xD0F2, sfav, sizeof sfav) == 16);
  	CHECK(sfav[0] == (uint8_t)20022 && sfav[1] == (uint8_t)(20022 >> 8) && sfav[14] == 0 && sfav[4] == 0);
@@ -519,7 +519,7 @@ index a1188291..3e2eb259 100644
  		CHECK(ui_svc_wx_fav_toggle(30000 + k, &in) && in);
  	CHECK(ui_svc_wx_favs(favs) == 7 && !ui_svc_wx_fav_toggle(30007, &in));	// full
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index c3188619..e8055f27 100644
+index d947919..157ea37 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
 @@ -64,11 +64,14 @@
@@ -539,7 +539,7 @@ index c3188619..e8055f27 100644
  //   wxnode:on|off|refuse  the Wires-X node answers at once, never answers, or the radio refuses to send (CONFIG_YSF_WIRESX)
  //   usbnet:off|on|up    USB a serial port, a network adapter, or a network adapter the computer has brought up
  //   timeout             the TX timeout cuts the transmission off while PTT is still held (shows the timeout deny)
-@@ -752,7 +755,7 @@ codeplug_source_t codeplug_source(void) { return CODEPLUG_OPENFW; }
+@@ -764,7 +767,7 @@ codeplug_source_t codeplug_source(void) { return CODEPLUG_OPENFW; }
  // The housekeeping task's one job slot (storage_job_post), with the "jobslot" token: a write taken keeps it 100 ms
  // (a poll of the housekeeping task), and a write handed over meanwhile is refused. Without the token writes are
  // done at once
@@ -548,7 +548,7 @@ index c3188619..e8055f27 100644
  static uint32_t sim_slot_until, sim_fail_at;
  static bool sim_slot_busy(void)
  {
-@@ -837,6 +840,25 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
+@@ -849,6 +852,25 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
  	return true;
  }
  
@@ -574,7 +574,7 @@ index c3188619..e8055f27 100644
  // Channels the channel editor saved (ui_svc_write_channel): they shadow the built-in ones and fill numbers past 40
  #define SIM_EDITS	8
  static struct {
-@@ -883,8 +905,7 @@ bool ui_svc_write_channel(uint16_t number, const channel_t *ch, uint16_t from)
+@@ -895,8 +917,7 @@ bool ui_svc_write_channel(uint16_t number, const channel_t *ch, uint16_t from)
  	if (!sim_slot_take())
  		return false;
  	if (sim_cpfail) {	// taken; its job fails
@@ -584,7 +584,7 @@ index c3188619..e8055f27 100644
  		return true;
  	}
  	return sim_write(number, ch) >= 0;
-@@ -900,8 +921,7 @@ bool ui_svc_write_channel_air(uint16_t number, const channel_t *ch, uint16_t fro
+@@ -912,8 +933,7 @@ bool ui_svc_write_channel_air(uint16_t number, const channel_t *ch, uint16_t fro
  	if (!sim_slot_take())
  		return false;
  	if (sim_cpfail) {
@@ -594,7 +594,7 @@ index c3188619..e8055f27 100644
  		return true;
  	}
  	channel_t c = *ch;
-@@ -1642,9 +1662,17 @@ static const struct { uint32_t num; const char *name; } net_sim_named[] = {
+@@ -1657,9 +1677,17 @@ static const struct { uint32_t num; const char *name; } net_sim_named[] = {
  #define NET_SIM_NAMED	(sizeof net_sim_named / sizeof net_sim_named[0])
  #define NET_SIM_RECORDS	(NET_SIM_NAMED + 302u)
  
@@ -613,7 +613,7 @@ index c3188619..e8055f27 100644
  }
  
  // The same whatever the mode: the directory is read on a P25 or NXDN channel too
-@@ -1883,8 +1911,11 @@ bool ui_svc_net_bind(uint16_t ch, const char *name, const ui_net_bind_t *b)
+@@ -1898,8 +1926,11 @@ bool ui_svc_net_bind(uint16_t ch, const char *name, const ui_net_bind_t *b)
  	net_sim_wait.on = true;
  	net_sim_wait.ch = ch;
  	net_sim_wait.b = *b;
@@ -627,7 +627,7 @@ index c3188619..e8055f27 100644
  }
  
  bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
-@@ -3835,7 +3866,8 @@ static void step(void)
+@@ -3905,7 +3936,8 @@ static void step(void)
  	if (sim_fail_at && (int32_t)(now_ms - sim_fail_at) >= 0) {	// the channel write's job failed
  		sim_fail_at = 0;
  #if CONFIG_DMR_NETWORKS
@@ -637,7 +637,7 @@ index c3188619..e8055f27 100644
  #endif
  		ui_event_t ev;
  		memset(&ev, 0, sizeof ev);
-@@ -3875,7 +3907,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+@@ -3945,7 +3977,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
  	memset(net_sim_def, 0, sizeof net_sim_def);
  	memset(net_sim_tg, 0, sizeof net_sim_tg);
  	memset(net_sim_link, 0, sizeof net_sim_link);
@@ -646,7 +646,7 @@ index c3188619..e8055f27 100644
  	net_sim_wait.on = false;
  	ds_sim_ur[0] = ds_sim_text[0] = ds_sim_linked[0] = '\0';
  	ds_sim_serial = 0;
-@@ -3896,7 +3928,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+@@ -3966,7 +3998,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
  #endif
  	emergency_on = false;
  	sim_foreign = sim_held = false;
@@ -655,7 +655,7 @@ index c3188619..e8055f27 100644
  	sim_slot_until = sim_fail_at = 0;
  	disp.width = g->w;
  	disp.height = g->h;
-@@ -5340,12 +5372,18 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -5450,12 +5482,18 @@ static bool run_token(char *t, char *err, size_t len)
  		net_sim_of[view.channel_number] = (uint8_t)atoi(arg);
  		return true;
  	}
@@ -675,10 +675,10 @@ index c3188619..e8055f27 100644
  	}
  	if (strcmp(t, "netdefs") == 0) {	// the codeplug defines the networks, no channel is on one yet
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 535bb1a5..3c2a4400 100644
+index 117681e..afecc13 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -144,6 +144,11 @@ static const flow_t flows[] = {
+@@ -172,6 +172,11 @@ static const flow_t flows[] = {
  	{ "Net: a second call while one is out", "net:sx", "quick 9 1 1", "shows=Still netcalls=1", 4, false },
  	{ "Net: the slot is fixed where the network says", "net:fd", "quick 2", "screen=quick shows=Slot_fixed", 2, false },
  	{ "Net: the slot changes elsewhere", "net:bm", "quick 2", "screen=quick hides=Slot_fixed", 2, false },
@@ -690,7 +690,7 @@ index 535bb1a5..3c2a4400 100644
  	{ "Net: off again", "net:bm net:off", "quick", "hides=Link", 1, false },
  	// The channel editor's Network row (dmr-networks.md 10)
  	{ "Net editor: no row where the codeplug defines no network", "", "ok 5 ok down down down", "screen=channel hides=Network", 6, false },
-@@ -200,6 +205,10 @@ static const flow_t flows[] = {
+@@ -228,6 +233,10 @@ static const flow_t flows[] = {
  	  "toast=Couldn't_save_the_channel's_network netof=0 netbinds=0", 8, true },
  	{ "Net slot: a channel write that fails takes its binding with it", "jobslot netdefs cpfail", "ok 5 ok down down down ok long:ok wait:300",
  	  "toast=Couldn't_save:_try_again netof=0 netbinds=0", 8, false },
@@ -702,7 +702,7 @@ index 535bb1a5..3c2a4400 100644
  	{ "Net slot: Copy here of the channel in use is on no network", "jobslot net:bm", "ok 4 ctx ctx 3 long:ok wait:300",
  	  "netat=41,0 netbinds=0 netof=1", 6, true },
 diff --git a/tools/net_write.py b/tools/net_write.py
-index d6c6ccdd..f9d7cb62 100644
+index d6c6ccd..f9d7cb6 100644
 --- a/tools/net_write.py
 +++ b/tools/net_write.py
 @@ -126,7 +126,9 @@ def module_text(number):

@@ -1,87 +1,3 @@
-diff --git a/core/dstar/ambe2400.c b/core/dstar/ambe2400.c
-index b6a5bb0..0568082 100644
---- a/core/dstar/ambe2400.c
-+++ b/core/dstar/ambe2400.c
-@@ -15,6 +15,14 @@
- #define PREDICT 21299   // 0.65 in Q15
- #define Q11 2048
- #define RX_HEADROOM (Q11 / 2)
-+// Voiced speech is let through with more upper-band voicing (mbe_est_state_t.confident) only this far above the
-+// background, in frame_level units (3/8 dB): a fan or a motor's hum is periodic enough to pass the periodic score
-+// alone and came out as a buzz between words (off air 2026-12-12)
-+#ifndef GATE_ABOVE
-+#define GATE_ABOVE 18		// 6.75 dB: tuned against a phone memo with hum mixed in (pauses voiced as before the change)
-+#endif
-+#define FLOOR_RISE 4		// the floor creeps up one unit every this many frames (about 4.7 dB a second)
-+#define CONFIDENT (-1200)
- 
- static const uint8_t positions[9][9] = {
- 	{0,1,2,3,4,5,48},
-@@ -176,6 +184,8 @@ void dstar_ambe_reset(dstar_ambe_t *c)
- {
- 	memset(&c->history, 0, sizeof(c->history));
- 	mbe_est_init(&c->estimate);
-+	c->floor = INT16_MAX;
-+	c->rise = 0;
- 	mbe_mem_t m = synth_mem(c);
- 	mbe_synth_init(&m);
- }
-@@ -224,12 +234,42 @@ static unsigned pitch_code(int target)
- 	return lo > 0 && target - period4[lo - 1] <= (int)period4[lo] - target ? lo - 1 : lo;
- }
- 
-+// A frame's energy as log2 in eighths (one unit 3/8 dB); 0 for silence
-+static int16_t frame_level(const int16_t pcm[MBE_FRAME_LEN])
-+{
-+	uint32_t sum = 0;
-+	for (unsigned i = 0; i < MBE_FRAME_LEN; i++)
-+		sum += (uint32_t)((int32_t)pcm[i] * pcm[i]) >> 10;	// at most 160 * 2^20: no overflow
-+	if (sum < 8u)
-+		return 0;
-+	unsigned msb = 31u - (unsigned)__builtin_clz(sum);
-+	return (int16_t)((msb << 3) | ((sum >> (msb - 3u)) & 7u));
-+}
-+
-+// Whether this frame is speech well above the background, which the encoder follows: down at once, up slowly
-+static bool above_background(dstar_ambe_t *c, const int16_t pcm[MBE_FRAME_LEN])
-+{
-+	int16_t level = frame_level(pcm);
-+	if (level < c->floor) {
-+		c->floor = level;
-+		c->rise = 0;
-+	} else if (++c->rise >= FLOOR_RISE) {
-+		c->floor++;
-+		c->rise = 0;
-+	}
-+	return level >= c->floor + GATE_ABOVE;
-+}
-+
- void dstar_ambe_encode(dstar_ambe_t *c, const int16_t pcm[MBE_FRAME_LEN], uint8_t bits[DSTAR_AMBE_BITS])
- {
- 	uint16_t b[9] = {0};
- 	int32_t residual[MBE_MAXL], r[8], g[8], dct[6];
- 	mbe_params_t *p = &c->params;
- 	mbe_est_t e;
-+	// D-STAR's upper bands came out voiced far less than an Icom's on the same voice (15-58 % against 69-97 % above
-+	// 2 kHz, off air 2026-12-12), which sounds muffled. A clearly periodic frame (-1200: above noise and pauses,
-+	// median -3700 and -2400; below most speech, median -700) well above the background is voiced more readily
-+	c->estimate.confident = above_background(c, pcm) ? CONFIDENT : 0;
- 	mbe_est_frame(&c->estimate, pcm, c->scratch, &e);
- 	if (e.zero) {
- 		b[0] = 124;
-diff --git a/core/dstar/ambe2400.h b/core/dstar/ambe2400.h
-index 26fe79a..51ccd58 100644
---- a/core/dstar/ambe2400.h
-+++ b/core/dstar/ambe2400.h
-@@ -22,6 +22,8 @@ typedef struct {
- 	mbe_frame_t previous, current;
- 	mbe_params_t params;
- 	int32_t scratch[MBE_BUF_WORDS];
-+	int16_t floor;		// the background's level (frame_level), tracked by the encoder; INT16_MAX: none yet
-+	uint8_t rise;		// frames since the floor last rose
- } dstar_ambe_t;
- 
- enum { DSTAR_VOICE_BAD = -1, DSTAR_VOICE_SILENCE, DSTAR_VOICE_OK };
 diff --git a/core/dstar/dv_data.c b/core/dstar/dv_data.c
 index 39b3aff..f7a5030 100644
 --- a/core/dstar/dv_data.c
@@ -379,12 +295,12 @@ index 0000000..ddad566
 +
 +#endif
 diff --git a/core/dstar/radio_dstar.c b/core/dstar/radio_dstar.c
-index 11242ac..feded2a 100644
+index a38f6ee..db209da 100644
 --- a/core/dstar/radio_dstar.c
 +++ b/core/dstar/radio_dstar.c
-@@ -51,6 +51,17 @@ typedef struct {
+@@ -52,6 +52,17 @@ typedef struct {
  	bool speaker, tx_slow, keyed;
- 	bool streaming, sending, rx_recovering;
+ 	bool streaming, sending, rx_recovering, rx_buffering;
  	uint8_t source[8];
 +	uint8_t text[DSTAR_MESSAGE_CHARS];	// the last whole message for radio_dstar_text, and a count that moves with each
 +	uint8_t text_serial, text_call;
@@ -400,7 +316,7 @@ index 11242ac..feded2a 100644
  	uint32_t message_version;
  	char message[DSTAR_MESSAGE_CHARS + 1];
  	dstar_header_t header;
-@@ -62,6 +73,50 @@ typedef struct {
+@@ -63,6 +74,50 @@ typedef struct {
  
  static const hal_audio_t *audio;
  static dstar_radio_t *radio;
@@ -451,7 +367,7 @@ index 11242ac..feded2a 100644
  #ifdef HAL_VOCODER_WINDOW
  static void *stack_top;
  #else
-@@ -147,6 +202,82 @@ static bool get(voice_queue_t *q, uint8_t gen, uint8_t *frame)
+@@ -148,6 +203,82 @@ static bool get(voice_queue_t *q, uint8_t gen, uint8_t *frame)
  	return false;
  }
  
@@ -531,10 +447,10 @@ index 11242ac..feded2a 100644
 +	STORE(r->text_serial, next != 0 ? next : 1u);	// (0 is "none yet")
 +}
 +
- static void receive_message(const char text[DSTAR_MESSAGE_CHARS + 1], void *ctx)
+ static bool rx_preroll_ready(const voice_queue_t *q, uint8_t gen)
  {
- 	dstar_radio_t *r = ctx;
-@@ -155,6 +286,8 @@ static void receive_message(const char text[DSTAR_MESSAGE_CHARS + 1], void *ctx)
+ 	uint8_t t = LOAD(q->tail), h = LOAD(q->head);
+@@ -167,6 +298,8 @@ static void receive_message(const char text[DSTAR_MESSAGE_CHARS + 1], void *ctx)
  	for (unsigned i = 0; i <= DSTAR_MESSAGE_CHARS; i++)
  		STORE(r->message[i], text ? text[i] : 0);
  	STORE(r->message_version, version + 2u);
@@ -543,7 +459,7 @@ index 11242ac..feded2a 100644
  	if (text && text[0]) {
  		radio_dstar_received_t record;
  		if (received_source(r, &record)) {
-@@ -172,7 +305,8 @@ static void receive_data(const uint8_t *line, unsigned length, void *ctx)
+@@ -184,7 +317,8 @@ static void receive_data(const uint8_t *line, unsigned length, void *ctx)
  	if (!received_source(ctx, &record))
  		return;
  	int32_t lat = 0, lon = 0;
@@ -553,7 +469,7 @@ index 11242ac..feded2a 100644
  	if (result == DSTAR_POSITION_NONE)
  		return;
  	record.has_position = result == DSTAR_POSITION_FIX;
-@@ -180,6 +314,12 @@ static void receive_data(const uint8_t *line, unsigned length, void *ctx)
+@@ -192,6 +326,12 @@ static void receive_data(const uint8_t *line, unsigned length, void *ctx)
  	record.lon_e7 = lon;
  	record.position_ms = hal_millis();
  	received_store(&record);
@@ -566,7 +482,7 @@ index 11242ac..feded2a 100644
  }
  
  static void receive_source(dstar_radio_t *r, const dstar_header_t *header)
-@@ -206,9 +346,27 @@ static void start(const dstar_header_t *header, void *ctx)
+@@ -218,9 +358,27 @@ static void start(const dstar_header_t *header, void *ctx)
  	dstar_radio_t *r = ctx;
  	receive_source(r, header);
  	receive_message(NULL, r);
@@ -594,7 +510,7 @@ index 11242ac..feded2a 100644
  static void voice(const uint8_t frame[DSTAR_VOICE_BYTES], void *ctx)
  {
  	dstar_radio_t *r = ctx;
-@@ -224,7 +382,10 @@ static void end(void *ctx)
+@@ -236,7 +394,10 @@ static void end(void *ctx)
  static bool tx_voice(uint8_t frame[DSTAR_VOICE_BYTES], void *ctx)
  {
  	dstar_radio_t *r = ctx;
@@ -606,7 +522,7 @@ index 11242ac..feded2a 100644
  }
  
  static void speaker(dstar_radio_t *r, bool on)
-@@ -449,6 +610,25 @@ bool radio_dstar_set_tx_route(const channel_t *channel, uint16_t number)
+@@ -489,6 +650,25 @@ bool radio_dstar_set_tx_route(const channel_t *channel, uint16_t number)
  	return radio && dstar_channel_route(number, channel, &radio->header);
  }
  
@@ -632,7 +548,7 @@ index 11242ac..feded2a 100644
  bool radio_dstar_poll(radio_dstar_view_t *view)
  {
  	radio_dstar_view_t v = {0};
-@@ -474,7 +654,8 @@ bool radio_dstar_poll(radio_dstar_view_t *view)
+@@ -514,7 +694,8 @@ bool radio_dstar_poll(radio_dstar_view_t *view)
  			v.source[i - 1] = '\0';
  	}
  	if (r && LOAD(r->keyed)) {
@@ -642,7 +558,7 @@ index 11242ac..feded2a 100644
  		unsigned first = 0, end = sizeof r->header.ur;
  		while (first < end && ur[first] == ' ')
  			first++;
-@@ -508,13 +689,11 @@ static uint8_t tx_fault(void)
+@@ -546,11 +727,9 @@ static uint8_t tx_fault(void)
  
  static void tx_data(dstar_radio_t *r)
  {
@@ -653,12 +569,9 @@ index 11242ac..feded2a 100644
 -#endif
 -#if CONFIG_DSTAR_TX_EQ
  	// Snapshot before audio starts: changing the menu takes effect on the next PTT.
--	STORE(r->tx_eq_mode, dstar_tx_eq_mode(settings.dstar_tx_eq));
-+	STORE(r->tx_eq_mode, dstar_tx_eq_from_stored(settings.dstar_tx_eq));
+ 	STORE(r->tx_eq_mode, dstar_tx_eq_from_stored(settings.dstar_tx_eq));
  #endif
- 	dstar_tx_data_t *data = &r->engine.tx_data;
- 	dstar_message_read(data->message);
-@@ -532,16 +711,13 @@ static void tx_data(dstar_radio_t *r)
+@@ -570,16 +749,13 @@ static void tx_data(dstar_radio_t *r)
  		data->message[0] = '\0';
  
  	data->dprs_len = 0;
@@ -682,7 +595,7 @@ index 11242ac..feded2a 100644
  			data->dprs_len = dstar_dprs_packet(data->dprs, r->header.my, position);
  	}
  #endif
-@@ -571,8 +747,15 @@ static bool tx_prepare(void)
+@@ -605,8 +781,15 @@ static bool tx_prepare(void)
  	if (!(r->header.flags[0] & DSTAR_FLAG_REPEATER))
  #endif
  		air_session_tx_preamble(&r->engine.session, DSTAR_IDLE_DIBITS, SIMPLEX_ACQUIRE_MS);
@@ -742,90 +655,3 @@ index d334efb..22ec64b 100644
  extern const radio_air_ops_t radio_dstar_air;
  
  #endif
-diff --git a/core/dstar/tx_eq.h b/core/dstar/tx_eq.h
-index 3fae6c4..19bc8e5 100644
---- a/core/dstar/tx_eq.h
-+++ b/core/dstar/tx_eq.h
-@@ -6,10 +6,12 @@
- 
- #include <stdint.h>
- 
--enum { DSTAR_TX_EQ_NORMAL, DSTAR_TX_EQ_LOW_CUT, DSTAR_TX_EQ_BRIGHT, DSTAR_TX_EQ_COUNT };
-+enum { DSTAR_TX_EQ_NORMAL, DSTAR_TX_EQ_LOW_CUT, DSTAR_TX_EQ_BRIGHT, DSTAR_TX_EQ_TREBLE, DSTAR_TX_EQ_COUNT };
- 
- typedef struct {
- 	int32_t low_q8;
-+	int32_t hp_q8;		// Treble's high-pass: its low-passed input
-+	int32_t hf1_q8, hf2_q8;	// Treble's top lift: the high-pass's last two outputs
- 	uint8_t mode;
- } dstar_tx_eq_t;
- 
-@@ -18,30 +20,63 @@ static inline uint8_t dstar_tx_eq_mode(uint8_t mode)
- 	return mode < DSTAR_TX_EQ_COUNT ? mode : DSTAR_TX_EQ_NORMAL;
- }
- 
-+// The settings byte holds Treble as 0 and Flat as 3 (the two swapped; the cuts as they are): the byte was zero-filled
-+// reserved space, so every radio that never chose, or chose Flat before Treble existed, starts on Treble, the
-+// default since the 2026-12-12 off-air comparison with an Icom. Unknown values read as Flat
-+static inline uint8_t dstar_tx_eq_from_stored(uint8_t stored)
-+{
-+	return stored == 0u ? DSTAR_TX_EQ_TREBLE : stored == DSTAR_TX_EQ_TREBLE ? DSTAR_TX_EQ_NORMAL :
-+		dstar_tx_eq_mode(stored);
-+}
-+
-+static inline uint8_t dstar_tx_eq_to_stored(uint8_t mode)
-+{
-+	return mode == DSTAR_TX_EQ_TREBLE ? 0u : mode == DSTAR_TX_EQ_NORMAL ? (uint8_t)DSTAR_TX_EQ_TREBLE : mode;
-+}
-+
- static inline void dstar_tx_eq_reset(dstar_tx_eq_t *eq, uint8_t mode)
- {
- 	eq->low_q8 = 0;
-+	eq->hp_q8 = 0;
-+	eq->hf1_q8 = 0;
-+	eq->hf2_q8 = 0;
- 	eq->mode = dstar_tx_eq_mode(mode);
- }
- 
--// A first-order low shelf at 578 Hz on 8 kHz PCM: DC gain 1/2 or 1/4, high-band gain 1.
-+// A first-order low shelf at 578 Hz on 8 kHz PCM: DC gain 1/2 or 1/4, high-band gain 1. Treble moves the shelf up
-+// (coefficient 6/16 for 3/16, DC 1/4): about +5.5 dB at 2.5-3.5 kHz over 750 Hz, for a microphone path measured
-+// 4-7 dB short above 2 kHz (pink noise off air against an Icom, 2026-12-12). Treble also takes a first-order
-+// high-pass at about 160 Hz (-3.4 dB at 150 Hz, -1.4 dB at 250 Hz): the next off-air take still had about 4 dB more
-+// below 300 Hz than the Icom, heard as a little muffle. Then a top lift, x + 3/32 of its second difference: +2.2 dB
-+// at 3 kHz and +2.9 dB at 3.5 kHz, under 0.4 dB below 2 kHz, for the 2-4 dB the take after that still lacked at 3-4 kHz.
- // Normal copies exactly. Other modes reserve a factor of two of headroom here; the caller
- // restores it in the requested gain BEFORE peak limiting, never by clipping filtered PCM.
- static inline void dstar_tx_eq_process(dstar_tx_eq_t *eq, const int16_t *in, int16_t *out, unsigned count)
- {
--	unsigned cut = eq->mode == DSTAR_TX_EQ_BRIGHT ? 3u : 2u;
-+	unsigned cut = eq->mode == DSTAR_TX_EQ_LOW_CUT ? 2u : 3u;
-+	int32_t step = eq->mode == DSTAR_TX_EQ_TREBLE ? 6 : 3;
- 	for (unsigned i = 0; i < count; i++) {
- 		if (eq->mode == DSTAR_TX_EQ_NORMAL) {
- 			out[i] = in[i];
- 			continue;
- 		}
- 		int32_t x = (int32_t)in[i] * 256;
--		int32_t delta = (x - eq->low_q8) * 3 / 16;
-+		if (eq->mode == DSTAR_TX_EQ_TREBLE) {
-+			eq->hp_q8 += (x - eq->hp_q8) / 8;
-+			x -= eq->hp_q8;		// at most twice full scale, on a step
-+			int32_t lift = (x - 2 * eq->hf1_q8 + eq->hf2_q8) / 32 * 3;
-+			eq->hf2_q8 = eq->hf1_q8;
-+			eq->hf1_q8 = x;
-+			x += lift;		// at most 2.75 times full scale
-+		}
-+		int32_t delta = (x - eq->low_q8) * step / 16;
- 		int32_t low = eq->low_q8 + delta;
- 		eq->low_q8 = low + delta;
- 		// The state is a convex average of input samples. The numerator is bounded by
--		// 7 * 32768 * 256, so both int32 arithmetic and the halved int16 output are safe.
--		out[i] = (int16_t)((4 * x - (int32_t)cut * low) / 2048);
-+		// 7 * 32768 * 256 (2.75 times that after Treble's high-pass and lift, under 2^31): int32 is safe, and
-+		// the halved output is saturated for their overshoot.
-+		int32_t y = (4 * x - (int32_t)cut * low) / 2048;
-+		out[i] = (int16_t)(y > INT16_MAX ? INT16_MAX : y < INT16_MIN ? INT16_MIN : y);
- 	}
- }
- 

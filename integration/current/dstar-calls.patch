@@ -1,5 +1,5 @@
 diff --git a/core/codeplug/net_cfg.c b/core/codeplug/net_cfg.c
-index b627337e..6b102c65 100644
+index b627337..6b102c6 100644
 --- a/core/codeplug/net_cfg.c
 +++ b/core/codeplug/net_cfg.c
 @@ -175,8 +175,9 @@ bool net_bind_get(uint16_t ch, const char *name, net_bind_t *b, net_def_t *d)
@@ -15,7 +15,7 @@ index b627337e..6b102c65 100644
  	b->net = v[1];
  	b->prefix = len > 4 && v[4] <= 9u ? v[4] : NET_NONE;
 diff --git a/core/codeplug/net_cfg.h b/core/codeplug/net_cfg.h
-index 3a135b17..4dce22c0 100644
+index 3a135b1..4dce22c 100644
 --- a/core/codeplug/net_cfg.h
 +++ b/core/codeplug/net_cfg.h
 @@ -24,6 +24,7 @@
@@ -36,10 +36,10 @@ index 3a135b17..4dce22c0 100644
  	bool slot_locked;
  	uint8_t modes;			// NET_MODE_ bits: the modes it is for, 0 = any its kind allows
 diff --git a/core/radio/radio.h b/core/radio/radio.h
-index c7812db8..f57bc7f5 100644
+index ee978e4..04d6149 100644
 --- a/core/radio/radio.h
 +++ b/core/radio/radio.h
-@@ -606,7 +606,8 @@ typedef struct {
+@@ -625,7 +625,8 @@ typedef struct {
  #endif
  #if CONFIG_DSTAR
  	radio_dstar_view_t dstar;
@@ -49,7 +49,7 @@ index c7812db8..f57bc7f5 100644
  #endif
  #if CONFIG_M17
  	radio_m17_view_t m17;	// M17 (docs/spec/m17.md 6): the same
-@@ -853,9 +854,10 @@ void radio_req_air_net_cmd(uint16_t tg, uint16_t ms);
+@@ -875,9 +876,10 @@ void radio_req_air_net_cmd(uint16_t tg, uint16_t ms);
  // characters ("REF001CL" links, seven spaces and U unlinks, I asks what it is linked to, E echoes). Silence, keyed by
  // the radio for a second and a half; the channel's own destination is not changed
  void radio_req_dstar_cmd(const char ur[8]);
@@ -64,10 +64,10 @@ index c7812db8..f57bc7f5 100644
  // The talk target focused in a list (the UI calls it on every focus change; id 0 = none). A PTT press while one is
  // focused transmits to it once (one-shot) and keeps it as the talk target for the reply window, then the channel's
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index 6aa40c60..f7f62051 100644
+index 8416d0e..be0c360 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
-@@ -1374,19 +1374,24 @@ static void t3_off(radio_sm_t *sm);
+@@ -1435,19 +1435,24 @@ static void t3_off(radio_sm_t *sm);
  
  // A channel's own settings into the view, temporary changes dropped (P7)
  #if CONFIG_DSTAR
@@ -101,7 +101,7 @@ index 6aa40c60..f7f62051 100644
  		changed(sm);
  	}
  }
-@@ -1408,7 +1413,7 @@ static void load_channel(radio_sm_t *sm, const channel_t *ch)
+@@ -1472,7 +1477,7 @@ static void load_channel(radio_sm_t *sm, const channel_t *ch)
  	clear_temporary(sm);
  	apply_tot(sm);
  #if CONFIG_DSTAR
@@ -110,7 +110,7 @@ index 6aa40c60..f7f62051 100644
  #endif
  }
  
-@@ -1523,7 +1528,7 @@ static void load_vfo(radio_sm_t *sm)
+@@ -1611,7 +1616,7 @@ static void load_vfo(radio_sm_t *sm)
  	clear_temporary(sm);
  	apply_tot(sm);
  #if CONFIG_DSTAR
@@ -119,7 +119,7 @@ index 6aa40c60..f7f62051 100644
  #endif
  }
  
-@@ -5289,7 +5294,7 @@ static void dual_keep_save(radio_sm_t *sm, uint8_t i)
+@@ -5469,7 +5474,7 @@ static void dual_keep_save(radio_sm_t *sm, uint8_t i)
  	const channel_t *ch = &sm->view.ch;
  	k->valid = true;
  #if CONFIG_DSTAR
@@ -128,7 +128,7 @@ index 6aa40c60..f7f62051 100644
  #endif
  	k->temp_power = sm->temp_power;
  	k->power = sm->view.power;
-@@ -5338,8 +5343,8 @@ static void dual_keep_load(radio_sm_t *sm, uint8_t i, bool another)
+@@ -5518,8 +5523,8 @@ static void dual_keep_load(radio_sm_t *sm, uint8_t i, bool another)
  {
  	const radio_dual_keep_t *k = &sm->dual_keep[i];
  #if CONFIG_DSTAR
@@ -139,7 +139,7 @@ index 6aa40c60..f7f62051 100644
  #endif
  	if (!k->valid) {
  #if CONFIG_DMR
-@@ -5920,7 +5925,7 @@ static bool for_selected(uint8_t type)
+@@ -6268,7 +6273,7 @@ static bool for_selected(uint8_t type)
  	case RREQ_POWER: case RREQ_SQUELCH: case RREQ_CLEAR_TEMP: case RREQ_DMR_TARGET: case RREQ_DMR_CONTACT:
  	case RREQ_DMR_CALL_BACK: case RREQ_DMR_TARGET_CLEAR: case RREQ_DMR_HEAR_ALL:
  	// A network's pick or command call is for the selected channel's network, even while the receiver is on the other
@@ -148,7 +148,7 @@ index 6aa40c60..f7f62051 100644
  		return true;
  	default:
  		return false;
-@@ -11985,14 +11990,26 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+@@ -13016,14 +13021,26 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
  		air_net_cmd_start(sm, 0, ur, 0, now_ms);
  		break;
  	}
@@ -179,7 +179,7 @@ index 6aa40c60..f7f62051 100644
  #endif
  	case RREQ_DMR_NET_CMD:
  		net_cmd_start(sm, (uint32_t)req->arg & 0xFFFFFFu, ((uint32_t)req->arg & (1u << 24)) != 0u,
-@@ -13211,7 +13228,7 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
+@@ -14273,7 +14290,7 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
  #endif
  #endif
  #if CONFIG_DSTAR
@@ -187,12 +187,12 @@ index 6aa40c60..f7f62051 100644
 +	dstar_to_follow(sm);
  #endif
  #if CONFIG_AIR
- 	if (air_running()) {
+ #if CONFIG_P25
 diff --git a/core/radio/radio_sm.h b/core/radio/radio_sm.h
-index 954d8bfc..db26a75b 100644
+index 18fdc4d..7bdc486 100644
 --- a/core/radio/radio_sm.h
 +++ b/core/radio/radio_sm.h
-@@ -231,7 +231,8 @@ typedef enum {
+@@ -242,7 +242,8 @@ typedef enum {
  	RREQ_AIR_NET_CMD,	// ... on a P25 or NXDN channel: arg = the talk group, arg2 = its time in ms
  	RREQ_DSTAR_CMD,		// ... on a D-STAR channel: the eight characters of the destination, arg = 0-3, arg2 = 4-7
  				// (the first in the low byte)
@@ -202,7 +202,7 @@ index 954d8bfc..db26a75b 100644
  	RREQ_TRY,		// radio_task.c: a repeater to try was staged (radio_req_try); radio_sm_try takes it
  	RREQ_TRY_END,		// the try ends (radio_req_try_end)
  } radio_req_type_t;
-@@ -318,7 +319,7 @@ typedef struct {
+@@ -352,7 +353,7 @@ typedef struct {
  #endif
  	} air;
  #if CONFIG_DSTAR
@@ -212,10 +212,10 @@ index 954d8bfc..db26a75b 100644
  } radio_dual_keep_t;
  #endif
 diff --git a/core/radio/radio_task.c b/core/radio/radio_task.c
-index 2271f947..d413f819 100644
+index 9ac1b21..c46a2be 100644
 --- a/core/radio/radio_task.c
 +++ b/core/radio/radio_task.c
-@@ -947,7 +947,15 @@ void radio_req_dstar_cmd(const char ur[8])
+@@ -971,7 +971,15 @@ void radio_req_dstar_cmd(const char ur[8])
  	}
  	post_pair(RREQ_DSTAR_CMD, (int32_t)a, b, pdMS_TO_TICKS(20));
  }
@@ -233,7 +233,7 @@ index 2271f947..d413f819 100644
  // A lost focus change would send the next PTT to the wrong target: wait a little for room in the queue
  void radio_req_dmr_focus(uint32_t id, bool private_call)
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index 8dc66051..aae0f788 100644
+index da91d96..62a909a 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
 @@ -52,7 +52,7 @@ msgctxt "CPLUG_TOAST_NOT_SAVED"
@@ -245,7 +245,7 @@ index 8dc66051..aae0f788 100644
  msgctxt "RECENT_VALUE_PARROT"
  msgid "Parrot"
  msgstr "Loro"
-@@ -1522,7 +1522,7 @@ msgctxt "DUAL_TITLE_ZONE_FOR"
+@@ -1687,7 +1687,7 @@ msgctxt "DUAL_TITLE_ZONE_FOR"
  msgid "Zone for"
  msgstr "Zona para"
  
@@ -254,13 +254,7 @@ index 8dc66051..aae0f788 100644
  msgctxt "HINT_OK_PICK_BACK"
  msgid "OK pick  Back"
  msgstr "OK elegir  Atrás"
-@@ -1852,12 +1852,12 @@ msgctxt "M17_WHY_REFLECTOR_NAME"
- msgid "Name and module: M17-USA A"
- msgstr "Nombre y módulo: M17-USA A"
- 
--#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
-+#: core/ui/ui_m17.c core/ui/ui_net.c
- msgctxt "M17_TOAST_ECHO"
+@@ -2022,7 +2022,7 @@ msgctxt "M17_TOAST_ECHO"
  msgid "PTT and talk: it plays back"
  msgstr "PTT y habla: lo repite"
  
@@ -269,7 +263,7 @@ index 8dc66051..aae0f788 100644
  msgctxt "HINT_1_6_PICK_BACK"
  msgid "1-6 pick  Back"
  msgstr "1-6 elegir  Atrás"
-@@ -2187,6 +2187,11 @@ msgctxt "VALUE_PRIVATE"
+@@ -2357,6 +2357,11 @@ msgctxt "VALUE_PRIVATE"
  msgid "Private"
  msgstr "Privada"
  
@@ -281,7 +275,7 @@ index 8dc66051..aae0f788 100644
  #: core/ui/ui_menus.c
  msgctxt "RECENT_HINT"
  msgid "PTT talk  # more  Back"
-@@ -5872,6 +5877,16 @@ msgctxt "NET_ROW_KEEP"
+@@ -6237,6 +6242,16 @@ msgctxt "NET_ROW_KEEP"
  msgid "Keep talkgroup"
  msgstr "Mantener grupo"
  
@@ -298,7 +292,7 @@ index 8dc66051..aae0f788 100644
  #: core/ui/ui_net.c
  msgctxt "NET_ROW_LINK_BY_NAME"
  msgid "Link by name"
-@@ -5887,6 +5902,11 @@ msgctxt "NET_TOAST_TYPE_NUMBER"
+@@ -6252,6 +6267,11 @@ msgctxt "NET_TOAST_TYPE_NUMBER"
  msgid "Type the number, then OK"
  msgstr "Escribe el número y pulsa OK"
  
@@ -311,7 +305,7 @@ index 8dc66051..aae0f788 100644
  msgctxt "NET_TOAST_KEEP_ON"
  msgid "Talkgroup kept between repeaters"
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index 28c6b72c..a23328b7 100644
+index 30a3815..fc39bd6 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
 @@ -52,7 +52,7 @@ msgctxt "CPLUG_TOAST_NOT_SAVED"
@@ -323,7 +317,7 @@ index 28c6b72c..a23328b7 100644
  msgctxt "RECENT_VALUE_PARROT"
  msgid "Parrot"
  msgstr "Perroquet"
-@@ -1522,7 +1522,7 @@ msgctxt "DUAL_TITLE_ZONE_FOR"
+@@ -1687,7 +1687,7 @@ msgctxt "DUAL_TITLE_ZONE_FOR"
  msgid "Zone for"
  msgstr "Zone pour"
  
@@ -332,13 +326,7 @@ index 28c6b72c..a23328b7 100644
  msgctxt "HINT_OK_PICK_BACK"
  msgid "OK pick  Back"
  msgstr "OK choix  Retour"
-@@ -1852,12 +1852,12 @@ msgctxt "M17_WHY_REFLECTOR_NAME"
- msgid "Name and module: M17-USA A"
- msgstr "Nom et module : M17-USA A"
- 
--#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
-+#: core/ui/ui_m17.c core/ui/ui_net.c
- msgctxt "M17_TOAST_ECHO"
+@@ -2022,7 +2022,7 @@ msgctxt "M17_TOAST_ECHO"
  msgid "PTT and talk: it plays back"
  msgstr "PTT et parlez : il le rejoue"
  
@@ -347,7 +335,7 @@ index 28c6b72c..a23328b7 100644
  msgctxt "HINT_1_6_PICK_BACK"
  msgid "1-6 pick  Back"
  msgstr "1-6 choix  Retour"
-@@ -2187,6 +2187,11 @@ msgctxt "VALUE_PRIVATE"
+@@ -2357,6 +2357,11 @@ msgctxt "VALUE_PRIVATE"
  msgid "Private"
  msgstr "Privé"
  
@@ -359,7 +347,7 @@ index 28c6b72c..a23328b7 100644
  #: core/ui/ui_menus.c
  msgctxt "RECENT_HINT"
  msgid "PTT talk  # more  Back"
-@@ -5872,6 +5877,16 @@ msgctxt "NET_ROW_KEEP"
+@@ -6237,6 +6242,16 @@ msgctxt "NET_ROW_KEEP"
  msgid "Keep talkgroup"
  msgstr "Garder le groupe"
  
@@ -376,7 +364,7 @@ index 28c6b72c..a23328b7 100644
  #: core/ui/ui_net.c
  msgctxt "NET_ROW_LINK_BY_NAME"
  msgid "Link by name"
-@@ -5887,6 +5902,11 @@ msgctxt "NET_TOAST_TYPE_NUMBER"
+@@ -6252,6 +6267,11 @@ msgctxt "NET_TOAST_TYPE_NUMBER"
  msgid "Type the number, then OK"
  msgstr "Tapez le numéro, puis OK"
  
@@ -389,7 +377,7 @@ index 28c6b72c..a23328b7 100644
  msgctxt "NET_TOAST_KEEP_ON"
  msgid "Talkgroup kept between repeaters"
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index 19d8af76..10755e1f 100644
+index b6af50a..686951a 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
 @@ -52,7 +52,7 @@ msgctxt "CPLUG_TOAST_NOT_SAVED"
@@ -401,7 +389,7 @@ index 19d8af76..10755e1f 100644
  msgctxt "RECENT_VALUE_PARROT"
  msgid "Parrot"
  msgstr "Pappagallo"
-@@ -1522,7 +1522,7 @@ msgctxt "DUAL_TITLE_ZONE_FOR"
+@@ -1687,7 +1687,7 @@ msgctxt "DUAL_TITLE_ZONE_FOR"
  msgid "Zone for"
  msgstr "Zona per"
  
@@ -410,13 +398,7 @@ index 19d8af76..10755e1f 100644
  msgctxt "HINT_OK_PICK_BACK"
  msgid "OK pick  Back"
  msgstr "OK scegli  Indietro"
-@@ -1852,12 +1852,12 @@ msgctxt "M17_WHY_REFLECTOR_NAME"
- msgid "Name and module: M17-USA A"
- msgstr "Nome e modulo: M17-USA A"
- 
--#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
-+#: core/ui/ui_m17.c core/ui/ui_net.c
- msgctxt "M17_TOAST_ECHO"
+@@ -2022,7 +2022,7 @@ msgctxt "M17_TOAST_ECHO"
  msgid "PTT and talk: it plays back"
  msgstr "PTT e parla: lo ripete"
  
@@ -425,7 +407,7 @@ index 19d8af76..10755e1f 100644
  msgctxt "HINT_1_6_PICK_BACK"
  msgid "1-6 pick  Back"
  msgstr "1-6 scegli  Indietro"
-@@ -2187,6 +2187,11 @@ msgctxt "VALUE_PRIVATE"
+@@ -2357,6 +2357,11 @@ msgctxt "VALUE_PRIVATE"
  msgid "Private"
  msgstr "Privati"
  
@@ -437,7 +419,7 @@ index 19d8af76..10755e1f 100644
  #: core/ui/ui_menus.c
  msgctxt "RECENT_HINT"
  msgid "PTT talk  # more  Back"
-@@ -5872,6 +5877,16 @@ msgctxt "NET_ROW_KEEP"
+@@ -6237,6 +6242,16 @@ msgctxt "NET_ROW_KEEP"
  msgid "Keep talkgroup"
  msgstr "Mantieni gruppo"
  
@@ -454,7 +436,7 @@ index 19d8af76..10755e1f 100644
  #: core/ui/ui_net.c
  msgctxt "NET_ROW_LINK_BY_NAME"
  msgid "Link by name"
-@@ -5887,6 +5902,11 @@ msgctxt "NET_TOAST_TYPE_NUMBER"
+@@ -6252,6 +6267,11 @@ msgctxt "NET_TOAST_TYPE_NUMBER"
  msgid "Type the number, then OK"
  msgstr "Scrivi il numero, poi OK"
  
@@ -467,7 +449,7 @@ index 19d8af76..10755e1f 100644
  msgctxt "NET_TOAST_KEEP_ON"
  msgid "Talkgroup kept between repeaters"
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index 488805cc..dcdbf171 100644
+index 141d112..72123c5 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
 @@ -54,7 +54,7 @@ msgctxt "CPLUG_TOAST_NOT_SAVED"
@@ -479,7 +461,7 @@ index 488805cc..dcdbf171 100644
  msgctxt "RECENT_VALUE_PARROT"
  msgid "Parrot"
  msgstr "回声"
-@@ -1524,7 +1524,7 @@ msgctxt "DUAL_TITLE_ZONE_FOR"
+@@ -1689,7 +1689,7 @@ msgctxt "DUAL_TITLE_ZONE_FOR"
  msgid "Zone for"
  msgstr "区域为"
  
@@ -488,13 +470,7 @@ index 488805cc..dcdbf171 100644
  msgctxt "HINT_OK_PICK_BACK"
  msgid "OK pick  Back"
  msgstr "OK 选  返回"
-@@ -1854,12 +1854,12 @@ msgctxt "M17_WHY_REFLECTOR_NAME"
- msgid "Name and module: M17-USA A"
- msgstr ""
- 
--#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
-+#: core/ui/ui_m17.c core/ui/ui_net.c
- msgctxt "M17_TOAST_ECHO"
+@@ -2024,7 +2024,7 @@ msgctxt "M17_TOAST_ECHO"
  msgid "PTT and talk: it plays back"
  msgstr "按 PTT 说话：会回放"
  
@@ -503,7 +479,7 @@ index 488805cc..dcdbf171 100644
  msgctxt "HINT_1_6_PICK_BACK"
  msgid "1-6 pick  Back"
  msgstr "1-6 选  返回"
-@@ -2189,6 +2189,11 @@ msgctxt "VALUE_PRIVATE"
+@@ -2359,6 +2359,11 @@ msgctxt "VALUE_PRIVATE"
  msgid "Private"
  msgstr "个呼"
  
@@ -515,7 +491,7 @@ index 488805cc..dcdbf171 100644
  #: core/ui/ui_menus.c
  msgctxt "RECENT_HINT"
  msgid "PTT talk  # more  Back"
-@@ -5874,6 +5879,16 @@ msgctxt "NET_ROW_KEEP"
+@@ -6239,6 +6244,16 @@ msgctxt "NET_ROW_KEEP"
  msgid "Keep talkgroup"
  msgstr "保持通话组"
  
@@ -532,7 +508,7 @@ index 488805cc..dcdbf171 100644
  #: core/ui/ui_net.c
  msgctxt "NET_ROW_LINK_BY_NAME"
  msgid "Link by name"
-@@ -5889,6 +5904,11 @@ msgctxt "NET_TOAST_TYPE_NUMBER"
+@@ -6254,6 +6269,11 @@ msgctxt "NET_TOAST_TYPE_NUMBER"
  msgid "Type the number, then OK"
  msgstr "输入号码，然后 OK"
  
@@ -545,10 +521,10 @@ index 488805cc..dcdbf171 100644
  msgctxt "NET_TOAST_KEEP_ON"
  msgid "Talkgroup kept between repeaters"
 diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
-index 4182b25e..e87f1882 100644
+index 3ab256f..e003e68 100644
 --- a/core/ui/ui_app.c
 +++ b/core/ui/ui_app.c
-@@ -519,7 +519,7 @@ static void recent_text_update(const radio_view_t *v)
+@@ -523,7 +523,7 @@ static void recent_text_update(const radio_view_t *v)
  			recent_air_tx = false;	// (keyed, the destination sent is in the view a moment later: wait for it)
  			return;
  		}
@@ -558,10 +534,10 @@ index 4182b25e..e87f1882 100644
  		break;
  #endif
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 998bb1fd..b8ac1cba 100644
+index 46a3048..b5fac2d 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -1225,6 +1225,13 @@ static void recent_item(uint16_t i, ui_item_t *it)
+@@ -1244,6 +1244,13 @@ static void recent_item(uint16_t i, ui_item_t *it)
  static void recent_select(uint16_t i, bool hold)
  {
  	ui_target_t t;
@@ -575,7 +551,7 @@ index 998bb1fd..b8ac1cba 100644
  	if (recent_target(i, &t))
  		ui_talk(&t, hold);
  }
-@@ -1241,6 +1248,10 @@ static void recent_context(uint16_t i)
+@@ -1260,6 +1267,10 @@ static void recent_context(uint16_t i)
  
  static const char *recent_hint(void)
  {
@@ -586,7 +562,7 @@ index 998bb1fd..b8ac1cba 100644
  	return recent_mode() == RADIO_MODE_DMR ? TR(RECENT_HINT, "PTT talk  # more  Back") : TR(HINT_BACK, "Back");
  }
  
-@@ -3087,7 +3098,8 @@ static bool ced_net_fits(const ui_net_def_t *d)
+@@ -3111,7 +3122,8 @@ static bool ced_net_fits(const ui_net_def_t *d)
  	if (mode == UI_NET_MODE_NXDN && ced_air.nxdn.trunk)
  		return false;	// a Type-C trunked channel: a site's control channel, no hotspot behind it
  #endif
@@ -597,10 +573,10 @@ index 998bb1fd..b8ac1cba 100644
  
  // Whether network n is there and fits
 diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
-index 71365958..86dece1b 100644
+index 74ceee3..4c68b2d 100644
 --- a/core/ui/ui_nav.h
 +++ b/core/ui/ui_nav.h
-@@ -251,6 +251,10 @@ bool ui_net_air_on(const radio_view_t *v);	// a P25 or NXDN channel on a network
+@@ -261,6 +261,10 @@ bool ui_net_air_on(const radio_view_t *v);	// a P25 or NXDN channel on a network
  const char *ui_net_air_name(const radio_view_t *v);	// ... its talk group's name for Home, "" without one
  bool ui_net_dir_open(void);			// the directory as the talk target picker; false: not a direct network
  bool ui_net_tick(uint32_t now);			// what became of a call, a search's next page; true: redraw
@@ -612,7 +588,7 @@ index 71365958..86dece1b 100644
  #if CONFIG_REPEATER_LIST
  // Tools > Repeaters (ui_rpt.c, docs/spec/repeater-list.md 8)
 diff --git a/core/ui/ui_net.c b/core/ui/ui_net.c
-index 64f77fb7..fdee6c8a 100644
+index 64f77fb..fdee6c8 100644
 --- a/core/ui/ui_net.c
 +++ b/core/ui/ui_net.c
 @@ -30,6 +30,7 @@
@@ -917,10 +893,10 @@ index 64f77fb7..fdee6c8a 100644
  		return false;
  	ui_push(SCR_NET_DIR, 0);
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index 9818a32c..ca3c17b5 100644
+index 63a8b99..7eba228 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
-@@ -1889,9 +1889,15 @@ static void draw_talk(const radio_view_t *v, bool label_first)
+@@ -2125,9 +2125,15 @@ static void draw_talk(const radio_view_t *v, bool label_first)
  		sb_str(&b, v->ysf.talk);
  #endif
  #if CONFIG_DSTAR
@@ -938,10 +914,10 @@ index 9818a32c..ca3c17b5 100644
  	} else if (v->ch.mode == RADIO_MODE_M17) {
  		sb_str(&b, v->m17.talk);	// the same for M17 ("ALL": broadcast)
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index 4dfacf4e..1163f5ba 100644
+index c268acf..705ede3 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
-@@ -136,6 +136,11 @@ enum { UI_NET_DISCONNECT = 1, UI_NET_STATUS, UI_NET_ECHO };
+@@ -137,6 +137,11 @@ enum { UI_NET_DISCONNECT = 1, UI_NET_STATUS, UI_NET_ECHO };
  // The network of channel ch (its name as shown), read again when the codeplug changed. False: a classic channel.
  // The calls below act on the channel selected last
  bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out);
@@ -953,7 +929,7 @@ index 4dfacf4e..1163f5ba 100644
  // Directory entry i in number order; the first entry whose number is at least number (records: none); a number's
  // name ("" and false when it isn't listed); a search by name, a page of the directory a call (1 found at *i, 0 go on
  // from *i, -1 the end)
-@@ -161,8 +166,9 @@ bool ui_svc_net_air_call(uint8_t what);
+@@ -162,8 +167,9 @@ bool ui_svc_net_air_call(uint8_t what);
  // sign the radio sends by itself, with silence ("REF001CL", seven spaces and U or I); false off a D-STAR channel.
  // text: the last 20-character message received (out has room for 21) and a count that moves with each, 0: none
  bool ui_svc_dstar_cmd(const char ur[8]);
@@ -966,7 +942,7 @@ index 4dfacf4e..1163f5ba 100644
  void ui_svc_net_asked(uint32_t number, uint8_t link);
  // The channel editor's Network rows. What channel ch (named name) is bound to; network n: its name, kind (0
 diff --git a/core/ui/ui_svc_net.c b/core/ui/ui_svc_net.c
-index 372524b3..ebab5197 100644
+index 372524b..ebab519 100644
 --- a/core/ui/ui_svc_net.c
 +++ b/core/ui/ui_svc_net.c
 @@ -92,21 +92,18 @@ void ui_svc_net_bind_drop(void)
@@ -1074,10 +1050,10 @@ index 372524b3..ebab5197 100644
  }
  
 diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
-index 5b3bcd15..a7fdb0f3 100644
+index d302ac1..0c9ca41 100644
 --- a/core/ui/ui_svc_stub.c
 +++ b/core/ui/ui_svc_stub.c
-@@ -67,7 +67,9 @@ WEAK bool ui_svc_net_use(uint32_t number) { (void)number; return false; }
+@@ -69,7 +69,9 @@ WEAK bool ui_svc_net_use(uint32_t number) { (void)number; return false; }
  WEAK bool ui_svc_net_call(uint32_t number, uint8_t what) { (void)number; (void)what; return false; }
  WEAK bool ui_svc_net_air_call(uint8_t what) { (void)what; return false; }
  WEAK bool ui_svc_dstar_cmd(const char ur[8]) { (void)ur; return false; }
@@ -1089,7 +1065,7 @@ index 5b3bcd15..a7fdb0f3 100644
  WEAK void ui_svc_net_asked(uint32_t number, uint8_t link) { (void)number; (void)link; }
  WEAK bool ui_svc_net_keep(void) { return false; }
 diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
-index 8826db99..5dcbe3fd 100644
+index 8826db9..5dcbe3f 100644
 --- a/docs/spec/dmr-networks.md
 +++ b/docs/spec/dmr-networks.md
 @@ -95,7 +95,7 @@ Numbers are little endian. A 3-byte number of 0 means none.
@@ -1158,10 +1134,10 @@ index 8826db99..5dcbe3fd 100644
  | Default TG and the prefix | A talkgroup of more digits than the binding's width is refused when typed ("Too long for the hotspot prefix"); stepping the prefix onto one that no longer fits makes it the contact. Stepping the width keeps it: Sends says "Too long", and saved so, the radio uses the contact (1.4) |
  | One write at a time | The storage task holds one job. The binding is handed over first and waits (`ui_svc_net.c`, never posted by `ui_svc_net_bind` itself); the channel's write is posted next. The housekeeping task outranks the UI task, so the channel's job may run and fail before the editor's call returns: the binding, already waiting, is dropped with it. A channel write the storage service does not take drops the binding at once; `ui_svc_net_poll`, every UI tick, posts it once no codeplug write is pending, running, held for the foreign codeplug question or queued (`ui_svc_write_busy`). Favorites, the talkgroup kept and the "keep" setting wait the same way |
 diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
-index 06ba7974..1160bcf0 100644
+index 2fec84c..9c4398a 100644
 --- a/docs/user/07-channels-zones-vfo.md
 +++ b/docs/user/07-channels-zones-vfo.md
-@@ -515,6 +515,26 @@ half with the command as the destination, without PTT. Your channel's destinatio
+@@ -541,6 +541,26 @@ half with the command as the destination, without PTT. Your channel's destinatio
    gateway sent it, for example `LINKED TO REF001 C`. If no text arrives the screen says the command was sent.
  - The text is forgotten when you change channel. The radio does not ask again by itself.
  
@@ -1189,7 +1165,7 @@ index 06ba7974..1160bcf0 100644
  
  With **Settings > Location > Send in calls** on, a YSF call (DN or V/D mode 1) and an M17 call carry your position,
 diff --git a/tests/host/netWriteTest.py b/tests/host/netWriteTest.py
-index fc564809..8baeb29e 100644
+index fc56480..8baeb29 100644
 --- a/tests/host/netWriteTest.py
 +++ b/tests/host/netWriteTest.py
 @@ -418,6 +418,47 @@ def nxdn_ids_check(d):
@@ -1249,10 +1225,23 @@ index fc564809..8baeb29e 100644
      with tempfile.TemporaryDirectory() as d:
          bom = os.path.join(d, "bom.txt")
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index b332de20..a7073674 100644
+index 121e122..a3ac163 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -16436,6 +16436,17 @@ static void dstar_parrot_ptt(void)
+@@ -15096,9 +15096,9 @@ static void test_p25_alias_tx(void)
+ #endif
+ 
+ #if CONFIG_POSITION && CONFIG_DMR_GPS && CONFIG_YSF && CONFIG_P25 && CONFIG_IMBE
+-// A position in a YSF voice transmission (ysf.md 10), both ways and in both V/D modes: ours goes out in the station
+-// record only when the setting says so (else the status record); the caller's is in the view with the distance and
+-// bearing from us, and gone with the next call that has none
++// A position in a YSF voice transmission (ysf.md 10), both ways and in both V/D modes: ours goes out only when the
++// setting says so (and the cycle is then eight frames, else the short one); the caller's is in the view with the
++// distance and bearing from us, and gone with the next call that has none
+ static void test_ysf_position(void)
+ {
+ 	int32_t lat, lon;
+@@ -17403,6 +17403,17 @@ static void dstar_parrot_ptt(void)
  	air_clock_step = 0;
  }
  
@@ -1270,7 +1259,7 @@ index b332de20..a7073674 100644
  static void test_dstar_parrot(void)
  {
  	static const dstar_engine_hooks_t hooks = { .rx = { dstar_far_start, dstar_far_voice, dstar_far_end },
-@@ -16460,14 +16471,14 @@ static void test_dstar_parrot(void)
+@@ -17427,14 +17438,14 @@ static void test_dstar_parrot(void)
  
  	// On: nothing sent by itself; PTT goes to the echo with speech, the view says so
  	unsigned headers = dstar_far.headers, speech = dstar_far.speech;
@@ -1289,7 +1278,7 @@ index b332de20..a7073674 100644
  	req(RREQ_PTT, 0);
  	run(600);
  	air_clock_step = 0;
-@@ -16485,40 +16496,58 @@ static void test_dstar_parrot(void)
+@@ -17452,40 +17463,58 @@ static void test_dstar_parrot(void)
  		radio_sm_request(&sm, &r, now);
  		CHECK(sm.view.net_cmd);
  		run(2500);
@@ -1360,24 +1349,24 @@ index b332de20..a7073674 100644
  	req(RREQ_VFO, 0);
  	run(100);
  #endif
-@@ -16531,13 +16560,13 @@ static void test_dstar_parrot(void)
+@@ -17498,13 +17527,13 @@ static void test_dstar_parrot(void)
  		run(100);
  		radio_req_dual(ref, 0);
  		run(200);
 -		req(RREQ_DSTAR_PARROT, 1);
 +		dstar_to_req("       E");
- 		bool seen = false, kept = true, away = false;
+ 		bool heard = false, kept = true, away = false;
  		for (int i = 0; i < 400; i++) {
  			run(10);
  			if (!sm.view.vfo && sm.view.channel_number == 3) {
- 				seen = true;
+ 				heard = true;
 -				kept = kept && sm.view.dstar_parrot;
 +				kept = kept && !strcmp(sm.view.dstar_to, "       E");
  			} else {
  				away = away || sm.view.channel_number != 3;
  			}
-@@ -16545,7 +16574,7 @@ static void test_dstar_parrot(void)
- 		CHECK(seen && away && kept);
+@@ -17512,7 +17541,7 @@ static void test_dstar_parrot(void)
+ 		CHECK(heard && away && kept);
  		radio_req_dual(NULL, 0);
  		run(200);
 -		req(RREQ_DSTAR_PARROT, 0);
@@ -1386,10 +1375,10 @@ index b332de20..a7073674 100644
  #endif
  }
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index 725af6a6..271cf276 100644
+index eed69cf..ad8fe56 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -1746,15 +1746,32 @@ static int net_sim_file(void)
+@@ -1761,15 +1761,32 @@ static int net_sim_file(void)
  	return f >= 0 && net_file[f].n != 0 ? f : -1;
  }
  
@@ -1422,7 +1411,7 @@ index 725af6a6..271cf276 100644
  	if (f >= 0) {
  		if (i >= net_file[f].n)
  			return false;
-@@ -1784,6 +1801,12 @@ static bool net_sim_entry(uint16_t i, uint32_t *num, char *name, size_t len)
+@@ -1799,6 +1816,12 @@ static bool net_sim_entry(uint16_t i, uint32_t *num, char *name, size_t len)
  static bool net_sim_lookup(uint32_t num, char *name, size_t len)
  {
  	uint32_t n;
@@ -1435,7 +1424,7 @@ index 725af6a6..271cf276 100644
  	int f = net_sim_file();
  	if (f >= 0) {		// a long list: by halves
  		uint16_t lo = 0, hi = net_file[f].n;
-@@ -1923,10 +1946,33 @@ void ui_svc_net_bind_drop(void)
+@@ -1938,10 +1961,33 @@ void ui_svc_net_bind_drop(void)
  	net_sim_wait.on = false;
  }
  
@@ -1469,7 +1458,7 @@ index 725af6a6..271cf276 100644
  	if (k == NET_SIM_NONE)
  		return false;
  	if (out == NULL)
-@@ -1951,7 +1997,7 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
+@@ -1966,7 +2012,7 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
  }
  bool ui_svc_net_at(uint16_t i, uint32_t *number, char *name, size_t len)
  {
@@ -1478,7 +1467,7 @@ index 725af6a6..271cf276 100644
  }
  uint16_t ui_svc_net_seek(uint32_t number)
  {
-@@ -1969,7 +2015,7 @@ uint16_t ui_svc_net_seek(uint32_t number)
+@@ -1984,7 +2030,7 @@ uint16_t ui_svc_net_seek(uint32_t number)
  }
  bool ui_svc_net_name(uint32_t number, char *name, size_t len)
  {
@@ -1487,7 +1476,7 @@ index 725af6a6..271cf276 100644
  }
  int ui_svc_net_find(const char *needle, uint16_t *i)
  {
-@@ -2076,11 +2122,13 @@ static uint32_t ds_sim_answer_at;
+@@ -2091,11 +2137,13 @@ static uint32_t ds_sim_answer_at;
  static bool ds_sim_silent;
  
  #if CONFIG_DSTAR
@@ -1504,7 +1493,7 @@ index 725af6a6..271cf276 100644
  	changed();
  	return true;
  }
-@@ -2699,7 +2747,7 @@ static void ptt(bool down)
+@@ -2736,7 +2784,7 @@ static void ptt(bool down)
  #if CONFIG_DSTAR
  		// As the D-STAR engine reports it keyed: what the transmission is sent to (Parrot: the echo)
  		if (view.ch.mode == RADIO_MODE_DSTAR)
@@ -1513,7 +1502,7 @@ index 725af6a6..271cf276 100644
  #endif
  		sim_rec.tx_count++;
  	} else {
-@@ -3941,6 +3989,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+@@ -4011,6 +4059,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
  	ds_sim_silent = false;
  	net_sim_cmd_until = net_sim_deny_until = 0;
  	view.net_cmd = false;
@@ -1521,7 +1510,7 @@ index 725af6a6..271cf276 100644
  	net_sim_fav_n = 3;
  	net_sim_fav[0] = 3100;
  	net_sim_fav[1] = 91;
-@@ -5414,6 +5463,10 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -5524,6 +5573,10 @@ static bool run_token(char *t, char *err, size_t len)
  		sim_cpfail_now = arg != NULL && strcmp(arg, "now") == 0;
  		return true;
  	}
@@ -1533,10 +1522,10 @@ index 725af6a6..271cf276 100644
  		net_sim_defs = true;
  		return true;
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index e823a8a1..77d125c7 100644
+index 40a3261..1430e0e 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -1137,6 +1137,27 @@ static const flow_t flows[] = {
+@@ -1207,6 +1207,27 @@ static const flow_t flows[] = {
  	// A D-STAR call on Home: the caller, and with its position (D-PRS or NMEA in its slow data, position.md 8) how
  	// far away and which way it is; the place itself while we have no position of our own
  	{ "D-STAR home: the caller", "dstar dlmode:dstar", "csrx:N0CALL,CQCQCQ", "screen=home shows=N0CALL hides=km", 0, false },
@@ -1564,7 +1553,7 @@ index e823a8a1..77d125c7 100644
  	// Recent keeps the talker's own call sign (MY), not the reflector: a short log of who was on
  	{ "D-STAR Recent: the talker", "dstar dlmode:dstar csrx:QX1DST,CQCQCQ csrxend", "ok 3", "screen=recent shows=QX1DST", 2, false },
  	{ "D-STAR Recent: our call with Parrot on", "dstar dlmode:dstar quick 9 4 wait:3000 ptt wait:3000", "ok 3",
-@@ -1159,7 +1180,7 @@ static const flow_t flows[] = {
+@@ -1229,7 +1250,7 @@ static const flow_t flows[] = {
  	  "quick 8 expect:toast=D-STAR_bandwidth_is_fixed wait:4000", "mode=dstar vfo=1 screen=quick shows=6.25k hides=12.5k", 2, false },
  	// Link on a D-STAR channel: always there. The radio sends the command as a destination; the gateway's own
  	// 20-character answer is shown as it came
@@ -1573,7 +1562,7 @@ index e823a8a1..77d125c7 100644
  	// Parrot: PTT talks to the gateway's echo (seven spaces and E) until off; nothing is sent by the radio itself
  	{ "D-STAR Link: Parrot turns on, back Home", "dstar dlmode:dstar quick 9", "4", "screen=home netcalls=0 toast=PTT_and_talk:_it_plays_back", 1, false },
  	{ "D-STAR Link: Parrot is on until turned off", "dstar dlmode:dstar quick 9 4 wait:3000", "quick 9 down down down", "screen=net-link focus=Parrot_(echo_test) shows=On", 5, false },
-@@ -1169,7 +1190,7 @@ static const flow_t flows[] = {
+@@ -1239,7 +1260,7 @@ static const flow_t flows[] = {
  	{ "D-STAR Link: a gateway that says nothing", "dstar dlmode:dstar dsgw:off quick 9", "1 wait:2500", "screen=net-link shows=Sent. hides=Gateway", 1, false },
  	{ "D-STAR Link: Unlink", "dstar dlmode:dstar quick 9", "3", "netcalls=1 dsur=.......U", 1, false },
  	{ "D-STAR Link: refused", "dstar dlmode:dstar net:refuse quick 9", "1 wait:400", "shows=Can't_send_now", 1, false },
@@ -1583,7 +1572,7 @@ index e823a8a1..77d125c7 100644
  	  "screen=net-directory focus=Worldwide_Users shows=REF001_C shows=DCS001_A", 1, false },
  	{ "D-STAR Link: an entry without a name shows as its module", "dstar dlmode:dstar net:ds quick 9 2", "up up", "focus=XRF004_A", 2, false },
 diff --git a/tools/net_write.py b/tools/net_write.py
-index 4ec6d08a..a4d0791d 100644
+index 4ec6d08..a4d0791 100644
 --- a/tools/net_write.py
 +++ b/tools/net_write.py
 @@ -55,7 +55,8 @@ FAV_MAX = 8

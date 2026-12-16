@@ -21,13 +21,44 @@ class SignalToolsDefaultsTest(unittest.TestCase):
             build_current.main()
         return set(run.call_args.args)
 
+    def test_extensions_preserve_the_default_mode_selection(self):
+        defaults = self.command()
+        self.assertIn("LTO=1", defaults)
+        self.assertNotIn("LTO=1", self.command("--variant", "dmr-fm"))
+        self.assertIn("LTO=1", self.command("--lto"))
+        # This branch (jeffgus) builds the caller, networks, repeater and units overlays in: their --extension
+        # refuses, so the fork's overlay is never applied on top of the series; the battery saver stays opt-in
+        for name in ("p25-gps", "p25-alias", "dstar-gps", "ysf-gps", "m17-gps", "networks", "repeaters", "units"):
+            with self.subTest(name=name):
+                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                    self.command("--extension", name)
+        self.assertTrue({"CONFIG_M17=y", "CONFIG_DSTAR=y", "CONFIG_MONITOR_SCAN=y", "CONFIG_CW=y"}
+                        <= self.command("--extension", "saver"))
+
+    def test_conflicting_overlays_are_not_silently_skipped(self):
+        for args in (("--extension", "p25-alias", "--extension", "networks"),
+                     ("--extension", "m17-gps", "--without", "m17")):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                self.command(*args)
+
     def test_standard_profiles_have_both_tools(self):
         for preset in ("full", "multimode", "dmr-fm"):
             with self.subTest(preset=preset):
                 command = self.command("--variant", preset)
                 self.assertIn("CONFIG_MONITOR_SCAN=y", command)
                 self.assertIn("CONFIG_CW=y", command)
+                # The fork's Full image has the satellite TLE store; this branch's full image has the Kawaii/Bubble
+                # UI instead (both do not fit beside the series)
                 self.assertIn("CONFIG_SATELLITE_TLE=n", command)
+
+    def test_full_tle_keeps_voice_modes_and_the_dedicated_preset(self):
+        full = self.command()
+        self.assertTrue({"CONFIG_SATELLITE_TLE=n", "CONFIG_M17=y", "CONFIG_DSTAR=y", "LTO=1", "CONFIG_UI_KAWAII=y",
+                         "CONFIG_HOTSPOT=n", "CONFIG_NET_HTTP=n", "CONFIG_SFR=n"} <= full)
+        self.assertIn("CONFIG_SATELLITE_TLE=n", self.command("--p25-phase2"))
+        self.assertIn("CONFIG_SATELLITE_TLE=n", self.command("--without", "satellite"))
+        lean = self.command("--with", "satellite")
+        self.assertTrue({"CONFIG_SATELLITE_TLE=y", "CONFIG_M17=n", "CONFIG_DSTAR=n"} <= lean)
 
     def test_explicit_omission_is_independent(self):
         scan_only = self.command("--without", "cw")
@@ -44,6 +75,61 @@ class SignalToolsDefaultsTest(unittest.TestCase):
         command = self.command("--with", "monitor-scan", "--with", "cw")
         self.assertIn("CONFIG_MONITOR_SCAN=y", command)
         self.assertIn("CONFIG_CW=y", command)
+
+    def test_language_catalogs_can_be_built_in(self):
+        command = self.command("--lang", "zh")
+        self.assertIn("CONFIG_LANG_ZH=y", command)
+        for language in ("es", "it", "fr"):
+            command = self.command("--lang", language)
+            self.assertIn(f"CONFIG_LANG_{language.upper()}=y", command)
+
+    def test_language_option_accepts_several_codes(self):
+        for args in (("--lang", "zh,fr"), ("--lang", "zh", "fr"), ("--lang", "zh", "--lang", "fr")):
+            with self.subTest(args=args):
+                command = self.command(*args)
+                self.assertIn("CONFIG_LANG_ZH=y", command)
+                self.assertIn("CONFIG_LANG_FR=y", command)
+                self.assertIn("CONFIG_LANG_ES=n", command)
+                self.assertIn("CONFIG_LANG_IT=n", command)
+        command = self.command("--lang", "en,zh")
+        self.assertIn("CONFIG_LANG_ZH=y", command)
+
+    def test_english_only_selection_builds_no_other_catalog(self):
+        command = self.command("--lang", "en")
+        for language in ("es", "it", "fr", "zh"):
+            self.assertIn(f"CONFIG_LANG_{language.upper()}=n", command)
+
+    def test_language_selection_keeps_english_as_the_start_language(self):
+        command = self.command("--lang", "zh", "fr")
+        self.assertFalse([arg for arg in command if arg.startswith("CONFIG_LANG_DEFAULT_")])
+
+    def test_default_language_can_be_selected(self):
+        command = self.command("--default-lang", "zh")
+        self.assertIn("CONFIG_LANG_ZH=y", command)
+        self.assertIn("CONFIG_LANG_DEFAULT_ZH=y", command)
+        for language in ("es", "it", "fr"):
+            self.assertIn(f"CONFIG_LANG_DEFAULT_{language.upper()}=n", command)
+
+    def test_default_language_catalog_is_built_with_a_selection(self):
+        command = self.command("--lang", "fr", "--default-lang", "zh")
+        self.assertIn("CONFIG_LANG_FR=y", command)
+        self.assertIn("CONFIG_LANG_ZH=y", command)
+        self.assertIn("CONFIG_LANG_ES=n", command)
+        self.assertIn("CONFIG_LANG_DEFAULT_ZH=y", command)
+
+    def test_explicit_english_default_leaves_every_other_start_language_off(self):
+        command = self.command("--default-lang", "en")
+        for language in ("es", "it", "fr", "zh"):
+            self.assertIn(f"CONFIG_LANG_DEFAULT_{language.upper()}=n", command)
+
+    def test_unknown_language_is_rejected(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+            self.command("--lang", "de")
+        self.assertEqual(error.exception.code, 2)
+
+    def test_language_options_are_opt_in(self):
+        command = self.command()
+        self.assertFalse([arg for arg in command if arg.startswith("CONFIG_LANG")])
 
     def test_conflicting_selection_is_rejected(self):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:

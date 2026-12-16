@@ -1,5 +1,5 @@
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index e54010f2..11a8cbdd 100644
+index ba8fd04..737d231 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
 @@ -27,7 +27,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
@@ -11,16 +11,16 @@ index e54010f2..11a8cbdd 100644
  msgctxt "VALUE_OFF"
  msgid "Off"
  msgstr "No"
-@@ -432,7 +432,7 @@ msgctxt "QUICK_TOAST_KEY_SAVED"
- msgid "Key saved: OK uses it"
- msgstr "Clave guardada: OK la usa"
+@@ -312,7 +312,7 @@ msgctxt "KEYFN_WHY_YSF_ONLY"
+ msgid "DG-ID: YSF channels only"
+ msgstr "DG-ID: solo canales YSF"
  
 -#: core/ui/ui_app.c core/ui/ui_menus.c
 +#: core/ui/ui_app.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_wiresx.c
  msgctxt "WHY_NOT_IN_BUILD"
  msgid "Not in this build"
  msgstr "No incluido en esta versión"
-@@ -492,6 +492,11 @@ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
+@@ -522,6 +522,11 @@ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
  msgid "VOX: not on this radio yet"
  msgstr "VOX: aún no en esta radio"
  
@@ -32,7 +32,7 @@ index e54010f2..11a8cbdd 100644
  #: core/ui/ui_app.c
  msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
  msgid "Bandwidth 25 kHz"
-@@ -557,6 +562,11 @@ msgctxt "QUICK_TOAST_VOX_ON"
+@@ -587,6 +592,11 @@ msgctxt "QUICK_TOAST_VOX_ON"
  msgid "VOX on: speak to transmit"
  msgstr "VOX on: habla para transmitir"
  
@@ -44,7 +44,7 @@ index e54010f2..11a8cbdd 100644
  #: core/ui/ui_app.c
  msgctxt "QUICK_TOAST_TIMESLOT_1"
  msgid "Timeslot 1"
-@@ -997,7 +1007,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
+@@ -1157,7 +1167,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
  msgid "NMEA on USB"
  msgstr "NMEA por USB"
  
@@ -53,7 +53,7 @@ index e54010f2..11a8cbdd 100644
  msgctxt "VALUE_ON"
  msgid "On"
  msgstr "Sí"
-@@ -1752,6 +1762,81 @@ msgctxt "GPS_HINT"
+@@ -1917,6 +1927,81 @@ msgctxt "GPS_HINT"
  msgid "Up Down page  Back"
  msgstr "Arr Ab página  Atrás"
  
@@ -135,7 +135,7 @@ index e54010f2..11a8cbdd 100644
  #: core/ui/ui_menus.c
  msgctxt "HUB_ROW_LAST_CALLER"
  msgid "Last caller"
-@@ -2527,16 +2612,26 @@ msgctxt "LABEL_MODE"
+@@ -2687,16 +2772,26 @@ msgctxt "LABEL_MODE"
  msgid "Mode"
  msgstr "Modo"
  
@@ -167,7 +167,7 @@ index e54010f2..11a8cbdd 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_TRUNK"
  msgid "Trunk"
-@@ -2655,7 +2750,7 @@ msgstr "Ahorro batería"
+@@ -2815,7 +2910,7 @@ msgstr "Ahorro batería"
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_DMR_PRIVACY"
  msgid "Privacy"
@@ -176,7 +176,7 @@ index e54010f2..11a8cbdd 100644
  
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_AES_KEY"
-@@ -2697,6 +2792,11 @@ msgctxt "CHAN_LABEL_DATA_TYPE"
+@@ -2857,6 +2952,11 @@ msgctxt "CHAN_LABEL_DATA_TYPE"
  msgid "Data type"
  msgstr "Tipo de datos"
  
@@ -188,7 +188,7 @@ index e54010f2..11a8cbdd 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_VALUE_TRUNK_ALL"
  msgid "All groups"
-@@ -2802,6 +2902,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+@@ -2967,6 +3067,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
  msgid "DCS codes use digits 0-7"
  msgstr "Códigos DCS: dígitos 0-7"
  
@@ -200,7 +200,7 @@ index e54010f2..11a8cbdd 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_TOAST_NXDN_ID_MAX"
  msgid "NXDN IDs go up to 65519"
-@@ -3200,7 +3305,7 @@ msgstr "Hotspot"
+@@ -3365,7 +3470,7 @@ msgstr "Hotspot"
  #: core/ui/ui_menus.c
  msgctxt "TITLE_BATTERY"
  msgid "Battery"
@@ -209,7 +209,7 @@ index e54010f2..11a8cbdd 100644
  
  #: core/ui/ui_menus.c
  msgctxt "TITLE_ABOUT"
-@@ -3245,7 +3350,7 @@ msgstr "Repetidor (estilo ERDM)"
+@@ -3410,7 +3515,7 @@ msgstr "Repetidor (estilo ERDM)"
  #: core/ui/ui_menus.c
  msgctxt "TITLE_SUPPLY"
  msgid "Supply"
@@ -218,7 +218,7 @@ index e54010f2..11a8cbdd 100644
  
  #: core/ui/ui_menus.c
  msgctxt "POS_BODY_NO_GPS_OR_OFF"
-@@ -4035,7 +4140,7 @@ msgstr "Zonas/Can recibidos"
+@@ -4225,7 +4330,7 @@ msgstr "Zonas/Can recibidos"
  #: core/ui/ui_menus.c
  msgctxt "TOOLS_ROW_ZONE_SCAN_SPEED"
  msgid "Zone scan speed"
@@ -227,9 +227,9 @@ index e54010f2..11a8cbdd 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_RX_PAST_BANDS"
-@@ -4562,6 +4667,16 @@ msgctxt "KEYFN_VALUE_MONITOR_TOGGLE"
- msgid "Monitor toggle"
- msgstr "Monitor fijo"
+@@ -4842,6 +4947,16 @@ msgctxt "KEYFN_VALUE_DGID_DOWN"
+ msgid "DG-ID down"
+ msgstr "DG-ID abajo"
  
 +#: core/ui/ui_menus.c core/ui/ui_screens.c
 +msgctxt "QUICK_LABEL_LINK"
@@ -244,7 +244,7 @@ index e54010f2..11a8cbdd 100644
  #: core/ui/ui_menus.c core/ui/ui_screens.c
  msgctxt "TITLE_EMERGENCY"
  msgid "Emergency"
-@@ -4595,7 +4710,7 @@ msgstr "RX doble vía"
+@@ -4900,7 +5015,7 @@ msgstr "Detener"
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_EMPTY_CHANNEL_DWELL"
  msgid "Empty-channel dwell"
@@ -253,16 +253,23 @@ index e54010f2..11a8cbdd 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
-@@ -4964,7 +5079,7 @@ msgstr "Posición fija"
+@@ -5299,13 +5414,8 @@ msgstr "Posición fija"
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_SEND_IN_DMR_CALLS"
 -msgid "Send in DMR calls"
+-msgstr "Enviar en llam. DMR"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "SET_LABEL_SEND_IN_YSF_CALLS"
+-msgid "Send in YSF calls"
+-msgstr "Enviar en llamadas YSF"
 +msgid "Send in calls"
- msgstr "Enviar en llam. DMR"
++msgstr "Enviar en llam."
  
  #: core/ui/ui_menus.c
-@@ -4977,11 +5092,6 @@ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
+ msgctxt "SAVE_GPS_POSITION"
+@@ -5317,11 +5427,6 @@ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
  msgid "D-STAR TX message"
  msgstr "Mensaje TX D-STAR"
  
@@ -274,7 +281,7 @@ index e54010f2..11a8cbdd 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_HOTSPOT_ALLOWED"
  msgid "Hotspot allowed"
-@@ -5502,80 +5612,165 @@ msgctxt "CPLUG_TITLE_OLD"
+@@ -5872,80 +5977,165 @@ msgctxt "CPLUG_TITLE_OLD"
  msgid "Old codeplug"
  msgstr "Codeplug anterior"
  
@@ -439,11 +446,7 @@ index e54010f2..11a8cbdd 100644
 -msgctxt "YSF_WX_UNLINKED"
 -msgid "Disconnected"
 -msgstr "Desconectado"
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
-+msgctxt "NET_ROW_DIAL"
-+msgid "Dial a number"
-+msgstr "Marcar un número"
- 
+-
 -#: core/ui/ui_menus.c
 -msgctxt "YSF_WX_BUSY"
 -msgid "Node busy"
@@ -458,7 +461,11 @@ index e54010f2..11a8cbdd 100644
 -msgctxt "YSF_WX_NO_REPLY"
 -msgid "No reply"
 -msgstr "Sin respuesta"
--
++#: core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_ROW_DIAL"
++msgid "Dial a number"
++msgstr "Marcar un número"
+ 
 -#: core/ui/ui_menus.c
 -msgctxt "YSF_WX_REFUSED"
 -msgid "TX refused"
@@ -509,7 +516,7 @@ index e54010f2..11a8cbdd 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_FOUR_HINT"
-@@ -6267,6 +6462,16 @@ msgctxt "CALL_HINT_MON_DMON"
+@@ -6632,6 +6822,16 @@ msgctxt "CALL_HINT_MON_DMON"
  msgid "MON: digital monitor"
  msgstr "MON: monitor digital"
  
@@ -526,7 +533,7 @@ index e54010f2..11a8cbdd 100644
  #: core/ui/ui_screens.c
  msgctxt "HOME_AM_UNAVAILABLE"
  msgid "AM unavailable"
-@@ -6620,12 +6825,12 @@ msgstr "{Frec TX|FrecTX}"
+@@ -6985,12 +7185,12 @@ msgstr "{Frec TX|FrecTX}"
  #: core/ui/ui_screens.c
  msgctxt "QUICK_LABEL_CODE"
  msgid "Code"
@@ -540,8 +547,8 @@ index e54010f2..11a8cbdd 100644
 +msgstr "{Destino|Dest}"
  
  #: core/ui/ui_screens.c
- msgctxt "QUICK_LABEL_TALKAROUND"
-@@ -6667,6 +6872,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
+ msgctxt "QUICK_LABEL_TRUNK"
+@@ -7027,6 +7227,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
  msgid "6.25k"
  msgstr "6.25k"
  
@@ -553,7 +560,7 @@ index e54010f2..11a8cbdd 100644
  #: core/ui/ui_screens.c
  msgctxt "QUICK_VALUE_ALL"
  msgid "All"
-@@ -6801,3 +7011,133 @@ msgstr "Zona no legible por esta radio"
+@@ -7176,3 +7381,133 @@ msgstr "Zona no legible por esta radio"
  msgctxt "SHARE_ERR_OFFER_GONE"
  msgid "The offer is gone"
  msgstr "La oferta ya no existe"
@@ -688,7 +695,7 @@ index e54010f2..11a8cbdd 100644
 +msgid "OK connect  Hold: fav"
 +msgstr "OK conectar  Mant.: fav"
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index 8db05c26..81aeb232 100644
+index 72f89a2..08652e8 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
 @@ -27,7 +27,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
@@ -700,16 +707,16 @@ index 8db05c26..81aeb232 100644
  msgctxt "VALUE_OFF"
  msgid "Off"
  msgstr "Désactivé"
-@@ -432,7 +432,7 @@ msgctxt "QUICK_TOAST_KEY_SAVED"
- msgid "Key saved: OK uses it"
- msgstr ""
+@@ -312,7 +312,7 @@ msgctxt "KEYFN_WHY_YSF_ONLY"
+ msgid "DG-ID: YSF channels only"
+ msgstr "DG-ID : canaux YSF seulement"
  
 -#: core/ui/ui_app.c core/ui/ui_menus.c
 +#: core/ui/ui_app.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_wiresx.c
  msgctxt "WHY_NOT_IN_BUILD"
  msgid "Not in this build"
  msgstr "Non disponible"
-@@ -492,6 +492,11 @@ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
+@@ -522,6 +522,11 @@ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
  msgid "VOX: not on this radio yet"
  msgstr "VOX : non disponible"
  
@@ -721,7 +728,7 @@ index 8db05c26..81aeb232 100644
  #: core/ui/ui_app.c
  msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
  msgid "Bandwidth 25 kHz"
-@@ -557,6 +562,11 @@ msgctxt "QUICK_TOAST_VOX_ON"
+@@ -587,6 +592,11 @@ msgctxt "QUICK_TOAST_VOX_ON"
  msgid "VOX on: speak to transmit"
  msgstr "VOX on: parler p/ TX"
  
@@ -733,7 +740,7 @@ index 8db05c26..81aeb232 100644
  #: core/ui/ui_app.c
  msgctxt "QUICK_TOAST_TIMESLOT_1"
  msgid "Timeslot 1"
-@@ -997,7 +1007,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
+@@ -1157,7 +1167,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
  msgid "NMEA on USB"
  msgstr "NMEA sur USB"
  
@@ -742,7 +749,7 @@ index 8db05c26..81aeb232 100644
  msgctxt "VALUE_ON"
  msgid "On"
  msgstr "Activé"
-@@ -1752,6 +1762,81 @@ msgctxt "GPS_HINT"
+@@ -1917,6 +1927,81 @@ msgctxt "GPS_HINT"
  msgid "Up Down page  Back"
  msgstr "Haut/Bas page  Ret."
  
@@ -824,7 +831,7 @@ index 8db05c26..81aeb232 100644
  #: core/ui/ui_menus.c
  msgctxt "HUB_ROW_LAST_CALLER"
  msgid "Last caller"
-@@ -2375,7 +2460,7 @@ msgstr ""
+@@ -2535,7 +2620,7 @@ msgstr ""
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_DMR_KEY"
  msgid "Key ID"
@@ -833,7 +840,7 @@ index 8db05c26..81aeb232 100644
  
  #: core/ui/ui_menus.c
  msgctxt "CHMAP_TEXT_NUMBER"
-@@ -2527,16 +2612,26 @@ msgctxt "LABEL_MODE"
+@@ -2687,16 +2772,26 @@ msgctxt "LABEL_MODE"
  msgid "Mode"
  msgstr "Mode"
  
@@ -865,7 +872,7 @@ index 8db05c26..81aeb232 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_TRUNK"
  msgid "Trunk"
-@@ -2655,12 +2750,12 @@ msgstr "Écono. batterie"
+@@ -2815,12 +2910,12 @@ msgstr "Écono. batterie"
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_DMR_PRIVACY"
  msgid "Privacy"
@@ -880,7 +887,7 @@ index 8db05c26..81aeb232 100644
  
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_NXDN_SCRAMBLER"
-@@ -2697,6 +2792,11 @@ msgctxt "CHAN_LABEL_DATA_TYPE"
+@@ -2857,6 +2952,11 @@ msgctxt "CHAN_LABEL_DATA_TYPE"
  msgid "Data type"
  msgstr "Type de données"
  
@@ -892,7 +899,7 @@ index 8db05c26..81aeb232 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_VALUE_TRUNK_ALL"
  msgid "All groups"
-@@ -2802,6 +2902,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+@@ -2967,6 +3067,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
  msgid "DCS codes use digits 0-7"
  msgstr "Codes DCS: 0 à 7"
  
@@ -904,7 +911,7 @@ index 8db05c26..81aeb232 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_TOAST_NXDN_ID_MAX"
  msgid "NXDN IDs go up to 65519"
-@@ -3200,7 +3305,7 @@ msgstr "Point d'accès"
+@@ -3365,7 +3470,7 @@ msgstr "Point d'accès"
  #: core/ui/ui_menus.c
  msgctxt "TITLE_BATTERY"
  msgid "Battery"
@@ -913,7 +920,7 @@ index 8db05c26..81aeb232 100644
  
  #: core/ui/ui_menus.c
  msgctxt "TITLE_ABOUT"
-@@ -3245,7 +3350,7 @@ msgstr "Répéteur (ERDM)"
+@@ -3410,7 +3515,7 @@ msgstr "Répéteur (ERDM)"
  #: core/ui/ui_menus.c
  msgctxt "TITLE_SUPPLY"
  msgid "Supply"
@@ -922,7 +929,7 @@ index 8db05c26..81aeb232 100644
  
  #: core/ui/ui_menus.c
  msgctxt "POS_BODY_NO_GPS_OR_OFF"
-@@ -4035,7 +4140,7 @@ msgstr "Zones/Canaux reçus"
+@@ -4225,7 +4330,7 @@ msgstr "Zones/Canaux reçus"
  #: core/ui/ui_menus.c
  msgctxt "TOOLS_ROW_ZONE_SCAN_SPEED"
  msgid "Zone scan speed"
@@ -931,9 +938,9 @@ index 8db05c26..81aeb232 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_RX_PAST_BANDS"
-@@ -4562,6 +4667,16 @@ msgctxt "KEYFN_VALUE_MONITOR_TOGGLE"
- msgid "Monitor toggle"
- msgstr "Moniteur verrouillé"
+@@ -4842,6 +4947,16 @@ msgctxt "KEYFN_VALUE_DGID_DOWN"
+ msgid "DG-ID down"
+ msgstr "DG-ID précédent"
  
 +#: core/ui/ui_menus.c core/ui/ui_screens.c
 +msgctxt "QUICK_LABEL_LINK"
@@ -948,7 +955,7 @@ index 8db05c26..81aeb232 100644
  #: core/ui/ui_menus.c core/ui/ui_screens.c
  msgctxt "TITLE_EMERGENCY"
  msgid "Emergency"
-@@ -4595,7 +4710,7 @@ msgstr "RX double voie"
+@@ -4900,7 +5015,7 @@ msgstr "Arrêt"
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_EMPTY_CHANNEL_DWELL"
  msgid "Empty-channel dwell"
@@ -957,16 +964,23 @@ index 8db05c26..81aeb232 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
-@@ -4964,7 +5079,7 @@ msgstr "Position fixe"
+@@ -5299,13 +5414,8 @@ msgstr "Position fixe"
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_SEND_IN_DMR_CALLS"
 -msgid "Send in DMR calls"
+-msgstr "Pos. dans appels DMR"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "SET_LABEL_SEND_IN_YSF_CALLS"
+-msgid "Send in YSF calls"
+-msgstr "Envoyer en appels YSF"
 +msgid "Send in calls"
- msgstr "Pos. dans appels DMR"
++msgstr "Pos. dans appels"
  
  #: core/ui/ui_menus.c
-@@ -4977,11 +5092,6 @@ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
+ msgctxt "SAVE_GPS_POSITION"
+@@ -5317,11 +5427,6 @@ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
  msgid "D-STAR TX message"
  msgstr "Message TX D-STAR"
  
@@ -978,7 +992,7 @@ index 8db05c26..81aeb232 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_HOTSPOT_ALLOWED"
  msgid "Hotspot allowed"
-@@ -5085,12 +5195,12 @@ msgstr "Retirer le PIN de démarrage"
+@@ -5425,12 +5530,12 @@ msgstr "Retirer le PIN de démarrage"
  #: core/ui/ui_menus.c
  msgctxt "PIN_READ_SET"
  msgid "Set or change CPS read PIN"
@@ -993,7 +1007,7 @@ index 8db05c26..81aeb232 100644
  
  #: core/ui/ui_menus.c
  msgctxt "PIN_MENU_CPS_SETUP"
-@@ -5502,85 +5612,170 @@ msgctxt "CPLUG_TITLE_OLD"
+@@ -5872,85 +5977,170 @@ msgctxt "CPLUG_TITLE_OLD"
  msgid "Old codeplug"
  msgstr "Ancien codeplug"
  
@@ -1236,7 +1250,7 @@ index 8db05c26..81aeb232 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_DIGIT_HINT"
-@@ -5610,7 +5805,7 @@ msgstr "PIN indisponible"
+@@ -5980,7 +6170,7 @@ msgstr "PIN indisponible"
  #: core/ui/ui_pin.c
  msgctxt "PIN_READ_OFF"
  msgid "CPS read PIN is off"
@@ -1245,7 +1259,7 @@ index 8db05c26..81aeb232 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_NOT_SET"
-@@ -5625,7 +5820,7 @@ msgstr "Verrou CPS désactivé"
+@@ -5995,7 +6185,7 @@ msgstr "Verrou CPS désactivé"
  #: core/ui/ui_pin.c
  msgctxt "PIN_NEW_READ"
  msgid "New CPS read PIN"
@@ -1254,7 +1268,7 @@ index 8db05c26..81aeb232 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_ENTER_NEW"
-@@ -5640,7 +5835,7 @@ msgstr "Répéter le nouveau PIN"
+@@ -6010,7 +6200,7 @@ msgstr "Répéter le nouveau PIN"
  #: core/ui/ui_pin.c
  msgctxt "PIN_READ_CURRENT"
  msgid "Current CPS read PIN"
@@ -1263,7 +1277,7 @@ index 8db05c26..81aeb232 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_CPS_RELOCK"
-@@ -5685,7 +5880,7 @@ msgstr "Les PIN diffèrent"
+@@ -6055,7 +6245,7 @@ msgstr "Les PIN diffèrent"
  #: core/ui/ui_pin.c
  msgctxt "PIN_READ_ON"
  msgid "CPS read PIN is on"
@@ -1272,7 +1286,7 @@ index 8db05c26..81aeb232 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_SET"
-@@ -6267,6 +6462,16 @@ msgctxt "CALL_HINT_MON_DMON"
+@@ -6632,6 +6822,16 @@ msgctxt "CALL_HINT_MON_DMON"
  msgid "MON: digital monitor"
  msgstr "MON: moniteur num."
  
@@ -1289,7 +1303,7 @@ index 8db05c26..81aeb232 100644
  #: core/ui/ui_screens.c
  msgctxt "HOME_AM_UNAVAILABLE"
  msgid "AM unavailable"
-@@ -6620,12 +6825,12 @@ msgstr "{Fréq TX|FréqTX}"
+@@ -6985,12 +7185,12 @@ msgstr "{Fréq TX|FréqTX}"
  #: core/ui/ui_screens.c
  msgctxt "QUICK_LABEL_CODE"
  msgid "Code"
@@ -1303,8 +1317,8 @@ index 8db05c26..81aeb232 100644
 +msgstr "{Destination|Dest}"
  
  #: core/ui/ui_screens.c
- msgctxt "QUICK_LABEL_TALKAROUND"
-@@ -6667,6 +6872,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
+ msgctxt "QUICK_LABEL_TRUNK"
+@@ -7027,6 +7227,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
  msgid "6.25k"
  msgstr "6.25k"
  
@@ -1316,7 +1330,7 @@ index 8db05c26..81aeb232 100644
  #: core/ui/ui_screens.c
  msgctxt "QUICK_VALUE_ALL"
  msgid "All"
-@@ -6801,3 +7011,133 @@ msgstr "Zone non lue radio"
+@@ -7176,3 +7381,133 @@ msgstr "Zone non lue radio"
  msgctxt "SHARE_ERR_OFFER_GONE"
  msgid "The offer is gone"
  msgstr "L'offre a expiré"
@@ -1451,7 +1465,7 @@ index 8db05c26..81aeb232 100644
 +msgid "OK connect  Hold: fav"
 +msgstr "OK connecter  Long : fav"
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index 2d15b04f..8ad42afc 100644
+index 671bde0..c2283fe 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
 @@ -27,7 +27,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
@@ -1463,16 +1477,16 @@ index 2d15b04f..8ad42afc 100644
  msgctxt "VALUE_OFF"
  msgid "Off"
  msgstr "No"
-@@ -432,7 +432,7 @@ msgctxt "QUICK_TOAST_KEY_SAVED"
- msgid "Key saved: OK uses it"
- msgstr ""
+@@ -312,7 +312,7 @@ msgctxt "KEYFN_WHY_YSF_ONLY"
+ msgid "DG-ID: YSF channels only"
+ msgstr "DG-ID: solo canali YSF"
  
 -#: core/ui/ui_app.c core/ui/ui_menus.c
 +#: core/ui/ui_app.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_wiresx.c
  msgctxt "WHY_NOT_IN_BUILD"
  msgid "Not in this build"
  msgstr "Non incluso in questa versione"
-@@ -492,6 +492,11 @@ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
+@@ -522,6 +522,11 @@ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
  msgid "VOX: not on this radio yet"
  msgstr "VOX: non ancora su questa radio"
  
@@ -1484,7 +1498,7 @@ index 2d15b04f..8ad42afc 100644
  #: core/ui/ui_app.c
  msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
  msgid "Bandwidth 25 kHz"
-@@ -557,6 +562,11 @@ msgctxt "QUICK_TOAST_VOX_ON"
+@@ -587,6 +592,11 @@ msgctxt "QUICK_TOAST_VOX_ON"
  msgid "VOX on: speak to transmit"
  msgstr "VOX on: parla per trasmettere"
  
@@ -1496,7 +1510,7 @@ index 2d15b04f..8ad42afc 100644
  #: core/ui/ui_app.c
  msgctxt "QUICK_TOAST_TIMESLOT_1"
  msgid "Timeslot 1"
-@@ -997,7 +1007,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
+@@ -1157,7 +1167,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
  msgid "NMEA on USB"
  msgstr "NMEA su USB"
  
@@ -1505,7 +1519,7 @@ index 2d15b04f..8ad42afc 100644
  msgctxt "VALUE_ON"
  msgid "On"
  msgstr "Sì"
-@@ -1752,6 +1762,81 @@ msgctxt "GPS_HINT"
+@@ -1917,6 +1927,81 @@ msgctxt "GPS_HINT"
  msgid "Up Down page  Back"
  msgstr "Su Giù pagina  Indietro"
  
@@ -1587,7 +1601,7 @@ index 2d15b04f..8ad42afc 100644
  #: core/ui/ui_menus.c
  msgctxt "HUB_ROW_LAST_CALLER"
  msgid "Last caller"
-@@ -2375,7 +2460,7 @@ msgstr ""
+@@ -2535,7 +2620,7 @@ msgstr ""
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_DMR_KEY"
  msgid "Key ID"
@@ -1596,7 +1610,7 @@ index 2d15b04f..8ad42afc 100644
  
  #: core/ui/ui_menus.c
  msgctxt "CHMAP_TEXT_NUMBER"
-@@ -2527,16 +2612,26 @@ msgctxt "LABEL_MODE"
+@@ -2687,16 +2772,26 @@ msgctxt "LABEL_MODE"
  msgid "Mode"
  msgstr "Modo"
  
@@ -1628,7 +1642,7 @@ index 2d15b04f..8ad42afc 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_TRUNK"
  msgid "Trunk"
-@@ -2655,12 +2750,12 @@ msgstr "Risparmio batt."
+@@ -2815,12 +2910,12 @@ msgstr "Risparmio batt."
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_DMR_PRIVACY"
  msgid "Privacy"
@@ -1643,7 +1657,7 @@ index 2d15b04f..8ad42afc 100644
  
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_NXDN_SCRAMBLER"
-@@ -2697,6 +2792,11 @@ msgctxt "CHAN_LABEL_DATA_TYPE"
+@@ -2857,6 +2952,11 @@ msgctxt "CHAN_LABEL_DATA_TYPE"
  msgid "Data type"
  msgstr "Tipo di dati"
  
@@ -1655,7 +1669,7 @@ index 2d15b04f..8ad42afc 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_VALUE_TRUNK_ALL"
  msgid "All groups"
-@@ -2802,6 +2902,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+@@ -2967,6 +3067,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
  msgid "DCS codes use digits 0-7"
  msgstr "Codici DCS: cifre 0-7"
  
@@ -1667,7 +1681,7 @@ index 2d15b04f..8ad42afc 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_TOAST_NXDN_ID_MAX"
  msgid "NXDN IDs go up to 65519"
-@@ -3200,7 +3305,7 @@ msgstr "Hotspot"
+@@ -3365,7 +3470,7 @@ msgstr "Hotspot"
  #: core/ui/ui_menus.c
  msgctxt "TITLE_BATTERY"
  msgid "Battery"
@@ -1676,7 +1690,7 @@ index 2d15b04f..8ad42afc 100644
  
  #: core/ui/ui_menus.c
  msgctxt "TITLE_ABOUT"
-@@ -3245,7 +3350,7 @@ msgstr "Ripetitore (stile ERDM)"
+@@ -3410,7 +3515,7 @@ msgstr "Ripetitore (stile ERDM)"
  #: core/ui/ui_menus.c
  msgctxt "TITLE_SUPPLY"
  msgid "Supply"
@@ -1685,7 +1699,7 @@ index 2d15b04f..8ad42afc 100644
  
  #: core/ui/ui_menus.c
  msgctxt "POS_BODY_NO_GPS_OR_OFF"
-@@ -4035,7 +4140,7 @@ msgstr "Zone/Can. ricevuti"
+@@ -4225,7 +4330,7 @@ msgstr "Zone/Can. ricevuti"
  #: core/ui/ui_menus.c
  msgctxt "TOOLS_ROW_ZONE_SCAN_SPEED"
  msgid "Zone scan speed"
@@ -1694,9 +1708,9 @@ index 2d15b04f..8ad42afc 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_RX_PAST_BANDS"
-@@ -4562,6 +4667,16 @@ msgctxt "KEYFN_VALUE_MONITOR_TOGGLE"
- msgid "Monitor toggle"
- msgstr "Monitor fisso"
+@@ -4842,6 +4947,16 @@ msgctxt "KEYFN_VALUE_DGID_DOWN"
+ msgid "DG-ID down"
+ msgstr "DG-ID giù"
  
 +#: core/ui/ui_menus.c core/ui/ui_screens.c
 +msgctxt "QUICK_LABEL_LINK"
@@ -1711,7 +1725,7 @@ index 2d15b04f..8ad42afc 100644
  #: core/ui/ui_menus.c core/ui/ui_screens.c
  msgctxt "TITLE_EMERGENCY"
  msgid "Emergency"
-@@ -4595,7 +4710,7 @@ msgstr "RX doppia via"
+@@ -4900,7 +5015,7 @@ msgstr "Arresta"
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_EMPTY_CHANNEL_DWELL"
  msgid "Empty-channel dwell"
@@ -1720,16 +1734,23 @@ index 2d15b04f..8ad42afc 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
-@@ -4964,7 +5079,7 @@ msgstr "Posizione fissa"
+@@ -5299,13 +5414,8 @@ msgstr "Posizione fissa"
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_SEND_IN_DMR_CALLS"
 -msgid "Send in DMR calls"
+-msgstr "Invia in chiam. DMR"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "SET_LABEL_SEND_IN_YSF_CALLS"
+-msgid "Send in YSF calls"
+-msgstr "Invia in chiamata YSF"
 +msgid "Send in calls"
- msgstr "Invia in chiam. DMR"
++msgstr "Invia in chiamate"
  
  #: core/ui/ui_menus.c
-@@ -4977,11 +5092,6 @@ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
+ msgctxt "SAVE_GPS_POSITION"
+@@ -5317,11 +5427,6 @@ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
  msgid "D-STAR TX message"
  msgstr "Messaggio TX D-STAR"
  
@@ -1741,7 +1762,7 @@ index 2d15b04f..8ad42afc 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_HOTSPOT_ALLOWED"
  msgid "Hotspot allowed"
-@@ -5085,12 +5195,12 @@ msgstr "Rimuovi il PIN di avvio"
+@@ -5425,12 +5530,12 @@ msgstr "Rimuovi il PIN di avvio"
  #: core/ui/ui_menus.c
  msgctxt "PIN_READ_SET"
  msgid "Set or change CPS read PIN"
@@ -1756,7 +1777,7 @@ index 2d15b04f..8ad42afc 100644
  
  #: core/ui/ui_menus.c
  msgctxt "PIN_MENU_CPS_SETUP"
-@@ -5502,85 +5612,170 @@ msgctxt "CPLUG_TITLE_OLD"
+@@ -5872,85 +5977,170 @@ msgctxt "CPLUG_TITLE_OLD"
  msgid "Old codeplug"
  msgstr "Codeplug precedente"
  
@@ -1999,7 +2020,7 @@ index 2d15b04f..8ad42afc 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_DIGIT_HINT"
-@@ -5610,7 +5805,7 @@ msgstr "PIN non disponibile"
+@@ -5980,7 +6170,7 @@ msgstr "PIN non disponibile"
  #: core/ui/ui_pin.c
  msgctxt "PIN_READ_OFF"
  msgid "CPS read PIN is off"
@@ -2008,7 +2029,7 @@ index 2d15b04f..8ad42afc 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_NOT_SET"
-@@ -5625,7 +5820,7 @@ msgstr "Blocco CPS disattivato"
+@@ -5995,7 +6185,7 @@ msgstr "Blocco CPS disattivato"
  #: core/ui/ui_pin.c
  msgctxt "PIN_NEW_READ"
  msgid "New CPS read PIN"
@@ -2017,7 +2038,7 @@ index 2d15b04f..8ad42afc 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_ENTER_NEW"
-@@ -5640,7 +5835,7 @@ msgstr "Ripeti il nuovo PIN"
+@@ -6010,7 +6200,7 @@ msgstr "Ripeti il nuovo PIN"
  #: core/ui/ui_pin.c
  msgctxt "PIN_READ_CURRENT"
  msgid "Current CPS read PIN"
@@ -2026,7 +2047,7 @@ index 2d15b04f..8ad42afc 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_CPS_RELOCK"
-@@ -5685,7 +5880,7 @@ msgstr "I PIN non coincidono"
+@@ -6055,7 +6245,7 @@ msgstr "I PIN non coincidono"
  #: core/ui/ui_pin.c
  msgctxt "PIN_READ_ON"
  msgid "CPS read PIN is on"
@@ -2035,7 +2056,7 @@ index 2d15b04f..8ad42afc 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_SET"
-@@ -6267,6 +6462,16 @@ msgctxt "CALL_HINT_MON_DMON"
+@@ -6632,6 +6822,16 @@ msgctxt "CALL_HINT_MON_DMON"
  msgid "MON: digital monitor"
  msgstr "MON: monitor digitale"
  
@@ -2052,7 +2073,7 @@ index 2d15b04f..8ad42afc 100644
  #: core/ui/ui_screens.c
  msgctxt "HOME_AM_UNAVAILABLE"
  msgid "AM unavailable"
-@@ -6620,12 +6825,12 @@ msgstr "{Freq. TX|FreqTX}"
+@@ -6985,12 +7185,12 @@ msgstr "{Freq. TX|FreqTX}"
  #: core/ui/ui_screens.c
  msgctxt "QUICK_LABEL_CODE"
  msgid "Code"
@@ -2066,8 +2087,8 @@ index 2d15b04f..8ad42afc 100644
 +msgstr "{Destinazione|Dest}"
  
  #: core/ui/ui_screens.c
- msgctxt "QUICK_LABEL_TALKAROUND"
-@@ -6667,6 +6872,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
+ msgctxt "QUICK_LABEL_TRUNK"
+@@ -7027,6 +7227,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
  msgid "6.25k"
  msgstr "6.25k"
  
@@ -2079,7 +2100,7 @@ index 2d15b04f..8ad42afc 100644
  #: core/ui/ui_screens.c
  msgctxt "QUICK_VALUE_ALL"
  msgid "All"
-@@ -6801,3 +7011,133 @@ msgstr "Zona non leggibile qui"
+@@ -7176,3 +7381,133 @@ msgstr "Zona non leggibile qui"
  msgctxt "SHARE_ERR_OFFER_GONE"
  msgid "The offer is gone"
  msgstr "L'offerta non c'è più"
@@ -2214,7 +2235,7 @@ index 2d15b04f..8ad42afc 100644
 +msgid "OK connect  Hold: fav"
 +msgstr "OK connetti  Tieni: pref"
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index 3a2bc48d..8c616345 100644
+index 4b9011f..81cb07b 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
 @@ -29,7 +29,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
@@ -2226,16 +2247,16 @@ index 3a2bc48d..8c616345 100644
  msgctxt "VALUE_OFF"
  msgid "Off"
  msgstr "关"
-@@ -434,7 +434,7 @@ msgctxt "QUICK_TOAST_KEY_SAVED"
- msgid "Key saved: OK uses it"
- msgstr ""
+@@ -314,7 +314,7 @@ msgctxt "KEYFN_WHY_YSF_ONLY"
+ msgid "DG-ID: YSF channels only"
+ msgstr "DG-ID：仅限YSF信道"
  
 -#: core/ui/ui_app.c core/ui/ui_menus.c
 +#: core/ui/ui_app.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_wiresx.c
  msgctxt "WHY_NOT_IN_BUILD"
  msgid "Not in this build"
  msgstr "本版本无"
-@@ -494,6 +494,11 @@ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
+@@ -524,6 +524,11 @@ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
  msgid "VOX: not on this radio yet"
  msgstr "VOX：本机尚未支持"
  
@@ -2247,7 +2268,7 @@ index 3a2bc48d..8c616345 100644
  #: core/ui/ui_app.c
  msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
  msgid "Bandwidth 25 kHz"
-@@ -559,6 +564,11 @@ msgctxt "QUICK_TOAST_VOX_ON"
+@@ -589,6 +594,11 @@ msgctxt "QUICK_TOAST_VOX_ON"
  msgid "VOX on: speak to transmit"
  msgstr "VOX 开：说话即发射"
  
@@ -2259,7 +2280,7 @@ index 3a2bc48d..8c616345 100644
  #: core/ui/ui_app.c
  msgctxt "QUICK_TOAST_TIMESLOT_1"
  msgid "Timeslot 1"
-@@ -999,7 +1009,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
+@@ -1159,7 +1169,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
  msgid "NMEA on USB"
  msgstr "USB NMEA"
  
@@ -2268,7 +2289,7 @@ index 3a2bc48d..8c616345 100644
  msgctxt "VALUE_ON"
  msgid "On"
  msgstr "开"
-@@ -1754,6 +1764,81 @@ msgctxt "GPS_HINT"
+@@ -1919,6 +1929,81 @@ msgctxt "GPS_HINT"
  msgid "Up Down page  Back"
  msgstr "上下翻页  返回"
  
@@ -2290,17 +2311,17 @@ index 3a2bc48d..8c616345 100644
 +#: core/ui/ui_m17.c
 +msgctxt "M17_SAY_SENT"
 +msgid "Sent. The gateway answers by voice."
-+msgstr ""
++msgstr "已发送。网关用语音回答。"
 +
 +#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "WX_SAY_CANT_SEND"
 +msgid "Can't send now: channel in use, or no transmit here"
-+msgstr ""
++msgstr "现在无法发送：信道忙或此处不能发射"
 +
 +#: core/ui/ui_m17.c
 +msgctxt "M17_BODY_HELP"
 +msgid "Link, Info and Unlink transmit briefly."
-+msgstr ""
++msgstr "连接、信息和断开会快速发射。"
 +
 +#: core/ui/ui_m17.c core/ui/ui_menus.c
 +msgctxt "CHAN_LABEL_DEST"
@@ -2320,7 +2341,7 @@ index 3a2bc48d..8c616345 100644
 +#: core/ui/ui_m17.c
 +msgctxt "M17_ROW_LINK"
 +msgid "Link reflector"
-+msgstr ""
++msgstr "连接服务器"
 +
 +#: core/ui/ui_m17.c
 +msgctxt "M17_ROW_INFO"
@@ -2335,7 +2356,7 @@ index 3a2bc48d..8c616345 100644
 +#: core/ui/ui_m17.c
 +msgctxt "M17_WHY_REFLECTOR_NAME"
 +msgid "Name and module: M17-USA A"
-+msgstr ""
++msgstr "格式：M17-USA A"
 +
 +#: core/ui/ui_m17.c core/ui/ui_net.c
 +msgctxt "M17_TOAST_ECHO"
@@ -2350,7 +2371,7 @@ index 3a2bc48d..8c616345 100644
  #: core/ui/ui_menus.c
  msgctxt "HUB_ROW_LAST_CALLER"
  msgid "Last caller"
-@@ -2377,7 +2462,7 @@ msgstr ""
+@@ -2537,7 +2622,7 @@ msgstr ""
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_DMR_KEY"
  msgid "Key ID"
@@ -2359,7 +2380,7 @@ index 3a2bc48d..8c616345 100644
  
  #: core/ui/ui_menus.c
  msgctxt "CHMAP_TEXT_NUMBER"
-@@ -2529,16 +2614,26 @@ msgctxt "LABEL_MODE"
+@@ -2689,16 +2774,26 @@ msgctxt "LABEL_MODE"
  msgid "Mode"
  msgstr "模式"
  
@@ -2371,7 +2392,7 @@ index 3a2bc48d..8c616345 100644
 +#: core/ui/ui_menus.c
 +msgctxt "CHAN_LABEL_NET_PREFIX"
 +msgid "Hotspot prefix"
-+msgstr ""
++msgstr "热点前置码"
 +
 +#: core/ui/ui_menus.c
 +msgctxt "CHAN_LABEL_NET_TG"
@@ -2391,7 +2412,7 @@ index 3a2bc48d..8c616345 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_TRUNK"
  msgid "Trunk"
-@@ -2657,12 +2752,12 @@ msgstr "省电"
+@@ -2817,12 +2912,12 @@ msgstr "省电"
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_DMR_PRIVACY"
  msgid "Privacy"
@@ -2406,7 +2427,7 @@ index 3a2bc48d..8c616345 100644
  
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_NXDN_SCRAMBLER"
-@@ -2699,6 +2794,11 @@ msgctxt "CHAN_LABEL_DATA_TYPE"
+@@ -2859,6 +2954,11 @@ msgctxt "CHAN_LABEL_DATA_TYPE"
  msgid "Data type"
  msgstr "数据类型"
  
@@ -2418,19 +2439,19 @@ index 3a2bc48d..8c616345 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_VALUE_TRUNK_ALL"
  msgid "All groups"
-@@ -2804,6 +2904,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+@@ -2969,6 +3069,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
  msgid "DCS codes use digits 0-7"
  msgstr "DCS 码仅用 0-7"
  
 +#: core/ui/ui_menus.c
 +msgctxt "CHAN_TOAST_NET_TG_LONG"
 +msgid "Too long for the hotspot prefix"
-+msgstr ""
++msgstr "超出热点前置码位数"
 +
  #: core/ui/ui_menus.c
  msgctxt "CHAN_TOAST_NXDN_ID_MAX"
  msgid "NXDN IDs go up to 65519"
-@@ -3202,7 +3307,7 @@ msgstr "热点"
+@@ -3367,7 +3472,7 @@ msgstr "热点"
  #: core/ui/ui_menus.c
  msgctxt "TITLE_BATTERY"
  msgid "Battery"
@@ -2439,7 +2460,7 @@ index 3a2bc48d..8c616345 100644
  
  #: core/ui/ui_menus.c
  msgctxt "TITLE_ABOUT"
-@@ -3247,7 +3352,7 @@ msgstr "中继台（ERDM 式）"
+@@ -3412,7 +3517,7 @@ msgstr "中继台（ERDM 式）"
  #: core/ui/ui_menus.c
  msgctxt "TITLE_SUPPLY"
  msgid "Supply"
@@ -2448,7 +2469,7 @@ index 3a2bc48d..8c616345 100644
  
  #: core/ui/ui_menus.c
  msgctxt "POS_BODY_NO_GPS_OR_OFF"
-@@ -4037,7 +4142,7 @@ msgstr "收到的区域/信道"
+@@ -4227,7 +4332,7 @@ msgstr "收到的区域/信道"
  #: core/ui/ui_menus.c
  msgctxt "TOOLS_ROW_ZONE_SCAN_SPEED"
  msgid "Zone scan speed"
@@ -2457,9 +2478,9 @@ index 3a2bc48d..8c616345 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_RX_PAST_BANDS"
-@@ -4564,6 +4669,16 @@ msgctxt "KEYFN_VALUE_MONITOR_TOGGLE"
- msgid "Monitor toggle"
- msgstr "锁定监听"
+@@ -4844,6 +4949,16 @@ msgctxt "KEYFN_VALUE_DGID_DOWN"
+ msgid "DG-ID down"
+ msgstr "DG-ID 下"
  
 +#: core/ui/ui_menus.c core/ui/ui_screens.c
 +msgctxt "QUICK_LABEL_LINK"
@@ -2474,7 +2495,7 @@ index 3a2bc48d..8c616345 100644
  #: core/ui/ui_menus.c core/ui/ui_screens.c
  msgctxt "TITLE_EMERGENCY"
  msgid "Emergency"
-@@ -4597,7 +4712,7 @@ msgstr "双路接收"
+@@ -4902,7 +5017,7 @@ msgstr "停止"
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_EMPTY_CHANNEL_DWELL"
  msgid "Empty-channel dwell"
@@ -2483,16 +2504,23 @@ index 3a2bc48d..8c616345 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_SCAN_RESUME_DELAY"
-@@ -4966,7 +5081,7 @@ msgstr "固定位置"
+@@ -5301,13 +5416,8 @@ msgstr "固定位置"
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_SEND_IN_DMR_CALLS"
 -msgid "Send in DMR calls"
+-msgstr "DMR 通话带位置"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "SET_LABEL_SEND_IN_YSF_CALLS"
+-msgid "Send in YSF calls"
+-msgstr "在 YSF 呼叫中发送"
 +msgid "Send in calls"
- msgstr "DMR 通话带位置"
++msgstr "通话带位置"
  
  #: core/ui/ui_menus.c
-@@ -4979,11 +5094,6 @@ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
+ msgctxt "SAVE_GPS_POSITION"
+@@ -5319,11 +5429,6 @@ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
  msgid "D-STAR TX message"
  msgstr "D-STAR 发射消息"
  
@@ -2504,7 +2532,7 @@ index 3a2bc48d..8c616345 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_HOTSPOT_ALLOWED"
  msgid "Hotspot allowed"
-@@ -5087,12 +5197,12 @@ msgstr "关闭开机 PIN"
+@@ -5427,12 +5532,12 @@ msgstr "关闭开机 PIN"
  #: core/ui/ui_menus.c
  msgctxt "PIN_READ_SET"
  msgid "Set or change CPS read PIN"
@@ -2519,13 +2547,27 @@ index 3a2bc48d..8c616345 100644
  
  #: core/ui/ui_menus.c
  msgctxt "PIN_MENU_CPS_SETUP"
-@@ -5504,85 +5614,170 @@ msgctxt "CPLUG_TITLE_OLD"
+@@ -5874,85 +5979,170 @@ msgctxt "CPLUG_TITLE_OLD"
  msgid "Old codeplug"
  msgstr "旧电台频率"
  
 -#: core/ui/ui_menus.c
 -msgctxt "YSF_WX_FIND"
 -msgid "Find node"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_CONNECT"
+-msgid "Connect by ID"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_DISCONNECT"
+-msgid "Disconnect"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_STATUS"
 +#: core/ui/ui_net.c
 +msgctxt "NET_WHY_NUMBER"
 +msgid "Not a number of this network"
@@ -2599,80 +2641,92 @@ index 3a2bc48d..8c616345 100644
 +#: core/ui/ui_net.c
 +msgctxt "NET_BODY_NONE_FOUND"
 +msgid "No name has that text."
- msgstr ""
- 
--#: core/ui/ui_menus.c
--msgctxt "YSF_WX_CONNECT"
--msgid "Connect by ID"
++msgstr "无名称含此文字。"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_BODY_FIRST_FOUND"
 +msgid "The first 24. Type more to narrow it."
- msgstr ""
- 
--#: core/ui/ui_menus.c
--msgctxt "YSF_WX_DISCONNECT"
--msgid "Disconnect"
--msgstr ""
++msgstr "前24个。再输入更多。"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_TITLE_FOUND"
 +msgid "Found"
 +msgstr "找到"
- 
--#: core/ui/ui_menus.c
--msgctxt "YSF_WX_STATUS"
--msgid "Status"
--msgstr ""
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_HINT_FOUND"
 +msgid "OK pick  Hold: favorite  Back"
 +msgstr "OK 选择  长按：收藏  返回"
- 
--#: core/ui/ui_menus.c
--msgctxt "YSF_WX_NODE"
--msgid "Node"
--msgstr ""
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_BODY_GATEWAY"
 +msgid "Gateway: "
 +msgstr "网关： "
- 
--#: core/ui/ui_menus.c
--msgctxt "YSF_WX_ROOM"
--msgid "Room"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_SAY_SENT"
 +msgid "Sent. The node answers by voice."
- msgstr ""
- 
--#: core/ui/ui_menus.c
--msgctxt "YSF_WX_READY"
--msgid "Ready"
++msgstr "已发送。站点用语音回答。"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_BODY_DIALED"
 +msgid "The radio calls the node itself. PTT only talks."
- msgstr ""
- 
--#: core/ui/ui_menus.c
--msgctxt "YSF_WX_WAITING"
--msgid "Waiting for node"
--msgstr ""
++msgstr "电台自行呼叫站点。PTT 仅通话。"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_BODY_DIRECT"
 +msgid "Pick a talkgroup, then PTT."
 +msgstr "选择通话组，然后按 PTT。"
- 
++
++#: core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_ROW_STATUS"
+ msgid "Status"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_NODE"
+-msgid "Node"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_ROOM"
+-msgid "Room"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_READY"
+-msgid "Ready"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_WAITING"
+-msgid "Waiting for node"
+-msgstr ""
+-
 -#: core/ui/ui_menus.c
 -msgctxt "YSF_WX_LINKED"
 -msgid "Connected"
 -msgstr ""
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
-+msgctxt "NET_ROW_STATUS"
-+msgid "Status"
-+msgstr "状态"
- 
+-
 -#: core/ui/ui_menus.c
 -msgctxt "YSF_WX_UNLINKED"
 -msgid "Disconnected"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_BUSY"
+-msgid "Node busy"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_OFFLINE"
+-msgid "Unavailable"
+-msgstr ""
++msgstr "状态"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_NO_REPLY"
+-msgid "No reply"
 -msgstr ""
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_ROW_DIAL"
@@ -2680,26 +2734,24 @@ index 3a2bc48d..8c616345 100644
 +msgstr "输入号码"
  
 -#: core/ui/ui_menus.c
--msgctxt "YSF_WX_BUSY"
--msgid "Node busy"
+-msgctxt "YSF_WX_REFUSED"
+-msgid "TX refused"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_ENTER_ID"
+-msgid "Enter a 5-digit ID"
 -msgstr ""
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_ROW_DISCONNECT"
 +msgid "Disconnect"
 +msgstr "断开"
- 
--#: core/ui/ui_menus.c
--msgctxt "YSF_WX_OFFLINE"
--msgid "Unavailable"
--msgstr ""
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_ROW_KEEP"
 +msgid "Keep talkgroup"
 +msgstr "保持通话组"
- 
--#: core/ui/ui_menus.c
--msgctxt "YSF_WX_NO_REPLY"
--msgid "No reply"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_ROW_LINK_BY_NAME"
 +msgid "Link by name"
@@ -2708,11 +2760,8 @@ index 3a2bc48d..8c616345 100644
 +#: core/ui/ui_net.c
 +msgctxt "NET_WHY_MODULE"
 +msgid "Reflector and module: REF001 C"
- msgstr ""
- 
--#: core/ui/ui_menus.c
--msgctxt "YSF_WX_REFUSED"
--msgid "TX refused"
++msgstr "格式：REF001 C"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_TOAST_TYPE_NUMBER"
 +msgid "Type the number, then OK"
@@ -2721,21 +2770,18 @@ index 3a2bc48d..8c616345 100644
 +#: core/ui/ui_net.c
 +msgctxt "NET_TOAST_KEEP_ON"
 +msgid "Talkgroup kept between repeaters"
- msgstr ""
- 
--#: core/ui/ui_menus.c
--msgctxt "YSF_WX_ENTER_ID"
--msgid "Enter a 5-digit ID"
++msgstr "中继间保持通话组"
++
 +#: core/ui/ui_net.c
 +msgctxt "NET_TOAST_KEEP_OFF"
 +msgid "Each repeater's default"
- msgstr ""
- 
++msgstr "中继的默认"
++
 +#: core/ui/ui_net.c core/ui/ui_wiresx.c
 +msgctxt "NET_TITLE_LINK"
 +msgid "Link"
 +msgstr "连接"
-+
+ 
  #: core/ui/ui_pin.c
  msgctxt "PIN_FOUR_HINT"
  msgid "4 digits then OK"
@@ -2744,7 +2790,7 @@ index 3a2bc48d..8c616345 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_DIGIT_HINT"
-@@ -5612,7 +5807,7 @@ msgstr "不能设置 PIN"
+@@ -5982,7 +6172,7 @@ msgstr "不能设置 PIN"
  #: core/ui/ui_pin.c
  msgctxt "PIN_READ_OFF"
  msgid "CPS read PIN is off"
@@ -2753,7 +2799,7 @@ index 3a2bc48d..8c616345 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_NOT_SET"
-@@ -5627,7 +5822,7 @@ msgstr "CPS 锁已关"
+@@ -5997,7 +6187,7 @@ msgstr "CPS 锁已关"
  #: core/ui/ui_pin.c
  msgctxt "PIN_NEW_READ"
  msgid "New CPS read PIN"
@@ -2762,7 +2808,7 @@ index 3a2bc48d..8c616345 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_ENTER_NEW"
-@@ -5642,7 +5837,7 @@ msgstr "再次输入 PIN"
+@@ -6012,7 +6202,7 @@ msgstr "再次输入 PIN"
  #: core/ui/ui_pin.c
  msgctxt "PIN_READ_CURRENT"
  msgid "Current CPS read PIN"
@@ -2771,7 +2817,7 @@ index 3a2bc48d..8c616345 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_CPS_RELOCK"
-@@ -5687,7 +5882,7 @@ msgstr "PIN 不一致"
+@@ -6057,7 +6247,7 @@ msgstr "PIN 不一致"
  #: core/ui/ui_pin.c
  msgctxt "PIN_READ_ON"
  msgid "CPS read PIN is on"
@@ -2780,7 +2826,7 @@ index 3a2bc48d..8c616345 100644
  
  #: core/ui/ui_pin.c
  msgctxt "PIN_SET"
-@@ -6269,6 +6464,16 @@ msgctxt "CALL_HINT_MON_DMON"
+@@ -6634,6 +6824,16 @@ msgctxt "CALL_HINT_MON_DMON"
  msgid "MON: digital monitor"
  msgstr "MON：数字监听"
  
@@ -2797,7 +2843,7 @@ index 3a2bc48d..8c616345 100644
  #: core/ui/ui_screens.c
  msgctxt "HOME_AM_UNAVAILABLE"
  msgid "AM unavailable"
-@@ -6627,7 +6832,7 @@ msgstr ""
+@@ -6992,7 +7192,7 @@ msgstr ""
  #: core/ui/ui_screens.c
  msgctxt "QUICK_LABEL_DEST"
  msgid "{Destination|Dest}"
@@ -2805,20 +2851,20 @@ index 3a2bc48d..8c616345 100644
 +msgstr "{目标|目标}"
  
  #: core/ui/ui_screens.c
- msgctxt "QUICK_LABEL_TALKAROUND"
-@@ -6669,6 +6874,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
+ msgctxt "QUICK_LABEL_TRUNK"
+@@ -7029,6 +7229,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
  msgid "6.25k"
  msgstr "6.25k"
  
 +#: core/ui/ui_screens.c core/ui/ui_wiresx.c
 +msgctxt "QUICK_VALUE_NODE"
 +msgid "Node"
-+msgstr ""
++msgstr "站点"
 +
  #: core/ui/ui_screens.c
  msgctxt "QUICK_VALUE_ALL"
  msgid "All"
-@@ -6803,3 +7013,133 @@ msgstr "本机无法识别该区域"
+@@ -7178,3 +7383,133 @@ msgstr "本机无法识别该区域"
  msgctxt "SHARE_ERR_OFFER_GONE"
  msgid "The offer is gone"
  msgstr "该邀请已失效"
@@ -2826,7 +2872,7 @@ index 3a2bc48d..8c616345 100644
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_TOAST_STILL_ASKING"
 +msgid "Still asking the node"
-+msgstr ""
++msgstr "仍在询问站点"
 +
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_WHY_YSF_ONLY"
@@ -2846,27 +2892,27 @@ index 3a2bc48d..8c616345 100644
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_SAY_ASKING"
 +msgid "Asking the node..."
-+msgstr ""
++msgstr "正在询问站点..."
 +
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_SAY_NO_ANSWER_TEXT"
 +msgid "No answer from the node"
-+msgstr ""
++msgstr "站点无应答"
 +
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_SAY_NO_ROOM_FOUND"
 +msgid "No room found"
-+msgstr ""
++msgstr "未找到群组"
 +
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_SAY_NODE_REFUSED_TEXT"
 +msgid "The node couldn't connect"
-+msgstr ""
++msgstr "站点无法连接"
 +
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_BODY_NOT_ASKED"
 +msgid "Status asks the node. Each row transmits briefly."
-+msgstr ""
++msgstr "状态会询问站点。所有行会快速发射。"
 +
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_STATE_BUSY"
@@ -2881,22 +2927,22 @@ index 3a2bc48d..8c616345 100644
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_WHY_ID_FIVE"
 +msgid "A room ID has 5 digits"
-+msgstr ""
++msgstr "群组 ID 为 5 位数字"
 +
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_ROW_ALL_ROOMS"
 +msgid "All rooms"
-+msgstr ""
++msgstr "全部群组"
 +
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_ROW_ROOM"
 +msgid "Room "
-+msgstr ""
++msgstr "群组 "
 +
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_ROW_WHO"
 +msgid "Who is there"
-+msgstr ""
++msgstr "群组中的人"
 +
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_TOAST_FAVORITE_REMOVED"
@@ -2906,7 +2952,7 @@ index 3a2bc48d..8c616345 100644
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_BODY_NO_FAVORITES"
 +msgid "No rooms kept yet. Hold OK on a room in a list."
-+msgstr ""
++msgstr "尚未收藏群组。在列表中长按 OK 收藏。"
 +
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_HINT_DIRECTORY"
@@ -2916,12 +2962,12 @@ index 3a2bc48d..8c616345 100644
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_BODY_NO_ROOMS"
 +msgid "The node has no rooms"
-+msgstr ""
++msgstr "站点无群组"
 +
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_BODY_PARTIAL"
 +msgid "Part of the list was lost"
-+msgstr ""
++msgstr "列表不全"
 +
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_ROW_PREVIOUS_PAGE"
@@ -2946,7 +2992,7 @@ index 3a2bc48d..8c616345 100644
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_ROW_ROOMS"
 +msgid "Rooms"
-+msgstr ""
++msgstr "群组"
 +
 +#: core/ui/ui_wiresx.c
 +msgctxt "WX_HINT_ROOMS"

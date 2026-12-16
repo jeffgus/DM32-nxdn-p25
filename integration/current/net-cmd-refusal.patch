@@ -1,0 +1,238 @@
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index be0c360..2e4b181 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -3410,6 +3410,28 @@ static void net_voice(bool mic)
+ #endif
+ }
+ 
++// A command refused (dmr-networks.md 3): the reason shows as PTT's would, and as no PTT is held, net_deny_follow ends it
++static void net_deny(radio_sm_t *sm, uint8_t why, uint32_t now_ms)
++{
++	if (why != TXDENY_NONE)
++		deny(sm, why);
++	sm->net_deny_ms = now_ms | 1u;
++}
++
++// Every tick: a command's refusal ends after NET_DENY_SHOW_MS, as a PTT press's does at its release (PTT pressed
++// since owns it: its release ends it)
++#define NET_DENY_SHOW_MS	1500u
++static void net_deny_follow(radio_sm_t *sm, uint32_t now_ms)
++{
++	if (sm->net_deny_ms == 0 || now_ms - sm->net_deny_ms < NET_DENY_SHOW_MS)
++		return;
++	sm->net_deny_ms = 0;
++	if (!sm->ptt && sm->view.state == RS_TX_DENIED) {
++		sm->ptt = true;
++		ptt_release(sm, false, now_ms);
++	}
++}
++
+ // A command call (dmr-networks.md 3): a short voice call of silence to id that the radio keys itself, as the
+ // emergency hot mic keys one. Refused as PTT would be, and on a channel that is busy or not idle. Only on a DMR
+ // channel on a network, the DMR stack running: a request queued before a change to another mode or to the VFO keys
+@@ -3420,7 +3442,7 @@ static void net_cmd_start(radio_sm_t *sm, uint32_t id, bool private_call, uint32
+ 		return;
+ 	}
+ 	if (sm->view.state != RS_IDLE || sm->view.dmr.state != RDMR_IDLE) {
+-		deny(sm, TXDENY_BUSY);
++		net_deny(sm, TXDENY_BUSY, now_ms);
+ 		return;
+ 	}
+ 	uint32_t focus = sm->focus_id;
+@@ -3436,6 +3458,7 @@ static void net_cmd_start(radio_sm_t *sm, uint32_t id, bool private_call, uint32
+ 		sm->ptt = false;
+ 		net_voice(true);
+ 		one_shot_end(sm);
++		net_deny(sm, TXDENY_NONE, now_ms);
+ 		return;
+ 	}
+ 	sm->net_cmd_keyed = true;
+@@ -8713,20 +8736,24 @@ static void air_net_cmd_start(radio_sm_t *sm, uint16_t tg, const char *ur, uint3
+ 	busy = busy || sm->air_bench;
+ #endif
+ #if CONFIG_SCAN
+-	busy = busy || scan_on(&sm->scan);
++	busy = busy || (scan_on(&sm->scan) && sm->scan.kind != SCAN_DUAL);	// dual watch: on the selected channel, as PTT
+ #endif
+ 	if ((tg == 0 && ur == NULL) || busy || !air_net_mode(mode) || (ur != NULL) != (mode == RADIO_MODE_DSTAR) ||
+ 	    (ur == NULL && !air_net_conv(sm)))
+ 		return;
+ 	if (sm->view.state != RS_IDLE) {
+-		deny(sm, TXDENY_BUSY);
++		net_deny(sm, TXDENY_BUSY, now_ms);
+ 		return;
+ 	}
++#if CONFIG_SCAN && CONFIG_DUAL_WATCH
++	if (dual_running(sm))
++		dual_talk(sm, now_ms);	// the selected channel, the watch held while it lasts: as for PTT
++#endif
+ 	uint8_t why = tx_check(sm);
+ 	if (why == TXDENY_NONE && mode == RADIO_MODE_NXDN && !sm->codec)
+ 		why = TXDENY_NO_CODEC;	// (its silence frame is the vocoder's, as its voice is)
+ 	if (why != TXDENY_NONE) {
+-		deny(sm, why);
++		net_deny(sm, why, now_ms);
+ 		return;
+ 	}
+ 	air_net_target(sm, tg, ur);
+@@ -8737,6 +8764,7 @@ static void air_net_cmd_start(radio_sm_t *sm, uint16_t tg, const char *ur, uint3
+ 		sm->net_cmd_ending = sm->air_tx;	// (an engine that began ends by itself: the target goes back then)
+ 		if (!sm->air_tx)
+ 			air_net_target(sm, 0, NULL);
++		net_deny(sm, TXDENY_NONE, now_ms);
+ 		return;
+ 	}
+ 	sm->net_cmd_keyed = true;
+@@ -14314,6 +14342,9 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
+ #endif
+ 	}
+ #endif
++#if CONFIG_DMR_NETWORKS
++	net_deny_follow(sm, now_ms);
++#endif
+ #if CONFIG_SCAN
+ 	scan_fast_tick(sm, now_ms);
+ #endif
+diff --git a/core/radio/radio_sm.h b/core/radio/radio_sm.h
+index 7bdc486..4f06a45 100644
+--- a/core/radio/radio_sm.h
++++ b/core/radio/radio_sm.h
+@@ -668,6 +668,7 @@ typedef struct {
+ 	bool net_cmd_ending;		// released: the talk target goes back once the call is off the air
+ 	bool net_ptt_wait;		// PTT is held since during the command: it talks when the command is over
+ 	uint32_t net_cmd_until;
++	uint32_t net_deny_ms;		// a command was refused then (0: none): no PTT release ends that, net_deny_follow does
+ #endif
+ 	bool one_shot;
+ 	uint32_t one_shot_id;
+diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
+index 7990b89..e457d89 100644
+--- a/docs/spec/dmr-networks.md
++++ b/docs/spec/dmr-networks.md
+@@ -132,7 +132,7 @@ timeslot, for the key time. The radio keys it without PTT and ends it by itself.
+ 
+ | | |
+ |---|---|
+-| Refused | Not idle, a call up, receive only, no DMR ID: as PTT would be, with the same reason on the screen |
++| Refused | Not idle, a call up, receive only, no DMR ID: as PTT would be, with the same reason on the screen. No PTT is held to let go of, so the refusal ends by itself after 1.5 s (`NET_DENY_SHOW_MS`) |
+ | Ignored | Not on a DMR channel on a network, the DMR stack running (another mode, the VFO): nothing is keyed and nothing shown. A request queued before a change of channel lands so. In dual watch the request is for the selected channel: the radio returns to it first, so a call asked while the receiver is on the other channel still goes out |
+ | Target | A one-call target. The talk target is the normal one again when the call is off the air |
+ | PTT during it | Talks when it is over, if still held |
+@@ -287,7 +287,9 @@ The command call (`radio_req_air_net_cmd`): the mode's engine is given the comma
+ silence (`tx_silent` in the engine's parameters: the microphone's frames are taken and replaced), then keyed as PTT
+ keys it, without the talk permit. It shows as a transmission. After the key time it is released as PTT is. Once off
+ the air the engine has the channel's parameters again; the channel's and the Quick menu's talk group are never
+-touched. It is refused as PTT would be, and unless the channel is idle. PTT pressed during it talks when it is over.
++touched. It is refused as PTT would be, and unless the channel is idle; the refusal ends by itself, as a DMR one does
++(section 3). In dual watch it goes out on the selected channel, as PTT does; during any other scan it is not sent.
++PTT pressed during it talks when it is over.
+ 
+ The gateway's side (which numbers unlink or echo) is the definition's data. The usual values, 9999 to unlink and
+ 10 for the echo reflector, are the ones a hotspot's own P25 and NXDN lists name Disconnect and Parrot. They have not been checked on the air.
+diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
+index 9c4398a..b4c2af0 100644
+--- a/docs/user/07-channels-zones-vfo.md
++++ b/docs/user/07-channels-zones-vfo.md
+@@ -514,8 +514,8 @@ a trunked channel and a dPMR channel have no Link. Host tested only.
+ - **\***, **8** opens the directory: favorites first, then every entry by number. **OK** makes the entry the talk
+   group for now; the next PTT links the hotspot to it. Type digits to go to a number, and **OK** uses it. Home shows
+   the talk group's name after its number.
+-- **\***, **9** (Link) has **Directory**, **Dial a number**, **Disconnect** and **Parrot (echo test)**, where the
+-  network has a number for them.
++- **\***, **9** (Link) has **Status**, **Directory**, **Dial a number**, **Disconnect** and **Parrot (echo test)**,
++  where the network has a number for them.
+ - **Disconnect** is sent by the radio itself: it transmits silence for about a second on the network's disconnect
+   number, without PTT. Your talk group is not changed by it.
+ - **Parrot (echo test)** makes the echo reflector (a hotspot's parrot, usually 10) the talk group for now: PTT,
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index a3ac163..ee66c19 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -4243,7 +4243,10 @@ static void test_dmr_networks(void)
+ 	}
+ 	run(100);
+ 	CHECK(sim.air_count == first && !(d->net & RDMR_NET_CMD) && sm.view.tx_deny == TXDENY_BUSY);
+-	run(15000);
++	CHECK(sm.view.state == RS_TX_DENIED && !sm.ptt);
++	run(1600);	// no PTT is held to let go of: the refusal ends by itself
++	CHECK(sm.view.state != RS_TX_DENIED && !sm.ptt && sim.air_count == first);
++	run(13400);
+ 	// A call heard through the hotspot is the network's talkgroup: the prefix is the repeater's
+ 	// (names come from the directory, which this test's board has no flash for)
+ 	CHECK(d->net_prefix == 4);
+@@ -8594,6 +8597,19 @@ static void test_p25_tx(void)
+ 		r.arg = 0;
+ 		radio_sm_request(&sm, &r, now);
+ 		CHECK(sm.view.state == RS_IDLE && hw.tx_calls == 5);
++		// Refused as PTT would be (here the TX inhibit), with the reason; the refusal ends by itself, as no PTT is
++		// held to let go of, and the next command goes out
++		r.arg = 9999;
++		sm.set.tx_inhibit = true;
++		radio_sm_request(&sm, &r, now);
++		run(100);
++		CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_INHIBIT && !hw.keyed && hw.tx_calls == 5);
++		run(1600);
++		CHECK(sm.view.state == RS_IDLE && !sm.ptt && !hw.keyed);
++		sm.set.tx_inhibit = false;
++		radio_sm_request(&sm, &r, now);
++		run(1500);
++		CHECK(sm.view.state == RS_IDLE && hw.tx_calls == 6 && far_heard.call.lc.tgid == 9999);
+ 		// The counts the rest of this test goes by, as if only the first call had been made
+ 		hw.tx_calls = 1;
+ 		hw.tx_off_calls = 1;
+@@ -16439,6 +16455,33 @@ static void test_dstar_memory(void)
+ 		CHECK(!sm.view.dstar.rx);
+ 		// (the gateway's answers are a caller's metadata too: the record kept from here on)
+ 		CHECK(radio_dstar_received(&held));
++#if CONFIG_SCAN && CONFIG_DUAL_WATCH
++		// Dual watch, an FM channel beside this one: a command goes out on this channel wherever the receiver is,
++		// as PTT does (for_selected, dual_talk)
++		{
++			radio_dual_ref_t ref[2] = { { false, 0, 2 }, { false, 0, 0 } };
++			unsigned keyed = 0;
++			air_clock_step = 18000;
++			radio_req_dual(ref, 0);
++			run(50);
++			CHECK(sm.scan.kind == SCAN_DUAL);
++			for (int k = 0; k < 4; k++) {
++				for (int w = 0; w < 100 && (sm.view.state != RS_IDLE || sm.ptt); w++)
++					run(50);
++				run(97 * (k + 1) % 700);	// a different moment of the watch each time
++				int t0 = hw.tx_calls;
++				radio_sm_request(&sm, &r, now);
++				run(400);
++				keyed += hw.tx_calls > t0 && sm.view.state == RS_TX && sm.view.ch.mode == RADIO_MODE_DSTAR;
++				run(3000);
++				CHECK(sm.view.state != RS_TX && !sm.ptt);
++			}
++			CHECK(keyed == 4);
++			radio_req_dual(NULL, 0);
++			run(200);
++			air_clock_step = 0;
++		}
++#endif
+ 	}
+ #endif
+ 	dstar_engine_close(&far);
+diff --git a/tests/host/uiSignalToolsTest.c b/tests/host/uiSignalToolsTest.c
+index b82d971..fb7c093 100644
+--- a/tests/host/uiSignalToolsTest.c
++++ b/tests/host/uiSignalToolsTest.c
+@@ -323,9 +323,13 @@ static void dtmf_power_test(const sim_geom_t *screen)
+ 	v->ch.mode = RADIO_MODE_FM;
+ 	const ui_scr_def_t *tools = ui_scr[SCR_TOOLS];
+ 	ui_item_t item = {0};
+-	uint16_t row = tools->count() - 1u;
+-	tools->item(row, &item);
+-	CHECK(!strcmp(item.label, "DTMF"));
++	uint16_t row = tools->count();
++	while (row-- > 0) {		// (not the last row: Repeaters may follow it)
++		tools->item(row, &item);
++		if (!strcmp(item.label, "DTMF"))
++			break;
++	}
++	CHECK(row < tools->count() && !strcmp(item.label, "DTMF"));
+ 	tools->select(row, false);
+ 	CHECK(run("wait:200 expect:screen=dtmf expect:shows=Access ok"));
+ 	CHECK(!selected_slot);

@@ -1,5 +1,5 @@
 diff --git a/config/features.mk b/config/features.mk
-index c071cbcb..58d92943 100644
+index 38f0483..0751ed0 100644
 --- a/config/features.mk
 +++ b/config/features.mk
 @@ -109,6 +109,10 @@ CONFIG_TFTP_IDDB ?= $(CONFIG_TFTP)
@@ -13,7 +13,7 @@ index c071cbcb..58d92943 100644
  # control station mode for PC dispatch software on the USB network link: the PC as the endpoint of the radio's own
  # data ports (passthrough) and a fixed private link address pair (needs DMR_IP_GATEWAY; docs/spec/usb-network.md 5)
  CONFIG_DMR_CONTROL_STATION ?= $(CONFIG_DMR_IP_GATEWAY)
-@@ -376,7 +380,7 @@ CONFIG_GPS_SKY ?= $(CONFIG_GPS)
+@@ -382,7 +386,7 @@ CONFIG_GPS_SKY ?= $(CONFIG_GPS)
  CONFIG_GPS_UTM ?= $(CONFIG_GPS_SKY)
  
  
@@ -22,7 +22,7 @@ index c071cbcb..58d92943 100644
  	USB HOSTLINK USB_NETWORK NET_PPP HOTSPOT HOTSPOT_SPLIT DEBUGLINK CPS_OPENFW CPS_FAST VFO VFO_FM VFO_DMR DIAG BACKLIGHT_TEST FONT_XL FONT_AA FONT_BIG LANG_ES LANG_IT LANG_FR LANG_ZH LANG_DEFAULT_ES LANG_DEFAULT_IT LANG_DEFAULT_FR LANG_DEFAULT_ZH UI_COLOR UI_SETTINGS STARTUP_PIN SCAN DUAL_WATCH BEEP DIGITAL_RX_TRIM FM_TX_TONES DTMF \
  	RX_EXT RX_EXT_ON AIR_AES VOX REF_TRIM BATTERY_SAVE VIBRATE GPS AUDIO_PROBE STUB_ENTRY NAND_STORAGE CRASH_LOG CRASH_SCREEN CRASH_REPORT WATCHDOG FAULT_TRACE AM_RX BCAST_FM SPLASH_IMAGE APRS APRS_AFSK APRS_DMR APRS_RX APRS_IGATE GPS_SKY GPS_UTM KEY_ASSIGN CHANNEL_LIST CHANNEL_EDIT ZONE_EDIT CONTACT_EDIT VOLUME_BAR P25 P25_TRUNK P25_DES NXDN NXDN_SCRAMBLER YSF YSF_WIRESX M17 DSTAR AIR_RAW UI_KAWAII MDC1200
  
-@@ -446,7 +450,7 @@ ifneq ($(call feature_on,SUBTONE),)
+@@ -454,7 +458,7 @@ ifneq ($(call feature_on,SUBTONE),)
      $(error CONFIG_SUBTONE=y needs CONFIG_FM=y)
    endif
  endif
@@ -32,7 +32,7 @@ index c071cbcb..58d92943 100644
  $(if $(and $(call feature_on,LANG_DEFAULT_IT),$(if $(call feature_on,LANG_IT),,x)),$(error CONFIG_LANG_DEFAULT_IT=y needs CONFIG_LANG_IT=y))
  $(if $(and $(call feature_on,LANG_DEFAULT_FR),$(if $(call feature_on,LANG_FR),,x)),$(error CONFIG_LANG_DEFAULT_FR=y needs CONFIG_LANG_FR=y))
 diff --git a/core/codeplug/dmr_iddb.c b/core/codeplug/dmr_iddb.c
-index 0f4a8276..bf5c25d6 100644
+index 0f4a827..bf5c25d 100644
 --- a/core/codeplug/dmr_iddb.c
 +++ b/core/codeplug/dmr_iddb.c
 @@ -8,6 +8,7 @@
@@ -59,7 +59,7 @@ index 0f4a8276..bf5c25d6 100644
  
 diff --git a/core/codeplug/net_cfg.c b/core/codeplug/net_cfg.c
 new file mode 100644
-index 00000000..1ff403e3
+index 0000000..1ff403e
 --- /dev/null
 +++ b/core/codeplug/net_cfg.c
 @@ -0,0 +1,314 @@
@@ -379,7 +379,7 @@ index 00000000..1ff403e3
 +#endif
 diff --git a/core/codeplug/net_cfg.h b/core/codeplug/net_cfg.h
 new file mode 100644
-index 00000000..4ada8fed
+index 0000000..4ada8fe
 --- /dev/null
 +++ b/core/codeplug/net_cfg.h
 @@ -0,0 +1,88 @@
@@ -473,7 +473,7 @@ index 00000000..4ada8fed
 +#endif
 diff --git a/core/codeplug/net_dir.c b/core/codeplug/net_dir.c
 new file mode 100644
-index 00000000..e024120d
+index 0000000..e024120
 --- /dev/null
 +++ b/core/codeplug/net_dir.c
 @@ -0,0 +1,359 @@
@@ -838,7 +838,7 @@ index 00000000..e024120d
 +#endif
 diff --git a/core/codeplug/net_dir.h b/core/codeplug/net_dir.h
 new file mode 100644
-index 00000000..e9deb238
+index 0000000..e9deb23
 --- /dev/null
 +++ b/core/codeplug/net_dir.h
 @@ -0,0 +1,59 @@
@@ -902,10 +902,10 @@ index 00000000..e9deb238
 +
 +#endif
 diff --git a/core/config.h b/core/config.h
-index 0ae72d7a..a1e5430a 100644
+index 5aab17c..11ede1b 100644
 --- a/core/config.h
 +++ b/core/config.h
-@@ -110,6 +110,9 @@
+@@ -113,6 +113,9 @@
  #ifndef CONFIG_IDDB_COMPACT
  #define CONFIG_IDDB_COMPACT		CONFIG_DMR
  #endif
@@ -915,7 +915,7 @@ index 0ae72d7a..a1e5430a 100644
  #ifndef CONFIG_DMR_CONTROL_STATION
  #define CONFIG_DMR_CONTROL_STATION	CONFIG_DMR_IP_GATEWAY
  #endif
-@@ -575,6 +578,9 @@
+@@ -593,6 +596,9 @@
  #if CONFIG_IDDB_COMPACT && !CONFIG_DMR
  #error "CONFIG_IDDB_COMPACT needs CONFIG_DMR"
  #endif
@@ -926,12 +926,12 @@ index 0ae72d7a..a1e5430a 100644
  #error "CONFIG_TFTP_IDDB needs CONFIG_TFTP"
  #endif
 diff --git a/core/input/keyassign.c b/core/input/keyassign.c
-index 45315cf1..1cc11529 100644
+index 0e675f6..24264ef 100644
 --- a/core/input/keyassign.c
 +++ b/core/input/keyassign.c
-@@ -24,6 +24,9 @@ static const uint8_t fn_action[KEYFN_COUNT] = {
- #if CONFIG_DMR_REPLAY
- 	[KEYFN_DMR_REPLAY] = ACT_DMR_REPLAY,
+@@ -33,6 +33,9 @@ static const uint8_t fn_action[KEYFN_COUNT] = {
+ #if CONFIG_BCAST_FM && CONFIG_VFO_FM
+ 	[KEYFN_BCAST_FM] = ACT_BCAST_FM,
  #endif
 +#if CONFIG_DMR_NETWORKS
 +	[KEYFN_LINK] = ACT_LINK, [KEYFN_TIMESLOT] = ACT_TIMESLOT,
@@ -939,9 +939,9 @@ index 45315cf1..1cc11529 100644
  };
  
  bool keyassign_allowed(uint8_t fn, bool hold)
-@@ -42,6 +45,10 @@ bool keyassign_allowed(uint8_t fn, bool hold)
- #if !CONFIG_DMR_REPLAY
- 	if (fn == KEYFN_DMR_REPLAY)
+@@ -63,6 +66,10 @@ bool keyassign_allowed(uint8_t fn, bool hold)
+ #if !CONFIG_TALKAROUND
+ 	if (fn == KEYFN_TALKAROUND)
  		return false;
 +#endif
 +#if !CONFIG_DMR_NETWORKS
@@ -951,20 +951,20 @@ index 45315cf1..1cc11529 100644
  	return hold ? fn != KEYFN_MONITOR && fn != KEYFN_TONE_BURST : fn != KEYFN_EMERGENCY;
  }
 diff --git a/core/input/keyassign.h b/core/input/keyassign.h
-index 66873d8a..7dd7d721 100644
+index 0878c97..a5c1936 100644
 --- a/core/input/keyassign.h
 +++ b/core/input/keyassign.h
-@@ -45,6 +45,8 @@ typedef enum {
- 	KEYFN_DMR_REPLAY,	// local replay of the last clear DMR group call
- 	KEYFN_SCAN_SKIP,	// skip the last channel that stopped this scan, until the scan ends
- 	KEYFN_MONITOR_TOGGLE,	// latch FM monitor or toggle digital monitor
+@@ -49,6 +49,8 @@ typedef enum {
+ 	KEYFN_DGID_DOWN,	// YSF: the previous DG-ID (CONFIG_YSF)
+ 	KEYFN_TALKAROUND,	// temporary direct TX on the receive frequency
+ 	KEYFN_BCAST_FM,		// temporary broadcast FM receiver
 +	KEYFN_LINK,		// the node behind the channel: Link, Wires-X or the M17 gateway, as the mode has it
 +	KEYFN_TIMESLOT,		// DMR: the other timeslot, for now
  	KEYFN_COUNT
  } keyfn_t;
  
 diff --git a/core/radio/radio.h b/core/radio/radio.h
-index 40682342..c06c741e 100644
+index 10b949e..ff61751 100644
 --- a/core/radio/radio.h
 +++ b/core/radio/radio.h
 @@ -9,6 +9,7 @@
@@ -988,7 +988,7 @@ index 40682342..c06c741e 100644
  typedef enum {
  	TXDENY_NONE, TXDENY_RX_ONLY, TXDENY_BAND, TXDENY_TIMEOUT, TXDENY_NO_FREQ, TXDENY_MODE,
  	TXDENY_NO_CODEC, TXDENY_NO_DMR, TXDENY_BUSY, TXDENY_NO_REPEATER, TXDENY_REJECTED, TXDENY_HOTSPOT, TXDENY_NO_ID,
-@@ -239,6 +246,13 @@ typedef struct {
+@@ -251,6 +258,13 @@ typedef struct {
  	uint16_t sfr_cwid_sent, sfr_cwid_cut;	// its IDs keyed to the end, and cut or skipped (no callsign, retuned)
  	bool focus_private;
  	bool one_shot;		// PTT went to the focused target: it stays the talk target for the reply window
@@ -1002,7 +1002,7 @@ index 40682342..c06c741e 100644
  	// The current call (RX or TX); valid while state != RDMR_IDLE
  	radio_dmr_call_t call;
  	bool late_entry;
-@@ -801,6 +815,10 @@ void radio_req_dmr_color_code(uint8_t cc);	// 0..15
+@@ -823,6 +837,10 @@ void radio_req_dmr_color_code(uint8_t cc);	// 0..15
  void radio_req_vfo_sfr(uint8_t a);
  // Hear all latched on (every talkgroup on our slot, as while MONITOR is held) until off or the channel changes
  void radio_req_dmr_hear_all(bool on);
@@ -1014,10 +1014,10 @@ index 40682342..c06c741e 100644
  // focused transmits to it once (one-shot) and keeps it as the talk target for the reply window, then the channel's
  // (or the chosen) target is back. BACK on Home (radio_req_reply_cancel) ends it at once
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index da720f91..96f5b674 100644
+index 9b0fd19..7adfffc 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
-@@ -2000,6 +2000,17 @@ static const char *find_name_text(radio_sm_t *sm, uint32_t id, bool group)
+@@ -2165,6 +2165,17 @@ static const char *find_name_text(radio_sm_t *sm, uint32_t id, bool group)
  	n->group = group;
  	n->name[0] = '\0';
  	contact_t c;
@@ -1035,7 +1035,7 @@ index da720f91..96f5b674 100644
  	if (codeplug_contact_find(id, group, &c)) {
  		copy_name_sized(n->name, sizeof n->name, c.name);
  	} else if (!group && !dmr_iddb_lookup(id, n->name, sizeof n->name)) {
-@@ -2014,6 +2025,66 @@ static void find_name(radio_sm_t *sm, uint32_t id, bool group, char *out)
+@@ -2179,6 +2190,66 @@ static void find_name(radio_sm_t *sm, uint32_t id, bool group, char *out)
  	copy_name_sized(out, CODEPLUG_NAME_LEN + 1, find_name_text(sm, id, group));
  }
  
@@ -1102,7 +1102,7 @@ index da720f91..96f5b674 100644
  // The channel's talk target and listen list from the codeplug contacts, with their names for the screens
  static void dmr_load_channel(radio_sm_t *sm)
  {
-@@ -2058,6 +2129,9 @@ static void dmr_load_channel(radio_sm_t *sm)
+@@ -2223,6 +2294,9 @@ static void dmr_load_channel(radio_sm_t *sm)
  			add_name(sm, &c);
  		}
  	}
@@ -1112,8 +1112,8 @@ index da720f91..96f5b674 100644
  }
  
  #if CONFIG_DMR_PRIVACY
-@@ -2174,6 +2248,17 @@ static void dmr_configure(radio_sm_t *sm)
- 	cfg.listen.hear_all = sm->view.monitor || hear_all_on(sm);
+@@ -2342,6 +2416,17 @@ static void dmr_configure(radio_sm_t *sm)
+ 	cfg.listen.hear_all = hear_all_on(sm);
  	// Digital monitor hears everything on the frequency: any color code, either timeslot (dmr-voice.md 1)
  	cfg.listen.any_cc = cfg.listen.both_ts = cfg.listen.hear_all;
 +#if CONFIG_DMR_NETWORKS
@@ -1130,7 +1130,7 @@ index da720f91..96f5b674 100644
  	cfg.listen.groups = sm->listen;
  	cfg.listen.group_count = sm->listen_count;
  	// The channel's TX time-out when it has one, else the radio's
-@@ -2314,6 +2399,18 @@ static void dmr_configure(radio_sm_t *sm)
+@@ -2464,6 +2549,18 @@ static void dmr_configure(radio_sm_t *sm)
  	sm->view.dmr.ts = cfg.ts;
  	sm->view.dmr.rmo = cfg.rmo;
  	sm->view.dmr.hear_all = cfg.listen.hear_all;
@@ -1149,7 +1149,7 @@ index da720f91..96f5b674 100644
  	sm->view.dmr.hear_all_latch = hear_all_on(sm);
  	sm->view.dmr.one_shot = sm->one_shot;
  	sm->view.dmr.target_manual = sm->manual;
-@@ -2433,6 +2530,11 @@ static void dmr_set_timeslot(radio_sm_t *sm, int32_t ts, bool busy)
+@@ -2583,6 +2680,11 @@ static void dmr_set_timeslot(radio_sm_t *sm, int32_t ts, bool busy)
  		return;
  	}
  	sm->ts_pending = 0;
@@ -1161,7 +1161,7 @@ index da720f91..96f5b674 100644
  	if (sm->view.vfo) {
  		// The VFO's own slot, not a temporary change
  		if (ts != sm->view.ch.timeslot) {
-@@ -2979,6 +3081,72 @@ static void one_shot_end(radio_sm_t *sm)
+@@ -3133,6 +3235,72 @@ static void one_shot_end(radio_sm_t *sm)
  	changed(sm);
  }
  
@@ -1234,7 +1234,7 @@ index da720f91..96f5b674 100644
  // Every tick: the window runs from the end of our call (or of the target's answer), then the target goes back
  static void one_shot_follow(radio_sm_t *sm, uint32_t now_ms)
  {
-@@ -3063,6 +3231,12 @@ static void dmr_ptt_down(radio_sm_t *sm, uint32_t now_ms)
+@@ -3217,6 +3385,12 @@ static void dmr_ptt_down(radio_sm_t *sm, uint32_t now_ms)
  		deny(sm, TXDENY_NO_ID);
  		return;
  	}
@@ -1247,7 +1247,7 @@ index da720f91..96f5b674 100644
  	if (!sm->dmr_keyed) {
  		static const subtone_t none = { TONE_NONE, 0 };
  		if (!key_tx(sm, radio_tx_frequency(&sm->view), (radio_bw_t)ch->bw, sm->view.power, &none)) {
-@@ -11105,6 +11279,12 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+@@ -12126,6 +12300,12 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
  			break;
  		}
  #endif
@@ -1260,7 +1260,7 @@ index da720f91..96f5b674 100644
  #if CONFIG_VOX
  		if (sm->vox_keyed) {
  			if (req->arg != 0) {
-@@ -11331,6 +11511,28 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+@@ -12362,6 +12542,28 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
  	case RREQ_DMR_TS:
  		dmr_set_timeslot(sm, req->arg, busy);
  		break;
@@ -1289,7 +1289,7 @@ index da720f91..96f5b674 100644
  	case RREQ_DMR_CC:
  		if (busy || sm->view.ch.mode != RADIO_MODE_DMR || req->arg < 0 || req->arg > 15 ||
  				req->arg == sm->view.ch.color_code) {
-@@ -12515,6 +12717,9 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
+@@ -13577,6 +13779,9 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
  	if (sm->dmr_running) {
  		dmr_call_poll(now_ms);
  		dmr_follow(sm, now_ms);
@@ -1300,10 +1300,10 @@ index da720f91..96f5b674 100644
  #if CONFIG_SCAN
  		scan_dmr_early_sample(sm, now_ms);
 diff --git a/core/radio/radio_sm.h b/core/radio/radio_sm.h
-index 0c0b5bb2..891f221d 100644
+index 6ef5707..c58b752 100644
 --- a/core/radio/radio_sm.h
 +++ b/core/radio/radio_sm.h
-@@ -15,6 +15,7 @@
+@@ -16,6 +16,7 @@
  #include "radio/cw_rx.h"
  #endif
  #endif
@@ -1311,16 +1311,16 @@ index 0c0b5bb2..891f221d 100644
  #include "radio/scan.h"
  #include "radio/battery.h"
  #include "radio/morse.h"
-@@ -225,6 +226,8 @@ typedef enum {
- 	RREQ_MONITOR_SCAN,	// arg: RADIO_MONITOR_*
+@@ -236,6 +237,8 @@ typedef enum {
  #endif
  	RREQ_MONITOR_TOGGLE,	// FM latch: arg 1 from a held Monitor key, 0 from an ordinary press/hold
+ 	RREQ_BCAST_TOGGLE,	// assigned key: temporary broadcast FM
 +	RREQ_DMR_NET_TG,	// a repeater on a network (CONFIG_DMR_NETWORKS): arg = the number, arg2 = net_link_t
 +	RREQ_DMR_NET_CMD,	// ... a command call: arg = ID (bits 23:0) | private (bit 24), arg2 = its time in ms
  } radio_req_type_t;
  
- // RREQ_TONE's argument: which (RADIO_TONE_*) in bits 25:24, the tone type in 23:16, the value in 15:0
-@@ -561,6 +564,23 @@ typedef struct {
+ #if CONFIG_MONITOR_SCAN
+@@ -629,6 +632,23 @@ typedef struct {
  	// one_shot_until (0 = while the call goes on), on channel one_shot_ch
  	uint32_t focus_id;
  	bool focus_private;
@@ -1345,10 +1345,10 @@ index 0c0b5bb2..891f221d 100644
  	uint32_t one_shot_id;
  	bool one_shot_private;
 diff --git a/core/radio/radio_task.c b/core/radio/radio_task.c
-index 9e31a2a7..80e156ee 100644
+index 8fd09a4..62e6a6e 100644
 --- a/core/radio/radio_task.c
 +++ b/core/radio/radio_task.c
-@@ -899,6 +899,11 @@ void radio_req_dmr_timeslot(uint8_t ts) { post(RREQ_DMR_TS, ts, 0); }
+@@ -923,6 +923,11 @@ void radio_req_dmr_timeslot(uint8_t ts) { post(RREQ_DMR_TS, ts, 0); }
  void radio_req_dmr_color_code(uint8_t cc) { post(RREQ_DMR_CC, cc, 0); }
  void radio_req_vfo_sfr(uint8_t a) { post(RREQ_VFO_SFR, a, 0); }
  void radio_req_dmr_hear_all(bool on) { post(RREQ_DMR_HEAR_ALL, on, 0); }
@@ -1361,10 +1361,10 @@ index 9e31a2a7..80e156ee 100644
  void radio_req_dmr_focus(uint32_t id, bool private_call)
  {
 diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
-index 208d6a16..795caa8f 100644
+index f936f41..b788286 100644
 --- a/core/ui/ui_app.c
 +++ b/core/ui/ui_app.c
-@@ -1859,6 +1859,25 @@ static void quick_change(uint8_t kind, int8_t dir)
+@@ -2088,6 +2088,25 @@ static void quick_change(uint8_t kind, int8_t dir)
  	dirty = true;
  }
  
@@ -1390,7 +1390,7 @@ index 208d6a16..795caa8f 100644
  static void quick_unavailable(uint8_t kind);
  
  static void quick_close_editor(void)
-@@ -2069,6 +2088,12 @@ static void quick_activate(int tile)
+@@ -2319,6 +2338,12 @@ static void quick_activate(int tile)
  #if CONFIG_DMR
  	case QT_TIMESLOT: {
  		uint8_t ts = view->dmr.ts ? view->dmr.ts : view->ch.timeslot;
@@ -1403,7 +1403,7 @@ index 208d6a16..795caa8f 100644
  		if (ui_svc_dmr_timeslot(ts == 2 ? 1 : 2))
  			ui_toast(view->vfo ? (ts == 2 ? TR(QUICK_TOAST_TIMESLOT_1, "Timeslot 1") :
  				TR(QUICK_TOAST_TIMESLOT_2, "Timeslot 2")) :
-@@ -2100,8 +2125,13 @@ static void quick_activate(int tile)
+@@ -2350,8 +2375,13 @@ static void quick_activate(int tile)
  		}
  		break;
  	case QT_TALK_TO:
@@ -1418,7 +1418,7 @@ index 208d6a16..795caa8f 100644
  #endif
  #if CONFIG_YSF_WIRESX
  	case QT_WIRESX:
-@@ -2623,6 +2653,9 @@ void ui_app_init(void)
+@@ -2878,6 +2908,9 @@ void ui_app_init(void)
  #if CONFIG_M17
  	ui_m17_reset();
  #endif
@@ -1428,7 +1428,7 @@ index 208d6a16..795caa8f 100644
  #if CONFIG_YSF_WIRESX
  	ui_wiresx_reset();
  #endif
-@@ -2966,13 +2999,13 @@ void ui_app_key(const input_event_t *ev)
+@@ -3238,13 +3271,13 @@ void ui_app_key(const input_event_t *ev)
  	if (ev->action == ACT_CONTEXT && ev->gesture == GESTURE_LONG) {
  		if (!CONFIG_DMR || view->ch.mode != RADIO_MODE_DMR)
  			ui_toast(TR(TALK_WHY_DMR_CHANNELS_ONLY, "Talk target: DMR channels only"));
@@ -1445,7 +1445,7 @@ index 208d6a16..795caa8f 100644
  		else
  			ui_toast(TR(TALK_WHY_DMR_CHANNELS_ONLY, "Talk target: DMR channels only"));
  		return;
-@@ -3036,6 +3069,35 @@ void ui_app_key(const input_event_t *ev)
+@@ -3327,6 +3360,35 @@ void ui_app_key(const input_event_t *ev)
  		case ACT_CALL_BACK:
  			call_back_key();
  			return;
@@ -1481,7 +1481,7 @@ index 208d6a16..795caa8f 100644
  #if CONFIG_DMR
  		case ACT_TALK_LABEL:
  			// Saved like Settings > Display > Talkgroup name first, so the choice survives a power cycle
-@@ -3442,6 +3504,10 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
+@@ -3737,6 +3799,10 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
  	if (ui_m17_tick(now_ms))
  		dirty = true;
  #endif
@@ -1493,50 +1493,50 @@ index 208d6a16..795caa8f 100644
  	if (ui_wiresx_tick(now_ms))
  		dirty = true;
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index a834dfbc..0ac5fd65 100644
+index 1c586aa..433b8d0 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -9104,6 +9104,9 @@ static const int16_t v_keyfn_press[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_MONITO
- 					 KEYFN_DMR_REPLAY,
+@@ -9350,6 +9350,9 @@ static const int16_t v_keyfn_press[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_MONITO
+ #if CONFIG_YSF
+ 					 KEYFN_DGID_UP, KEYFN_DGID_DOWN,
  #endif
- 					 KEYFN_SCAN_SKIP, KEYFN_MONITOR_TOGGLE,
 +#if CONFIG_DMR_NETWORKS
 +					 KEYFN_LINK, KEYFN_TIMESLOT,
 +#endif
  };
  static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN_VALUE_NOTHING, "Nothing"),
  	TRN(KEYFN_VALUE_MONITOR, "Monitor"), TRN(KEYFN_VALUE_TALK_TARGET, "Talk target"),
-@@ -9130,6 +9133,9 @@ static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYF
+@@ -9385,6 +9388,9 @@ static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYF
+ #if CONFIG_YSF
+ 					     TRN(KEYFN_VALUE_DGID_UP, "DG-ID up"), TRN(KEYFN_VALUE_DGID_DOWN, "DG-ID down"),
  #endif
- 					     TRN(KEYFN_VALUE_SCAN_SKIP, "Scan skip"),
- 					     TRN(KEYFN_VALUE_MONITOR_TOGGLE, "Monitor toggle"),
 +#if CONFIG_DMR_NETWORKS
 +					     TRN(QUICK_LABEL_LINK, "Link"), TRN(KEYFN_VALUE_TIMESLOT, "Timeslot"),
 +#endif
  };
  static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TARGET, KEYFN_POWER, KEYFN_ZONE_UP,
  					KEYFN_ZONE_DOWN, KEYFN_SCAN,
-@@ -9150,6 +9156,9 @@ static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TA
- 					KEYFN_DMR_REPLAY,
+@@ -9414,6 +9420,9 @@ static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TA
+ #if CONFIG_YSF
+ 					KEYFN_DGID_UP, KEYFN_DGID_DOWN,
  #endif
- 					KEYFN_SCAN_SKIP, KEYFN_MONITOR_TOGGLE,
 +#if CONFIG_DMR_NETWORKS
 +					KEYFN_LINK, KEYFN_TIMESLOT,
 +#endif
  };
  static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN_VALUE_NOTHING, "Nothing"),
  	TRN(KEYFN_VALUE_TALK_TARGET, "Talk target"), TRN(KEYFN_VALUE_POWER_LEVEL, "Power level"),
-@@ -9175,6 +9184,9 @@ static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN
+@@ -9448,6 +9457,9 @@ static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN
+ #if CONFIG_YSF
+ 					     TRN(KEYFN_VALUE_DGID_UP, "DG-ID up"), TRN(KEYFN_VALUE_DGID_DOWN, "DG-ID down"),
  #endif
- 					    TRN(KEYFN_VALUE_SCAN_SKIP, "Scan skip"),
- 					    TRN(KEYFN_VALUE_MONITOR_TOGGLE, "Monitor toggle"),
 +#if CONFIG_DMR_NETWORKS
 +					    TRN(QUICK_LABEL_LINK, "Link"), TRN(KEYFN_VALUE_TIMESLOT, "Timeslot"),
 +#endif
  };
  #endif
  static const int16_t v_updown[] = { 0, 1, 2 };
-@@ -10952,6 +10964,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+@@ -11385,6 +11397,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
  #if CONFIG_M17
  	[SCR_M17] = &ui_m17_screen,
  #endif
@@ -1547,10 +1547,10 @@ index a834dfbc..0ac5fd65 100644
  	[SCR_WIRESX] = &ui_wiresx_screen, [SCR_WIRESX_ROOMS] = &ui_wiresx_rooms_screen,
  #endif
 diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
-index 94a05b58..f63d2046 100644
+index 268e71e..5dd80e7 100644
 --- a/core/ui/ui_nav.h
 +++ b/core/ui/ui_nav.h
-@@ -73,6 +73,10 @@ typedef enum {
+@@ -76,6 +76,10 @@ typedef enum {
  #if CONFIG_M17
  	SCR_M17,	// M17 on a channel (ui_m17.c): the destination and the gateway's commands
  #endif
@@ -1561,7 +1561,7 @@ index 94a05b58..f63d2046 100644
  #if CONFIG_YSF_WIRESX
  	SCR_WIRESX, SCR_WIRESX_ROOMS,	// Wires-X on a YSF channel (ui_wiresx.c): the node and what to ask it; a page of its rooms
  #endif
-@@ -234,6 +238,14 @@ void ui_m17_reset(void);			// at ui_app_init
+@@ -244,6 +248,14 @@ void ui_m17_reset(void);			// at ui_app_init
  void ui_m17_open(void);				// the screen, or a toast when this is no M17 channel
  bool ui_m17_tick(uint32_t now);			// what became of a command; true: redraw
  #endif
@@ -1578,7 +1578,7 @@ index 94a05b58..f63d2046 100644
  void ui_wiresx_reset(void);			// at ui_app_init
 diff --git a/core/ui/ui_net.c b/core/ui/ui_net.c
 new file mode 100644
-index 00000000..ebe8a052
+index 0000000..ebe8a05
 --- /dev/null
 +++ b/core/ui/ui_net.c
 @@ -0,0 +1,538 @@
@@ -2121,10 +2121,10 @@ index 00000000..ebe8a052
 +}
 +#endif
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index 672b635b..c4ae1ee8 100644
+index f63ac2e..2f9d7f3 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
-@@ -2380,6 +2380,25 @@ bool ui_name_is_id(const char *name, uint32_t id, bool private_call)
+@@ -2643,6 +2643,25 @@ bool ui_name_is_id(const char *name, uint32_t id, bool private_call)
  	return *p == '\0' && v == id;
  }
  
@@ -2150,7 +2150,7 @@ index 672b635b..c4ae1ee8 100644
  static void sb_target(sbuf_t *b, uint32_t id, bool private_call, const char *name)
  {
  	if (ui_name_is_id(name, id, private_call))
-@@ -2509,10 +2528,11 @@ static void sb_caller(sbuf_t *b, const radio_dmr_call_t *c)
+@@ -2772,10 +2791,11 @@ static void sb_caller(sbuf_t *b, const radio_dmr_call_t *c)
  }
  
  // Where the call went: "TG 123 Main Ops", "Private to you", "Private to 9991234"
@@ -2164,7 +2164,7 @@ index 672b635b..c4ae1ee8 100644
  	} else if (c->to_us) {
  		sb_str(b, TR(CALL_VALUE_PRIVATE_TO_YOU, "Private to you"));
  	} else {
-@@ -2571,7 +2591,16 @@ static void draw_talk_dmr(const radio_view_t *v, bool label_first)
+@@ -2834,7 +2854,16 @@ static void draw_talk_dmr(const radio_view_t *v, bool label_first)
  			c = ui_col.warn;
  		}
  		// and last without the reply seconds (the hint still says the reply is on)
@@ -2182,7 +2182,7 @@ index 672b635b..c4ae1ee8 100644
  	}
  	// Too wide: the shorter alternate (a talkgroup's label cut, then dropped; a contact its ID), never a smaller font
  	gfx_text_fit(f, buf, w - icon_w, fit, sizeof fit);
-@@ -2817,7 +2846,7 @@ static void draw_dmr_call(const radio_view_t *v, const ui_state_t *s)
+@@ -3132,7 +3161,7 @@ static void draw_dmr_call(const radio_view_t *v, const ui_state_t *s)
  	sbuf_t b;
  
  	sb_init(&b, title, sizeof title);
@@ -2191,7 +2191,7 @@ index 672b635b..c4ae1ee8 100644
  	gfx_clear(ui_col.bg);
  	int y = ui_draw_top(v, s, NULL, title) + 1;
  #if CONFIG_UI_KAWAII
-@@ -2933,7 +2962,7 @@ static void draw_dmr_call(const radio_view_t *v, const ui_state_t *s)
+@@ -3248,7 +3277,7 @@ static void draw_dmr_call(const radio_view_t *v, const ui_state_t *s)
  		y = call_line(L->small, y, why, ui_col.warn);
  	} else {
  		sb_init(&b, buf, sizeof buf);
@@ -2200,7 +2200,7 @@ index 672b635b..c4ae1ee8 100644
  		y = call_line(L->small, y, buf, ui_col.fg);
  	}
  	if (y + L->small->h <= L->hint_y) {
-@@ -3559,10 +3588,12 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
+@@ -3911,10 +3940,12 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
  		if (named)
  			sb_str(&b, TEXT_ALT_OPEN);
  		sb_str(&b, GLYPH_ARROW);
@@ -2215,7 +2215,7 @@ index 672b635b..c4ae1ee8 100644
  			sb_str(&b, TEXT_ALT_CLOSE);
  		}
  	} else
-@@ -3857,7 +3888,7 @@ static void draw_tx(const radio_view_t *v, const ui_state_t *s)
+@@ -4216,7 +4247,7 @@ static void draw_tx(const radio_view_t *v, const ui_state_t *s)
  	switch (v->ch.mode) {
  #if CONFIG_DMR
  	case RADIO_MODE_DMR:
@@ -2224,7 +2224,7 @@ index 672b635b..c4ae1ee8 100644
  		break;
  #endif
  #if CONFIG_P25
-@@ -5932,6 +5963,10 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
+@@ -6378,6 +6409,10 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
  #if CONFIG_NXDN
  	if (v->vfo && v->ch.mode == RADIO_MODE_NXDN && pos == 8)
  		return QT_NXDN_TRUNK;	// in place of Bright (Settings keeps it)
@@ -2235,7 +2235,7 @@ index 672b635b..c4ae1ee8 100644
  #endif
  	if (v->vfo && (kind == QT_MONITOR || kind == QT_PRIVACY || (air_mode && kind == QT_VOX)))
  		return QT_SPLIT;	// the VFO's TX frequency; Monitor stays on its key, privacy on channels
-@@ -5981,6 +6016,7 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+@@ -6427,6 +6462,7 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
  #endif
  		[QT_M17_DEST] = TRN(QUICK_LABEL_DEST, TEXT_ALT_OPEN "Destination" TEXT_ALT_NEXT "Dest" TEXT_ALT_CLOSE),
  		[QT_WIRESX] = TRX(QUICK_LABEL_WIRESX, TEXT_ALT_OPEN "Wires-X" TEXT_ALT_NEXT "WiresX" TEXT_ALT_CLOSE),
@@ -2243,7 +2243,7 @@ index 672b635b..c4ae1ee8 100644
  	};
  	uint8_t kind = ui_quick_kind(tile, v);
  	bool editing = s->quick_edit && s->quick_focus == tile;
-@@ -6180,6 +6216,14 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+@@ -6630,6 +6666,14 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
  	case QT_WIRESX:
  		sb_str(&b, TR(QUICK_VALUE_NODE, "Node"));
  		return CONFIG_YSF_WIRESX && v->ch.mode == RADIO_MODE_YSF;
@@ -2258,7 +2258,7 @@ index 672b635b..c4ae1ee8 100644
  	case QT_AIR_TG:
  		if (!editing && (v->temp & RADIO_TEMP_AIR))
  			sb_str(&b, GLYPH_DOT);
-@@ -6253,7 +6297,7 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+@@ -6703,7 +6747,7 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
  		else if (v->dmr.target_id == 0xFFFFFFu)
  			sb_str(&b, TR(QUICK_VALUE_ALL, "All"));
  		else
@@ -2268,22 +2268,22 @@ index 672b635b..c4ae1ee8 100644
  #endif
  	default:
 diff --git a/core/ui/ui_screens.h b/core/ui/ui_screens.h
-index 6a01b461..857cb0a4 100644
+index 21c276a..c628d3e 100644
 --- a/core/ui/ui_screens.h
 +++ b/core/ui/ui_screens.h
-@@ -184,6 +184,7 @@ enum {
+@@ -185,6 +185,7 @@ enum {
  	QT_NXDN_TRUNK,		// the NXDN VFO's Type-C trunking: off, our group, every group (tile 9, nxdn-trunking.md)
  	QT_M17_DEST,		// the M17 destination PTT calls and the gateway's commands (tile 8; CONFIG_M17)
  	QT_WIRESX,		// Wires-X node control (tile 3 on YSF, where FM has Tone; CONFIG_YSF_WIRESX)
 +	QT_LINK,		// a DMR repeater on a network: the Link screen (tile 9, in place of Bright; CONFIG_DMR_NETWORKS)
  };
  // The tile kind at position 0..8 (keys 1..9) for this channel or the VFO
- uint8_t ui_quick_kind(int pos, const radio_view_t *v);
+ bool ui_talkaround_available(const radio_view_t *v);
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index 8e899a1f..fe4603ec 100644
+index e723d31..db7d2d1 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
-@@ -115,6 +115,47 @@ bool ui_svc_m17_command(const char *dest);
+@@ -116,6 +116,47 @@ bool ui_svc_m17_command(const char *dest);
  uint8_t ui_svc_m17_cmd_state(void);
  void ui_svc_m17_cmd_cancel(void);
  #endif
@@ -2333,7 +2333,7 @@ index 8e899a1f..fe4603ec 100644
  // the first room of a list page, text a search text or a room id; the radio keys itself for about half a second.
 diff --git a/core/ui/ui_svc_net.c b/core/ui/ui_svc_net.c
 new file mode 100644
-index 00000000..d4401165
+index 0000000..d440116
 --- /dev/null
 +++ b/core/ui/ui_svc_net.c
 @@ -0,0 +1,194 @@
@@ -2532,10 +2532,10 @@ index 00000000..d4401165
 +}
 +#endif
 diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
-index f8a0ad46..5b228f73 100644
+index 84897ab..c4354c2 100644
 --- a/core/ui/ui_svc_stub.c
 +++ b/core/ui/ui_svc_stub.c
-@@ -54,6 +54,19 @@ WEAK bool ui_svc_nxdn_trunk(uint8_t mode) { (void)mode; return false; }
+@@ -56,6 +56,19 @@ WEAK bool ui_svc_nxdn_trunk(uint8_t mode) { (void)mode; return false; }
  WEAK bool ui_svc_ysf_destination(const char *dest) { (void)dest; return false; }
  WEAK bool ui_svc_ysf_dt(uint8_t dt) { (void)dt; return false; }
  #if CONFIG_M17
@@ -2556,7 +2556,7 @@ index f8a0ad46..5b228f73 100644
  WEAK bool ui_svc_m17_command(const char *dest) { (void)dest; return false; }
  WEAK uint8_t ui_svc_m17_cmd_state(void) { return RADIO_M17_CMD_IDLE; }
 diff --git a/docs/build-config.md b/docs/build-config.md
-index b4b2e378..f662965e 100644
+index b4b2e37..f662965 100644
 --- a/docs/build-config.md
 +++ b/docs/build-config.md
 @@ -140,6 +140,7 @@ below are for an STM32F4 radio.
@@ -2568,7 +2568,7 @@ index b4b2e378..f662965e 100644
  | `CONFIG_SNMP` | = DMR_IP_GATEWAY | the SNMPv2c agent on UDP 161 over the USB network and over the air, the RadioFoundry MIB, notifications to the host and an RF manager (`core/snmp`, `docs/spec/snmp.md`). Management over the air read-only and RF notifications off by default. About 3.2 KB RAM |
  | `CONFIG_P25` | = DMR | P25 Phase 1 conventional voice (`docs/spec/p25.md`), the one switch for all of it: the air interface (symbols with time stamps between a board's modem hardware and the core, the framer, the soft modem, the shared FEC; `docs/spec/air-interface.md`), the engine and the P25 channel mode in the radio core, which runs it in memory the DMR vocoder lends where the platform has it, the full-rate voice decoder and encoder in integers on the MBE core (`core/mbe`), and the codec of P25 channels in the codeplug (`core/p25/p25_codeplug.c`, `docs/spec/p25-codeplug.md`). Needs `DMR` (talk groups are the codeplug's contacts) and a board with `board_t.air` to run: a board without one lists it in `BOARD_NOT_WRITTEN` |
 diff --git a/docs/feature-matrix.md b/docs/feature-matrix.md
-index 988aba18..d2a58978 100644
+index 988aba1..d2a5897 100644
 --- a/docs/feature-matrix.md
 +++ b/docs/feature-matrix.md
 @@ -228,6 +228,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
@@ -2581,7 +2581,7 @@ index 988aba18..d2a58978 100644
  | `SFR` | ● | ● | ● | ● | ✕ | ● | ● | ● |
 diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
 new file mode 100644
-index 00000000..f6a04aa2
+index 0000000..f6a04aa
 --- /dev/null
 +++ b/docs/spec/dmr-networks.md
 @@ -0,0 +1,191 @@
@@ -2777,46 +2777,46 @@ index 00000000..f6a04aa2
 +favorite; digits are a number, the list goes to it and OK uses it whether it is listed or not. Link lists Status,
 +Directory, Dial a number, Disconnect and Echo test, leaving out what the network has no number for.
 diff --git a/docs/spec/open-firmware-cps.md b/docs/spec/open-firmware-cps.md
-index 01607f6d..5e3f793e 100644
+index 6dbc91d..1d5f5b3 100644
 --- a/docs/spec/open-firmware-cps.md
 +++ b/docs/spec/open-firmware-cps.md
 @@ -362,7 +362,7 @@ range without letting them corrupt the live settings. It can ignore the range, o
  | 0x7518 | 1 | Boot screen type: 0x01 text, 0x00 picture. This byte is also the start of the 7 byte boot PIN block read from 0x7518 |
  | 0x7519 | 1 | Bit 0: boot password (PIN) enabled |
  | 0x751C | 3 | Boot PIN as BCD digits, high nibble first. A nibble of 0xF ends the PIN. Up to 6 digits |
--| 0x7524 | 10 x 2 | Quick-key slots (LE). The CPS's function ids there aren't documented here. RadioFoundry uses the slots for its key assignment: slot 0 the marker 0x4B02, slots 1-9 one per assignable key, the press's `keyfn_t` (18 Tone burst, press only; 20 Replay call; 21 Scan skip; 22 Monitor toggle) in the low byte and the long press's in the high byte (`core/input/keyassign.h`, `ui.md` 3.1). Layout 1 (marker 0x4B01, a slot each for the press and long press of three keys) is read and rewritten as layout 2 on the first change |
-+| 0x7524 | 10 x 2 | Quick-key slots (LE). The CPS's function ids there aren't documented here. RadioFoundry uses the slots for its key assignment: slot 0 the marker 0x4B02, slots 1-9 one per assignable key, the press's `keyfn_t` (18 Tone burst, press only; 20 Replay call; 21 Scan skip; 22 Monitor toggle; 23 Link; 24 Timeslot) in the low byte and the long press's in the high byte (`core/input/keyassign.h`, `ui.md` 3.1). Layout 1 (marker 0x4B01, a slot each for the press and long press of three keys) is read and rewritten as layout 2 on the first change |
+-| 0x7524 | 10 x 2 | Quick-key slots (LE). The CPS's function ids there aren't documented here. RadioFoundry uses the slots for its key assignment: slot 0 the marker 0x4B02, slots 1-9 one per assignable key, the press's `keyfn_t` (18 Tone burst, press only; 20 Replay call; 21 Scan skip; 22 Monitor toggle; 23 DG-ID up; 24 DG-ID down) in the low byte and the long press's in the high byte (`core/input/keyassign.h`, `ui.md` 3.1). Layout 1 (marker 0x4B01, a slot each for the press and long press of three keys) is read and rewritten as layout 2 on the first change |
++| 0x7524 | 10 x 2 | Quick-key slots (LE). The CPS's function ids there aren't documented here. RadioFoundry uses the slots for its key assignment: slot 0 the marker 0x4B02, slots 1-9 one per assignable key, the press's `keyfn_t` (18 Tone burst, press only; 20 Replay call; 21 Scan skip; 22 Monitor toggle; 23 DG-ID up; 24 DG-ID down; 25 Talk Around; 26 Broadcast FM; 27 Link; 28 Timeslot) in the low byte and the long press's in the high byte (`core/input/keyassign.h`, `ui.md` 3.1). Layout 1 (marker 0x4B01, a slot each for the press and long press of three keys) is read and rewritten as layout 2 on the first change |
  | 0x7540 | 16 | Boot text line 1 |
  | 0x7550 | 16 | Boot text line 2 |
  | 0x7590 | 0x38 | VFO A, channel record format (7.3.3) |
 diff --git a/docs/spec/ui.md b/docs/spec/ui.md
-index bd18594d..41ff3438 100644
+index c979f73..5d12d9e 100644
 --- a/docs/spec/ui.md
 +++ b/docs/spec/ui.md
-@@ -506,6 +506,8 @@ position in the list is its role. Each role has a press and a long press, and ea
- | Replay call (20) | DMR_REPLAY: local replay when built | yes | yes |
- | Scan skip (21) | SCAN_SKIP: skip the last channel that stopped the active scan until that scan ends; no channel edit | yes | yes |
+@@ -515,6 +515,8 @@ position in the list is its role. Each role has a press and a long press, and ea
  | Monitor toggle (22) | MONITOR_TOGGLE: latch the FM squelch open or closed; toggle digital monitor on digital channels | yes | yes |
-+| Link (23) | LINK: the node behind the channel, as the mode has it: the Link screen of a DMR network, Wires-X, the M17 gateway (`dmr-networks.md`). Offered with `CONFIG_DMR_NETWORKS` | yes | yes |
-+| Timeslot (24) | TIMESLOT: DMR, the other timeslot for now. Offered with `CONFIG_DMR_NETWORKS` | yes | yes |
+ | Broadcast FM (26) | BCAST_FM opens the broadcast receiver in a temporary FM VFO. The same key restores the previous memory or VFO, including its split and mode. Requires a broadcast receiver and an FM VFO. | yes | yes |
+ | DG-ID up (23), DG-ID down (24) | DGID_UP, DGID_DOWN (`CONFIG_YSF`): the YSF channel's or VFO's DG-ID one step, 0 to 99 round, through the request the Quick code selector sends (`ui_svc_air_code`); a DG-ID the field holds above 99 goes to the end it steps toward. Other modes: a toast, nothing changes | yes | yes |
++| Link (27) | LINK: the node behind the channel, as the mode has it: the Link screen of a DMR network, Wires-X, the M17 gateway (`dmr-networks.md`). Offered with `CONFIG_DMR_NETWORKS` | yes | yes |
++| Timeslot (28) | TIMESLOT: DMR, the other timeslot for now. Offered with `CONFIG_DMR_NETWORKS` | yes | yes |
  
  POWER, ZONE_UP, ZONE_DOWN, SCAN, SCAN_SKIP, MONITOR_TOGGLE, CALL_BACK, HOME_ZONE, COPY_VFO, VFO_TOGGLE and TALK_LABEL do the same on a press and a long
  press and work on any screen. LOCK also gets through while the keys are locked, to unlock them. TALK_TARGET opens the picker on
 diff --git a/hal/hal_input.h b/hal/hal_input.h
-index 3c977d2e..1a76d003 100644
+index 6f7d7bb..4f5c3b2 100644
 --- a/hal/hal_input.h
 +++ b/hal/hal_input.h
-@@ -33,6 +33,8 @@ typedef enum {
- 	ACT_DMR_REPLAY,		// play the most recent locally retained DMR voice
- 	ACT_SCAN_SKIP,		// skip the last channel that stopped this scan
- 	ACT_MONITOR_TOGGLE,	// latch FM monitor or toggle digital monitor
+@@ -37,6 +37,8 @@ typedef enum {
+ 	ACT_DGID_DOWN,		// YSF: the previous DG-ID
+ 	ACT_TALKAROUND,		// toggle direct TX on a split FM or DMR channel
+ 	ACT_BCAST_FM,		// broadcast receiver shortcut
 +	ACT_LINK,		// the node behind the channel: Link on a DMR network, Wires-X, the M17 gateway (a side key function)
 +	ACT_TIMESLOT,		// DMR: the other timeslot, for now (a side key function)
  	ACT_COUNT
  } input_action_t;
  
 diff --git a/tests/hil/features.toml b/tests/hil/features.toml
-index 839849f5..0ce1adf5 100644
+index 839849f..0ce1adf 100644
 --- a/tests/hil/features.toml
 +++ b/tests/hil/features.toml
 @@ -474,6 +474,12 @@ requires = "DMR"
@@ -2833,11 +2833,11 @@ index 839849f5..0ce1adf5 100644
  switch = "IDDB_COMPACT"
  spec = "docs/spec/iddb-compact.md"
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 57e4ae5b..a55e06ea 100644
+index ce8d41c..c02ad1a 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -398,7 +398,7 @@ RCORE   := radioCoreTest.c $(CORE)/radio/radio_sm.c $(CORE)/codeplug/codeplug_ke
- 
+@@ -399,7 +399,7 @@ RCORE   := radioCoreTest.c $(CORE)/radio/radio_sm.c $(CORE)/codeplug/codeplug_ke
+ radioCoreTest: CFLAGS += -DCODEPLUG_DM32_ZONE_SCAN=1
  radioCoreTest: $(RCORE) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/dmr/dmrDataService.h \
                 $(CORE)/ui/ui_svc.h
 -	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 -o $@ $(RCORE) -lm
@@ -2845,7 +2845,7 @@ index 57e4ae5b..a55e06ea 100644
  
  ifneq ($(wildcard $(CORE)/radio/monitor_session.h),)
  TESTS   += radioCoreTestMonitor
-@@ -885,14 +885,14 @@ i18nTestDefault: i18nTest.c $(I18N) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/
+@@ -892,14 +892,14 @@ i18nTestDefault: i18nTest.c $(I18N) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/
  # the long-press rules; uiSim renders screens to PNG (make ui-gallery: docs/ux/screens/, contact sheets in
  # docs/ux/screens/sheets/). Built without the __attribute__ override above so the weak service stubs
  # (ui_svc_stub.c) give way to the simulator's.
@@ -2862,7 +2862,7 @@ index 57e4ae5b..a55e06ea 100644
  UIDEPS  := $(UIAPP) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/fonts/*.inc sim/ui_sim.h)
  uiFlowTest: UIFLAGS += -DCONFIG_M17=1
  TESTS   += uiFlowTest uiFlowTestNoColor uiFlowTestNxdnScrambler uiSim
-@@ -1772,6 +1772,17 @@ run-cpkv: codeplugKvTest
+@@ -1792,6 +1792,17 @@ run-cpkv: codeplugKvTest
  	./codeplugKvTest
  .PHONY: run-cpkv
  
@@ -2880,7 +2880,7 @@ index 57e4ae5b..a55e06ea 100644
  # The generic channel-mode layer (core/codeplug/codeplug_tag.c, codeplug_records.c) with a synthetic kind: tags, the
  # live rule, writes that rename, make plain or meet a stale tag, unknown kinds, a full area, the mode record families
  TESTS   += codeplugTagTest
-@@ -1906,11 +1917,12 @@ cpsSim: cpsSim.c $(CPS) $(SIMDL) $(CORE)/codeplug/dmr_iddb.c $(wildcard $(CORE)/
+@@ -1926,11 +1937,12 @@ cpsSim: cpsSim.c $(CPS) $(SIMDL) $(CORE)/codeplug/dmr_iddb.c $(wildcard $(CORE)/
  	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_TFTP=0 -o $@ cpsSim.c $(CPS) $(SIMDL) $(CORE)/codeplug/dmr_iddb.c
  
  run: run-cpsclient
@@ -2895,22 +2895,23 @@ index 57e4ae5b..a55e06ea 100644
  	@echo "# cpsClientTest, cpsFastClientTest, iddbLookupClientTest skipped (no python3)"
  endif
 diff --git a/tests/host/keyassignTest.c b/tests/host/keyassignTest.c
-index 975ad463..54085ee0 100644
+index dd07214..21edacb 100644
 --- a/tests/host/keyassignTest.c
 +++ b/tests/host/keyassignTest.c
-@@ -158,7 +158,8 @@ static void test_toggles(void)
+@@ -168,8 +168,9 @@ static void test_toggles(void)
  	// Stored in the codeplug's slots: append only, so every value that shipped keeps its number
  	CHECK(KEYFN_DEFAULT == 0 && KEYFN_NONE == 1 && KEYFN_MONITOR == 2 && KEYFN_TALK_TARGET == 3 &&
  	      KEYFN_POWER == 4 && KEYFN_ZONE_UP == 5 && KEYFN_ZONE_DOWN == 6 && KEYFN_SCAN == 7 && KEYFN_EMERGENCY == 8);
--	CHECK(KEYFN_HEAR_ALL == 9 && KEYFN_MONITOR_LATCH == 10 && KEYFN_DMR_REPLAY == 20 && KEYFN_COUNT == 23);
-+	CHECK(KEYFN_HEAR_ALL == 9 && KEYFN_MONITOR_LATCH == 10 && KEYFN_DMR_REPLAY == 20 && KEYFN_SCAN_SKIP == 21 &&
-+	      KEYFN_MONITOR_TOGGLE == 22 && KEYFN_LINK == 23 && KEYFN_TIMESLOT == 24 && KEYFN_COUNT == 25);
+-	CHECK(KEYFN_HEAR_ALL == 9 && KEYFN_MONITOR_LATCH == 10 && KEYFN_DMR_REPLAY == 20 && KEYFN_COUNT == 27);
++	CHECK(KEYFN_HEAR_ALL == 9 && KEYFN_MONITOR_LATCH == 10 && KEYFN_DMR_REPLAY == 20 && KEYFN_COUNT == 29);
+ 	CHECK(KEYFN_SCAN_SKIP == 21 && KEYFN_MONITOR_TOGGLE == 22 && KEYFN_DGID_UP == 23 && KEYFN_DGID_DOWN == 24);
++	CHECK(KEYFN_TALKAROUND == 25 && KEYFN_BCAST_FM == 26 && KEYFN_LINK == 27 && KEYFN_TIMESLOT == 28);
  	for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++) {
  		uint16_t s[KEYASSIGN_SLOTS] = { 0 };
  		CHECK(t[i].fn == t[i].value);
 diff --git a/tests/host/netCfgTest.c b/tests/host/netCfgTest.c
 new file mode 100644
-index 00000000..2af5a583
+index 0000000..2af5a58
 --- /dev/null
 +++ b/tests/host/netCfgTest.c
 @@ -0,0 +1,470 @@
@@ -3386,7 +3387,7 @@ index 00000000..2af5a583
 +}
 diff --git a/tests/host/netWriteTest.py b/tests/host/netWriteTest.py
 new file mode 100644
-index 00000000..55fa8b33
+index 0000000..55fa8b3
 --- /dev/null
 +++ b/tests/host/netWriteTest.py
 @@ -0,0 +1,239 @@
@@ -3630,10 +3631,10 @@ index 00000000..55fa8b33
 +if __name__ == "__main__":
 +    sys.exit(main())
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index 6a9045d8..48d6c528 100644
+index aec3e04..c09ca8e 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -3645,6 +3645,173 @@ static void tx_once(void)
+@@ -3942,6 +3942,173 @@ static void tx_once(void)
  	run(1000);
  }
  
@@ -3807,7 +3808,7 @@ index 6a9045d8..48d6c528 100644
  static void test_dmr_voice_features(void)
  {
  	const radio_dmr_view_t *d = &sm.view.dmr;
-@@ -14710,6 +14877,9 @@ int main(int argc, char **argv)
+@@ -15699,6 +15866,9 @@ int main(int argc, char **argv)
  	test_dmr_voice_features();
  	test_dmr_contact_added();
  	test_ui_requests();
@@ -3818,7 +3819,7 @@ index 6a9045d8..48d6c528 100644
  	test_position();
  #if CONFIG_DUAL_WATCH
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index befbf262..d576212f 100644
+index 9455f1a..070198d 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
 @@ -51,6 +51,10 @@
@@ -3832,7 +3833,7 @@ index befbf262..d576212f 100644
  //   wxnode:on|off|refuse  the Wires-X node answers at once, never answers, or the radio refuses to send (CONFIG_YSF_WIRESX)
  //   usbnet:off|on|up    USB a serial port, a network adapter, or a network adapter the computer has brought up
  //   timeout             the TX timeout cuts the transmission off while PTT is still held (shows the timeout deny)
-@@ -1551,6 +1555,218 @@ static void changed(void)
+@@ -1566,6 +1570,218 @@ static void changed(void)
  	serial++;
  }
  
@@ -4051,7 +4052,7 @@ index befbf262..d576212f 100644
  static void default_target(void)
  {
  	contact_t c;
-@@ -1568,6 +1784,9 @@ static void default_target(void)
+@@ -1583,6 +1799,9 @@ static void default_target(void)
  		view.dmr.target_private = c.type == CONTACT_PRIVATE;
  		strcpy(view.dmr.target_name, c.name);
  	}
@@ -4061,7 +4062,7 @@ index befbf262..d576212f 100644
  }
  
  #if CONFIG_DMR_TRUNK
-@@ -3142,6 +3361,20 @@ static void step(void)
+@@ -3212,6 +3431,20 @@ static void step(void)
  		ui_app_key(&ev);
  		ptt(false);
  	}
@@ -4082,7 +4083,7 @@ index befbf262..d576212f 100644
  	if (view.dmr.reply_active && view.state != RS_TX && reply_until) {
  		if (now_ms >= reply_until) {
  			view.dmr.reply_active = false;
-@@ -3187,6 +3420,17 @@ static void advance(uint32_t ms)
+@@ -3257,6 +3490,17 @@ static void advance(uint32_t ms)
  
  void sim_reset(const sim_geom_t *g, sim_map_t map)
  {
@@ -4100,26 +4101,27 @@ index befbf262..d576212f 100644
  #if CONFIG_YSF_WIRESX
  	wx_sim_mode = WX_SIM_ON;
  	wx_sim_state = RADIO_YSF_WX_IDLE;
-@@ -3426,6 +3670,9 @@ static const struct { const char *name; uint8_t action; } keys[] = {
- 	{ "vfokey", ACT_VFO_TOGGLE },		// a VFO/MR key in the board's key map, or a side key set to VFO/Channel
- 	{ "labelkey", ACT_TALK_LABEL },
+@@ -3507,6 +3751,9 @@ static const struct { const char *name; uint8_t action; } keys[] = {
  	{ "skipkey", ACT_SCAN_SKIP }, { "monkey", ACT_MONITOR_TOGGLE },
+ #if CONFIG_YSF
+ 	{ "dgid+", ACT_DGID_UP }, { "dgid-", ACT_DGID_DOWN },	// side keys set to DG-ID up / down
++#endif
 +#if CONFIG_DMR_NETWORKS
 +	{ "linkkey", ACT_LINK }, { "tskey", ACT_TIMESLOT },
-+#endif
+ #endif
  	{ "volkey", ACT_VOLUME },
  	{ "0", ACT_DIGIT_0 }, { "1", ACT_DIGIT_1 }, { "2", ACT_DIGIT_2 }, { "3", ACT_DIGIT_3 }, { "4", ACT_DIGIT_4 },
- 	{ "5", ACT_DIGIT_5 }, { "6", ACT_DIGIT_6 }, { "7", ACT_DIGIT_7 }, { "8", ACT_DIGIT_8 }, { "9", ACT_DIGIT_9 },
-@@ -3435,7 +3682,7 @@ static bool on_map(uint8_t action, bool lng)
+@@ -3517,7 +3764,8 @@ static bool on_map(uint8_t action, bool lng)
  {
  	if ((action >= ACT_POWER && action <= ACT_VOLUME) || action == ACT_VFO_TOGGLE || action == ACT_DUAL_WATCH ||
  	    action == ACT_AB || action == ACT_TALK_TARGET || action == ACT_TALK_LABEL || action == ACT_DMR_REPLAY ||
--	    action == ACT_SCAN_SKIP || action == ACT_MONITOR_TOGGLE)
-+	    action == ACT_SCAN_SKIP || action == ACT_MONITOR_TOGGLE || action == ACT_LINK || action == ACT_TIMESLOT)
+-	    action == ACT_BCAST_FM || action == ACT_TALKAROUND || action == ACT_SCAN_SKIP || action == ACT_MONITOR_TOGGLE || action == ACT_DGID_UP || action == ACT_DGID_DOWN)
++	    action == ACT_BCAST_FM || action == ACT_TALKAROUND || action == ACT_SCAN_SKIP || action == ACT_MONITOR_TOGGLE ||
++	    action == ACT_DGID_UP || action == ACT_DGID_DOWN || action == ACT_LINK || action == ACT_TIMESLOT)
  		// any side key can be set to send these; the few-key map has none, but a radio with side keys and no QUICK key
  		// is the case the key lock needs on it
  		return board.side_key_count != 0 || cur_map == SIM_MAP_F;
-@@ -3549,6 +3796,13 @@ static bool check(const char *kv, char *err, size_t len)
+@@ -3632,6 +3880,13 @@ static bool check(const char *kv, char *err, size_t len)
  	else if (strcmp(key, "txid") == 0) snprintf(got, sizeof got, "%u", (unsigned)sim_rec.tx_id);
  	else if (strcmp(key, "txpriv") == 0) snprintf(got, sizeof got, "%u", sim_rec.tx_private);
  	else if (strcmp(key, "talk") == 0) snprintf(got, sizeof got, "%u", (unsigned)view.dmr.target_id);
@@ -4133,7 +4135,7 @@ index befbf262..d576212f 100644
  	else if (strcmp(key, "vol") == 0) snprintf(got, sizeof got, "%d", (int)ui_svc_setting_get(UI_SET_VOLUME));
  	else if (strcmp(key, "locked") == 0) snprintf(got, sizeof got, "%u", s.locked);
  	else if (strcmp(key, "volhold") == 0) snprintf(got, sizeof got, "%u", vol_held);
-@@ -4496,6 +4750,22 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4604,6 +4859,22 @@ static bool run_token(char *t, char *err, size_t len)
  		return true;
  	}
  #endif
@@ -4157,7 +4159,7 @@ index befbf262..d576212f 100644
  	if (strcmp(t, "wxnode") == 0 && arg != NULL) {	// the Wires-X node answers (on), is silent (off), or the radio can't send (refuse)
  		wx_sim_mode = strcmp(arg, "off") == 0 ? WX_SIM_OFF : strcmp(arg, "refuse") == 0 ? WX_SIM_REFUSE : WX_SIM_ON;
 diff --git a/tests/host/sim/ui_sim.h b/tests/host/sim/ui_sim.h
-index def9f336..c168dce9 100644
+index ec14b9d..44f975b 100644
 --- a/tests/host/sim/ui_sim.h
 +++ b/tests/host/sim/ui_sim.h
 @@ -94,6 +94,9 @@ typedef struct {
@@ -4171,10 +4173,10 @@ index def9f336..c168dce9 100644
  	char last_text[48];
  	char last_aprs_to[11];	// destination callsign of the last APRS message
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index d7244a9b..bc30829c 100644
+index 577859a..06b0c77 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -90,6 +90,57 @@ static const flow_t flows[] = {
+@@ -118,6 +118,57 @@ static const flow_t flows[] = {
  	  "mode=ysf vfo=1 screen=home shows=YSF hides=FM", 0, false },
  	// The VFO's tile 3 is the voice format, so Wires-X is on tile 9 there (a channel keeps it on tile 3)
  	{ "YSF VFO: Wires-X on tile 9", "vfokey quick 4 4 back wait:4000", "quick 9", "mode=ysf vfo=1 screen=wiresx", 3, false },
@@ -4232,19 +4234,19 @@ index d7244a9b..bc30829c 100644
  	{ "YSF caller on Home", "dlmode:ysf ysfrx:K1ABC", "", "screen=home shows=K1ABC", 0, false },
  	{ "YSF call ended", "dlmode:ysf ysfrx:K1ABC", "ysfrxend", "screen=home", 0, false },
  	// A YSF call on Home: the caller's call sign, and its range when it sends its position (ysf.md 10)
-@@ -1615,6 +1666,9 @@ static const flow_t flows_k[] = {
- 	{ "K top key hold wraps to default", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok"
- #if CONFIG_DMR_REPLAY
+@@ -1765,6 +1816,9 @@ static const flow_t flows_k[] = {
+ #endif
+ #if CONFIG_TALKAROUND
  	  " ok"
 +#endif
 +#if CONFIG_DMR_NETWORKS
-+	  " ok ok"	// Link and Timeslot, the last two
++	  " ok ok"	// Link and Timeslot, the last two values
  #endif
  	  , "ok", "set47=0", 1,
  	  false },
 diff --git a/tools/net_write.py b/tools/net_write.py
 new file mode 100644
-index 00000000..a40d96ed
+index 0000000..a40d96e
 --- /dev/null
 +++ b/tools/net_write.py
 @@ -0,0 +1,601 @@

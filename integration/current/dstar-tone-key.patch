@@ -1,0 +1,26 @@
+diff --git a/core/ui/ui_keys.h b/core/ui/ui_keys.h
+index f0b8c49..672d406 100644
+--- a/core/ui/ui_keys.h
++++ b/core/ui/ui_keys.h
+@@ -94,7 +94,7 @@ static const codeplug_key_row_t ui_key_rows[] = {
+ 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_HEAR_ALL_DEFAULT, CODEPLUG_T_BOOL, CONFIG_DMR, ui_keys_t, hear_all, 0, 1),
+ 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_SHOW_TALKER_ALIAS, CODEPLUG_T_BOOL, CONFIG_DMR_TALKER_ALIAS, ui_keys_t, alias, 0, 1),
+ 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_DUAL_TALK_BACK, CODEPLUG_T_BOOL, CONFIG_DUAL_WATCH, ui_keys_t, dual_talk_back, 0, 1),
+-	CODEPLUG_KEY_ROW(CODEPLUG_KEY_DSTAR_TX_TONE, CODEPLUG_T_ENUM, CONFIG_DSTAR_TX_EQ, ui_keys_t, dstar_tx_tone, 0, 2),
++	CODEPLUG_KEY_ROW(CODEPLUG_KEY_DSTAR_TX_TONE, CODEPLUG_T_ENUM, CONFIG_DSTAR_TX_EQ, ui_keys_t, dstar_tx_tone, 0, 3),
+ 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_GPS, CODEPLUG_T_BOOL, 1, ui_keys_t, gps, 0, 1),
+ 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_POSITION_FORMAT, CODEPLUG_T_ENUM, 1, ui_keys_t, pos_format, 0, CONFIG_GPS_UTM ? 3 : 2),
+ 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_POSITION_SOURCE, CODEPLUG_T_ENUM, CONFIG_POSITION, ui_keys_t, pos_source, 0, 3),
+diff --git a/docs/spec/settings-keys.md b/docs/spec/settings-keys.md
+index 5f03446..c56abd3 100644
+--- a/docs/spec/settings-keys.md
++++ b/docs/spec/settings-keys.md
+@@ -108,7 +108,7 @@ settings. The value column gives the key's values; where the radio's differ, the
+ | 0xD93E | voxLevel | uint | 1 | 1-10 | rs.vox_level | radio core | `CONFIG_VOX` |
+ | 0xD93F | voxDelay | uint | 2 | 0-5000, steps of 100 | rs.vox_tail_ms | radio core | `CONFIG_VOX` |
+ | 0xD940 | vox | enum | 1 | 0 Off; 1 All FM channels; 2 Per channel | rs.vox: key 0 = RADIO_VOX_OFF, 1 = RADIO_VOX_ALL, 2 = RADIO_VOX_CHANNEL | radio core | `CONFIG_VOX` |
+-| 0xD941 | dstarTxTone | enum | 1 | 0 Flat; 1 Bass cut -6 dB; 2 Bass cut -12 dB | st.dstar_tx_eq | UI | `CONFIG_DSTAR_TX_EQ` |
++| 0xD941 | dstarTxTone | enum | 1 | 0 Treble (the default); 1 Low cut; 2 Bright; 3 Normal | st.dstar_tx_eq | UI | `CONFIG_DSTAR_TX_EQ` |
+ | 0xD942 | totWarning | uint | 1 | 0-60 | rs.tot_warn_s | radio core | none |
+ | 0xD943 | busyLockout | enum | 1 | 0 Off; 1 Busy carrier; 2 Wrong tone | rs.bcl (radio_bcl_t, the same values) | radio core | none |
+ | 0xD944 | txInhibit | bool | 1 | 0 off, 1 on | rs.tx_inhibit | radio core | none |

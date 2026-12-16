@@ -1,0 +1,289 @@
+diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
+index e457d89..0bc391c 100644
+--- a/docs/spec/dmr-networks.md
++++ b/docs/spec/dmr-networks.md
+@@ -221,7 +221,7 @@ status, echo, slot_locked, listen_only, module_base, modes, key_time, favorites,
+ (channel, network, prefix, width, default). A command is a number, or `{ number = N, call = "private" }`. A key
+ that is none of these is an error. A repeater whose prefix can't send its default talkgroup or one of its
+ network's numbers (gateway, disconnect, status, echo) is an error. The loader binds by channel name and does not
+-look at the channel's mode. `modes` is a list of `dmr`, `p25`, `nxdn`, `dstar`: the channel editor offers the network to those only. A repeater names a channel that is already stored. List files are a number and a name a line. The separator is the file's: a tab, else whichever of `;` and `,` comes first on its first entry (a name may hold the other); whitespace at either end of a line, a trailing tab among it, is not looked at. A later line of entries in another separator is left out, and the loader counts and names them in a warning. So is a line that begins as an entry (a digit, or a reflector's type and a digit) and can't be read as one, and an entry whose number the radio can't hold (0, or over 16777215): no line of data is left out without a warning. Lines that begin otherwise are headers.
++look at the channel's mode. `modes` is a list of `dmr`, `p25`, `nxdn`, `dstar`: the channel editor offers the network to those only. A repeater names a channel that is already stored. List files are a number and a name a line. The separator is the file's: a tab, else whichever of `;` and `,` comes first on its first entry (a name may hold the other); whitespace at either end of a line, a trailing tab among it, is not looked at. A later line of entries in another separator is left out, and the loader counts and names them in a warning. So is a line that begins as an entry (a digit, or a reflector's type and a digit) and can't be read as one, and an entry whose number the radio can't hold (0, or over 16777215): no line of data is left out without a warning. The first line that begins otherwise, before any entry, is a header; any later one is left out and counted too. A repeated number keeps its first line; the later ones are counted. Every line left out or changed (a name folded or cut, a timeslot neither 1 nor 2) is also logged with its line number and the reason, and the loader prints the log after its warnings (`bm.txt:9: left out: 91 is already on line 3, whose name is kept`); a line whose number is in the second column says to put it first. The web codeplug editor shows the same log in its import dialog.
+ 
+ `net_write.py --from-dmrgateway FILE [--definitions DEFS] [--channel-template T] [-o OUT] [--reflectors FILE]` reads a copy of a Pi-Star
+ DMRGateway file (an INI file, `/etc/dmrgateway` on the hotspot) and prints `[[repeater]]` tables for the user to review
+diff --git a/tests/host/netWriteTest.py b/tests/host/netWriteTest.py
+index 3e829ec..a97b22a 100644
+--- a/tests/host/netWriteTest.py
++++ b/tests/host/netWriteTest.py
+@@ -610,6 +610,28 @@ def main():
+         recs = nw.read_list(p, modules=True, report=rep)
+         check([r[0] for r in recs] == [100103] and rep.get("unread") == [("dsunread.tsv", 1)],
+               f"a reflector without its module {recs} {rep}")
++        # Every line left out or changed is logged with its line number and why: a list with the name first (the
++        # number in column 2) says so for each line, a heading is noted, a repeated number names the line it is on
++        p = os.path.join(d, "namefirst.csv")
++        with open(p, "w", encoding="utf-8") as f:
++            f.write("Name,TG,TS\n# comment\n91,91,2\nLocal,2,1\n\nRegional,8,1\n2;Again\n91,Other\n3,Café – North\n")
++        rep = {"replaced": 0, "cut": 0, "dirs": []}
++        recs = nw.read_list(p, report=rep)
++        log = [(n, code) for _, n, code, _ in rep.get("log", [])]
++        check([r[0] for r in recs] == [3, 91] and log == [(1, "heading"), (4, "not_entry"), (6, "not_entry"),
++                                                          (7, "sep"), (8, "dup"), (9, "replaced")],
++              f"the log of a list with the name first {recs} {rep.get('log')}")
++        check(rep["log"][1][3]["second"] == "2" and rep["log"][4][3]["first_line"] == 3 and
++              rep.get("unread") == [("namefirst.csv", 2)] and rep.get("dup") == [("namefirst.csv", 1)],
++              f"the log's details {rep}")
++        buf = io.StringIO()
++        nw.print_report(rep, buf)
++        text = buf.getvalue()
++        check('namefirst.csv:4: left out: its first column, "Local", is not a number; column 2 holds a number, 2' in text
++              and "namefirst.csv:8: left out: 91 is already on line 3, whose name is kept" in text
++              and "namefirst.csv:7: left out: its columns are separated by ';', the file's entries by ','" in text
++              and 'namefirst.csv:9: name "Café – North" has characters the radio can\'t show' in text,
++              f"the log in words {text!r}")
+ 
+     with tempfile.TemporaryDirectory() as d:
+         dmrgateway_check(d)
+diff --git a/tools/net_write.py b/tools/net_write.py
+index 5e181b8..aae0870 100644
+--- a/tools/net_write.py
++++ b/tools/net_write.py
+@@ -168,21 +168,53 @@ def slot_of(text):
+     return int(t) if t in ("1", "2") else False
+ 
+ 
++SEP_NAMES = {";": "';'", ",": "','", "\t": "a tab"}
++
++
++def log_line(report, path, line, code, **params):
++    """One line-numbered entry of the report's log: a line of a list left out or changed, and why (LOG_TEXT words it;
++    the codeplug editor shows the same codes)"""
++    report.setdefault("log", []).append((os.path.basename(path), line, code, params))
++
++
++def logged_text(s, limit, report, path, line, what="name"):
++    """radio_text(), with a log entry when s is changed (characters the radio can't show) or cut"""
++    r, c = report["replaced"], report["cut"]
++    b = radio_text(s, limit, report)
++    if report["replaced"] > r:
++        log_line(report, path, line, "replaced", what=what, text=s, stored=b.decode("latin-1"))
++    if report["cut"] > c:
++        log_line(report, path, line, "cut", what=what, text=s, stored=b.decode("latin-1"), limit=limit)
++    return b
++
++
++def not_entry(report, path, line, cols, modules, heading):
++    """A line whose first column is no entry's: a heading (the first such line before any entry) or a line left out.
++    When the second column is a number, the log says the number belongs first"""
++    second = cols[1] if not modules and len(cols) > 1 and cols[1].isascii() and cols[1].isdigit() else ""
++    log_line(report, path, line, "heading" if heading else "not_entry", first=cols[0], second=second, modules=modules)
++
++
+ def read_list(path, name_col=1, line_col=None, strip_prefix=None, width=6, report=None, modules=False, slot_col=None):
+     """[(number, name bytes, line bytes)] of a list file, sorted, the first of each number kept. modules: the first
+     column is a D-STAR reflector and module in place of a number. slot_col: the column of each talkgroup's timeslot
+-    (1 or 2, or empty: the channel's), kept as the first byte of the entry's line (SLOT_MARK)"""
++    (1 or 2, or empty: the channel's), kept as the first byte of the entry's line (SLOT_MARK). Every line left out or
++    changed goes in report["log"] with its line number (log_line), so a list that reads badly says where and why"""
+     out = {}
++    first_line = {}                         # the line each number was read from
+     report = report if report is not None else {"replaced": 0, "cut": 0}
+     file_sep = None                         # the file's separator, from its first data line
+     skipped = 0                             # lines of data in another separator than the file's: never silently
+-    unread = 0                              # lines that begin as data and can't be read: never silently either
++    unread = 0                              # lines that can't be read (a first heading aside): never silently either
++    dup = 0                                 # a number already on an earlier line: the first is kept
+     bad_slot = 0                            # a timeslot that is neither 1 nor 2: the entry kept, its slot the channel's
+     split = 0                               # ',' lines with more columns than named: a name holding a comma, cut there
++    seen_data = False                       # a line with a number (or module) read: a later wordy line is no heading
++    heading = False                         # the one heading line skipped
+     last_col = max(c for c in (name_col, line_col, slot_col) if c is not None)
+     # -sig: a list saved with a byte order mark (Excel, Notepad) keeps its first entry
+     with open(path, encoding="utf-8-sig", errors="replace") as f:
+-        for raw in f:
++        for n, raw in enumerate(f, 1):
+             row = raw.strip()
+             if not row or row.startswith("#"):
+                 continue
+@@ -192,37 +224,49 @@ def read_list(path, name_col=1, line_col=None, strip_prefix=None, width=6, repor
+                 num = module_number(cols[0])
+             else:
+                 num = int(cols[0]) if cols[0].isascii() and cols[0].isdigit() else None
+-            if num is None:                 # a header line, or not a reflector's module
++            if num is None:
+                 if file_sep is not None and looks_like_data(row, modules):
+-                    skipped += 1            # ... unless it is data in its own separator
+-                elif starts_like_data(row, modules):
+-                    unread += 1             # ... or begins as data ("91 Worldwide", "3100x;USA")
++                    skipped += 1            # data in its own separator
++                    log_line(report, path, n, "sep", sep=SEP_NAMES[list_sep(row)], file_sep=SEP_NAMES[file_sep])
++                elif not seen_data and not heading and not starts_like_data(row, modules):
++                    heading = True          # a header line ("Number;Name")
++                    not_entry(report, path, n, cols, modules, True)
++                else:
++                    unread += 1             # "Allstar,3167,1", "3100x;USA", a second heading
++                    not_entry(report, path, n, cols, modules, False)
+                 continue
++            seen_data = True
+             if any(c in row for c in "\t;,"):
+                 file_sep = sep              # a name holding another separator ("A &amp; B") can't change it
+             if strip_prefix is not None:
+                 if num // 10 ** width != strip_prefix:
+-                    continue
++                    continue                # another network's number in a shared list: chosen, not an error
+                 num %= 10 ** width
+             if not 0 < num <= 0xFFFFFF:
+                 unread += 1                 # no number the radio can hold
++                log_line(report, path, n, "range", number=cols[0], max=0xFFFFFF)
+                 continue
+             if num in out:
++                dup += 1
++                log_line(report, path, n, "dup", number=num, first_line=first_line[num])
+                 continue
++            first_line[num] = n
+             # the name may hold the separator itself: with ',' everything after the number is the name
+             if sep == "," and (line_col is not None or slot_col is not None) and len(cols) > last_col + 1:
+                 split += 1                  # (a name may hold a comma only where it is the line's last column)
++                log_line(report, path, n, "split")
+             if sep == "," and line_col is None and slot_col is None:
+                 parts = row.split(sep, name_col)
+                 name = parts[name_col] if len(parts) > name_col else ""
+             else:
+                 name = cols[name_col] if len(cols) > name_col else ""
+             line = cols[line_col] if line_col is not None and len(cols) > line_col else ""
+-            nb = radio_text(name, NAME_MAX, report) or (module_text(num) if modules else str(num)).encode()
++            nb = logged_text(name, NAME_MAX, report, path, n) or (module_text(num) if modules else str(num)).encode()
+             slot = slot_of(cols[slot_col]) if slot_col is not None and len(cols) > slot_col else None
+             if slot is False:
+                 bad_slot += 1
+-            lb = radio_text(line, LINE_MAX - (1 if slot else 0), report)   # (the slot byte counts in the 40)
++                log_line(report, path, n, "bad_slot", slot=cols[slot_col])
++            lb = logged_text(line, LINE_MAX - (1 if slot else 0), report, path, n, "line")   # (the slot byte counts)
+             lb = b"" if lb == nb else lb
+             if slot:
+                 lb = SLOT_MARK[slot] + lb
+@@ -235,6 +279,8 @@ def read_list(path, name_col=1, line_col=None, strip_prefix=None, width=6, repor
+         report.setdefault("skipped", []).append((os.path.basename(path), skipped))
+     if unread:
+         report.setdefault("unread", []).append((os.path.basename(path), unread))
++    if dup:
++        report.setdefault("dup", []).append((os.path.basename(path), dup))
+     return [out[k] for k in sorted(out)]
+ 
+ 
+@@ -265,7 +311,7 @@ def read_calls(path, report=None):
+     report = report if report is not None else {"replaced": 0, "cut": 0}
+     out, unread, zone = [], 0, 0
+     with open(path, encoding="utf-8-sig", errors="replace") as f:
+-        for raw in f:
++        for n, raw in enumerate(f, 1):
+             row = raw.rstrip("\r\n")
+             if not row.strip() or row.lstrip().startswith("#"):
+                 continue
+@@ -275,10 +321,12 @@ def read_calls(path, report=None):
+             off = call_field(cols[2]) if len(cols) > 2 and cols[2].strip() else " " * 8
+             if ur is None or off is None or ur.strip() in ("CQCQCQ", "UR", "CALL", "CALLSIGN"):    # (or a header)
+                 unread += 1
++                log_line(report, path, n, "not_call", first=cols[0].strip(), off=cols[2].strip() if len(cols) > 2 else "",
++                         bad_off=ur is not None and off is None)
+                 continue
+             zone += ur.startswith("/")
+-            name = radio_text(cols[1].strip(" \t\r\n") if len(cols) > 1 and cols[1].strip(" \t\r\n") else ur.strip(), NAME_MAX,
+-                              report)
++            name = logged_text(cols[1].strip(" \t\r\n") if len(cols) > 1 and cols[1].strip(" \t\r\n") else ur.strip(), NAME_MAX,
++                               report, path, n)
+             out.append((len(out) + 1, name, (ur + off).encode("ascii")))
+     if unread:
+         report.setdefault("unread_calls", []).append((os.path.basename(path), unread))
+@@ -382,27 +430,39 @@ def read_nxdn_ids(path, report=None):
+     apart from DMR IDs, so they never go in the DMR ID database"""
+     import csv
+     report = report if report is not None else {"replaced": 0, "cut": 0}
+-    out, unread = {}, 0
++    out, first_line, unread, dup, heading = {}, {}, 0, 0, False
+     with open(path, encoding="utf-8-sig", errors="replace", newline="") as f:
+-        for row in csv.reader(f):
++        rows = csv.reader(f)
++        for row in rows:
++            n = rows.line_num               # (the record's last line: a quoted field may span lines)
+             if not row or not row[0].strip() or row[0].lstrip().startswith("#"):
+                 continue
+             first = row[0].strip()
+             if not (first.isascii() and first.isdigit()):   # ASCII digits only: "²" is no ID
+-                if first[:1] in "0123456789" or (first[:1].isdigit() and not first[:1].isascii()):
++                if not out and not heading and not first[:1].isdigit():
++                    heading = True          # the header line
++                    log_line(report, path, n, "heading", first=first, second="", modules=False)
++                else:
+                     unread += 1
+-                continue            # the header line
++                    log_line(report, path, n, "not_entry", first=first, second="", modules=False)
++                continue
+             num = int(first)
+             if not 0 < num <= NXDN_ID_MAX:
+                 unread += 1
++                log_line(report, path, n, "range", number=first, max=NXDN_ID_MAX)
+                 continue
+             if num in out:
++                dup += 1
++                log_line(report, path, n, "dup", number=num, first_line=first_line[num])
+                 continue
++            first_line[num] = n
+             words = [c.strip() for c in row[1:3] if c.strip()]
+-            name = radio_text(" ".join(words), NAME_MAX, report) or str(num).encode()
++            name = logged_text(" ".join(words), NAME_MAX, report, path, n) or str(num).encode()
+             out[num] = (num, name, b"")
+     if unread:
+         report.setdefault("unread", []).append((os.path.basename(path), unread))
++    if dup:
++        report.setdefault("dup", []).append((os.path.basename(path), dup))
+     return [out[k] for k in sorted(out)]
+ 
+ 
+@@ -589,6 +649,46 @@ def print_report(report, out=sys.stdout):
+               "is cut there (use ';' or a tab to separate)", file=out)
+     for name, n in report.get("bad_slot", []):
+         print(f"  warning: {n} line(s) of {name} have a timeslot that is neither 1 nor 2: the channel's is used", file=out)
++    for name, n in report.get("dup", []):
++        print(f"  warning: {n} line(s) of {name} left out: their number is on an earlier line, whose name is kept",
++              file=out)
++    log = report.get("log", [])
++    if log:
++        print("  line by line:", file=out)
++        for name, line, code, params in log:
++            print(f"    {name}:{line}: {log_text(code, params)}", file=out)
++
++
++def log_text(code, p):
++    """A log entry (log_line) in words"""
++    what = "reflector and module (as REF001 C)" if p.get("modules") else "number"
++    hint = (f"; column 2 holds a number, {p['second']}: a list line is the number first, then the name"
++            if p.get("second") else "")
++    if code == "heading":
++        return f"skipped as a heading: its first column, \"{p['first']}\", is not a {what}{hint}"
++    if code == "not_entry":
++        return f"left out: its first column, \"{p['first']}\", is not a {what}{hint}"
++    if code == "sep":
++        return f"left out: its columns are separated by {p['sep']}, the file's entries by {p['file_sep']}"
++    if code == "range":
++        return f"left out: {p['number']} is not a number the radio can hold (1 to {p['max']})"
++    if code == "dup":
++        return f"left out: {p['number']} is already on line {p['first_line']}, whose name is kept"
++    if code == "replaced" and not p["stored"]:
++        return f"{p['what']} \"{p['text']}\" has no characters the radio can show: left blank" + (
++            " (the entry's number is shown)" if p["what"] == "name" else "")
++    if code == "replaced":
++        return f"{p['what']} \"{p['text']}\" has characters the radio can't show: stored as \"{p['stored']}\""
++    if code == "cut":
++        return f"{p['what']} \"{p['text']}\" is longer than {p['limit']} characters: stored as \"{p['stored']}\""
++    if code == "split":
++        return "more ',' columns than the list names: a name holding a comma is cut there (use ';' or a tab)"
++    if code == "bad_slot":
++        return f"timeslot \"{p['slot']}\" is neither 1 nor 2: the channel's is used"
++    if code == "not_call":
++        bad = p["off"] if p.get("bad_off") else p["first"]
++        return f"left out: \"{bad}\" is not a call sign the radio can send (8 letters, digits, '/' or spaces at most)"
++    return code
+ 
+ 
+ # ── the keyed area (docs/spec/codeplug-settings.md 2) ──

@@ -1,8 +1,8 @@
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index 94746aba..83296a0b 100644
+index e5b7fe7..e1245ad 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
-@@ -427,6 +427,7 @@ static void radio_to_settings(const radio_settings_t *s, uint32_t now_ms);
+@@ -445,6 +445,7 @@ static void radio_to_settings(const radio_settings_t *s, uint32_t now_ms);
  
  #if CONFIG_DMR_NETWORKS
  static void net_kv_check(radio_sm_t *sm);
@@ -10,7 +10,7 @@ index 94746aba..83296a0b 100644
  #endif
  
  static void kv_load(radio_sm_t *sm, uint32_t now_ms)
-@@ -1180,6 +1181,11 @@ static bool tune(radio_sm_t *sm, uint32_t now_ms)
+@@ -1241,6 +1242,11 @@ static bool tune(radio_sm_t *sm, uint32_t now_ms)
  	if (mode == RADIO_MODE_DMR) {
  		dmr_begin(sm);		// after set_mode(DMR): the modem only starts in DMR mode
  	}
@@ -22,7 +22,7 @@ index 94746aba..83296a0b 100644
  #if CONFIG_AIR
  	if (air) {
  		air_begin(sm);
-@@ -2152,6 +2158,27 @@ static void net_load(radio_sm_t *sm)
+@@ -2317,6 +2323,27 @@ static void net_load(radio_sm_t *sm)
  		sm->net_tg = 0;
  	}
  }
@@ -50,7 +50,7 @@ index 94746aba..83296a0b 100644
  #endif
  
  // The channel's talk target and listen list from the codeplug contacts, with their names for the screens
-@@ -3165,10 +3192,12 @@ static void net_voice(bool mic)
+@@ -3319,10 +3346,12 @@ static void net_voice(bool mic)
  }
  
  // A command call (dmr-networks.md 3): a short voice call of silence to id that the radio keys itself, as the
@@ -65,7 +65,7 @@ index 94746aba..83296a0b 100644
  		return;
  	}
  	if (sm->view.state != RS_IDLE || sm->view.dmr.state != RDMR_IDLE) {
-@@ -5821,6 +5850,8 @@ static bool for_selected(uint8_t type)
+@@ -6169,6 +6198,8 @@ static bool for_selected(uint8_t type)
  	switch (type) {
  	case RREQ_POWER: case RREQ_SQUELCH: case RREQ_CLEAR_TEMP: case RREQ_DMR_TARGET: case RREQ_DMR_CONTACT:
  	case RREQ_DMR_CALL_BACK: case RREQ_DMR_TARGET_CLEAR: case RREQ_DMR_HEAR_ALL:
@@ -75,7 +75,7 @@ index 94746aba..83296a0b 100644
  	default:
  		return false;
 diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
-index 361aad4a..1a2dcd49 100644
+index 361aad4..1a2dcd4 100644
 --- a/docs/spec/dmr-networks.md
 +++ b/docs/spec/dmr-networks.md
 @@ -44,7 +44,11 @@ here applies to it.
@@ -100,10 +100,10 @@ index 361aad4a..1a2dcd49 100644
  | PTT during it | Talks when it is over, if still held |
  | Afterwards | A connect that went out is recorded as asked for; a disconnect as disconnected. A call that was refused changes nothing |
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index 3e2eb259..3208565f 100644
+index b4bc69d..8c2d5f8 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -3977,6 +3977,114 @@ static void test_dmr_networks(void)
+@@ -4274,6 +4274,114 @@ static void test_dmr_networks(void)
  	CHECK(!sm.view.vfo && sm.net_on && d->net == (RDMR_NET_ON | RDMR_NET_DIALED | RDMR_NET_SLOT_LOCKED) &&
  	      d->target_id == 4000009u);
  

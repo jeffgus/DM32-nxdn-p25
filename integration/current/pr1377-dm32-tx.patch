@@ -5,10 +5,10 @@ complete git diff. Any one section can be deleted (from its "=== Section" line t
 === Section 1: e3c1caba, modem DAC_CONTROL 0x80000000 (hrc7000_t.dac_control), written at modem power-on: every mode
 
 diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
-index a46f1bb1..0fe3ead9 100644
+index bf9147c..8327c25 100644
 --- a/boards/dm32/radio_dm32.c
 +++ b/boards/dm32/radio_dm32.c
-@@ -70,6 +70,9 @@ static const pa_keyup_cfg_t keyup_cfg[2] = {
+@@ -73,6 +73,9 @@ static const pa_keyup_cfg_t keyup_cfg[2] = {
  // TX data advance (hrc7000_t.tx_pre_on): the chip's 0.4 ms until the inbound burst's offset against the outbound is
  // measured here. The other FD6818 board needed 1.1 ms
  #define TX_PRE_ON		4u
@@ -18,7 +18,7 @@ index a46f1bb1..0fe3ead9 100644
  // FM TX limiter (FM_DEV_COEF b23:16, hrc7000_t.fm_tx_limit) at 12.5 / 25 kHz: the driver's default 4 holds mic audio
  // to about 1.65 kHz peak at 25 kHz (modem-hrc7000.md 8.4). The values measured on the other FD6818 board; at 12.5 kHz a loud whistle and
  // voice peaked at 1.3 kHz (99.9 %) on the SDR bench, so the 12.5 kHz value may still be low. 25 kHz not measured yet
-@@ -406,6 +409,7 @@ static void init(void)
+@@ -494,6 +497,7 @@ static void init(void)
  {
  	hrc7000_attach(&modem, (volatile uint32_t *)HRC7000_REG_BASE, (volatile uint8_t *)HRC7000_BUF_BASE);
  	modem.tx_pre_on = TX_PRE_ON;
@@ -27,7 +27,7 @@ index a46f1bb1..0fe3ead9 100644
  	pa_off();
  	lna(0, false);
 diff --git a/docs/spec/hardware-dm32.md b/docs/spec/hardware-dm32.md
-index c4a8d53d..f38e09be 100644
+index b4a3c13..1b726d9 100644
 --- a/docs/spec/hardware-dm32.md
 +++ b/docs/spec/hardware-dm32.md
 @@ -284,6 +284,13 @@ channel), DATA_A 0x08, DATA_B 0x0C, DATA_C 0x10. Output pins DAC_VOUT_MCUA/B/C o
@@ -45,7 +45,7 @@ index c4a8d53d..f38e09be 100644
  
  Pin index 0–95: 0–31 GPIO A (PTA0–31), 32–63 GPIO B (bit = index − 32), 64–95 GPIO C (bit = index − 64). All tables
 diff --git a/docs/spec/modem-hrc7000.md b/docs/spec/modem-hrc7000.md
-index 3d058487..5fd5faf2 100644
+index 3d05848..5fd5faf 100644
 --- a/docs/spec/modem-hrc7000.md
 +++ b/docs/spec/modem-hrc7000.md
 @@ -609,7 +609,7 @@ Ordered; (register, value, why). The whole DMR block is written once here and no
@@ -58,7 +58,7 @@ index 3d058487..5fd5faf2 100644
  | 16 | AUDIO_CONTROL (0x080) | 0x02 | I2S slave (reset default), all audio paths off |
  | 17 | AUDIO_BUFFER_CLR (0x084) | 0x03 | clear vocoder encode and decode buffers |
 diff --git a/drivers/modem/hrc7000/hrc7000.c b/drivers/modem/hrc7000/hrc7000.c
-index 269b2150..c59a3434 100644
+index 269b215..c59a343 100644
 --- a/drivers/modem/hrc7000/hrc7000.c
 +++ b/drivers/modem/hrc7000/hrc7000.c
 @@ -131,7 +131,7 @@ void hrc7000_power_on_init(hrc7000_t *d, uint8_t tx_center, uint8_t mic_gain_db)
@@ -71,10 +71,10 @@ index 269b2150..c59a3434 100644
  	d->audio_ctl = C7_AUDIO_I2S_SLAVE;
  	hrc7000_wr(d, C7_AUDIO_CONTROL, d->audio_ctl);
 diff --git a/drivers/modem/hrc7000/hrc7000.h b/drivers/modem/hrc7000/hrc7000.h
-index c00f1fe8..e6989001 100644
+index 2ce3b62..50b75e3 100644
 --- a/drivers/modem/hrc7000/hrc7000.h
 +++ b/drivers/modem/hrc7000/hrc7000.h
-@@ -172,10 +172,14 @@ typedef struct {
+@@ -177,10 +177,14 @@ typedef struct {
  	// The speaker line out gain, GCR_DACL bits 5:0 (hrc7000_set_dac_gain; 0 = 0 dB). Power-on init and FM receive write
  	// this one, so a board's soft volume on the PCM path survives them
  	uint8_t dac_gain;
@@ -90,7 +90,7 @@ index c00f1fe8..e6989001 100644
  static inline void hrc7000_wr(hrc7000_t *d, uint32_t off, uint32_t v) { d->regs[off / 4u] = v; }
  static inline uint32_t hrc7000_rd(hrc7000_t *d, uint32_t off) { return d->regs[off / 4u]; }
 diff --git a/tests/host/hrc7000DmrTest.c b/tests/host/hrc7000DmrTest.c
-index e73da5ab..d6a56975 100644
+index e73da5a..d6a5697 100644
 --- a/tests/host/hrc7000DmrTest.c
 +++ b/tests/host/hrc7000DmrTest.c
 @@ -1178,6 +1178,19 @@ static void test_fm_tx_limit(void)
@@ -121,15 +121,14 @@ index e73da5ab..d6a56975 100644
  	test_rf_tx_lead();
  	test_tx_pre_on();
  	test_tx_tone();
-
 === Section 2: db694c8c, LNA off between DMR bursts unless the transmission listens (hrc7000_dmr_tx_listening)
 Fitted: this tree's burst_off has no drive-to-0 fall (#1049); only its LNA line changes
 
 diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
-index 0fe3ead9..7153034c 100644
+index 8327c25..995985f 100644
 --- a/boards/dm32/radio_dm32.c
 +++ b/boards/dm32/radio_dm32.c
-@@ -339,8 +357,12 @@ static void burst_on(hrc_rfburst_wait_fn at, hrc_rfburst_wait_fn wait)
+@@ -349,8 +349,12 @@ static void burst_on(hrc_rfburst_wait_fn at, hrc_rfburst_wait_fn wait)
  	}
  }
  
@@ -144,7 +143,7 @@ index 0fe3ead9..7153034c 100644
  static void burst_off(void)
  {
  	pa_off();
-@@ -356,7 +378,9 @@ static void burst_off(void)
+@@ -366,7 +370,9 @@ static void burst_off(void)
  	{
  		fd6818_dmr_burst_at(&fd, false, fd.variant->bw_dmr, synth_hz(rx_hz));
  	}
@@ -156,10 +155,10 @@ index 0fe3ead9..7153034c 100644
  
  // The PA drops at once: off at the task's point, the carrier was 5 dB down 0.2 ms before the last symbol's end and
 diff --git a/docs/spec/hardware-dm32.md b/docs/spec/hardware-dm32.md
-index f38e09be..03bddb48 100644
+index 1b726d9..e1afd1f 100644
 --- a/docs/spec/hardware-dm32.md
 +++ b/docs/spec/hardware-dm32.md
-@@ -810,10 +810,14 @@ digital over after it (gotchas 3.18).
+@@ -829,10 +829,14 @@ digital over after it (gotchas 3.18).
  | Each DMR burst | at the modem RF TX interrupt: FD6818 0x30 = 0000 then C1FE. A one-shot timer started when the burst is armed (in the TX timeslot interrupt) fires after the DMR PA delay and then raises the band's PA select and writes DAC B (section 8.6) |
  | After each DMR burst | DAC B = 0; both PA selects low; FD6818 0x43 = the RX bandwidth, 0x30 = 0000, 0x30 = BFF1 |
  
@@ -177,7 +176,7 @@ index f38e09be..03bddb48 100644
  Split channels (RX and TX frequencies differ: a repeater or a duplex hotspot) have one synthesizer for both. RadioFoundry keeps
  it on the RX frequency from key-up on, so the radio hears the downlink's CACH and sync between bursts and can time its
 diff --git a/docs/spec/modem-hrc7000.md b/docs/spec/modem-hrc7000.md
-index 5fd5faf2..6e9b1ea1 100644
+index 5fd5faf..6e9b1ea 100644
 --- a/docs/spec/modem-hrc7000.md
 +++ b/docs/spec/modem-hrc7000.md
 @@ -533,6 +533,9 @@ task's (`dmr_rfburst_timing.h`): a sequence's `at` waits count from the RF TX in
@@ -191,7 +190,7 @@ index 5fd5faf2..6e9b1ea1 100644
  A split duplex hotspot's base-station outbound (`hrc7000_bs.c`) is continuous: the task runs the TX-on sequence at its
  first RF TX interrupt and the TX-off sequence at once when it stops, with no hold and no RF RX interrupt ending it.
 diff --git a/drivers/modem/hrc7000/hrc7000_dmr.c b/drivers/modem/hrc7000/hrc7000_dmr.c
-index da251691..cf6595b6 100644
+index da25169..cf6595b 100644
 --- a/drivers/modem/hrc7000/hrc7000_dmr.c
 +++ b/drivers/modem/hrc7000/hrc7000_dmr.c
 @@ -1352,6 +1352,12 @@ void hrc7000_dmr_tx_listen(hrc7000_dmr_t *e)
@@ -208,7 +207,7 @@ index da251691..cf6595b6 100644
  {
  	lock(e);
 diff --git a/drivers/modem/hrc7000/hrc7000_dmr.h b/drivers/modem/hrc7000/hrc7000_dmr.h
-index aa40db22..9a26bd26 100644
+index aa40db2..9a26bd2 100644
 --- a/drivers/modem/hrc7000/hrc7000_dmr.h
 +++ b/drivers/modem/hrc7000/hrc7000_dmr.h
 @@ -260,6 +260,9 @@ bool hrc7000_dmr_rx_crc_rejected(hrc7000_dmr_t *e, uint16_t channel, uint32_t *c
@@ -222,7 +221,7 @@ index aa40db22..9a26bd26 100644
  uint8_t hrc7000_dmr_tx_queue_space(const hrc7000_dmr_t *e);
  // b in place of the oldest queued DMR_BURST_EMPTY; the number of entries queued after it, -1 when there is none
 diff --git a/platform/hrc7000/dmr_glue.c b/platform/hrc7000/dmr_glue.c
-index 68b2e27f..bc95eaa2 100644
+index 68b2e27..bc95eaa 100644
 --- a/platform/hrc7000/dmr_glue.c
 +++ b/platform/hrc7000/dmr_glue.c
 @@ -386,6 +386,11 @@ void hrc_dmr_rx_restart(void)
@@ -238,7 +237,7 @@ index 68b2e27f..bc95eaa2 100644
  {
  #if CONFIG_AIR
 diff --git a/platform/hrc7000/dmr_glue.h b/platform/hrc7000/dmr_glue.h
-index 9a0e1fbf..9ecd144a 100644
+index 9a0e1fb..9ecd144 100644
 --- a/platform/hrc7000/dmr_glue.h
 +++ b/platform/hrc7000/dmr_glue.h
 @@ -47,6 +47,9 @@ void hrc_dmr_rx_restart(void);
@@ -260,7 +259,7 @@ index 9a0e1fbf..9ecd144a 100644
  static inline bool hrc_dmr_fm_rx_hook(void (*fn)(void)) { (void)fn; return false; }
  #endif
 diff --git a/tests/host/hrc7000DmrTest.c b/tests/host/hrc7000DmrTest.c
-index d6a56975..0336ac5c 100644
+index d6a5697..0336ac5 100644
 --- a/tests/host/hrc7000DmrTest.c
 +++ b/tests/host/hrc7000DmrTest.c
 @@ -1399,8 +1399,10 @@ static void test_tx_sync_and_listen(void)
@@ -285,16 +284,15 @@ index d6a56975..0336ac5c 100644
  	count_kind(0xFF, NULL);
  }
  
-
 === Section 3: 7fea3a2a, FD6818 0x40 TX word at DMR key-up on set-up A (r40_dmr_tx, fd6818_dmr_tx_cal)
 Fitted: the split channel's rewrite after burst_switch() in burst_on (its only caller), not inside it, so section
 4 can go without it; variant field after this tree's am_af_gain; spec rows put into this tree's tables
 
 diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
-index 7153034c..8c9c8515 100644
+index 995985f..e5dbd9f 100644
 --- a/boards/dm32/radio_dm32.c
 +++ b/boards/dm32/radio_dm32.c
-@@ -106,6 +106,9 @@ static rfbus_3w_t fd_bus;
+@@ -109,6 +109,9 @@ static rfbus_3w_t fd_bus;
  static hrc7000_t modem;
  static bool rf_b;		// the newer RF section: FD6818 set-up B (rf_detect)
  static bool rf_unlocked;	// neither set-up locked the synthesizer: no transmitting
@@ -304,7 +302,7 @@ index 7153034c..8c9c8515 100644
  #if CONFIG_MONITOR_SCAN
  static bool monitor_rx_locked;
  
-@@ -296,6 +299,11 @@ static void burst_on(hrc_rfburst_wait_fn at, hrc_rfburst_wait_fn wait)
+@@ -322,6 +325,11 @@ static void burst_on(hrc_rfburst_wait_fn at, hrc_rfburst_wait_fn wait)
  		at(hrc_rfburst_pa_at_us(RF_TX_LEAD, ahead[next]));
  		if (next == P_SWITCH) {
  			burst_switch();
@@ -316,7 +314,7 @@ index 7153034c..8c9c8515 100644
  			continue;
  		}
  		if (!dmr_keyed) {
-@@ -494,9 +502,11 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am,
+@@ -582,9 +590,11 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am,
  		return false;
  	dmr_disarm();	// a retune ends DMR TX (the hotspot's rx() disarms too)
  	// An interrupted burst can leave the synthesizer on the repeater input. A split
@@ -330,7 +328,7 @@ index 7153034c..8c9c8515 100644
  	wake();
  	pa_off();
  	lna(hz, true);
-@@ -640,6 +650,9 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
+@@ -732,6 +742,9 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
  		lna(have_rx ? rx_hz : hz, true);
  		fd6818_set_bandwidth(&fd, fd.variant->bw_dmr);
  		fd6818_set_state(&fd, FD6818_STATE_RX);
@@ -341,10 +339,10 @@ index 7153034c..8c9c8515 100644
  #if CONFIG_DMR
  		hrc_rfburst_arm();
 diff --git a/docs/spec/hardware-dm32.md b/docs/spec/hardware-dm32.md
-index 03bddb48..1b778dfa 100644
+index e1afd1f..e9c7d0c 100644
 --- a/docs/spec/hardware-dm32.md
 +++ b/docs/spec/hardware-dm32.md
-@@ -743,6 +743,7 @@ like an AGC/gain table).
+@@ -745,6 +745,7 @@ like an AGC/gain table).
  | State register 0x30 | 0x0000 idle; 0xBFF1 RX on; 0xC1FE TX on. Always go through idle between RX and TX |
  | Bandwidth 0x43 | 0x3028 = 25 kHz FM; 0x4008 = 12.5 kHz FM; **0x4048 = DMR** (12.5 kHz with bit 6 set) |
  | FM TX extra writes | 0x3F = 0000, 0x40 = 34EA, 0x37 = 1D0F before switching to TX (analog only) |
@@ -352,7 +350,7 @@ index 03bddb48..1b778dfa 100644
  
  Band select by frequency (f in 10 Hz units; first matching row wins):
  
-@@ -1178,6 +1179,7 @@ RadioFoundry test radio.
+@@ -1200,6 +1201,7 @@ RadioFoundry test radio.
  | 0x0C bit 9 (synthesizer locked) on set-up A | set at every frequency tried, 136-520 MHz | never set (user) |
  | 0x0C bit 9 on set-up B | set | set |
  | 0x3D | reads 0x2AAB | reads 0 (user) |
@@ -361,10 +359,10 @@ index 03bddb48..1b778dfa 100644
  The data flash can't tell the sections apart: a Puya part (JEDEC 852018) is fitted with both.
  
 diff --git a/drivers/rf/fd6818/fd6818.c b/drivers/rf/fd6818/fd6818.c
-index 7829c8d7..5bb534db 100644
+index 118083c..de8ee34 100644
 --- a/drivers/rf/fd6818/fd6818.c
 +++ b/drivers/rf/fd6818/fd6818.c
-@@ -87,6 +87,7 @@ const fd6818_variant_t fd6818_variant_default = {
+@@ -88,6 +88,7 @@ const fd6818_variant_t fd6818_variant_default = {
  	.band_words = fd6818_band_words,
  	.park_10hz = 14400000u,
  	.r40_tx = 0x3400u,
@@ -372,7 +370,7 @@ index 7829c8d7..5bb534db 100644
  	.am_af_gain = FD6818_AF_GAIN_AM,
  };
  
-@@ -300,6 +301,16 @@ void fd6818_fm_tx_cal(fd6818_t *dev, uint8_t cal)
+@@ -341,6 +342,16 @@ void fd6818_fm_tx_cal(fd6818_t *dev, uint8_t cal)
  	fd6818_write(dev, FD6818_REG_BAND_B, (uint16_t)(dev->variant->r40_tx + cal));
  }
  
@@ -390,10 +388,10 @@ index 7829c8d7..5bb534db 100644
  #define TX_AUDIO_MUTED	0xBB18u
  
 diff --git a/drivers/rf/fd6818/fd6818.h b/drivers/rf/fd6818/fd6818.h
-index 273588c7..5c10e68b 100644
+index 4cfd076..282a421 100644
 --- a/drivers/rf/fd6818/fd6818.h
 +++ b/drivers/rf/fd6818/fd6818.h
-@@ -51,6 +51,7 @@ typedef struct {
+@@ -52,6 +52,7 @@ typedef struct {
  	// AM audio gain in 0x48 where the board's own AM set-up documents it; 0 keeps the variant's FM word
  	uint16_t am_af_gain;
  	uint16_t r40_tx;		// FM TX reg 0x40 base for the factory calibration byte
@@ -401,7 +399,7 @@ index 273588c7..5c10e68b 100644
  } fd6818_variant_t;
  
  extern const fd6818_variant_t fd6818_variant_default;
-@@ -227,6 +228,10 @@ uint8_t fd6818_detect(fd6818_t *dev, rfbus_t *bus, const fd6818_variant_t *const
+@@ -211,6 +212,10 @@ uint8_t fd6818_detect(fd6818_t *dev, rfbus_t *bus, const fd6818_variant_t *const
  void fd6818_fm_tx_prepare(fd6818_t *dev);
  // FM transmit 0x40: the variant's r40_tx plus the band's calibration byte, after fd6818_fm_tx_prepare
  void fd6818_fm_tx_cal(fd6818_t *dev, uint8_t cal);
@@ -413,11 +411,11 @@ index 273588c7..5c10e68b 100644
  void fd6818_tx_audio(fd6818_t *dev, bool on);
  // TX CTCSS from the FD6818 (hz_x10 = 0: sub-audio off)
 diff --git a/tests/host/fd6818Test.c b/tests/host/fd6818Test.c
-index ace00358..cf243d42 100644
+index b0197ef..e3396b9 100644
 --- a/tests/host/fd6818Test.c
 +++ b/tests/host/fd6818Test.c
-@@ -824,9 +824,32 @@ static void test_fm_tx(void)
- 	CHECK(chip.protocol_errors == 0);
+@@ -1035,12 +1035,35 @@ static void check_weak_rx(const fd6818_variant_t *v, uint16_t normal, uint16_t r
+ 	CHECK(chip.n < 256 && !chip.protocol_errors);
  }
  
 +// DMR transmit 0x40: the default set-up's base plus the calibration byte, a sum; set-up B has no word, and nothing is
@@ -444,21 +442,23 @@ index ace00358..cf243d42 100644
 +
  int main(void)
  {
+ 	check_weak_rx(&fd6818_variant_default, 0x037E, 0x03BF);
+ 	check_weak_rx(&fd6818_variant_b_dmr6943, 0x03DF, 0x03FF);
+ 	test_scan_dcs();
  	test_fm_tx();
 +	test_dmr_tx_cal();
  	test_setup_b();
  	test_detect();
  	test_burst_split();
-
 === Section 4: f9e48644, FD6818 0x50 TX audio muted through DMR on set-up A
 Fitted: the key-up mute before the MIC path line of tx() (the PR has it after the 0x40 word); the PR's fd6818.h
 comment change left out; spec rows put into this tree's tables
 
 diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
-index 8c9c8515..96160366 100644
+index e5dbd9f..050af87 100644
 --- a/boards/dm32/radio_dm32.c
 +++ b/boards/dm32/radio_dm32.c
-@@ -253,7 +259,8 @@ static bool ref_trim(int16_t ppb)
+@@ -266,7 +266,8 @@ static bool ref_trim(int16_t ppb)
  #endif
  
  // The LNA off and the FD6818 idle then TX, on the TX frequency (a split channel's one synthesizer moves for the burst
@@ -468,7 +468,7 @@ index 8c9c8515..96160366 100644
  #if CONFIG_DSTAR_TX_GMSK
  // Owned by the RF burst task until it restores receive.
  static bool raw_gmsk_fm;
-@@ -277,7 +284,13 @@ static void burst_switch(void)
+@@ -290,7 +291,13 @@ static void burst_switch(void)
  	{
  		fd6818_dmr_burst_at(&fd, true, fd.variant->bw_dmr, synth_hz(tx_hz));
  	}
@@ -483,7 +483,7 @@ index 8c9c8515..96160366 100644
  }
  
  // One burst's TX on, from the RF task (dmr_rfburst.h): the key-up's points in time order (the boost, the PA on, the
-@@ -646,6 +648,10 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
+@@ -738,6 +745,10 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
  		// 8.5 "Enter DMR TX": the PA select and drive wait for each burst's sequence. Between bursts the radio
  		// receives: the FD6818 in RX and the LNA on until the RF task switches to the first burst (burst_on). In TX
  		// here, the hotspot, which keys to listen, heard nothing until its first burst
@@ -495,10 +495,10 @@ index 8c9c8515..96160366 100644
  		lna(have_rx ? rx_hz : hz, true);
  		fd6818_set_bandwidth(&fd, fd.variant->bw_dmr);
 diff --git a/docs/spec/hardware-dm32.md b/docs/spec/hardware-dm32.md
-index 1b778dfa..03fc97cc 100644
+index e9c7d0c..c6dcc98 100644
 --- a/docs/spec/hardware-dm32.md
 +++ b/docs/spec/hardware-dm32.md
-@@ -739,6 +739,7 @@ like an AGC/gain table).
+@@ -741,6 +741,7 @@ like an AGC/gain table).
  | Item | Value |
  |---|---|
  | Frequency | 32-bit value in **10 Hz units**: register 0x39 = high 16 bits, 0x38 = low 16 bits (144.000 MHz = 0x00DBBA00) |
@@ -506,7 +506,7 @@ index 1b778dfa..03fc97cc 100644
  | Order | mute (0x30 = 0000), band select (0x1A and 0x40), 0x38, 0x39, bandwidth (0x43), state (0x30) |
  | State register 0x30 | 0x0000 idle; 0xBFF1 RX on; 0xC1FE TX on. Always go through idle between RX and TX |
  | Bandwidth 0x43 | 0x3028 = 25 kHz FM; 0x4008 = 12.5 kHz FM; **0x4048 = DMR** (12.5 kHz with bit 6 set) |
-@@ -1172,7 +1173,7 @@ RadioFoundry test radio.
+@@ -1194,7 +1195,7 @@ RadioFoundry test radio.
  | 0x30 into RX / TX | idle, then 0xBFF1 / 0xC1FE | idle, 0x0200, then 0xBFF1 / 0xC1FE |
  | 0x1A, 0x40 | band words (8.3) | 0x1A not written; 0x40 = 0x34F0, on FM transmit 0x3480 + the calibration byte |
  | DMR 0x47 / 0x48 | 0x0140 / 0xBBBF | 0x6943 / 0xB2FD; the DM-1801 Pro's 0x0140 / 0xB2F5 gave no DMR sync (user) |

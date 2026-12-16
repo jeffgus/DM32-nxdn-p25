@@ -1,5 +1,8 @@
 {
   "es": {
+    "editor.t3.opt.dialGroups": "Marcación ETSI de grupos (DM36)",
+    "editor.t3.opt.dialGroups_help": "Activa esta opción en redes como dmrtc. Introduce los TG en decimal. Déjala desactivada si el sistema utiliza identificadores directos.",
+    "editor.keys.alg.p25adp": "P25 ADP (ARC4-40)",
     "editor.channels.insert_above": "Insertar arriba",
     "editor.channels.insert_below": "Insertar abajo",
     "editor.pin.label": "Introduce el PIN de lectura CPS de seis dígitos configurado en esta radio. El PIN del CPS solo permite leer sin mostrar las claves. Para escribir, desbloquea la programación en la radio.",
@@ -117,9 +120,18 @@
     "editor.field.netPrefix": "prefijo del hotspot",
     "editor.field.netWidth": "ancho",
     "editor.field.netDefault": "grupo inicial",
-    "editor.net.kind.calls": "Llamadas D-STAR"
+    "editor.net.kind.calls": "Llamadas D-STAR",
+    "editor.t3.opt.capPlus": "Motorola Capacity Plus (experimental)",
+    "editor.t3.opt.capPlus_help": "Un solo sitio. Configura cada repetidor como LCN 1–8 con su código de color. Marca al menos uno como control. El radio seguirá el canal de reposo.",
+    "editor.t3.opt.capPlusTx": "Permitir PTT de grupo en Capacity Plus",
+    "editor.t3.opt.capPlusTx_help": "Solo en redes propias o autorizadas. Requiere TX del sistema y del canal, ID de radio 1–65535, grupo 1–255 y frecuencias RX y TX explícitas.",
+    "editor.problem.cap_access": "Activa Capacity Plus y la transmisión del sistema antes de permitir el PTT de grupo. Desactiva la marcación ETSI.",
+    "editor.problem.cap_plan": "Usa LCN únicos del 1 al 8 con frecuencias RX distintas, marca un canal de control e introduce las frecuencias TX para transmitir."
   },
   "en": {
+    "editor.t3.opt.dialGroups": "ETSI group dialing (DM36)",
+    "editor.t3.opt.dialGroups_help": "Enable for networks such as dmrtc. Enter decimal group numbers. Leave off for networks using raw group IDs.",
+    "editor.keys.alg.p25adp": "P25 ADP (ARC4-40)",
     "editor.channels.insert_above": "Insert above",
     "editor.channels.insert_below": "Insert below",
     "editor.pin.label": "Enter the six-digit CPS read PIN set on this radio. The CPS Read PIN hides encryption keys and does not unlock writing. To write, unlock programming on the radio.",
@@ -237,6 +249,12 @@
     "editor.field.netPrefix": "hotspot prefix",
     "editor.field.netWidth": "width",
     "editor.field.netDefault": "default talkgroup",
-    "editor.net.kind.calls": "D-STAR calls"
+    "editor.net.kind.calls": "D-STAR calls",
+    "editor.t3.opt.capPlus": "Motorola Capacity Plus (experimental)",
+    "editor.t3.opt.capPlus_help": "Single site. Enter each repeater as LCN 1–8 with its color code. Mark at least one as control. The radio tracks the rest channel.",
+    "editor.t3.opt.capPlusTx": "Allow Capacity Plus group PTT",
+    "editor.t3.opt.capPlusTx_help": "Only on your own or authorized networks. Requires system and channel TX, radio ID 1–65535, group 1–255 and explicit RX and TX frequencies.",
+    "editor.problem.cap_access": "Enable Capacity Plus and system TX before allowing group PTT. Disable ETSI group dialing.",
+    "editor.problem.cap_plan": "Use distinct LCNs 1–8 with unique receive frequencies, mark a control channel and set each uplink frequency to transmit."
   }
 }

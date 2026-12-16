@@ -64,6 +64,7 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         more = json.loads((ASSETS / extra).read_text())
         for lang in strings:
             strings[lang].update(more[lang])
+    editor_source = ROOT / "build/current/site"
     with tempfile.TemporaryDirectory() as tmp:
         tree = Path(tmp)
         def git(*args):
@@ -72,6 +73,7 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         git("fetch", "-q", "--depth=1", str(source), BASE)
         git("checkout", "-q", "--detach", BASE)
         git("apply", str(ASSETS / "editor.patch"))
+        git("apply", str(ASSETS / "auto-digital.patch"))
         git("apply", str(ASSETS / "m17-destinations.patch"))
         git("apply", str(ASSETS / "authorized-cps-key-read.patch"))
         git("apply", str(ASSETS / "channel-transfer.patch"))
@@ -80,6 +82,25 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         git("apply", str(ASSETS / "portable-clone.patch"))
         git("apply", str(ASSETS / "ysf-auto-deviation.patch"))
         git("apply", str(ASSETS / "p25-csv-clone-theme.patch"))
+        git("apply", str(ASSETS / "privacy-workflow.patch"))
+        # Keep the pinned editor's release checks while admitting the matching
+        # Phase 2 variant's explicit sha-p25p2 version alongside normal presets.
+        git("apply", str(ASSETS / "phase2-release-catalog.patch"))
+        # The pinned editor reads a stock DCS word as a decimal number; the stock radio stores BCD nibbles (#338)
+        git("apply", str(ASSETS / "stock-dcs-bcd.patch"))
+        git("apply", "-C1", str(ASSETS / "dpmr446.patch"))
+        subprocess.run(["node", "--test", str(tree / "tests/dpmr446.test.mjs")], check=True)
+        for name in ("static/js/codeplug/protected-backup.js", "static/js/editor/protectedpart.js"):
+            shutil.copyfile(editor_source / name, tree / name)
+        git("apply", str(ASSETS / "tier3-dialing.patch"))
+        shutil.copyfile(ASSETS / "tier3-dialing.test.mjs", tree / "tests/tier3-dialing.test.mjs")
+        subprocess.run(["node", "--test", str(tree / "tests/tier3-dialing.test.mjs")], check=True)
+        git("apply", "-C1", str(ASSETS / "p25-adp.patch"))
+        git("apply", str(ASSETS / "capacity-plus.patch"))
+        shutil.copyfile(ASSETS / "capacity-plus.test.mjs", tree / "tests/capacity-plus.test.mjs")
+        subprocess.run(["node", "--test", str(tree / "tests/capacity-plus.test.mjs")], check=True)
+        shutil.copyfile(ASSETS / "p25-adp.test.mjs", tree / "tests/p25-adp.test.mjs")
+        subprocess.run(["node", "--test", str(tree / "tests/p25-adp.test.mjs")], check=True)
         # Channel networks: the Networks tab, a channel's network and hotspot prefix, the networks file and DMRGateway imports
         git("apply", str(ASSETS / "networks.patch"))
         # Network directories and the NXDN ID list: the Networks tab's lists, the ID databases tab, read and write
@@ -140,6 +161,10 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
                 raise ValueError(f"Missing editor translations in {name}")
             labels = json.loads(mark[2])
             labels.update(strings[lang])
+            privacy_labels = json.loads((editor_source / f"i18n/{lang}.json").read_text())
+            labels.update({key: value for key, value in privacy_labels.items()
+                           if key.startswith(("editor.protected.", "editor.bulk_", "editor.keys.bulk_arc4",
+                                              "editor.csv.err.privacy_")) or key == "editor.csv.save_privacy"})
             html = html[:mark.start(2)] + json.dumps(labels, ensure_ascii=False) + html[mark.end(2):]
             html = re.sub(r'<script[^>]*src="[^"]*/(?:pwa|kofi-supporters|visit-counter)\.js[^"]*"[^>]*></script>', "", html)
             html = re.sub(r'\n?<section class="wrap creator-wrap".*?</div>\s*</div>\s*</section>\s*?\n', "\n", html, flags=re.S)
@@ -148,11 +173,13 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
             html = re.sub(r'[ \t]*<div class="footer-support">\s*</div>[ \t]*\n?', "", html)
             p.write_text(html)
         # Test the actual modules shipped to users as well as their firmware-source equivalents.
-        suite = (ROOT / "build/current/site/tests/p25-lists.test.mjs").read_text()
+        suite = (editor_source / "tests/p25-lists.test.mjs").read_text()
         test_path = tree / "tests/release-lists.test.mjs"
         test_path.write_text(suite)
         write_test = tree / "tests/release-file-write.test.mjs"
         write_test.write_bytes((ASSETS / "file-write.test.mjs").read_bytes())
+        auto_test = tree / "tests/auto-digital.test.mjs"
+        auto_test.write_bytes((ASSETS / auto_test.name).read_bytes())
         transfer_test = tree / "tests/channel-transfer.test.mjs"
         transfer_test.write_bytes((ASSETS / transfer_test.name).read_bytes())
         tools_test = tree / "tests/signal-tools.test.mjs"
@@ -160,13 +187,20 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         aprs_test = tree / "tests/aprs-symbols.test.mjs"
         aprs_test.write_bytes((ASSETS / aprs_test.name).read_bytes())
         ysf_test = tree / "tests/ysf-deviation.test.mjs"
-        ysf_test.write_bytes((ROOT / "build/current/site/tests" / ysf_test.name).read_bytes())
-        subprocess.run(["node", "--test", str(test_path), str(write_test), str(transfer_test), str(ysf_test), str(tools_test),
+        ysf_test.write_bytes((editor_source / "tests" / ysf_test.name).read_bytes())
+        subprocess.run(["node", "--test", str(test_path), str(write_test), str(auto_test), str(transfer_test), str(ysf_test), str(tools_test),
                         str(tree / "generator/optional-read-pin.test.mjs"), str(tree / "tests/networks.test.mjs"),
                         str(tree / "tests/netdir.test.mjs"), str(tree / "tests/settings-keys.test.mjs"),
                         str(tree / "tests/channel-tabs.test.mjs"), str(tree / "tests/bundled-lists.test.mjs"),
                         str(tree / "tests/dstar-calls.test.mjs"), str(aprs_test), str(tree / "tests/rptlist.test.mjs"),
                         str(tree / "tests/reflists.test.mjs")], check=True)
+        privacy_tests = []
+        for name in ("editor", "csv", "protected-backup"):
+            test_path = tree / "tests" / f"privacy-{name}.test.mjs"
+            shutil.copyfile(editor_source / "tests" / f"{name}.test.mjs", test_path)
+            privacy_tests.append(str(test_path))
+        subprocess.run(["node", "--test", "--test-name-pattern", "protected CPS|bulk ARC4|DMR privacy",
+                        *privacy_tests], check=True)
         paths = ["LICENSE", "NOTICE", "codeplug/index.html", "en/codeplug/index.html", "manifest.webmanifest"]
         for directory in ("static", "data"):
             paths.extend(p.relative_to(tree).as_posix() for p in sorted((tree / directory).rglob("*")) if p.is_file())

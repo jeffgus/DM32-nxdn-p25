@@ -1,5 +1,5 @@
 diff --git a/core/codeplug/net_cfg.c b/core/codeplug/net_cfg.c
-index a00e27bf..b627337e 100644
+index a00e27b..b627337 100644
 --- a/core/codeplug/net_cfg.c
 +++ b/core/codeplug/net_cfg.c
 @@ -278,7 +278,7 @@ bool net_fav_toggle(net_def_t *d, uint32_t number)
@@ -22,7 +22,7 @@ index a00e27bf..b627337e 100644
  	return codeplug_kv_set(bind_key(ch), v, BIND_LEN);
  }
 diff --git a/core/codeplug/net_cfg.h b/core/codeplug/net_cfg.h
-index 9c863b2e..3a135b17 100644
+index 9c863b2..3a135b1 100644
 --- a/core/codeplug/net_cfg.h
 +++ b/core/codeplug/net_cfg.h
 @@ -85,9 +85,9 @@ bool net_cmd(const net_def_t *d, const net_bind_t *b, net_cmd_t cmd, uint32_t *i
@@ -39,10 +39,10 @@ index 9c863b2e..3a135b17 100644
  void net_bind_renamed(uint16_t ch, const char *old_name, const char *new_name);
  void net_bind_deleted(uint16_t ch);
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index 177f7d4a..2839739f 100644
+index c4240fe..b81c819 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
-@@ -2642,11 +2642,21 @@ msgctxt "CHAN_LABEL_NET_PREFIX"
+@@ -2802,11 +2802,21 @@ msgctxt "CHAN_LABEL_NET_PREFIX"
  msgid "Hotspot prefix"
  msgstr "Prefijo hotspot"
  
@@ -64,7 +64,7 @@ index 177f7d4a..2839739f 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_RATE"
  msgid "Rate"
-@@ -2822,6 +2832,11 @@ msgctxt "CHAN_VALUE_NET_CONTACT"
+@@ -2982,6 +2992,11 @@ msgctxt "CHAN_VALUE_NET_CONTACT"
  msgid "The contact"
  msgstr "El contacto"
  
@@ -77,10 +77,10 @@ index 177f7d4a..2839739f 100644
  msgctxt "CHAN_VALUE_TRUNK_ALL"
  msgid "All groups"
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index b55a1382..02051155 100644
+index ca51fb3..47cc859 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
-@@ -2642,11 +2642,21 @@ msgctxt "CHAN_LABEL_NET_PREFIX"
+@@ -2802,11 +2802,21 @@ msgctxt "CHAN_LABEL_NET_PREFIX"
  msgid "Hotspot prefix"
  msgstr "Préfixe hotspot"
  
@@ -102,7 +102,7 @@ index b55a1382..02051155 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_RATE"
  msgid "Rate"
-@@ -2822,6 +2832,11 @@ msgctxt "CHAN_VALUE_NET_CONTACT"
+@@ -2982,6 +2992,11 @@ msgctxt "CHAN_VALUE_NET_CONTACT"
  msgid "The contact"
  msgstr "Le contact"
  
@@ -115,10 +115,10 @@ index b55a1382..02051155 100644
  msgctxt "CHAN_VALUE_TRUNK_ALL"
  msgid "All groups"
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index 020683a8..14ea4c16 100644
+index e22e71f..6712734 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
-@@ -2642,11 +2642,21 @@ msgctxt "CHAN_LABEL_NET_PREFIX"
+@@ -2802,11 +2802,21 @@ msgctxt "CHAN_LABEL_NET_PREFIX"
  msgid "Hotspot prefix"
  msgstr "Prefisso hotspot"
  
@@ -140,7 +140,7 @@ index 020683a8..14ea4c16 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_RATE"
  msgid "Rate"
-@@ -2822,6 +2832,11 @@ msgctxt "CHAN_VALUE_NET_CONTACT"
+@@ -2982,6 +2992,11 @@ msgctxt "CHAN_VALUE_NET_CONTACT"
  msgid "The contact"
  msgstr "Il contatto"
  
@@ -153,12 +153,12 @@ index 020683a8..14ea4c16 100644
  msgctxt "CHAN_VALUE_TRUNK_ALL"
  msgid "All groups"
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index ef63124b..4bb855aa 100644
+index 98235f5..6ca3a10 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
-@@ -2644,11 +2644,21 @@ msgctxt "CHAN_LABEL_NET_PREFIX"
+@@ -2804,11 +2804,21 @@ msgctxt "CHAN_LABEL_NET_PREFIX"
  msgid "Hotspot prefix"
- msgstr ""
+ msgstr "热点前置码"
  
 +#: core/ui/ui_menus.c
 +msgctxt "CHAN_LABEL_NET_WIDTH"
@@ -178,7 +178,7 @@ index ef63124b..4bb855aa 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_LABEL_RATE"
  msgid "Rate"
-@@ -2824,6 +2834,11 @@ msgctxt "CHAN_VALUE_NET_CONTACT"
+@@ -2984,6 +2994,11 @@ msgctxt "CHAN_VALUE_NET_CONTACT"
  msgid "The contact"
  msgstr "联系人"
  
@@ -191,10 +191,10 @@ index ef63124b..4bb855aa 100644
  msgctxt "CHAN_VALUE_TRUNK_ALL"
  msgid "All groups"
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index aa5b02d7..aa6b57bf 100644
+index 41b002d..9c00ffa 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -2987,7 +2987,7 @@ static const ui_scr_def_t chlist_screen = {
+@@ -3011,7 +3011,7 @@ static const ui_scr_def_t chlist_screen = {
  // ======================= One channel's settings, edited in place (ui.md 2.1) =======================
  // Without CONFIG_CHANNEL_EDIT the rows are read only and OK goes to the channel
  
@@ -203,7 +203,7 @@ index aa5b02d7..aa6b57bf 100644
         CE_RX, CE_TX, CE_POWER, CE_RX_ONLY, CE_BW, CE_RX_TONE, CE_TX_TONE, CE_VOX,
         CE_LOW_DEV, CE_BURST,
         CE_ANI, CE_ANI_SEND, CE_ANI_ID, CE_ANI_DECODE,	// an FM channel's signaling ID (MDC-1200): its type, when it is sent, the ID, decode
-@@ -3071,6 +3071,9 @@ static void ced_aes_set(int32_t id)
+@@ -3095,6 +3095,9 @@ static void ced_aes_set(int32_t id)
  
  static uint8_t ced_rows[CE_COUNT];
  static uint8_t ced_n;
@@ -213,7 +213,7 @@ index aa5b02d7..aa6b57bf 100644
  
  // The Network row (docs/spec/dmr-networks.md 10): the network a DMR, P25, NXDN or D-STAR channel is on, one of those
  // the codeplug defines. It is no part of the channel's record: a binding beside it, written when the channel is saved
-@@ -3107,13 +3110,43 @@ static bool ced_net_ok(uint8_t n)
+@@ -3131,13 +3134,43 @@ static bool ced_net_ok(uint8_t n)
  	return ui_svc_net_def(n, &d) && ced_net_fits(&d);
  }
  
@@ -259,7 +259,7 @@ index aa5b02d7..aa6b57bf 100644
  }
  
  // The next network that fits after n, or none
-@@ -3242,11 +3275,14 @@ static bool ced_changed(uint8_t r)
+@@ -3266,11 +3299,14 @@ static bool ced_changed(uint8_t r)
  	}
  	if (r >= CE_ZONES)
  		return false;
@@ -278,7 +278,7 @@ index aa5b02d7..aa6b57bf 100644
  #else
  		return false;
  #endif
-@@ -3651,16 +3687,20 @@ static void ced_build(void)
+@@ -3694,16 +3730,20 @@ static void ced_build(void)
  		ced_nb.net = UI_NET_NO_NET;
  	if (ced_nb.net == UI_NET_NO_NET || !ced_net_dmr()) {	// and what a hotspot or a default is to it
  		ced_nb.prefix = UI_NET_NO_NET;
@@ -302,7 +302,7 @@ index aa5b02d7..aa6b57bf 100644
  				ced_rows[ced_n++] = r;
  			continue;
  		}
-@@ -3949,7 +3989,8 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+@@ -3994,7 +4034,8 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
  {
  	static const tr_id_t labels[CE_COUNT] = { TRN(LABEL_NAME, "Name"), TRN(CHAN_LABEL_NUMBER, "Number"),
  		TRN(LABEL_MODE, "Mode"), TRN(CHAN_LABEL_NETWORK, "Network"),
@@ -312,7 +312,7 @@ index aa5b02d7..aa6b57bf 100644
  		TRN(CHAN_LABEL_DEST, "Destination"), TRN(CHAN_LABEL_TRUNK, "Trunk"),
  		TRX(CHAN_LABEL_URCALL, "URCALL"), TRX(CHAN_LABEL_RPT1, "RPT1"), TRX(CHAN_LABEL_RPT2, "RPT2"),
  		TRX(CHAN_LABEL_RX, "RX"), TRX(CHAN_LABEL_TX, "TX"), TRN(LABEL_POWER, "Power"),
-@@ -4038,12 +4079,25 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+@@ -4083,12 +4124,25 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
  		else
  			sb_str(&b, TR(VALUE_NONE, "None"));
  		break;
@@ -338,7 +338,7 @@ index aa5b02d7..aa6b57bf 100644
  #endif
  	case CE_MODE:
  		// What the radio does with it: a listen band is AM or FM whatever the channel says
-@@ -4234,30 +4288,30 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+@@ -4279,30 +4333,30 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
  		break;
  #if CONFIG_DMR
  	case CE_CONTACT: {
@@ -379,7 +379,7 @@ index aa5b02d7..aa6b57bf 100644
  		else
  			sb_str(&b, TR(VALUE_NONE, "None"));
  		break;
-@@ -5101,12 +5155,16 @@ static void chinfo_select(uint16_t i, bool hold)
+@@ -5146,12 +5200,16 @@ static void chinfo_select(uint16_t i, bool hold)
  	case CE_NET: {
  		uint8_t was = ced_nb.net;
  		ced_nb.net = ced_net_next(was);	// the next one that fits, None after the last
@@ -398,10 +398,10 @@ index aa5b02d7..aa6b57bf 100644
  		ced_nb.prefix = ced_nb.prefix > 9 ? 0 : ced_nb.prefix == 9 ? UI_NET_NO_NET : (uint8_t)(ced_nb.prefix + 1u);
  		if (!ced_net_tg_fits(ced_nb.def_tg))
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index 8e88c396..4ce05bf0 100644
+index fa4deb0..92e8c9a 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
-@@ -174,7 +174,7 @@ enum { UI_NET_MODE_DMR = 1, UI_NET_MODE_P25 = 2, UI_NET_MODE_NXDN = 4, UI_NET_MO
+@@ -175,7 +175,7 @@ enum { UI_NET_MODE_DMR = 1, UI_NET_MODE_P25 = 2, UI_NET_MODE_NXDN = 4, UI_NET_MO
  typedef struct {
  	uint8_t net;		// UI_NET_NO_NET: on none
  	uint8_t prefix;		// the digit a hotspot puts before the network's numbers, UI_NET_NO_NET: none
@@ -411,7 +411,7 @@ index 8e88c396..4ce05bf0 100644
  } ui_net_bind_t;
  typedef struct {
 diff --git a/core/ui/ui_svc_net.c b/core/ui/ui_svc_net.c
-index 0e68de2b..7cf3235e 100644
+index 0e68de2..7cf3235 100644
 --- a/core/ui/ui_svc_net.c
 +++ b/core/ui/ui_svc_net.c
 @@ -57,7 +57,8 @@ static void net_job(void *ctx)
@@ -425,7 +425,7 @@ index 0e68de2b..7cf3235e 100644
  		if (!ok) {	// the channel was written and its network not: the editor's "Saved" was not the whole story
  			ui_event_t ev;
 diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
-index 1a2dcd49..3c7e6963 100644
+index 1a2dcd4..3c7e696 100644
 --- a/docs/spec/dmr-networks.md
 +++ b/docs/spec/dmr-networks.md
 @@ -192,6 +192,17 @@ that is none of these is an error. A repeater whose prefix can't send its defaul
@@ -485,7 +485,7 @@ index 1a2dcd49..3c7e6963 100644
  default image of the first radio it was built for: 1740 bytes of flash, 56 of RAM. Host tested (`uiFlowTest`
  "Net editor", `netCfgTest`, `netWriteTest.py`), not on a radio.
 diff --git a/tests/host/netCfgTest.c b/tests/host/netCfgTest.c
-index 8486c672..af8d7398 100644
+index 8486c67..af8d739 100644
 --- a/tests/host/netCfgTest.c
 +++ b/tests/host/netCfgTest.c
 @@ -394,25 +394,30 @@ static void test_cfg(void)
@@ -543,7 +543,7 @@ index 8486c672..af8d7398 100644
  	// binding waits, and the UI tick posts it once the channel is written (issue 1: it was refused every time on the
  	// radio)
 diff --git a/tests/host/netWriteTest.py b/tests/host/netWriteTest.py
-index 7303c03a..95680145 100644
+index 7303c03..9568014 100644
 --- a/tests/host/netWriteTest.py
 +++ b/tests/host/netWriteTest.py
 @@ -194,6 +194,126 @@ def rpt_search_check(d):
@@ -684,10 +684,10 @@ index 7303c03a..95680145 100644
          defs_path = write_lists(d)
          defs, base = nw.load_defs(defs_path)
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index e8055f27..9b0a1dc8 100644
+index 157ea37..bd13d62 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -1643,6 +1643,7 @@ enum { NET_SIM_NONE, NET_SIM_BM, NET_SIM_SX, NET_SIM_FD,
+@@ -1658,6 +1658,7 @@ enum { NET_SIM_NONE, NET_SIM_BM, NET_SIM_SX, NET_SIM_FD,
         NET_SIM_DS };	// D-STAR reflectors and modules (net:ds on a D-STAR channel)
  static uint8_t net_sim_of[1025];	// by channel number
  static uint8_t net_sim_pre[1025];	// the binding's prefix, NET_NONE none
@@ -695,7 +695,7 @@ index e8055f27..9b0a1dc8 100644
  static uint32_t net_sim_def[1025];	// and its default talkgroup
  static bool net_sim_refuse;
  static bool net_sim_anymode;		// the definitions name no modes (netanymode)
-@@ -1825,6 +1826,7 @@ static void net_sim_apply(void)
+@@ -1840,6 +1841,7 @@ static void net_sim_apply(void)
  	view.dmr.net_tg = net_sim_tg[k];
  	view.dmr.net_link = net_sim_link[k];
  	view.dmr.net_prefix = net_sim_pre[view.channel_number];
@@ -703,7 +703,7 @@ index e8055f27..9b0a1dc8 100644
  	if (temp_target)
  		return;		// a target chosen for now, the echo number too, stays on top
  	if (k == NET_SIM_BM) {
-@@ -1857,6 +1859,7 @@ void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b)
+@@ -1872,6 +1874,7 @@ void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b)
  	if (ch >= 1 && ch <= 1024 && net_sim_of[ch] != NET_SIM_NONE) {
  		b->net = (uint8_t)(net_sim_of[ch] - 1u);
  		b->prefix = net_sim_pre[ch];
@@ -711,7 +711,7 @@ index e8055f27..9b0a1dc8 100644
  		b->def_tg = net_sim_def[ch];
  	}
  }
-@@ -1896,6 +1899,8 @@ void ui_svc_net_poll(void)
+@@ -1911,6 +1914,8 @@ void ui_svc_net_poll(void)
  	}
  	net_sim_of[ch] = b->net == UI_NET_NO_NET ? NET_SIM_NONE : (uint8_t)(b->net + 1u);
  	net_sim_pre[ch] = b->prefix <= 9 ? b->prefix : NET_NONE;
@@ -720,7 +720,7 @@ index e8055f27..9b0a1dc8 100644
  	net_sim_def[ch] = b->def_tg;
  	sim_rec.net_binds++;
  	if (!view.vfo && ch == view.channel_number) {
-@@ -3904,6 +3909,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+@@ -3974,6 +3979,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
  #if CONFIG_DMR_NETWORKS
  	memset(net_sim_of, 0, sizeof net_sim_of);
  	memset(net_sim_pre, NET_NONE, sizeof net_sim_pre);
@@ -728,7 +728,7 @@ index e8055f27..9b0a1dc8 100644
  	memset(net_sim_def, 0, sizeof net_sim_def);
  	memset(net_sim_tg, 0, sizeof net_sim_tg);
  	memset(net_sim_link, 0, sizeof net_sim_link);
-@@ -4298,6 +4304,7 @@ static bool check(const char *kv, char *err, size_t len)
+@@ -4382,6 +4388,7 @@ static bool check(const char *kv, char *err, size_t len)
  	else if (strcmp(key, "netlink") == 0) snprintf(got, sizeof got, "%u", view.dmr.net_link);
  	else if (strcmp(key, "netbinds") == 0) snprintf(got, sizeof got, "%u", (unsigned)sim_rec.net_binds);
  	else if (strcmp(key, "netprefix") == 0) snprintf(got, sizeof got, "%u", view.vfo ? 0u : net_sim_pre[view.channel_number]);	// 255 none
@@ -737,10 +737,10 @@ index e8055f27..9b0a1dc8 100644
  	else if (strcmp(key, "netof") == 0) snprintf(got, sizeof got, "%u", view.vfo ? 0u : net_sim_of[view.channel_number]);	// 0 none, 1 BrandMeister ...
  	else if (strcmp(key, "netat") == 0) {	// netat=<channel>,<network as netof>: a channel other than the one on view
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 3c2a4400..1e6fdc49 100644
+index afecc13..a22c610 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -171,11 +171,44 @@ static const flow_t flows[] = {
+@@ -199,11 +199,44 @@ static const flow_t flows[] = {
  	{ "Net editor: FM has no network", "net:bm", "ok 5 ok down down ok", "focus=Mode hides=Network", 7, false },
  	{ "Net editor: the network goes with the mode", "net:bm", "ok 5 ok down down ok long:ok", "netof=0 netbinds=1", 8, true },
  	{ "Net editor: a new channel from one on a network is on it", "net:bm", "ok 5 up up up ok long:ok", "toast=Saved_as_channel_41 netbinds=1", 7, true },
@@ -791,7 +791,7 @@ index 3c2a4400..1e6fdc49 100644
  	  "toast=No_changes_to_save netof=4 netbinds=0", 7, true },
  #if CONFIG_P25
 diff --git a/tools/net_write.py b/tools/net_write.py
-index f9d7cb62..331abb8f 100644
+index f9d7cb6..331abb8 100644
 --- a/tools/net_write.py
 +++ b/tools/net_write.py
 @@ -10,13 +10,17 @@ protocol (tools/cps_fast.py). The firmware reads them with core/codeplug/net_dir

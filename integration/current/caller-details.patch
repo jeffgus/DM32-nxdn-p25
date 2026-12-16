@@ -1,8 +1,8 @@
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index 66414377..ab77828f 100644
+index 8c5cffb..096bc73 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
-@@ -852,12 +852,12 @@ msgctxt "VALUE_AUTO"
+@@ -882,12 +882,12 @@ msgctxt "VALUE_AUTO"
  msgid "Auto"
  msgstr "Auto"
  
@@ -17,7 +17,7 @@ index 66414377..ab77828f 100644
  msgctxt "POS_VALUE_FIXED"
  msgid "Fixed"
  msgstr "Fija"
-@@ -942,7 +942,7 @@ msgctxt "APRS_BODY_SENDING"
+@@ -1057,7 +1057,7 @@ msgctxt "APRS_BODY_SENDING"
  msgid " (sending)"
  msgstr " (enviando)"
  
@@ -26,7 +26,7 @@ index 66414377..ab77828f 100644
  msgctxt "APRS_BODY_NO_POSITION"
  msgid "No position"
  msgstr "Sin posición"
-@@ -1182,7 +1182,7 @@ msgctxt "APRS_EMPTY_NOTHING_HEARD"
+@@ -1347,7 +1347,7 @@ msgctxt "APRS_EMPTY_NOTHING_HEARD"
  msgid "Nothing heard yet"
  msgstr "Aún nada oído"
  
@@ -35,7 +35,7 @@ index 66414377..ab77828f 100644
  msgctxt "WORD_MESSAGE"
  msgid "Message"
  msgstr "Mensaje"
-@@ -1212,7 +1212,7 @@ msgctxt "APRS_LABEL_POSITION_AGE"
+@@ -1377,7 +1377,7 @@ msgctxt "APRS_LABEL_POSITION_AGE"
  msgid "{Position age|Pos age}"
  msgstr "{Edad posición|Edad pos}"
  
@@ -44,7 +44,7 @@ index 66414377..ab77828f 100644
  msgctxt "LABEL_SPEED"
  msgid "Speed"
  msgstr "Velocidad"
-@@ -1237,64 +1237,79 @@ msgctxt "HINT_OK_CHOOSE_BACK"
+@@ -1397,64 +1397,79 @@ msgctxt "HINT_OK_CHOOSE_BACK"
  msgid "OK choose  Back"
  msgstr "OK elegir  Atrás"
  
@@ -165,10 +165,10 @@ index 66414377..ab77828f 100644
  
  #: core/ui/ui_dual.c core/ui/ui_screens.c
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index 8e73fe87..62f5ec04 100644
+index 2538738..67cfdc1 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
-@@ -852,12 +852,12 @@ msgctxt "VALUE_AUTO"
+@@ -882,12 +882,12 @@ msgctxt "VALUE_AUTO"
  msgid "Auto"
  msgstr "Auto"
  
@@ -183,7 +183,7 @@ index 8e73fe87..62f5ec04 100644
  msgctxt "POS_VALUE_FIXED"
  msgid "Fixed"
  msgstr "Fixe"
-@@ -942,7 +942,7 @@ msgctxt "APRS_BODY_SENDING"
+@@ -1057,7 +1057,7 @@ msgctxt "APRS_BODY_SENDING"
  msgid " (sending)"
  msgstr " (envoi)"
  
@@ -192,7 +192,7 @@ index 8e73fe87..62f5ec04 100644
  msgctxt "APRS_BODY_NO_POSITION"
  msgid "No position"
  msgstr "Aucune position"
-@@ -1182,7 +1182,7 @@ msgctxt "APRS_EMPTY_NOTHING_HEARD"
+@@ -1347,7 +1347,7 @@ msgctxt "APRS_EMPTY_NOTHING_HEARD"
  msgid "Nothing heard yet"
  msgstr "Rien entendu"
  
@@ -201,7 +201,7 @@ index 8e73fe87..62f5ec04 100644
  msgctxt "WORD_MESSAGE"
  msgid "Message"
  msgstr "Message"
-@@ -1212,7 +1212,7 @@ msgctxt "APRS_LABEL_POSITION_AGE"
+@@ -1377,7 +1377,7 @@ msgctxt "APRS_LABEL_POSITION_AGE"
  msgid "{Position age|Pos age}"
  msgstr "{Âge position|Âge pos}"
  
@@ -210,7 +210,7 @@ index 8e73fe87..62f5ec04 100644
  msgctxt "LABEL_SPEED"
  msgid "Speed"
  msgstr "Vitesse"
-@@ -1237,64 +1237,79 @@ msgctxt "HINT_OK_CHOOSE_BACK"
+@@ -1397,64 +1397,79 @@ msgctxt "HINT_OK_CHOOSE_BACK"
  msgid "OK choose  Back"
  msgstr "OK choisir  Retour"
  
@@ -331,10 +331,10 @@ index 8e73fe87..62f5ec04 100644
  
  #: core/ui/ui_dual.c core/ui/ui_screens.c
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index ef713f08..366b5bdf 100644
+index 079c50b..737aae2 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
-@@ -852,12 +852,12 @@ msgctxt "VALUE_AUTO"
+@@ -882,12 +882,12 @@ msgctxt "VALUE_AUTO"
  msgid "Auto"
  msgstr "Auto"
  
@@ -349,7 +349,7 @@ index ef713f08..366b5bdf 100644
  msgctxt "POS_VALUE_FIXED"
  msgid "Fixed"
  msgstr "Fisso"
-@@ -942,7 +942,7 @@ msgctxt "APRS_BODY_SENDING"
+@@ -1057,7 +1057,7 @@ msgctxt "APRS_BODY_SENDING"
  msgid " (sending)"
  msgstr " (invio)"
  
@@ -358,7 +358,7 @@ index ef713f08..366b5bdf 100644
  msgctxt "APRS_BODY_NO_POSITION"
  msgid "No position"
  msgstr "Nessuna posizione"
-@@ -1182,7 +1182,7 @@ msgctxt "APRS_EMPTY_NOTHING_HEARD"
+@@ -1347,7 +1347,7 @@ msgctxt "APRS_EMPTY_NOTHING_HEARD"
  msgid "Nothing heard yet"
  msgstr "Ancora niente sentito"
  
@@ -367,7 +367,7 @@ index ef713f08..366b5bdf 100644
  msgctxt "WORD_MESSAGE"
  msgid "Message"
  msgstr "Messaggio"
-@@ -1212,7 +1212,7 @@ msgctxt "APRS_LABEL_POSITION_AGE"
+@@ -1377,7 +1377,7 @@ msgctxt "APRS_LABEL_POSITION_AGE"
  msgid "{Position age|Pos age}"
  msgstr "{Età posizione|Età pos}"
  
@@ -376,7 +376,7 @@ index ef713f08..366b5bdf 100644
  msgctxt "LABEL_SPEED"
  msgid "Speed"
  msgstr "Velocità"
-@@ -1237,64 +1237,79 @@ msgctxt "HINT_OK_CHOOSE_BACK"
+@@ -1397,64 +1397,79 @@ msgctxt "HINT_OK_CHOOSE_BACK"
  msgid "OK choose  Back"
  msgstr "OK scegli  Indietro"
  
@@ -497,10 +497,10 @@ index ef713f08..366b5bdf 100644
  
  #: core/ui/ui_dual.c core/ui/ui_screens.c
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index 8a815476..168a4103 100644
+index f00a472..361b06b 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
-@@ -854,12 +854,12 @@ msgctxt "VALUE_AUTO"
+@@ -884,12 +884,12 @@ msgctxt "VALUE_AUTO"
  msgid "Auto"
  msgstr "自动"
  
@@ -515,7 +515,7 @@ index 8a815476..168a4103 100644
  msgctxt "POS_VALUE_FIXED"
  msgid "Fixed"
  msgstr "固定"
-@@ -944,7 +944,7 @@ msgctxt "APRS_BODY_SENDING"
+@@ -1059,7 +1059,7 @@ msgctxt "APRS_BODY_SENDING"
  msgid " (sending)"
  msgstr " （发送中）"
  
@@ -524,7 +524,7 @@ index 8a815476..168a4103 100644
  msgctxt "APRS_BODY_NO_POSITION"
  msgid "No position"
  msgstr "无位置"
-@@ -1184,7 +1184,7 @@ msgctxt "APRS_EMPTY_NOTHING_HEARD"
+@@ -1349,7 +1349,7 @@ msgctxt "APRS_EMPTY_NOTHING_HEARD"
  msgid "Nothing heard yet"
  msgstr "尚未收到"
  
@@ -533,7 +533,7 @@ index 8a815476..168a4103 100644
  msgctxt "WORD_MESSAGE"
  msgid "Message"
  msgstr "消息"
-@@ -1214,7 +1214,7 @@ msgctxt "APRS_LABEL_POSITION_AGE"
+@@ -1379,7 +1379,7 @@ msgctxt "APRS_LABEL_POSITION_AGE"
  msgid "{Position age|Pos age}"
  msgstr "{位置时间|位置时间}"
  
@@ -542,7 +542,7 @@ index 8a815476..168a4103 100644
  msgctxt "LABEL_SPEED"
  msgid "Speed"
  msgstr "速度"
-@@ -1239,64 +1239,79 @@ msgctxt "HINT_OK_CHOOSE_BACK"
+@@ -1399,64 +1399,79 @@ msgctxt "HINT_OK_CHOOSE_BACK"
  msgid "OK choose  Back"
  msgstr "OK 选  返回"
  
@@ -663,10 +663,10 @@ index 8a815476..168a4103 100644
  
  #: core/ui/ui_dual.c core/ui/ui_screens.c
 diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
-index 17de6f83..ee7c3081 100644
+index 2f16487..e47edd6 100644
 --- a/core/ui/ui_app.c
 +++ b/core/ui/ui_app.c
-@@ -2201,11 +2201,6 @@ static void quick_activate(int tile)
+@@ -2451,11 +2451,6 @@ static void quick_activate(int tile)
  		ui_menu_text_open(ui_st.air_dest, YSF_CALLSIGN_LEN, quick_dest_kept);
  #endif
  		break;
@@ -676,9 +676,9 @@ index 17de6f83..ee7c3081 100644
 -		break;
 -#endif
  	case QT_POWER: {
- 		// A cycle tile over three steps, low / the board's default / high, each press the next one up, wrapping
- 		// (information-architecture.md 5). Other levels come from the channel
-@@ -2688,6 +2683,7 @@ void ui_app_init(void)
+ 		// The board's Quick choices need not include extra-low or boost settings.
+ 		uint8_t hi = board.power_count ? (uint8_t)(board.power_count - 1u) : 0;
+@@ -2943,6 +2938,7 @@ void ui_app_init(void)
  #if CONFIG_REPEATER_LIST
  	ui_rpt_reset();
  #endif
@@ -686,7 +686,7 @@ index 17de6f83..ee7c3081 100644
  #if CONFIG_YSF_WIRESX
  	ui_wiresx_reset();
  #endif
-@@ -3456,6 +3452,7 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
+@@ -3751,6 +3747,7 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
  #if CONFIG_UI_KAWAII
  	ui_classic_recent_update(v, now);
  #endif
@@ -696,7 +696,7 @@ index 17de6f83..ee7c3081 100644
  #endif
 diff --git a/core/ui/ui_caller.c b/core/ui/ui_caller.c
 new file mode 100644
-index 00000000..ce404388
+index 0000000..ce40438
 --- /dev/null
 +++ b/core/ui/ui_caller.c
 @@ -0,0 +1,388 @@
@@ -1090,7 +1090,7 @@ index 00000000..ce404388
 +};
 diff --git a/core/ui/ui_dstar.c b/core/ui/ui_dstar.c
 deleted file mode 100644
-index 407344de..00000000
+index 407344d..0000000
 --- a/core/ui/ui_dstar.c
 +++ /dev/null
 @@ -1,138 +0,0 @@
@@ -1233,19 +1233,19 @@ index 407344de..00000000
 -};
 -#endif
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 7fb9bd20..e55816bb 100644
+index 6cebe5b..061cc29 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -8068,7 +8068,7 @@ static bool mixed_rx_start(void)
+@@ -8196,7 +8196,7 @@ static bool mixed_rx_start(void)
  // Internal tool IDs stay independent of the shortcuts assigned to visible rows.
  enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_BATTERY, T_ZONE_OFFER,
         T_ZONE_SCAN, T_RX_EXT, T_VFO_SCAN_LOW, T_VFO_SCAN_HIGH, T_TONE_SCAN, T_RSSI_GRAPH, T_MONITOR_SCAN, T_CW,
--       T_SATELLITE, T_NXDN_CHMAP, T_WIRESX, T_REPEATERS, T_COUNT };
-+       T_SATELLITE, T_NXDN_CHMAP, T_CALLER, T_WIRESX, T_REPEATERS, T_COUNT };
+-       T_SATELLITE, T_NXDN_CHMAP, T_FREQ_COPY, T_DTMF, T_WIRESX, T_REPEATERS, T_COUNT };
++       T_SATELLITE, T_NXDN_CHMAP, T_CALLER, T_FREQ_COPY, T_DTMF, T_WIRESX, T_REPEATERS, T_COUNT };
  
  // Defined with the generic settings groups below; appended to Tools so every existing tool keeps its number
  #if CONFIG_SCAN && CONFIG_UI_SETTINGS
-@@ -8181,6 +8181,7 @@ static void tools_item(uint16_t row, ui_item_t *it)
+@@ -8315,6 +8315,7 @@ static void tools_item(uint16_t row, ui_item_t *it)
  #if UI_CHMAP
  		[T_NXDN_CHMAP] = TRN(CHMAP_TITLE, "Trunk table"),
  #endif
@@ -1253,7 +1253,7 @@ index 7fb9bd20..e55816bb 100644
  		[T_WIRESX] = TRX(WX_TITLE, "Wires-X"),
  #if CONFIG_REPEATER_LIST
  		[T_REPEATERS] = TRN(RPT_TITLE, "Repeaters"),
-@@ -8327,6 +8328,7 @@ static void tools_select(uint16_t row, bool hold)
+@@ -8476,6 +8477,7 @@ static void tools_select(uint16_t row, bool hold)
  #endif
  		ui_push(CONFIG_GPS_SKY ? SCR_GPS : SCR_INFO, INFO_POSITION);
  		break;
@@ -1261,7 +1261,7 @@ index 7fb9bd20..e55816bb 100644
  #if CONFIG_RSSI_GRAPH
  	case T_RSSI_GRAPH: ui_push(SCR_RSSI_GRAPH, 0); break;
  #endif
-@@ -11006,9 +11008,7 @@ static const ui_scr_def_t cpf_screen = {
+@@ -11430,9 +11432,7 @@ static const ui_scr_def_t cpf_screen = {
  };
  
  const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
@@ -1273,10 +1273,10 @@ index 7fb9bd20..e55816bb 100644
  	[SCR_FIND] = &ui_find_screen,
  #if CONFIG_DMR
 diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
-index 6dbfc760..71365958 100644
+index f39969f..74ceee3 100644
 --- a/core/ui/ui_nav.h
 +++ b/core/ui/ui_nav.h
-@@ -81,15 +81,13 @@ typedef enum {
+@@ -84,9 +84,6 @@ typedef enum {
  	SCR_WIRESX, SCR_WIRESX_ROOMS,	// Link on a YSF channel, Wires-X (ui_wiresx.c): the node and what to ask it; a page of its rooms
  	SCR_WIRESX_DIR,			// ... the rooms kept, by name, with the search and the node's list
  #endif
@@ -1286,14 +1286,15 @@ index 6dbfc760..71365958 100644
  #if CONFIG_CHANNEL_EDIT && (CONFIG_AIR_AES || CONFIG_NXDN)
  	SCR_KEY_TEXT,			// a key or a number typed on the radio (Quick settings VFO key: *; Trunk table)
  #endif
- #if CONFIG_CHANNEL_EDIT && CONFIG_NXDN
- 	SCR_NXDN_CHMAP,			// Tools, Trunk table: an NXDN trunked channel's voice channel table
+@@ -99,6 +96,7 @@ typedef enum {
+ #if CONFIG_DTMF_MEMORY && CONFIG_DTMF
+ 	SCR_DTMF_MEMORY,
  #endif
 +	SCR_CALLER, SCR_CALLER_TEXT,	// Tools > Caller details (ui_caller.c): the last station heard, any mode; its text
  #if CONFIG_REPEATER_LIST
  	SCR_RPT_LIST, SCR_RPT_INFO,	// Tools > Repeaters (ui_rpt.c): the list, nearby or a search's; one repeater (arg: its record)
  #endif
-@@ -172,9 +170,10 @@ extern ui_state_t ui_st;
+@@ -181,9 +179,10 @@ extern ui_state_t ui_st;
  extern ui_target_t ui_target;		// the target of SCR_ACTIONS / SCR_COMPOSE
  
  const radio_view_t *ui_view(void);
@@ -1308,10 +1309,10 @@ index 6dbfc760..71365958 100644
  extern const ui_scr_def_t ui_rssi_graph_screen;
  void ui_rssi_reset(void);
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index 287cac93..add8744f 100644
+index 18dbbae..83ad36d 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
-@@ -6250,10 +6250,6 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
+@@ -6698,10 +6698,6 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
  		if (CONFIG_YSF_WIRESX && pos == 8)
  			return QT_LINK;
  	}
@@ -1322,7 +1323,7 @@ index 287cac93..add8744f 100644
  	if (v->ch.mode == RADIO_MODE_M17 && pos == 7)
  		return QT_M17_DEST;
  	if (v->ch.mode == RADIO_MODE_M17 && pos == 8)
-@@ -6309,9 +6305,6 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+@@ -6757,9 +6753,6 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
  		[QT_TALKAROUND] = TRN(QUICK_LABEL_TALKAROUND, TEXT_ALT_OPEN "Talkaround" TEXT_ALT_NEXT "TalkAr" TEXT_ALT_CLOSE),
  		[QT_NXDN_TRUNK] = TRN(QUICK_LABEL_TRUNK, "Trunk"),
  		[QT_YSF_DT] = TRX(QUICK_LABEL_YSF_DT, "DT"),
@@ -1332,7 +1333,7 @@ index 287cac93..add8744f 100644
  		[QT_M17_DEST] = TRN(QUICK_LABEL_DEST, TEXT_ALT_OPEN "Destination" TEXT_ALT_NEXT "Dest" TEXT_ALT_CLOSE),
  		[QT_LINK] = TRN(QUICK_LABEL_LINK, "Link"),
  	};
-@@ -6560,13 +6553,6 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+@@ -7012,13 +7005,6 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
  	case QT_YSF_DT:
  		sb_str(&b, ysf_dt_name(v->ysf.tx_dt));
  		return !v->hotspot;
@@ -1347,10 +1348,10 @@ index 287cac93..add8744f 100644
  	case QT_YSF_DEST:
  #if CONFIG_YSF
 diff --git a/core/ui/ui_screens.h b/core/ui/ui_screens.h
-index df70dd06..841dbad0 100644
+index 8f39625..d78ee58 100644
 --- a/core/ui/ui_screens.h
 +++ b/core/ui/ui_screens.h
-@@ -179,7 +179,6 @@ enum {
+@@ -180,7 +180,6 @@ enum {
  	QT_AIR_TG,		// the talk group PTT calls (P25/NXDN, tile 8)
  	QT_YSF_DEST,		// the YSF destination PTT calls (tile 8)
  	QT_YSF_DT,		// the YSF VFO voice data type (tile 3)
@@ -1359,10 +1360,10 @@ index df70dd06..841dbad0 100644
  	QT_NXDN_TRUNK,		// the NXDN VFO's Type-C trunking: off, our group, every group (tile 9, nxdn-trunking.md)
  	QT_M17_DEST,		// the M17 destination PTT calls and the gateway's commands (tile 8; CONFIG_M17)
 diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
-index 00edd5bd..8800c107 100644
+index 8870c34..c8f7d9f 100644
 --- a/core/ui/ui_svc_stub.c
 +++ b/core/ui/ui_svc_stub.c
-@@ -53,7 +53,6 @@ WEAK bool ui_svc_air_target(uint32_t id) { (void)id; return false; }
+@@ -55,7 +55,6 @@ WEAK bool ui_svc_air_target(uint32_t id) { (void)id; return false; }
  WEAK bool ui_svc_nxdn_trunk(uint8_t mode) { (void)mode; return false; }
  WEAK bool ui_svc_ysf_destination(const char *dest) { (void)dest; return false; }
  WEAK bool ui_svc_ysf_dt(uint8_t dt) { (void)dt; return false; }
@@ -1370,7 +1371,7 @@ index 00edd5bd..8800c107 100644
  #if CONFIG_DMR_NETWORKS
  WEAK bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out) { (void)ch; (void)name; (void)out; return false; }
  WEAK void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b) { (void)ch; (void)name; b->net = b->prefix = UI_NET_NO_NET; b->width = 6; b->def_tg = 0; }
-@@ -73,6 +72,7 @@ WEAK void ui_svc_net_asked(uint32_t number, uint8_t link) { (void)number; (void)
+@@ -75,6 +74,7 @@ WEAK void ui_svc_net_asked(uint32_t number, uint8_t link) { (void)number; (void)
  WEAK bool ui_svc_net_keep(void) { return false; }
  WEAK void ui_svc_net_set_keep(bool keep) { (void)keep; }
  #endif
@@ -1379,10 +1380,10 @@ index 00edd5bd..8800c107 100644
  WEAK bool ui_svc_m17_command(const char *dest) { (void)dest; return false; }
  WEAK uint8_t ui_svc_m17_cmd_state(void) { return RADIO_M17_CMD_IDLE; }
 diff --git a/docs/spec/ui.md b/docs/spec/ui.md
-index 93e9f765..b33dbac5 100644
+index 80b0652..70b4f67 100644
 --- a/docs/spec/ui.md
 +++ b/docs/spec/ui.md
-@@ -769,27 +769,37 @@ HIL: `tests/hil/test_ui.py` (`tests/hil/README.md`) replays the main sequences o
+@@ -779,27 +779,37 @@ HIL: `tests/hil/test_ui.py` (`tests/hil/README.md`) replays the main sequences o
    codeplug's hang time) before going back to the channel's talk target. A channel change, the call ending outside
    the window, Reply cancel or a new manual target end it.
  
@@ -1438,14 +1439,14 @@ index 93e9f765..b33dbac5 100644
  
  `ui_svc_dstar_received` combines the position service with `radio_dstar_received`. The D-STAR service retains one
  record in RAM outside the reusable vocoder window. It survives call end and mode changes; a restart clears it.
-@@ -800,4 +810,4 @@ Supported position inputs are GPS-A/D-PRS with a matching caller source and vali
+@@ -810,4 +820,4 @@ Supported position inputs are GPS-A/D-PRS with a matching caller source and vali
  checksums. Objects, items and third-party positions are excluded. A checked no-fix
  sentence invalidates that source's received position; malformed or incomplete data is ignored. This path shares
  position parsing code with APRS without requiring the APRS service, and does not inject packets into an RF or
 -Internet forwarding path. The UI and its service are omitted when `CONFIG_DSTAR` is off.
 +Internet forwarding path. The service is omitted when `CONFIG_DSTAR` is off.
 diff --git a/docs/user/10-messages-and-signaling.md b/docs/user/10-messages-and-signaling.md
-index 29bda1e2..5da9fc5b 100644
+index 29bda1e..5da9fc5 100644
 --- a/docs/user/10-messages-and-signaling.md
 +++ b/docs/user/10-messages-and-signaling.md
 @@ -149,23 +149,23 @@ conventional DMR channel that allows transmit. The result shows the coordinates
@@ -1486,10 +1487,10 @@ index 29bda1e2..5da9fc5b 100644
  replace valid data. These reports are displayed locally and are not forwarded to APRS or an iGate.
  
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index a72825c6..82747fa5 100644
+index 9ce8d0d..69689b8 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -918,7 +918,7 @@ i18nTestDefault: i18nTest.c $(I18N) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/
+@@ -925,7 +925,7 @@ i18nTestDefault: i18nTest.c $(I18N) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/
  # the long-press rules; uiSim renders screens to PNG (make ui-gallery: docs/ux/screens/, contact sheets in
  # docs/ux/screens/sheets/). Built without the __attribute__ override above so the weak service stubs
  # (ui_svc_stub.c) give way to the simulator's.
@@ -1499,10 +1500,10 @@ index a72825c6..82747fa5 100644
             $(CORE)/radio/radio_bcast.c $(CORE)/codeplug/rpt_list.c $(CORE)/aprs/aprs_fmt.c sim/sim_repeaters.c \
             sim/ui_sim.c sim/ui_png.c
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index bb8e0f8c..bba9a3f6 100644
+index 03388d5..67912ef 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -32,9 +32,9 @@
+@@ -33,9 +33,9 @@
  #define ADV_BELOW_DIAG_N	0
  #endif
  
@@ -1515,7 +1516,7 @@ index bb8e0f8c..bba9a3f6 100644
  // Repeaters (CONFIG_REPEATER_LIST) is the last row: the flows below reach the row before it
  #if CONFIG_REPEATER_LIST
  #define TOOLS_RPT_BACK "up "
-@@ -573,9 +573,9 @@ static const flow_t flows[] = {
+@@ -623,9 +623,9 @@ static const flow_t flows[] = {
  	{ "Tools omits Hotspot, USB network and Single-freq repeater", "", "ok 6",
  	  "screen=tools hides=Hotspot hides=USB_network hides=Single-freq_repeater", 2, false },
  #if CONFIG_RSSI_GRAPH
@@ -1528,7 +1529,7 @@ index bb8e0f8c..bba9a3f6 100644
  	  "screen=rssi-graph shows=--_dBm", 0, false },
  	{ "RSSI graph exits with Back", "ok 6 up ok", "back", "screen=tools", 1, false },
  #endif
-@@ -3378,50 +3378,75 @@ static void m17_metadata_checks(void)
+@@ -3561,50 +3561,75 @@ static void m17_metadata_checks(void)
  }
  #endif
  
@@ -1643,10 +1644,10 @@ index bb8e0f8c..bba9a3f6 100644
  
  static void scan_and_dv_checks(void)
  {
-@@ -3497,9 +3522,7 @@ int main(int argc, char **argv)
- 	black_orange_checks();
+@@ -3984,9 +4009,7 @@ int main(int argc, char **argv)
+ #if CONFIG_VFO_FM || CONFIG_VFO_DMR
+ 	zone_vfo_stop_checks();
  #endif
- 	scan_and_dv_checks();
 -#if CONFIG_DSTAR
 -	dstar_received_checks();
 -#endif

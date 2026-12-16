@@ -2,8 +2,14 @@
 # Changing, building, testing and re-fitting the patch series
 
 The firmware source is not in this repository. `tools/build_current.py` assembles it in the ignored `build/current`:
-RadioFoundry at `PIN` (`e89121e9`), then the fork's patches, then ours, all from `integration/current/` in the order
-of `prepare()`. D-STAR: `prepare()` copies `src/dstar/` (the fork's D-STAR sources, unchanged) to `core/dstar` before
+RadioFoundry at `PIN` (`e89121e9`), then the fork's patches, then ours, all from `integration/current/`. The fork's
+patches are applied in two places: `prepare()`, then about 40 more in `main()` (weak-uhf-rx through
+squelch-level-one, the opt-in `--extension` overlays among them). Ours are in `apply_branch_series()`, called in `main()`
+after the last of the fork's, so a new fork patch added to either place goes before ours. It starts with
+`i18n.py --sync` (the fork syncs only after its last patch, so our patches carry only their own strings). After ours
+the fork's last steps run: `i18n.py --sync` (then a no-op), `tools/pack_ui_assets.py` (packs the Latin fonts and the
+splash) and `lossless-ui-decode.patch`. Since 11fd0ff the fork's own full image is linked with LTO (`LTO=1` for the full
+variant, and the DM-32's `config.mk` defaults to it), so ours is too. D-STAR: `prepare()` copies `src/dstar/` (the fork's D-STAR sources, unchanged) to `core/dstar` before
 any patch; this branch's D-STAR edits are `dstar-series.patch`, applied after the fork's patches and before ours.
 
 ## Adding a change
@@ -13,7 +19,7 @@ any patch; this branch's D-STAR edits are `dstar-series.patch`, applied after th
    ([state.md](state.md)).
 2. Edit in `build/current`. A new file needs `git add -N` (or `git add -A`) before it shows in a diff.
 3. Make the patch: `git add -A && git diff --cached --binary <baseline> -- . ':(exclude)core/dstar' >
-   ../../integration/current/<name>.patch`, and add a `run('git', 'apply', ...)` line at the end of `prepare()`.
+   ../../integration/current/<name>.patch`, and add a `run('git', 'apply', ...)` line at the end of `apply_branch_series()`.
 4. D-STAR sources: `src/dstar/` stays as the fork has it. Our edits to `core/dstar` go in `dstar-series.patch`
    (regenerate it as the diff of `core/dstar` between the tree before it and after it); every other patch of ours
    excludes `core/dstar`. The CI's D-STAR checks in `.github/workflows/firmware.yml` compile from
@@ -29,8 +35,13 @@ absolute path and `dstar=True`: `b.prepare(pathlib.Path('build/current').resolve
 ## Building
 
 - The firmware without the script (keeps your edits): in `build/current`, first `make BOARD=dm32 CROSS=<repo>/toolchain/bin/csky-elf- registry`, then
-  `make -j16 BOARD=dm32 CROSS=... CONFIG_M17=y CONFIG_MDC1200=y CONFIG_DSTAR=y CONFIG_HOTSPOT=n CONFIG_NET_HTTP=n CONFIG_SFR=y all stack-check`
-  (the release's options: the HTTP status page has been off since 2026-12-08, its flash went to D-STAR call routing).
+  `make -j16 BOARD=dm32 CROSS=... LTO=1 CONFIG_M17=y CONFIG_MDC1200=y CONFIG_DSTAR=y CONFIG_MONITOR_SCAN=y CONFIG_CW=y CONFIG_SATELLITE_TLE=n CONFIG_HOTSPOT=n CONFIG_NET_HTTP=n CONFIG_SFR=n CONFIG_UI_KAWAII=y all stack-check`
+  (the release's options: the HTTP status page has been off since 2026-12-08, its flash went to D-STAR call routing;
+  SFR since 2026-12-12, when the fork's f899bdb work left the image 45 KB over flash. The fork's Kawaii UI layer, which
+  turns on its Bubble UI, was off from 2026-12-12 and is on again since the re-fit onto 11fd0ff (with LTO; about 53 KB);
+  `--no-ui-kawaii` builds without it. The fork's satellite TLE store (about 30 KB, in the fork's own Full image since
+  11fd0ff) does not fit beside it. Built without `pack_ui_assets.py` and `lossless-ui-decode.patch` the image is about
+  17 KB bigger than the release's).
   `csky-elf-size build/dm32/rfoundry_dm32.elf` gives the sizes.
 - Off-switch builds: `make ... CONFIG_X=n BUILD=build/t-x all`, then `rm -rf build/t-x`. A whole-file `#if` guard is
   common: code appended to such a file goes inside it, and a definition is guarded like its callers.
@@ -39,8 +50,8 @@ absolute path and `dstar=True`: `b.prepare(pathlib.Path('build/current').resolve
   `sh tools/bootstrap_newlib.sh`.
 - Limits: RAM is the tight one (`radio_view_t` is copied five times, so a field costs five times its size); the UI
   task stack has little left (see [state.md](state.md)). `settings_t` must not start a third page (`settingsTest`
-  hard-codes two; the fork's fields leave 468 of 472 bytes); small new settings take a spare bit (Units uses
-  `home_flags` 0x10; the fork's black/orange theme has 0x08) or a keyed codeplug record (0x8000-0xFFFE, ours 0xD0F0+;
+  hard-codes two; the record is 488 bytes since the fork's f899bdb fields); small new settings take a spare bit (Units uses
+  `home_flags` 0x20; the fork's black/orange theme has 0x08, its night green 0x10) or a keyed codeplug record (0x8000-0xFFFE, ours 0xD0F0+;
   the fork's NXDN trunk tables use 0x0B00-0x0FFF).
 
 ## Testing
@@ -69,7 +80,14 @@ absolute path and `dstar=True`: `b.prepare(pathlib.Path('build/current').resolve
 
 ## Re-fitting onto a new fork version
 
-Worked on 2026-12-03 (35 fork commits, 16 of ours) and 2026-12-06 (34 fork commits, 21 of ours):
+Worked on 2026-12-03 (35 fork commits, 16 of ours) and 2026-12-06 (34 fork commits, 21 of ours). On 2026-12-12
+(fork f899bdb, 34 of ours) a commit chain was quicker than the tree-by-tree steps below: in `build/current`, commit
+the fork-only tree (every fork patch, including those of `main()`), then one commit per patch of ours on the old
+fork tree, `git rebase --onto <new fork commit> <old fork commit>`, resolve each stop, fix earlier patches with
+`fixup!` commits and `git rebase -i --autosquash` (`GIT_SEQUENCE_EDITOR=true`), and regenerate each patch as
+`git diff --binary --abbrev=8 <commit>^ <commit>`. When a later patch rewrote the same lines, resolve it with the
+later version plus the fix, never by taking the whole file (that drops the fixups of the patches in between). The
+steps:
 
 1. On a new local branch, `git merge --no-ff --no-commit origin/main`; resolve conflicts in our own files
    (`tools/build_current.py` usually merges by itself; the fork's new patches go before ours).
@@ -100,4 +118,19 @@ new monitor loop calling `air_poll(sm)` (ours takes `now_ms`); the fork's `T_NXD
 Quick tile 9, which is our Link tile on D-STAR (`caller-details` removes `QT_DSTAR_RX`; Caller details stays in Tools);
 the fork's YSF VFO default now Wide (the simulator keeps it without `fit`/`RADIO_YSF_ON`, which `link-wiresx` backs
 out); the fork's YSF channel header line on Home against our `vfo_word`; the fork's `rx_tune` full set-up on a split
-channel against PR #1377's `dmr_r40` (both conditions kept).
+channel against PR #1377's `dmr_r40` (both conditions kept). On 2026-12-12: the fork's late patches (applied in `main()`) had to move
+below ours; key ids (the fork's `KEYFN_BCAST_FM` 26, so Link 27 and Timeslot 28); `home_flags` 0x10 taken by the
+fork's green theme (Units moved to 0x20); the fork's Wires-X reply path (ours kept, its receiver fixes kept); the
+fork's YSF station record (its transmit kept, driven by our "Send in calls"; its own YSF row removed); the fork's
+`draw_air_last_heard` (kept as the small-screen fallback beside our Recent); the fork's `cipher` call field (was
+`des`); the fork's `dst_name` (set to "" for the modes with call signs, or Home crashes).
+
+On 2026-12-15 (fork 11fd0ff, 36 commits past 8e31ba4; done as a merge into `research/network-link`, our files taken
+from the uncommitted 8e31ba4 re-fit by a per-file three-way merge, base 8e31ba4): the series now goes after the fork's
+`squelch-level-one`, before its sync, `pack_ui_assets.py` and `lossless-ui-decode`; the fork's catalogs are synced
+first in `apply_branch_series()`. Conflicts: easy-controls' Quick title (`EASY_MENU_TITLE`) against our `vfo_word`;
+fast-keys-home's "Prev zone/VFO" key default against `settings-keys`' `key_default_fn` (both kept: `key_default_vfo`);
+my-radio-digital-identity's My radio rows and uiFlowTest defines beside ours; aprs-symbol-comment's APRS rows beside
+SmartBeaconing's; the fork's `gps:on` sim token against our `gps:LAT,LON` (ours now leaves on/off to it); the fork's
+zone/VFO stop checks before our `caller_checks()`. A key whose English a patch changes keeps the old translation in
+`i18n.py --sync`: check for stale `msgstr` after each patch with catalogs (M17_ROW_ECHO, SET_LABEL_SEND_IN_DMR_CALLS).

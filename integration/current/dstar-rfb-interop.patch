@@ -65,9 +65,10 @@ diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
 diff --git a/core/codeplug/codeplug_kv.h b/core/codeplug/codeplug_kv.h
 --- a/core/codeplug/codeplug_kv.h
 +++ b/core/codeplug/codeplug_kv.h
-@@ -40,5 +40,6 @@
+@@ -40,6 +40,7 @@
  #define CODEPLUG_KEY_TLIST	0x1800u		// receive lists of call targets (0x1800-0x18FF)
  #define CODEPLUG_KEY_TRAFFIC	0x1900u		// traffic keys, each a system's (0x1900-0x1CFF)
+ #define CODEPLUG_KEY_SCAN_ZONES 0x000Au	// multi-zone scan mode and bitmap of physical zone slots
 +#define CODEPLUG_KEY_DSTAR_SUFFIX 0x000Bu	// up to four printable MYCALL suffix bytes
  #define CODEPLUG_KEY_ZONE_PRIORITY 0x1E00u	// little-endian channel number, keyed by physical zone slot
  #define CODEPLUG_KEY_ZONE_TAG	0x1D00u		// reserved: per-zone mode records, 0x1D00 + zone (0x1D00-0x1DFF)

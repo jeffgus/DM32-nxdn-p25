@@ -138,8 +138,13 @@ above), `dmr/TGList_TGIF.txt`, `p25-nxdn/p25-reflectors.txt` and `nxdn-reflector
 `dcs-modules.tsv` and `xrf-modules.tsv`. `xlx-modules.tsv` is not: an XLX reflector is linked under its DCS or XRF
 name. A key the loader does not know is an error. A list file is a number (or a D-STAR module) and a name a line,
 separated by a tab, `;` or `,`: the first entry's separator is the file's, and a tab or spaces at the end of a line
-don't count. The loader warns about every line of data it leaves out (another separator, no number it can read, a
-number over 16777215); lines that don't begin as data are headers.
+don't count. The number always comes first (`3167;Allstar;1`, not `Allstar,3167,1`): it is the entry's key, and a
+plain `sort` puts the list in order and shows repeats. The first line before any entry that isn't one is taken as a
+header. The loader warns about every other line it leaves out (another separator, no number in the first column, a
+number over 16777215, a number already on an earlier line) and then lists each one with its line number and why,
+as in `bm.txt:4: left out: its first column, "Allstar", is not a number; column 2 holds a number, 3167`. Names it had
+to change (characters the radio can't show, too long) are listed the same way. The editor's "Import list…" shows the
+same list in its dialog.
 
 ### NXDN caller names
 

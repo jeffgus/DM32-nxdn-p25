@@ -1,0 +1,168 @@
+diff --git a/core/input/keyassign.c b/core/input/keyassign.c
+index 24264ef..ecc5681 100644
+--- a/core/input/keyassign.c
++++ b/core/input/keyassign.c
+@@ -88,13 +88,18 @@ uint8_t keyassign_action(uint8_t fn)
+ }
+ 
+ #define V1_ROLES	3
++#define V2_LINK		23u
++#define V2_TIMESLOT	24u
+ 
+ uint8_t keyassign_get(const uint16_t slots[KEYASSIGN_SLOTS], uint8_t role, bool hold)
+ {
+ 	uint16_t v;
+ 
+-	if (slots[0] == KEYASSIGN_MARKER && role < KEYASSIGN_ROLES) {
++	if ((slots[0] == KEYASSIGN_MARKER || slots[0] == KEYASSIGN_MARKER_V2) && role < KEYASSIGN_ROLES) {
+ 		v = hold ? slots[1u + role] >> 8 : slots[1u + role] & 0xFFu;
++		if (slots[0] == KEYASSIGN_MARKER_V2) {	// this branch's earlier numbers: 23 Link, 24 Timeslot
++			v = v == V2_LINK ? KEYFN_LINK : v == V2_TIMESLOT ? KEYFN_TIMESLOT : v;
++		}
+ 	} else if (slots[0] == KEYASSIGN_MARKER_V1 && role < V1_ROLES) {
+ 		v = slots[1u + 2u * role + (hold ? 1u : 0u)];
+ 	} else {
+@@ -109,12 +114,13 @@ void keyassign_set(uint16_t slots[KEYASSIGN_SLOTS], uint8_t role, bool hold, uin
+ 		return;
+ 	}
+ 	if (slots[0] != KEYASSIGN_MARKER) {
+-		uint16_t v2[KEYASSIGN_SLOTS] = { KEYASSIGN_MARKER };
++		uint16_t now[KEYASSIGN_SLOTS] = { KEYASSIGN_MARKER };
++		uint8_t roles = slots[0] == KEYASSIGN_MARKER_V2 ? KEYASSIGN_ROLES : V1_ROLES;
+ 
+-		for (uint8_t r = 0; r < V1_ROLES; r++) {	// layout 1's roles carried over; another firmware's: none
+-			v2[1u + r] = (uint16_t)(keyassign_get(slots, r, false) | (keyassign_get(slots, r, true) << 8));
++		for (uint8_t r = 0; r < roles; r++) {	// layout 1's and 2's roles carried over; another firmware's: none
++			now[1u + r] = (uint16_t)(keyassign_get(slots, r, false) | (keyassign_get(slots, r, true) << 8));
+ 		}
+-		memcpy(slots, v2, sizeof(v2));
++		memcpy(slots, now, sizeof(now));
+ 	}
+ 	uint8_t v = keyassign_allowed(fn, hold) ? fn : KEYFN_DEFAULT;
+ 
+diff --git a/core/input/keyassign.h b/core/input/keyassign.h
+index 8f7a60f..da44795 100644
+--- a/core/input/keyassign.h
++++ b/core/input/keyassign.h
+@@ -6,7 +6,11 @@
+ // Slot 0 holds KEYASSIGN_MARKER; without it the slots are another firmware's and the keys keep the board's key map.
+ // Slot 1 + k is role k: its press in the low byte, its long press in the high byte. Slots of layout 1
+ // (KEYASSIGN_MARKER_V1: slot 1 + 2k role k's press, 2 + 2k its long press, three roles) are read as they are and
+-// rewritten as layout 2 by the first change. No RTOS: the host tests run it.
++// rewritten in the current layout by the first change. Layout 3 is layout 2 with the upstream fork's numbers (keyfn_t
++// below); layout 2 (KEYASSIGN_MARKER_V2) is read as this branch's earlier releases wrote it, 23 Link and 24 Timeslot,
++// so a key set there keeps its function, and rewritten as layout 3 by the first change. The fork's own firmware
++// also writes layout 2, with 23 and 24 DG-ID up and down: such keys read as Link and Timeslot here. No RTOS: the
++// host tests run it.
+ #ifndef KEYASSIGN_H
+ #define KEYASSIGN_H
+ 
+@@ -15,7 +19,8 @@
+ #include "hal_input.h"
+ 
+ #define KEYASSIGN_SLOTS		10
+-#define KEYASSIGN_MARKER	0x4B02u	// "K", layout 2
++#define KEYASSIGN_MARKER	0x4B03u	// "K", layout 3
++#define KEYASSIGN_MARKER_V2	0x4B02u	// "K", layout 2 (this branch's earlier numbers)
+ #define KEYASSIGN_MARKER_V1	0x4B01u	// "K", layout 1
+ #define KEYASSIGN_ROLES		9	// a slot each after the marker
+ #define KEYASSIGN_HOME_KEYS	4	// board.home_keys at most: ACT_HOME_KEY_1 .. 4
+diff --git a/docs/spec/open-firmware-cps.md b/docs/spec/open-firmware-cps.md
+index 1d5f5b3..aee0aac 100644
+--- a/docs/spec/open-firmware-cps.md
++++ b/docs/spec/open-firmware-cps.md
+@@ -362,7 +362,7 @@ range without letting them corrupt the live settings. It can ignore the range, o
+ | 0x7518 | 1 | Boot screen type: 0x01 text, 0x00 picture. This byte is also the start of the 7 byte boot PIN block read from 0x7518 |
+ | 0x7519 | 1 | Bit 0: boot password (PIN) enabled |
+ | 0x751C | 3 | Boot PIN as BCD digits, high nibble first. A nibble of 0xF ends the PIN. Up to 6 digits |
+-| 0x7524 | 10 x 2 | Quick-key slots (LE). The CPS's function ids there aren't documented here. RadioFoundry uses the slots for its key assignment: slot 0 the marker 0x4B02, slots 1-9 one per assignable key, the press's `keyfn_t` (18 Tone burst, press only; 20 Replay call; 21 Scan skip; 22 Monitor toggle; 23 DG-ID up; 24 DG-ID down; 25 Talk Around; 26 Broadcast FM; 27 Link; 28 Timeslot) in the low byte and the long press's in the high byte (`core/input/keyassign.h`, `ui.md` 3.1). Layout 1 (marker 0x4B01, a slot each for the press and long press of three keys) is read and rewritten as layout 2 on the first change |
++| 0x7524 | 10 x 2 | Quick-key slots (LE). The CPS's function ids there aren't documented here. RadioFoundry uses the slots for its key assignment: slot 0 the marker 0x4B03, slots 1-9 one per assignable key, the press's `keyfn_t` (18 Tone burst, press only; 20 Replay call; 21 Scan skip; 22 Monitor toggle; 23 DG-ID up; 24 DG-ID down; 25 Talk Around; 26 Broadcast FM; 27 Link; 28 Timeslot) in the low byte and the long press's in the high byte (`core/input/keyassign.h`, `ui.md` 3.1). Layout 2 (marker 0x4B02, this branch's earlier releases: 23 Link, 24 Timeslot) is read with those two as 27 and 28, and layout 1 (marker 0x4B01, a slot each for the press and long press of three keys) as it is; the first change rewrites either as layout 3 |
+ | 0x7540 | 16 | Boot text line 1 |
+ | 0x7550 | 16 | Boot text line 2 |
+ | 0x7590 | 0x38 | VFO A, channel record format (7.3.3) |
+diff --git a/docs/spec/ui.md b/docs/spec/ui.md
+index 044d60c..882c41a 100644
+--- a/docs/spec/ui.md
++++ b/docs/spec/ui.md
+@@ -552,10 +552,13 @@ Tone burst uses both edges of the press key and suppresses its long-press functi
+ sends until release. Timing, PTT interaction and refusals are in [radio-features.md](radio-features.md#33-roger-beep-and-1750-hz-burst-config_fm_tx_tones).
+ 
+ Storage: the open-firmware codeplug's ten quick-key slots (EEPROM 0x7524, 2 bytes LE each,
+-`open-firmware-cps.md` 7.2). Slot 0 is the marker 0x4B02 ("K", layout 2); slot 1 + k is role k, its press in the low
+-byte and its long press in the high byte, for 9 roles. Layout 1 (marker 0x4B01: slot 1 + 2k role k's press, slot 2 + 2k
+-its long press, 3 roles) is still read; the first change rewrites it as layout 2 with its roles kept. Without either
+-marker the slots are another firmware's and every key is the board's; the first change clears them and writes the
++`open-firmware-cps.md` 7.2). Slot 0 is the marker 0x4B03 ("K", layout 3); slot 1 + k is role k, its press in the low
++byte and its long press in the high byte, for 9 roles. Layout 2 (marker 0x4B02) is the same with this branch's earlier
++numbers: it is read with 23 as Link (27) and 24 as Timeslot (28), so a key set before keeps its function, and the first
++change rewrites it as layout 3. The upstream fork writes layout 2 with 23 and 24 as DG-ID up and down; those read as
++Link and Timeslot here. Layout 1 (marker 0x4B01: slot 1 + 2k role k's press, slot 2 + 2k its long press, 3 roles) is
++still read; the first change rewrites it as layout 3 with its roles kept. Without any of these
++markers the slots are another firmware's and every key is the board's; the first change clears them and writes the
+ marker. A value that isn't a `keyfn_t`, or isn't allowed in its
+ slot (monitor on a long press, emergency on a press), reads as Default. The values are append-only (gotchas 9.11).
+ 
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 25d8f14..74c29ec 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -671,7 +671,7 @@ TESTS   += keyassignTest
+ # It reads every board's board.c key map: BOARD_IDS lists them, from boards/ (a new board is checked with no edit here)
+ KEYASSIGN_BOARDS := $(wildcard $(ROOT)/boards/*/board.c)
+ keyassignTest: $(CORE)/input/input_forward.c $(CORE)/input/input_forward.h keyassignTest.c $(CORE)/input/keyassign.c $(CORE)/input/keyassign.h $(CORE)/input/input_engine.c $(KEYASSIGN_BOARDS)
+-	$(CC) $(CFLAGS) $(CORE_HAL) '-DBOARD_IDS=$(foreach f,$(KEYASSIGN_BOARDS),"$(notdir $(patsubst %/,%,$(dir $(f))))",)' \
++	$(CC) $(CFLAGS) $(CORE_HAL) -DCONFIG_DMR_NETWORKS=1 -DCONFIG_YSF=1 '-DBOARD_IDS=$(foreach f,$(KEYASSIGN_BOARDS),"$(notdir $(patsubst %/,%,$(dir $(f))))",)' \
+ 		-o $@ keyassignTest.c $(CORE)/input/keyassign.c $(CORE)/input/input_engine.c $(CORE)/input/input_forward.c
+ 
+ # The rotary encoder's quadrature decoder (drivers/input/quadrature), shared by the boards
+diff --git a/tests/host/keyassignTest.c b/tests/host/keyassignTest.c
+index 21edacb..ac44297 100644
+--- a/tests/host/keyassignTest.c
++++ b/tests/host/keyassignTest.c
+@@ -76,7 +76,7 @@ static void test_layouts(void)
+ 	// Layout 1 (three roles, a slot per press and per hold) reads as is
+ 	CHECK(keyassign_get(s, 0, false) == KEYFN_POWER && keyassign_get(s, 0, true) == KEYFN_ZONE_UP);
+ 	CHECK(keyassign_get(s, 2, false) == KEYFN_SCAN && keyassign_get(s, 3, false) == KEYFN_DEFAULT);
+-	// The first change converts it to layout 2 and keeps what was set
++	// The first change converts it to the current layout and keeps what was set
+ 	keyassign_set(s, 8, true, KEYFN_ZONE_UP);
+ 	CHECK(s[0] == KEYASSIGN_MARKER);
+ 	CHECK(keyassign_get(s, 0, false) == KEYFN_POWER && keyassign_get(s, 0, true) == KEYFN_ZONE_UP);
+@@ -94,6 +94,29 @@ static void test_layouts(void)
+ 	}
+ }
+ 
++// Layout 2, as this branch's earlier releases wrote it (23 Link, 24 Timeslot): those keys keep their function, the
++// rest read as they are, and the first change rewrites every role in layout 3 (the upstream fork's numbers)
++static void test_layout2(void)
++{
++#if CONFIG_DMR_NETWORKS
++	uint16_t s[KEYASSIGN_SLOTS] = { KEYASSIGN_MARKER_V2, 23u | (24u << 8), KEYFN_POWER, 0, 0, 0, 0, 0, 0,
++					KEYFN_SCAN | (23u << 8) };
++
++	CHECK(keyassign_get(s, 0, false) == KEYFN_LINK && keyassign_get(s, 0, true) == KEYFN_TIMESLOT);
++	CHECK(keyassign_get(s, 1, false) == KEYFN_POWER && keyassign_get(s, 8, true) == KEYFN_LINK);
++	CHECK(keyassign_get(s, 8, false) == KEYFN_SCAN);
++	keyassign_set(s, 4, false, KEYFN_ZONE_UP);
++	CHECK(s[0] == KEYASSIGN_MARKER);
++	CHECK(s[1] == (uint16_t)(KEYFN_LINK | (KEYFN_TIMESLOT << 8)) && s[9] == (uint16_t)(KEYFN_SCAN | (KEYFN_LINK << 8)));
++	CHECK(keyassign_get(s, 0, false) == KEYFN_LINK && keyassign_get(s, 1, false) == KEYFN_POWER);
++	CHECK(keyassign_get(s, 4, false) == KEYFN_ZONE_UP && keyassign_get(s, 8, true) == KEYFN_LINK);
++	// In layout 3, 23 and 24 are the fork's DG-ID up and down
++	s[2] = 23u | (24u << 8);
++	CHECK(keyassign_get(s, 1, false) == (keyassign_allowed(KEYFN_DGID_UP, false) ? KEYFN_DGID_UP : KEYFN_DEFAULT));
++	CHECK(KEYFN_DGID_UP == 23 && KEYFN_DGID_DOWN == 24);
++#endif
++}
++
+ static void test_allowed(void)
+ {
+ 	uint16_t s[KEYASSIGN_SLOTS] = { 0 };
+@@ -437,6 +460,7 @@ int main(void)
+ {
+ 	test_marker();
+ 	test_layouts();
++	test_layout2();
+ 	test_allowed();
+ 	test_build();
+ 	test_toggles();

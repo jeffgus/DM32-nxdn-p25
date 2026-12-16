@@ -1,5 +1,5 @@
 diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
-index 28b42576..ce2cb50d 100644
+index 28b4257..ce2cb50 100644
 --- a/docs/spec/dmr-networks.md
 +++ b/docs/spec/dmr-networks.md
 @@ -209,7 +209,7 @@ that is none of these is an error. A repeater whose prefix can't send its defaul
@@ -32,7 +32,7 @@ index 28b42576..ce2cb50d 100644
  ## 7. Screens
  
 diff --git a/tests/host/netWriteTest.py b/tests/host/netWriteTest.py
-index c5a2ab8c..7bd27fda 100644
+index c5a2ab8..7bd27fd 100644
 --- a/tests/host/netWriteTest.py
 +++ b/tests/host/netWriteTest.py
 @@ -5,6 +5,7 @@
@@ -137,7 +137,7 @@ index c5a2ab8c..7bd27fda 100644
      """radioid.net's NXDN list as the directory NXDNID (dmr-networks.md 4.1): call sign and first name, read back by
      the firmware's reader; IDs past 16 bits counted, never kept"""
 diff --git a/tools/net_write.py b/tools/net_write.py
-index 4095b854..356dcfb0 100644
+index 4095b85..356dcfb 100644
 --- a/tools/net_write.py
 +++ b/tools/net_write.py
 @@ -10,8 +10,9 @@ protocol (tools/cps_fast.py). The firmware reads them with core/codeplug/net_dir
