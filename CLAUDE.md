@@ -10,6 +10,7 @@ more; this branch (`jeffgus` remote) adds a series of its own on top. Read these
 | [docs/agent/state.md](docs/agent/state.md) | Where things stand: branches, tree ids, sizes, open tasks and reminders |
 | [docs/agent/patch-workflow.md](docs/agent/patch-workflow.md) | How to change, build, test and re-fit the patch series, and the traps met so far |
 | [docs/agent/features.md](docs/agent/features.md) | What this branch's patches add, and the design rules the owner set |
+| [docs/agent/feature-status.md](docs/agent/feature-status.md) | Our features against the fork: what it lacks, has as overlays, PRs in flight; update when a fork PR changes state |
 | [docs/agent/upstream-radiofoundry.md](docs/agent/upstream-radiofoundry.md) | Plan and rules for pull requests to RadioFoundry |
 | [docs/agent/p25-soft-id.md](docs/agent/p25-soft-id.md) | P25 caller name (Soft ID): what is known, and the transmit design |
 

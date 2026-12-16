@@ -599,6 +599,9 @@ def apply_branch_series(tree, dstar=True):
 	# Every mode linked with LTO (the DM-32's default since fork 11fd0ff): the UI task 32 words more (its deepest path was
 	# 84 bytes over), the start task 16, and the heap as much more (boards/dm32/freertos_board.h)
 	run('git', 'apply', '--binary', PATCH_DIR / 'lto-stacks.patch', cwd=tree)
+	# Bubble lists: Link on every mode, Repeaters, Find, the message view and every other list with a help text or a
+	# header drawn in the Bubble style (the text in a card, smaller pills below it), not in the classic layout
+	run('git', 'apply', '--binary', PATCH_DIR / 'ui-bubble-lists.patch', cwd=tree)
 
 
 def main():
