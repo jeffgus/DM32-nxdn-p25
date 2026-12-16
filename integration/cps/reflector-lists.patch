@@ -1,0 +1,1770 @@
+diff --git a/static/css/site.css b/static/css/site.css
+index 666c196..4d4f79a 100644
+--- a/static/css/site.css
++++ b/static/css/site.css
+@@ -614,6 +614,10 @@ dialog.editor-dialog { max-width: 52rem; max-height: calc(100vh - 4rem); overflo
+ .ed-log-lines { max-height: 16rem; overflow: auto; margin: var(--space-2) 0; padding-left: 0; list-style: none; font-family: var(--font-mono); }
+ .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--space-2) var(--space-4); align-items: start; }
+ .form-note { grid-column: 1 / -1; margin: 0; }
++.ed-refl { margin-top: var(--space-4); }
++.ed-refl-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: var(--space-1) var(--space-3); max-height: 12rem; overflow: auto; }
++.ed-refl-pick { width: 100%; margin-top: var(--space-2); }
++.ed-refl-credit { overflow-wrap: anywhere; }
+ /* one field per line: the input at a readable width, its help under it at the text's width */
+ .form-list { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+ .form-list > .form-row, .form-list > .form-note { max-width: 40rem; }
+diff --git a/static/js/codeplug/networks.js b/static/js/codeplug/networks.js
+index 1053d18..336ea61 100644
+--- a/static/js/codeplug/networks.js
++++ b/static/js/codeplug/networks.js
+@@ -235,13 +235,15 @@ export function sends(c) {
+ 	return v == null ? { tooLong: true } : { id: v };
+ }
+ 
+-// Whether a network fits a channel (10, Fits): D-STAR channels take kind 2 only, DMR, P25 and NXDN every other kind,
+-// a dialed one DMR only; a network that names its modes only those. mode: "dmr", "p25", "nxdn" or "dstar"
++// Whether a network fits a channel (10, Fits): D-STAR channels take kind 2 only, DMR, P25 and NXDN every other kind but
++// 3 (the D-STAR call list, no channel's), a dialed one DMR only; a network that names its modes only those. mode: "dmr",
++// "p25", "nxdn" or "dstar"
++export const CALLS_KIND = 3;
+ export function fits(net, mode) {
+ 	if (!MODES[mode] || net.kind === 3) return false;	// (3: the D-STAR call list, every D-STAR channel's, bound to none)
+ 	if (net.modes && !(net.modes & MODES[mode])) return false;
+ 	if (mode === "dstar") return net.kind === 2;
+-	if (net.kind === 2) return false;
++	if (net.kind === 2 || net.kind === CALLS_KIND) return false;
+ 	return !net.dialed || mode === "dmr";
+ }
+ 
+diff --git a/static/js/codeplug/reflists.js b/static/js/codeplug/reflists.js
+new file mode 100644
+index 0000000..84710f1
+--- /dev/null
++++ b/static/js/codeplug/reflists.js
+@@ -0,0 +1,206 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The RadioFoundry Authors
++// Reflector lists, one per mode, as DM32-nxdn-p25's tools/reflectors.py writes them: a reflector (or module), a name and
++// the server's description a line. The lists the radio can use become a network's directory (docs/spec/dmr-networks.md
++// 4) read as tools/net_write.py reads them with columns = { line = 2 } (the description is the entry's second line):
++//
++//   dstar  REF001C<TAB>name<TAB>description     kind 2, reflectors with modules (9.3), for D-STAR channels
++//   xlx    64002;B name;description             an XLX reflector's modules through a hotspot's XLX network: a dialed
++//                                               DMR network, as net_write.py --from-dmrgateway defines it (6)
++//   p25    number;name;description              kind 1, for conventional P25 channels (8)
++//   nxdn   number;name;description              kind 1, for conventional NXDN channels (8)
++//
++// M17 (M17-950 B;name;description) and YSF (nnnnn;name;description, nnnnn:DG;letter name;description) are read and
++// shown only: the radio has no directory for either mode yet, so nothing of theirs is written.
++// A description begins with the reflector's country, as an ISO code ("US · ..."): a list can be cut to some countries
++// before it is read, so a big one fits the radio's room. The lines left out are blanked, not removed, so the import log's
++// line numbers are still the file's.
++
++import { readList, newReport, moduleNumber, pyStrip, listSep, radioText, textOf, KINDS, NAME_MAX as DIR_NAME_MAX } from "./netdir.js";
++import { newNetwork, MODES, NAME_MAX } from "./networks.js";
++import { bundledText } from "./bundled.js";
++
++// type: what the list's definition is (kind, modes), whether the radio can use it (writable), its default name and tag
++export const LIST_TYPES = {
++	dstar: { kind: KINDS.modules, modes: MODES.dstar, modules: true, writable: true, name: "D-STAR reflector", tag: "DSTAR" },
++	xlx: { kind: KINDS.reflectors, modes: MODES.dmr, writable: true },
++	p25: { kind: KINDS.reflectors, modes: MODES.p25, writable: true, name: "P25 reflectors", tag: "P25REF" },
++	nxdn: { kind: KINDS.reflectors, modes: MODES.nxdn, writable: true, name: "NXDN reflectors", tag: "NXDNREF" },
++	m17: { writable: false },
++	ysf: { writable: false },
++};
++export const TYPE_NAMES = { dstar: "D-STAR", xlx: "DMR XLX", p25: "P25", nxdn: "NXDN", m17: "M17", ysf: "YSF" };
++export const XLX_BASE = 64000;		// DMRGateway's usual Base: a private call to Base + n picks module n
++export const XLX_TG = 6;			// and its usual TG, PTT's talkgroup (net_write.py xlx_from_dmrgateway's defaults)
++export const P25_NXDN_DISCONNECT = 9999;	// the usual unlink and echo numbers of a P25 or NXDN gateway (spec 8)
++export const P25_NXDN_ECHO = 10;
++
++const DIGITS = /^[0-9]+$/;
++const M17_DEST = /^(M17-[A-Z0-9]{3}|URF[A-Z0-9]{3}) ([A-Z])$/;
++const YSF_ENTRY = /^([0-9]{5})(?::([0-9]{1,2}))?$/;
++const COUNTRY = /^([A-Z]{2})(?: ·|$)/;
++
++// The file's lines as netdir.js reads them (universal newlines, the byte order mark dropped)
++function lines(text) {
++	const out = String(text).replace(/^﻿/, "").split(/\r\n|\r|\n/);
++	if (out.length && out[out.length - 1] === "") out.pop();
++	return out;
++}
++
++// A line's columns, by its own separator, each without the spaces around it; null for a blank or comment line
++function columns(raw) {
++	const row = pyStrip(raw);
++	if (!row || row.startsWith("#")) return null;
++	return row.split(listSep(row)).map((c) => pyStrip(c));
++}
++
++// The comment lines at the top of a file, without the "#"
++export function headerLines(text) {
++	const out = [];
++	for (const raw of lines(text)) {
++		const row = pyStrip(raw);
++		if (!row) continue;
++		if (!row.startsWith("#")) break;
++		out.push(pyStrip(row.slice(1)));
++	}
++	return out;
++}
++
++// The header's attribution lines (DVRef's data is CC BY 4.0: its credit goes wherever the list is shown)
++export function attribution(text) {
++	return headerLines(text).filter((l) => /DVRef|CC[- ]BY/i.test(l));
++}
++
++// The day the list was gathered ("gathered 2026-12-15"), or ""
++export function gathered(text) {
++	return headerLines(text).join(" ").match(/gathered (\d{4}-\d{2}-\d{2})/)?.[1] ?? "";
++}
++
++// What a list file is: {type, xlx (the reflector's three characters), base} or null when it is none of the lists above.
++// By its entries' form first (a D-STAR or M17 module, a YSF DG-ID), then its header's first line, then its name
++export function detectList(fileName, text) {
++	const data = [];
++	for (const raw of lines(text)) {
++		const cols = columns(raw);
++		if (cols) data.push(cols);
++		if (data.length >= 200) break;
++	}
++	const firsts = data.map((c) => c[0].toUpperCase());
++	const head = headerLines(text)[0] ?? "";
++	const name = String(fileName || "").toLowerCase();
++	const xlxNum = head.match(/\bXLX([0-9A-Z]{3}) modules\b/i)?.[1] ?? name.match(/xlx([0-9a-z]{3})/)?.[1];
++	const base = Number(head.match(/\bBase (\d+)/)?.[1] ?? XLX_BASE);
++	const xlx = (n) => ({ type: "xlx", xlx: n.toUpperCase(), base });
++	if (firsts.some((f) => moduleNumber(f) !== null)) return { type: "dstar" };
++	if (firsts.some((f) => M17_DEST.test(f))) return { type: "m17" };
++	if (firsts.some((f) => /^[0-9]{5}:[0-9]{1,2}$/.test(f))) return { type: "ysf" };
++	if (/\bXLX[0-9A-Z]{3} modules\b/i.test(head) && xlxNum) return xlx(xlxNum);
++	for (const [type, word] of [["ysf", /\bYSF\b/i], ["p25", /\bP25\b/i], ["nxdn", /\bNXDN\b/i], ["m17", /\bM17\b/i], ["dstar", /\bD-?STAR\b/i]])
++		if (word.test(head)) return { type };
++	if (xlxNum && firsts.length && firsts.every((f) => DIGITS.test(f) && Number(f) > base && Number(f) <= base + 26)) return xlx(xlxNum);
++	for (const type of ["ysf", "p25", "nxdn", "m17", "dstar"]) if (name.includes(type)) return { type };
++	return null;
++}
++
++// The country of a data line: the ISO code its description (third column) begins with, "" for none; null for a line
++// that is no entry (a comment, a heading)
++function lineCountry(raw, modules) {
++	const cols = columns(raw);
++	if (!cols) return null;
++	const entry = modules ? moduleNumber(cols[0]) !== null : DIGITS.test(cols[0]);
++	if (!entry) return null;
++	return (cols[2] ?? "").match(COUNTRY)?.[1] ?? "";
++}
++
++// {code: entries} of a list's lines, "" for those without a country
++export function countries(text, type) {
++	const out = {};
++	const modules = !!LIST_TYPES[type]?.modules;
++	for (const raw of lines(text)) {
++		const c = lineCountry(raw, modules);
++		if (c !== null) out[c] = (out[c] ?? 0) + 1;
++	}
++	return out;
++}
++
++// The list with only the entries of the countries in keep (a Set of codes, "" for none): the others' lines blanked
++export function onlyCountries(text, type, keep) {
++	const modules = !!LIST_TYPES[type]?.modules;
++	return lines(text).map((raw) => {
++		const c = lineCountry(raw, modules);
++		return c === null || keep.has(c) ? raw : "";
++	}).join("\n") + "\n";
++}
++
++// {records, report, strings} of a list the radio can use, as net_write.py reads it: with line (the default) the third
++// column is the second line (columns = { line = 2 }); keep: the countries to keep (null: all)
++export function readReflectors(text, type, { line = true, keep = null } = {}) {
++	const info = LIST_TYPES[type];
++	if (!info?.writable) throw new Error(`${type}: no directory on the radio`);
++	const report = newReport();
++	const src = keep ? onlyCountries(text, type, keep) : text;
++	const records = readList(src, { modules: !!info.modules, lineCol: line ? 2 : null, report });
++	return { records, report, strings: line ? 2 : 1 };
++}
++
++// The entries of an M17 or YSF list, for showing: [{key, name, line, at (the file's line)}], and the lines that are no
++// entry. M17: the destination (M17-950 B); YSF: the reflector, and the DG-ID a module of it is reached by (12345:10)
++export function readForeign(text, type) {
++	const rows = [], unread = [];
++	let n = 0;
++	for (const raw of lines(text)) {
++		n++;
++		const cols = columns(raw);
++		if (!cols) continue;
++		const key = cols[0].toUpperCase();
++		const ok = type === "m17" ? M17_DEST.test(key) : type === "ysf" ? YSF_ENTRY.test(key) : false;
++		if (!ok) {
++			unread.push(n);
++			continue;
++		}
++		rows.push({ key, name: textOf(radioText(cols[1] ?? "", DIR_NAME_MAX)), line: textOf(radioText(cols[2] ?? "", 40)), at: n });
++	}
++	return { rows, unread };
++}
++
++// Whether a module's name says it is the reflector's echo: "Echo Test", "EchoTest", "Parrot"; not "EchoLink 73010" (a live
++// EchoLink conference) nor a name that says no (net_write.py xlx_from_dmrgateway)
++export function isEcho(name) {
++	return /(?<![a-z])(echo(?!\s*-?\s*link)|parrot)/iu.test(name) && !/(?<![\p{L}\p{N}_])(no|not|nao|não|non|sin|sans|kein|ohne)(?![\p{L}\p{N}_])/iu.test(name);
++}
++
++// The network definition a list loads into (networks.js fields), named name (the type's default when not given).
++// XLX: net_write.py --from-dmrgateway's [XLX Network] definition with the usual Base and TG: dialed, a private call to
++// Base + n links module n, one to Base unlinks, status a private call to 65000 (Base 64000 only), echo the first module
++// named so, PTT on TG with the timeslot locked
++export function listNetwork(found, records, name = null) {
++	const info = LIST_TYPES[found.type];
++	if (!info?.writable) return null;
++	if (found.type === "xlx") {
++		const base = found.base ?? XLX_BASE;
++		const echo = records.find(([num, nb]) => num > base && num <= base + 26 && isEcho(textOf(nb).replace(/^[A-Z](?: |$)/, "")));
++		return newNetwork({ name: (name ?? `XLX${found.xlx} hotspot`).slice(0, NAME_MAX), tag: `XLX${found.xlx}`, kind: info.kind, modes: info.modes,
++			dialed: true, connectPrivate: true, gateway: XLX_TG, slotLocked: true, disconnect: base, disconnectPrivate: true,
++			status: base === XLX_BASE ? 65000 : 0, statusPrivate: base === XLX_BASE, echo: echo ? echo[0] : 0, echoPrivate: !!echo });
++	}
++	const commands = found.type === "p25" || found.type === "nxdn" ? { disconnect: P25_NXDN_DISCONNECT, echo: P25_NXDN_ECHO } : {};
++	return newNetwork({ name: (name ?? info.name).slice(0, NAME_MAX), tag: info.tag, kind: info.kind, modes: info.modes, ...commands });
++}
++
++// --- The lists that come with the editor (DM32-nxdn-p25 docs/data/reflectors, packaged into ./lists/reflectors/ by
++// tools/package_cps.py with an index.json: {gathered, lists: [{type, file, entries}], xlx: [{xlx, file, entries}]}).
++// D-STAR, DMR XLX, P25 and NXDN only: M17 and YSF wait for the firmware. Fetched as the talkgroup lists are
++// (bundled.js), from their folder ---
++
++const BUNDLE = "reflectors/";
++
++// The index, or null when the editor was packaged without the lists
++export async function bundleIndex(fetchImpl = (u) => fetch(u)) {
++	try {
++		return JSON.parse(await bundledText({ file: `${BUNDLE}index.json` }, fetchImpl));
++	} catch {
++		return null;
++	}
++}
++
++export const bundleText = (file, fetchImpl = (u) => fetch(u)) => bundledText({ file: BUNDLE + file }, fetchImpl);
+diff --git a/static/js/editor/app.js b/static/js/editor/app.js
+index f72da7d..86be3ba 100644
+--- a/static/js/editor/app.js
++++ b/static/js/editor/app.js
+@@ -899,7 +899,7 @@ async function connect() {
+ 		const fast = /[#&-]fast\b/.test(hash) ? ",CPS_FAST" : "";
+ 		S.fake = S.fake || new FakeCpsRadio({ board: "DM-32UV", base: 0x700000, end: 0xF00000, image: CodeplugImage.blank().bytes, foreign: hash === "#sim-foreign",
+ 			// #sim-modes: firmware that runs every channel mode the editor knows (modes.js)
+-			features: (hash.startsWith("#sim-compact") ? "FM,DMR,SPLASH_COLOR,IDDB_COMPACT,SIG_TONES" : hash.startsWith("#sim-modes") ? "FM,DMR,SPLASH_COLOR,DMR_TRUNK,P25,P25_TRUNK,NXDN,SIG_TONES" : "FM,DMR,SPLASH_COLOR,SIG_TONES") + fast, release: hash.match(/[#&]release=([\w.]+)/)?.[1],
++			features: (hash.startsWith("#sim-compact") ? "FM,DMR,SPLASH_COLOR,IDDB_COMPACT,SIG_TONES" : hash.startsWith("#sim-modes") ? "FM,DMR,SPLASH_COLOR,DMR_TRUNK,P25,P25_TRUNK,NXDN,DSTAR,SIG_TONES" : "FM,DMR,SPLASH_COLOR,SIG_TONES") + fast, release: hash.match(/[#&]release=([\w.]+)/)?.[1],
+ 			gitTime: Number(hash.match(/[#&]git_time=(\d+)/)?.[1]) || 0 });
+ 		stream = S.fake.stream();
+ 	} else {
+diff --git a/static/js/editor/dirsview.js b/static/js/editor/dirsview.js
+index 4d5af8a..338b3f0 100644
+--- a/static/js/editor/dirsview.js
++++ b/static/js/editor/dirsview.js
+@@ -5,9 +5,11 @@
+ // databases tab, the NXDN ID list (4.1) from radioid.net's nxdn.csv. Both live in the model's dirs (netdir.js) and go
+ // to the radio with a write; a codeplug file doesn't carry them.
+ 
+-import { readList, readCalls, readNxdnIds, newReport, withDirectory, findDir, dirsUse, textOf, moduleText, DirError, KINDS, NXDN_ID_TAG, DIR_MAX } from "../codeplug/netdir.js";
++import { readList, readCalls, readNxdnIds, newReport, withDirectory, findDir, dirsUse, textOf, moduleText, DirError, KINDS, NXDN_ID_TAG, DIR_MAX, PAGE, dirPages } from "../codeplug/netdir.js";
+ import { BUNDLED, bundledText, bundledIndex, bundledRecords, bundledPlan } from "../codeplug/bundled.js";
+ import { RadioIdApi, NXDN_CSV } from "../codeplug/sources/radioid.js?v=c16ffd9bbf";
++import { LIST_TYPES, TYPE_NAMES, detectList, attribution, gathered, countries, readReflectors, readForeign, listNetwork, bundleIndex, bundleText } from "../codeplug/reflists.js";
++import { NET_MAX, NAME_MAX as NET_NAME_MAX, tagValid } from "../codeplug/networks.js";
+ 
+ const KIND_NAMES = Object.keys(KINDS);
+ const PREVIEW = 3;
+@@ -142,7 +144,7 @@ export function directoriesPanel(api) {
+ 			h("td", {}, u.unused ? h("span", { class: "muted" }, t("editor.dirs.unused")) : u.names.join(", ")),
+ 			h("td", {}, t(`editor.net.kind.${KIND_NAMES[d?.kind ?? u.kind] ?? "talkgroups"}`)),
+ 			h("td", { class: "num" }, d ? String(d.records.length) : h("span", { class: "muted" }, t("editor.dirs.empty"))),
+-			h("td", { class: "small" }, d ? preview(d) : "", zoneNote(t, h, d)),
++			h("td", { class: "small" }, d ? preview(d) : "", zoneNote(t, h, d), ...(d?.attribution ?? []).map((a) => h("div", { class: "muted" }, a))),
+ 			h("td", {},
+ 				u.unused ? null : button(t("editor.dirs.import"), () => importList(api, tag, u.kind), { quiet: true }),
+ 				d ? button(t("editor.dirs.remove"), () => apply(api, t("editor.dirs.undo_remove"), tag, null), { quiet: true, danger: true }) : null));
+@@ -156,12 +158,17 @@ export function directoriesPanel(api) {
+ 		rows.length ? h("div", { class: "table-wrap" }, h("table", { class: "data" },
+ 			h("thead", {}, h("tr", {}, ...head.map((k) => h("th", {}, k ? t(k) : "")))),
+ 			h("tbody", {}, ...rows))) : h("p", { class: "small muted" }, t("editor.dirs.none_tagged")),
+-		...status(api));
++		...status(api),
++		reflectorsPanel(api));
+ }
+ 
+ // A list file for tag: read as net_write.py reads it, shown, then put in place of the tag's directory
+ export function importList(api, tag, kind) {
+ 	pickFile(".txt,.csv,.tsv,*", (fileName, text) => {
++		// a reflector list (tools/reflectors.py's): its description as the second line, its countries to choose from. Not
++		// for a call list (a D-STAR call list's "QNET20 C" reads as a module)
++		const found = kind === KINDS.calls ? null : detectList(fileName, text);
++		if (found) return reflectorDialog(api, { fileName, text, found, tag, kind });
+ 		const report = newReport();
+ 		const records = kind === KINDS.calls ? readCalls(text, { report }) : readList(text, { modules: kind === KINDS.modules, report });
+ 		listDialog(api, tag, kind, fileName, records, report);
+@@ -292,3 +299,198 @@ function nxdnDialog(api, d, fileName, text) {
+ 		});
+ 	}
+ }
++
++// --- Reflector lists (reflists.js): a mode's list loaded as a named network and its directory ---
++
++const kindLabel = (t, kind) => t(`editor.net.kind.${KIND_NAMES[kind] ?? "talkgroups"}`);
++
++// The section under the directories: the lists that come with the editor, a list file of the user's, and what the radio
++// can't take yet
++export function reflectorsPanel(api) {
++	const { t, h, button } = api;
++	const row = h("div", { class: "rid-row" });
++	const about = h("p", { class: "small muted" });
++	const fill = (index) => {
++		if (!index) {
++			row.replaceChildren(button(t("editor.refl.import"), () => pickReflectors(api)));
++			about.replaceChildren();
++			return;
++		}
++		row.replaceChildren(h("span", { class: "small" }, t("editor.refl.bundled")),
++			...index.lists.map((l) => button(t(`editor.refl.type.${l.type}`), () => loadReflectors(api, l))),
++			index.xlx?.length ? button(t("editor.refl.xlx_pick"), () => pickXlx(api, index)) : null,
++			button(t("editor.refl.import"), () => pickReflectors(api), { quiet: true }));
++		about.replaceChildren(t("editor.refl.bundled_about", { date: index.gathered || "?" }), ...(index.attribution ? [h("br"), index.attribution] : []));
++	};
++	fill(null);
++	bundleIndex().then(fill);
++	return h("section", { class: "ed-refl" },
++		h("h4", {}, t("editor.refl.title")),
++		h("p", { class: "small" }, t("editor.refl.lead")),
++		row, about,
++		h("p", { class: "small muted" }, t("editor.refl.no_firmware_note")));
++}
++
++function pickReflectors(api) {
++	pickFile(".txt,.csv,.tsv,*", (fileName, text) => {
++		const found = detectList(fileName, text);
++		const { t, h, dialog } = api;
++		if (!found) return dialog(t("editor.refl.title"), [h("p", { class: "notice bad" }, t("editor.refl.unknown", { file: fileName }))], null, () => {}, () => {}, { cancel: t("editor.close") });
++		reflectorDialog(api, { fileName, text, found });
++	});
++}
++
++async function loadReflectors(api, l, found = null) {
++	let text;
++	try {
++		text = await bundleText(l.file);
++	} catch (e) {
++		return api.say(api.t("editor.refl.bundled_failed", { file: l.file, error: e.message }), "bad");
++	}
++	reflectorDialog(api, { fileName: l.file, text, found: found ?? detectList(l.file, text) ?? { type: l.type } });
++}
++
++// The XLX reflectors that come with the editor: one picked (searched by number or module name) and loaded
++function pickXlx(api, index) {
++	const { t, h, dialog } = api;
++	const all = index.xlx;
++	const sel = h("select", { size: 12, class: "ed-refl-pick" });
++	const fillSel = (q) => {
++		q = q.trim().toUpperCase().replace(/^XLX/, "");
++		sel.replaceChildren(...all.filter((x) => !q || x.xlx.includes(q) || (x.names ?? "").toUpperCase().includes(q))
++			.map((x) => h("option", { value: x.file }, `XLX${x.xlx} · ${t("editor.refl.modules", { n: x.entries })}${x.names ? ` · ${x.names}` : ""}`)));
++		if (sel.options.length) sel.selectedIndex = 0;
++	};
++	const search = h("input", { type: "search", placeholder: t("editor.refl.xlx_search"), oninput: (e) => fillSel(e.target.value) });
++	fillSel("");
++	dialog(t("editor.refl.xlx_pick"), [h("p", { class: "small" }, t("editor.refl.xlx_help")), search, sel], t("editor.refl.next"), (close) => {
++		const x = all.find((e) => e.file === sel.value);
++		if (!x) return;
++		close();
++		loadReflectors(api, { type: "xlx", file: x.file });
++	});
++}
++
++// What a list puts on the radio, shown and adjusted before it is taken: the network it goes into (a new one named
++// here, or the one with its tag), the second line, the countries kept, the room it takes, the line by line log and
++// the data's credit. tag and kind: a directory row's own import (the list goes into that tag, no network is added)
++export function reflectorDialog(api, { fileName, text, found, tag = null, kind = null }) {
++	const { t, h, dialog, say, change, model: m } = api;
++	const info = LIST_TYPES[found.type];
++	const credit = attribution(text);
++	const creditBox = credit.length ? h("p", { class: "small muted ed-refl-credit" }, ...credit.flatMap((c, i) => (i ? [h("br"), c] : [c]))) : null;
++	const when = gathered(text);
++	const head = h("p", {}, t("editor.refl.summary", { file: fileName, type: TYPE_NAMES[found.type] + (found.xlx ? ` (XLX${found.xlx})` : "") }),
++		when ? h("span", { class: "small muted" }, ` ${t("editor.refl.gathered", { date: when })}`) : null);
++	if (!info.writable) {
++		// M17 and YSF: read and shown, never written
++		const { rows, unread } = readForeign(text, found.type);
++		const body = [head,
++			h("p", { class: "notice warn" }, t(`editor.refl.needs_firmware.${found.type}`)),
++			h("p", {}, t("editor.refl.foreign_count", { n: rows.length })),
++			h("p", { class: "small" }, rows.slice(0, 5).map((r) => `${r.key} ${r.name}`).join(", ") + (rows.length > 5 ? ", …" : "")),
++			unread.length ? h("p", { class: "small muted" }, t("editor.refl.foreign_unread", { n: unread.length, lines: unread.slice(0, 10).join(", ") })) : null,
++			creditBox];
++		return dialog(t("editor.refl.title_file", { file: fileName }), body.filter(Boolean), null, () => {}, () => {}, { cancel: t("editor.close") });
++	}
++	if (tag && !!info.modules !== (kind === KINDS.modules)) {
++		return dialog(t("editor.dirs.import_title", { tag }), [head, h("p", { class: "notice bad" }, t("editor.refl.wrong_kind", { type: TYPE_NAMES[found.type], tag, kind: kindLabel(t, kind) }))],
++			null, () => {}, () => {}, { cancel: t("editor.close") });
++	}
++	const fixed = tag != null;
++	const preset = listNetwork(found, []);
++	const nameIn = h("input", { type: "text", value: preset.name, maxlength: NET_NAME_MAX, "aria-label": t("editor.col.name") });
++	const tagIn = h("input", { type: "text", value: tag ?? preset.tag, maxlength: 8, size: 9, "aria-label": t("editor.net.col.tag") });
++	const lineBox = h("input", { type: "checkbox", checked: true });
++	const codes = countries(text, found.type);
++	const order = Object.keys(codes).sort((a, b) => codes[b] - codes[a] || a.localeCompare(b));
++	const boxes = new Map(order.map((c) => [c, h("input", { type: "checkbox", checked: true, value: c })]));
++	const live = h("div", {});
++	let current = null;
++	// Read again with the options as they are now
++	const update = () => {
++		const keep = boxes.size && [...boxes.values()].some((b) => !b.checked) ? new Set([...boxes].filter(([, b]) => b.checked).map(([c]) => c)) : null;
++		const { records, report, strings } = readReflectors(text, found.type, { line: lineBox.checked, keep });
++		const theTag = fixed ? tag : tagIn.value.trim().toUpperCase();
++		const have = (m.networks ?? []).find((n) => n.tag === theTag);
++		const name = nameIn.value.trim();
++		const net = fixed ? null : have ?? listNetwork(found, records, name);
++		const problems = [];
++		if (!fixed) {
++			if (!tagValid(theTag)) problems.push(t("editor.net.err_tag"));
++			else if (theTag === NXDN_ID_TAG) problems.push(t("editor.dirs.tag_reserved"));
++			else if (have && have.kind !== info.kind) problems.push(t("editor.refl.tag_kind", { tag: theTag, name: have.name, kind: kindLabel(t, have.kind) }));
++			if (!have) {
++				if (!name) problems.push(t("editor.err.no_name"));
++				else if ((m.networks ?? []).some((n) => n.name === name)) problems.push(t("editor.refl.name_taken", { name }));
++				if ((m.networks ?? []).length >= NET_MAX) problems.push(t("editor.refl.no_room_net", { max: NET_MAX }));
++			}
++		}
++		const d = { kind: fixed ? kind : info.kind, strings, records, attribution: credit, source: fileName };
++		let next = null, err = null;
++		if (records.length && !problems.length) {
++			try {
++				next = withDirectory(m.dirs, theTag, d);
++			} catch (e) {
++				if (!(e instanceof DirError)) throw e;
++				err = e;
++			}
++		}
++		const own = records.length ? dirPages(d) * PAGE : 0;
++		const use = next ? dirsUse(next) : null;
++		current = next && !problems.length ? { tag: theTag, net, add: !fixed && !have, next } : null;
++		live.replaceChildren(...[
++			records.length ? h("p", {}, t("editor.dirs.import_summary", { file: fileName, n: records.length, tag: theTag, kind: kindLabel(t, d.kind) })) : h("p", { class: "notice bad" }, t("editor.dirs.import_none", { file: fileName })),
++			records.length ? h("p", { class: "small" }, preview({ kind: d.kind, records }, 5)) : null,
++			fixed ? null : h("p", { class: "small" }, have ? t("editor.refl.into", { name: have.name, tag: theTag }) : t("editor.refl.adds", { name: name || "?", tag: theTag, modes: found.type === "xlx" ? "DMR" : TYPE_NAMES[found.type] })),
++			!fixed && !have && found.type === "xlx" ? h("p", { class: "small muted" }, t("editor.refl.xlx_note", { tg: net.gateway, base: found.base ?? 64000 })) : null,
++			records.length ? h("p", { class: `small ${err ? "notice bad" : ""}` }, err ? t("editor.refl.too_big", { kb: Math.ceil(own / 1024), max: err.params.max / 1024 })
++				: t("editor.refl.room", { kb: Math.ceil(own / 1024), used: Math.ceil((use?.bytes ?? 0) / 1024), max: (use?.max ?? 0) / 1024 })) : null,
++			...problems.map((p) => h("p", { class: "notice bad small" }, p)),
++			...warnings(t, report).map((w) => h("p", { class: "notice warn small" }, w)),
++			logView(api, fileName, report),
++			fixed && findDir(m.dirs, tag) ? h("p", { class: "small muted" }, t("editor.dirs.replace", { n: findDir(m.dirs, tag).records.length })) : null,
++			m.dirs ? null : h("p", { class: "notice warn small" }, t("editor.dirs.unknown")),
++		].filter(Boolean));
++	};
++	for (const el of [nameIn, tagIn]) el.addEventListener("input", update);
++	lineBox.addEventListener("change", update);
++	for (const b of boxes.values()) b.addEventListener("change", update);
++	const setAll = (on) => {
++		for (const b of boxes.values()) b.checked = on;
++		update();
++	};
++	const countryPick = order.length > 1 || (order.length === 1 && order[0]) ? h("details", { class: "ed-refl-countries" },
++		h("summary", {}, t("editor.refl.countries", { n: order.filter(Boolean).length })),
++		h("p", { class: "small muted" }, t("editor.refl.countries_help")),
++		h("div", { class: "rid-row" }, api.button(t("editor.refl.all"), () => setAll(true), { quiet: true }), api.button(t("editor.refl.none"), () => setAll(false), { quiet: true })),
++		h("div", { class: "ed-refl-codes small" }, ...order.map((c) => h("label", {}, boxes.get(c), ` ${c || t("editor.refl.no_country")} (${codes[c]})`)))) : null;
++	const body = [head,
++		fixed ? null : h("div", { class: "rid-row" }, h("label", {}, t("editor.refl.network_name"), " ", nameIn), h("label", {}, t("editor.net.col.tag"), " ", tagIn)),
++		h("label", { class: "small" }, lineBox, ` ${t("editor.refl.second_line")}`),
++		countryPick, live, creditBox].filter(Boolean);
++	update();
++	// A list too big for the room left with its second lines: start without them
++	if (!current && lineBox.checked && readReflectors(text, found.type, { line: true }).records.length) {
++		lineBox.checked = false;
++		update();
++		if (!current) {
++			lineBox.checked = true;
++			update();
++		}
++	}
++	dialog(fixed ? t("editor.dirs.import_title", { tag }) : t("editor.refl.title_file", { file: fileName }), body, t("editor.refl.load"), (close) => {
++		update();
++		if (!current) return;
++		const { tag: theTag, net, add, next } = current;
++		close();
++		change(t("editor.dirs.undo_import"), () => {
++			if (add) {
++				m.networks.push(net);
++				api.numberAll(m);
++			}
++			m.dirs = next;
++		});
++		if (add) say(t("editor.refl.added", { name: net.name, tag: theTag }), "ok");
++	});
++}
+diff --git a/tests/fixtures/reflists/dstar.txt b/tests/fixtures/reflists/dstar.txt
+new file mode 100644
+index 0000000..876ce7a
+--- /dev/null
++++ b/tests/fixtures/reflists/dstar.txt
+@@ -0,0 +1,14 @@
++# D-STAR reflector modules a hotspot links (a made-up sample for tests/reflists.test.mjs), gathered 2026-12-01 by tools/reflectors.py (access.json). Columns: reflector and module<TAB>name<TAB>description.
++# The third column is the server's description: net_write.py shows it as the entry's second line with columns = { line = 2 }.
++# Reflector data provided by DVRef — https://dvref.com/ (CC-BY-4.0, https://creativecommons.org/licenses/by/4.0/; acceptable use: https://dvref.com/aup/). Descriptions trimmed to fit.
++REF001B	General Use
++REF001C	Worldwide Users	US · Run by Q1AAA for everyone
++DCS001C	Q Net Wide	DE · Q-Land link
++XRF950A	Zürich Öst	CH · Grüße aus Q-Stadt
++XRF950B	B	CH · Grüße aus Q-Stadt
++DCS777Z	A name far longer than twenty-four characters	JP · A description far longer than forty characters, to be cut
++DCS777Z	Duplicate	JP · dup
++REF12XA	Bad	US · no
++DCS002 A	Spaced module	Europe · no code
++DCS003A		GB
++XRF004D	Q Data — 日本	JP
+diff --git a/tests/fixtures/reflists/expected.json b/tests/fixtures/reflists/expected.json
+new file mode 100644
+index 0000000..39c9abb
+--- /dev/null
++++ b/tests/fixtures/reflists/expected.json
+@@ -0,0 +1,822 @@
++{
++ "built": 1765100000,
++ "lists": {
++  "dstar": {
++   "file": "dstar.txt",
++   "type": "dstar",
++   "countries": {
++    "": 2,
++    "US": 1,
++    "DE": 1,
++    "CH": 2,
++    "JP": 3,
++    "GB": 1
++   },
++   "keep": [
++    "CH",
++    "JP",
++    ""
++   ],
++   "line": {
++    "records": [
++     [
++      100102,
++      "47656e6572616c20557365",
++      ""
++     ],
++     [
++      100103,
++      "576f726c6477696465205573657273",
++      "555320b72052756e20627920513141414120666f722065766572796f6e65"
++     ],
++     [
++      200103,
++      "51204e65742057696465",
++      "444520b720512d4c616e64206c696e6b"
++     ],
++     [
++      200201,
++      "537061636564206d6f64756c65",
++      "4575726f706520b7206e6f20636f6465"
++     ],
++     [
++      200301,
++      "4443533030332041",
++      "4742"
++     ],
++     [
++      277726,
++      "41206e616d6520666172206c6f6e676572207468616e2074",
++      "4a5020b72041206465736372697074696f6e20666172206c6f6e676572207468616e20666f727479"
++     ],
++     [
++      300404,
++      "512044617461",
++      "4a50"
++     ],
++     [
++      395001,
++      "5afc7269636820d67374",
++      "434820b7204772fcdf652061757320512d5374616474"
++     ],
++     [
++      395002,
++      "42",
++      "434820b7204772fcdf652061757320512d5374616474"
++     ]
++    ],
++    "report": {
++     "replaced": 1,
++     "cut": 2,
++     "skipped": 0,
++     "unread": 1,
++     "dup": 1,
++     "split": 0,
++     "log": [
++      {
++       "line": 9,
++       "code": "cut",
++       "params": {
++        "what": "name",
++        "text": "A name far longer than twenty-four characters",
++        "stored": "A name far longer than t",
++        "limit": 24
++       }
++      },
++      {
++       "line": 9,
++       "code": "cut",
++       "params": {
++        "what": "line",
++        "text": "JP · A description far longer than forty characters, to be cut",
++        "stored": "JP · A description far longer than forty",
++        "limit": 40
++       }
++      },
++      {
++       "line": 10,
++       "code": "dup",
++       "params": {
++        "number": 277726,
++        "first_line": 9
++       }
++      },
++      {
++       "line": 11,
++       "code": "not_entry",
++       "params": {
++        "first": "REF12XA",
++        "second": "",
++        "modules": true
++       }
++      },
++      {
++       "line": 14,
++       "code": "replaced",
++       "params": {
++        "what": "name",
++        "text": "Q Data — 日本",
++        "stored": "Q Data"
++       }
++      }
++     ]
++    }
++   },
++   "noline": {
++    "records": [
++     [
++      100102,
++      "47656e6572616c20557365",
++      ""
++     ],
++     [
++      100103,
++      "576f726c6477696465205573657273",
++      ""
++     ],
++     [
++      200103,
++      "51204e65742057696465",
++      ""
++     ],
++     [
++      200201,
++      "537061636564206d6f64756c65",
++      ""
++     ],
++     [
++      200301,
++      "4443533030332041",
++      ""
++     ],
++     [
++      277726,
++      "41206e616d6520666172206c6f6e676572207468616e2074",
++      ""
++     ],
++     [
++      300404,
++      "512044617461",
++      ""
++     ],
++     [
++      395001,
++      "5afc7269636820d67374",
++      ""
++     ],
++     [
++      395002,
++      "42",
++      ""
++     ]
++    ],
++    "report": {
++     "replaced": 1,
++     "cut": 1,
++     "skipped": 0,
++     "unread": 1,
++     "dup": 1,
++     "split": 0,
++     "log": [
++      {
++       "line": 9,
++       "code": "cut",
++       "params": {
++        "what": "name",
++        "text": "A name far longer than twenty-four characters",
++        "stored": "A name far longer than t",
++        "limit": 24
++       }
++      },
++      {
++       "line": 10,
++       "code": "dup",
++       "params": {
++        "number": 277726,
++        "first_line": 9
++       }
++      },
++      {
++       "line": 11,
++       "code": "not_entry",
++       "params": {
++        "first": "REF12XA",
++        "second": "",
++        "modules": true
++       }
++      },
++      {
++       "line": 14,
++       "code": "replaced",
++       "params": {
++        "what": "name",
++        "text": "Q Data — 日本",
++        "stored": "Q Data"
++       }
++      }
++     ]
++    }
++   },
++   "filtered": {
++    "records": [
++     [
++      100102,
++      "47656e6572616c20557365",
++      ""
++     ],
++     [
++      200201,
++      "537061636564206d6f64756c65",
++      "4575726f706520b7206e6f20636f6465"
++     ],
++     [
++      277726,
++      "41206e616d6520666172206c6f6e676572207468616e2074",
++      "4a5020b72041206465736372697074696f6e20666172206c6f6e676572207468616e20666f727479"
++     ],
++     [
++      300404,
++      "512044617461",
++      "4a50"
++     ],
++     [
++      395001,
++      "5afc7269636820d67374",
++      "434820b7204772fcdf652061757320512d5374616474"
++     ],
++     [
++      395002,
++      "42",
++      "434820b7204772fcdf652061757320512d5374616474"
++     ]
++    ],
++    "report": {
++     "replaced": 1,
++     "cut": 2,
++     "skipped": 0,
++     "unread": 1,
++     "dup": 1,
++     "split": 0,
++     "log": [
++      {
++       "line": 9,
++       "code": "cut",
++       "params": {
++        "what": "name",
++        "text": "A name far longer than twenty-four characters",
++        "stored": "A name far longer than t",
++        "limit": 24
++       }
++      },
++      {
++       "line": 9,
++       "code": "cut",
++       "params": {
++        "what": "line",
++        "text": "JP · A description far longer than forty characters, to be cut",
++        "stored": "JP · A description far longer than forty",
++        "limit": 40
++       }
++      },
++      {
++       "line": 10,
++       "code": "dup",
++       "params": {
++        "number": 277726,
++        "first_line": 9
++       }
++      },
++      {
++       "line": 11,
++       "code": "not_entry",
++       "params": {
++        "first": "REF12XA",
++        "second": "",
++        "modules": true
++       }
++      },
++      {
++       "line": 14,
++       "code": "replaced",
++       "params": {
++        "what": "name",
++        "text": "Q Data — 日本",
++        "stored": "Q Data"
++       }
++      }
++     ]
++    }
++   }
++  },
++  "xlx": {
++   "file": "xlx950.txt",
++   "type": "xlx",
++   "countries": {
++    "US": 4
++   },
++   "keep": [
++    "US"
++   ],
++   "line": {
++    "records": [
++     [
++      64001,
++      "4120512057696465",
++      "555320b720512d4e65742073616d706c65207265666c6563746f72"
++     ],
++     [
++      64002,
++      "42",
++      "555320b720512d4e65742073616d706c65207265666c6563746f72"
++     ],
++     [
++      64005,
++      "45204563686f2054657374",
++      "555320b720512d4e65742073616d706c65207265666c6563746f72"
++     ],
++     [
++      64012,
++      "4c204563686f4c696e6b203733303130",
++      "555320b720512d4e65742073616d706c65207265666c6563746f72"
++     ]
++    ],
++    "report": {
++     "replaced": 0,
++     "cut": 0,
++     "skipped": 0,
++     "unread": 0,
++     "dup": 0,
++     "split": 0,
++     "log": []
++    }
++   },
++   "noline": {
++    "records": [
++     [
++      64001,
++      "4120512057696465",
++      ""
++     ],
++     [
++      64002,
++      "42",
++      ""
++     ],
++     [
++      64005,
++      "45204563686f2054657374",
++      ""
++     ],
++     [
++      64012,
++      "4c204563686f4c696e6b203733303130",
++      ""
++     ]
++    ],
++    "report": {
++     "replaced": 0,
++     "cut": 0,
++     "skipped": 0,
++     "unread": 0,
++     "dup": 0,
++     "split": 0,
++     "log": []
++    }
++   },
++   "filtered": {
++    "records": [
++     [
++      64001,
++      "4120512057696465",
++      "555320b720512d4e65742073616d706c65207265666c6563746f72"
++     ],
++     [
++      64002,
++      "42",
++      "555320b720512d4e65742073616d706c65207265666c6563746f72"
++     ],
++     [
++      64005,
++      "45204563686f2054657374",
++      "555320b720512d4e65742073616d706c65207265666c6563746f72"
++     ],
++     [
++      64012,
++      "4c204563686f4c696e6b203733303130",
++      "555320b720512d4e65742073616d706c65207265666c6563746f72"
++     ]
++    ],
++    "report": {
++     "replaced": 0,
++     "cut": 0,
++     "skipped": 0,
++     "unread": 0,
++     "dup": 0,
++     "split": 0,
++     "log": []
++    }
++   }
++  },
++  "p25": {
++   "file": "p25.txt",
++   "type": "p25",
++   "countries": {
++    "": 2,
++    "US": 4,
++    "CA": 1,
++    "ES": 1
++   },
++   "keep": [
++    "US",
++    "ES"
++   ],
++   "line": {
++    "records": [
++     [
++      10,
++      "506172726f74",
++      "555320b7206563686f"
++     ],
++     [
++      13,
++      "3133",
++      ""
++     ],
++     [
++      4001,
++      "4e7565766f2045737061f161",
++      "455320b720556e6120646573637269706369f36e20636f6e20f12079206de1732064652063756172"
++     ],
++     [
++      9999,
++      "556e6c696e6b",
++      ""
++     ],
++     [
++      31672,
++      "512d4e657420503235",
++      "555320b72051314242422773207265666c6563746f722c20616c6c2077656c636f6d65"
++     ],
++     [
++      31673,
++      "512d4e65742054776f",
++      "434120b7205175e96265632c206368657a205132434343"
++     ]
++    ],
++    "report": {
++     "replaced": 0,
++     "cut": 1,
++     "skipped": 0,
++     "unread": 2,
++     "dup": 1,
++     "split": 0,
++     "log": [
++      {
++       "line": 8,
++       "code": "range",
++       "params": {
++        "number": "70000000",
++        "max": 16777215
++       }
++      },
++      {
++       "line": 9,
++       "code": "not_entry",
++       "params": {
++        "first": "abc",
++        "second": "",
++        "modules": false
++       }
++      },
++      {
++       "line": 10,
++       "code": "cut",
++       "params": {
++        "what": "line",
++        "text": "ES · Una descripción con ñ y más de cuarenta letras",
++        "stored": "ES · Una descripción con ñ y más de cuar",
++        "limit": 40
++       }
++      },
++      {
++       "line": 11,
++       "code": "dup",
++       "params": {
++        "number": 31672,
++        "first_line": 6
++       }
++      }
++     ]
++    }
++   },
++   "noline": {
++    "records": [
++     [
++      10,
++      "506172726f74",
++      ""
++     ],
++     [
++      13,
++      "3133",
++      ""
++     ],
++     [
++      4001,
++      "4e7565766f2045737061f161",
++      ""
++     ],
++     [
++      9999,
++      "556e6c696e6b",
++      ""
++     ],
++     [
++      31672,
++      "512d4e657420503235",
++      ""
++     ],
++     [
++      31673,
++      "512d4e65742054776f",
++      ""
++     ]
++    ],
++    "report": {
++     "replaced": 0,
++     "cut": 0,
++     "skipped": 0,
++     "unread": 2,
++     "dup": 1,
++     "split": 0,
++     "log": [
++      {
++       "line": 8,
++       "code": "range",
++       "params": {
++        "number": "70000000",
++        "max": 16777215
++       }
++      },
++      {
++       "line": 9,
++       "code": "not_entry",
++       "params": {
++        "first": "abc",
++        "second": "",
++        "modules": false
++       }
++      },
++      {
++       "line": 11,
++       "code": "dup",
++       "params": {
++        "number": 31672,
++        "first_line": 6
++       }
++      }
++     ]
++    }
++   },
++   "filtered": {
++    "records": [
++     [
++      10,
++      "506172726f74",
++      "555320b7206563686f"
++     ],
++     [
++      4001,
++      "4e7565766f2045737061f161",
++      "455320b720556e6120646573637269706369f36e20636f6e20f12079206de1732064652063756172"
++     ],
++     [
++      31672,
++      "512d4e657420503235",
++      "555320b72051314242422773207265666c6563746f722c20616c6c2077656c636f6d65"
++     ]
++    ],
++    "report": {
++     "replaced": 0,
++     "cut": 1,
++     "skipped": 0,
++     "unread": 2,
++     "dup": 1,
++     "split": 0,
++     "log": [
++      {
++       "line": 8,
++       "code": "range",
++       "params": {
++        "number": "70000000",
++        "max": 16777215
++       }
++      },
++      {
++       "line": 9,
++       "code": "not_entry",
++       "params": {
++        "first": "abc",
++        "second": "",
++        "modules": false
++       }
++      },
++      {
++       "line": 10,
++       "code": "cut",
++       "params": {
++        "what": "line",
++        "text": "ES · Una descripción con ñ y más de cuarenta letras",
++        "stored": "ES · Una descripción con ñ y más de cuar",
++        "limit": 40
++       }
++      },
++      {
++       "line": 11,
++       "code": "dup",
++       "params": {
++        "number": 31672,
++        "first_line": 6
++       }
++      }
++     ]
++    }
++   }
++  },
++  "nxdn": {
++   "file": "nxdn.txt",
++   "type": "nxdn",
++   "countries": {
++    "US": 1,
++    "": 3,
++    "GR": 1
++   },
++   "keep": [
++    "GR"
++   ],
++   "line": {
++    "records": [
++     [
++      20,
++      "3230",
++      "475220b720512d48656c6c6173"
++     ],
++     [
++      21,
++      "506c61696e",
++      ""
++     ],
++     [
++      100,
++      "313030",
++      ""
++     ],
++     [
++      65000,
++      "512057696465204e58444e",
++      "555320b7205133444444"
++     ]
++    ],
++    "report": {
++     "replaced": 1,
++     "cut": 0,
++     "skipped": 1,
++     "unread": 0,
++     "dup": 0,
++     "split": 0,
++     "log": [
++      {
++       "line": 5,
++       "code": "replaced",
++       "params": {
++        "what": "name",
++        "text": "Ελλάδα",
++        "stored": ""
++       }
++      },
++      {
++       "line": 7,
++       "code": "sep",
++       "params": {
++        "sep": "a tab",
++        "file_sep": "';'"
++       }
++      }
++     ]
++    }
++   },
++   "noline": {
++    "records": [
++     [
++      20,
++      "3230",
++      ""
++     ],
++     [
++      21,
++      "506c61696e",
++      ""
++     ],
++     [
++      100,
++      "313030",
++      ""
++     ],
++     [
++      65000,
++      "512057696465204e58444e",
++      ""
++     ]
++    ],
++    "report": {
++     "replaced": 1,
++     "cut": 0,
++     "skipped": 1,
++     "unread": 0,
++     "dup": 0,
++     "split": 0,
++     "log": [
++      {
++       "line": 5,
++       "code": "replaced",
++       "params": {
++        "what": "name",
++        "text": "Ελλάδα",
++        "stored": ""
++       }
++      },
++      {
++       "line": 7,
++       "code": "sep",
++       "params": {
++        "sep": "a tab",
++        "file_sep": "';'"
++       }
++      }
++     ]
++    }
++   },
++   "filtered": {
++    "records": [
++     [
++      20,
++      "3230",
++      "475220b720512d48656c6c6173"
++     ]
++    ],
++    "report": {
++     "replaced": 1,
++     "cut": 0,
++     "skipped": 0,
++     "unread": 0,
++     "dup": 0,
++     "split": 0,
++     "log": [
++      {
++       "line": 5,
++       "code": "replaced",
++       "params": {
++        "what": "name",
++        "text": "Ελλάδα",
++        "stored": ""
++       }
++      }
++     ]
++    }
++   }
++  }
++ },
++ "file": "eNrt3cFr22YYx3HJdtTYaVkOZRsM2gd2WA/tsBPC2G6y5aYtwbXjhIayyxvpzSImS+aV3JDdCt12ak+l51577GX7T3YatGWnXgphPbWF9pWd0sNYDhsMZr4fnfy8j4yQfBE/PXIviI1bqzu/fPPt66dX1+JguOVvikilUndcu1WcmZ2Nna/XmiJupeZUbb12XO+vrG12L5d1z1mwde+43tsJeuVC2X/K1heP628BAAAAAMB/zvu5vMevc18OAAAAAMAcqzs/3fOW1nWqjUpkO9eO+9GNzCTRQRzp8rPJz20P5VfZnKSyeyiDlu/7spcZ0be0OcxS/fCu1xhITxdyw+6yHHRt8+DShkojSeL0+90zw7EKdSSjLJokerk7MdlY2540kzCLdLQYdIbN5qr4lfX20e+1T31J1UjLnjKSZOl32kixr1IpLlzr2718iXQemnhcxFn6lyZ7XMXhg8euN5BAFapyrf/jHwuNm29MHO7Lb3nxceeK/Y518+aJFjXJ7XEOCxUVrtv+mxV+IAAAAACAueC+cuyz/DXyfwAAAAAA5ljNuf2yuujLYJrefzaN+geXyjQ/V6NxosXovUSHRWZsSH7ScnWpK91wP5MtnRcnNZ5a3pg2btiHA+Sr1WareVI3VwgAAAAAgH+vYd/J59mNMwEAAAAAwPzynIbXV8ZkRX2awmubzFcrrVXn/vnTvYm+lUk3H6sjdaFbrm6n6v38fRj/mdoB/lSO5FBGz3Jbl3CizIsvve20HPx3Hj1y67NQ3/5JwOezjL/Vbre/yD/E+xdFJYkc6CTMRvp9+9ZB9knHL9snz3d1eFHCff2DDFY6nQ4XDAAAAACAf+Cszf8Xmf8HAAAAAODtfM//n62sNM+sb04n8K/oJFG5u9BPVJw616utZtO587q6NHs7gPR2gl5jFuSvBkHA2QMAAAAA4P/hHWdmMP0=",
++ "file_noline": "eNrt1zFKA1EUheF5iQ6ZiNha3so6IFnA6IDYBOIoAbtn3k0yMJmRN09cgVppaWXhFqzdh5WFoBuwFzTBNaRQ/u9U57a3OoOs8Ma0o4+H5523w36R5cfpkYi0TBKZRVrRr28AAAAAAPBnxTfLjZ+w7wEAAAAA+MeS6Pou3jjQSr0t5aRRszWqfekuC6fL6pvH27g7lIEGGS1uZ5v5uR2rk3ntLkp1nWw/7/V2Jf18XdtOpbJzlYn1UtbVVL2Ema0k3D+ZeCiZDfbqfb17+uWL8UxemmDMHh8AAAAAAGD1fgAiSFbz",
++ "defs": {
++  "dstar": "0101442d53544152207265666c6563746f720000000044535441522020200280000000000000000000000000000000000000",
++  "p25": "0101503235207265666c6563746f727300000000000050323552454620200120000000000f27000000000a00000000000000",
++  "nxdn": "01014e58444e207265666c6563746f727300000000004e58444e524546200140000000000f27000000000a00000000000000",
++  "xlx": "0101584c583935300000000000000000000000000000584c58393530202001130f06000000fa00e8fd0005fa000000000000"
++ },
++ "xlx_def": {
++  "name": "XLX950",
++  "tag": "XLX950",
++  "kind": "reflectors",
++  "modes": [
++   "dmr"
++  ],
++  "select": "dialed",
++  "connect_call": "private",
++  "gateway": 6,
++  "slot_locked": true,
++  "disconnect": {
++   "number": 64000,
++   "call": "private"
++  },
++  "status": {
++   "number": 65000,
++   "call": "private"
++  },
++  "echo": {
++   "number": 64005,
++   "call": "private"
++  }
++ },
++ "bind_dstar": "0100344eff00000000"
++}
+diff --git a/tests/fixtures/reflists/m17.txt b/tests/fixtures/reflists/m17.txt
+new file mode 100644
+index 0000000..86d4ad2
+--- /dev/null
++++ b/tests/fixtures/reflists/m17.txt
+@@ -0,0 +1,6 @@
++# M17 reflector modules (a made-up sample), gathered 2026-12-01 by tools/reflectors.py (access.json). Columns: M17 destination;name;description.
++# Reflector data provided by DVRef — https://dvref.com/ (CC-BY-4.0, https://creativecommons.org/licenses/by/4.0/; acceptable use: https://dvref.com/aup/). Descriptions trimmed to fit.
++M17-Q01 A;Q Wide;US · Q4EEE
++M17-Q01 E;Echo Test;US · Q4EEE
++URFQ02 B;Q Two;GB
++M17-TOOLONG A;Bad;US
+diff --git a/tests/fixtures/reflists/nxdn.txt b/tests/fixtures/reflists/nxdn.txt
+new file mode 100644
+index 0000000..f116b6a
+--- /dev/null
++++ b/tests/fixtures/reflists/nxdn.txt
+@@ -0,0 +1,7 @@
++# NXDN reflectors (a made-up sample), gathered 2026-12-01 by tools/reflectors.py (access.json). Columns: number;name;description.
++# Reflector data provided by DVRef — https://dvref.com/ (CC-BY-4.0, https://creativecommons.org/licenses/by/4.0/; acceptable use: https://dvref.com/aup/). Descriptions trimmed to fit.
++65000;Q Wide NXDN;US · Q3DDD
++100
++20;Ελλάδα;GR · Q-Hellas
++21;Plain;
++22	Tabbed;US · another separator
+diff --git a/tests/fixtures/reflists/p25.txt b/tests/fixtures/reflists/p25.txt
+new file mode 100644
+index 0000000..eadfe27
+--- /dev/null
++++ b/tests/fixtures/reflists/p25.txt
+@@ -0,0 +1,11 @@
++# P25 reflectors (a made-up sample), gathered 2026-12-01 by tools/reflectors.py (access.json). Columns: number;name;description.
++# Reflector data provided by DVRef — https://dvref.com/ (CC-BY-4.0, https://creativecommons.org/licenses/by/4.0/; acceptable use: https://dvref.com/aup/). Descriptions trimmed to fit.
++13
++10;Parrot;US · echo
++9999;Unlink;
++31672;Q-Net P25;US · Q1BBB's reflector, all welcome
++31673;Q-Net Two;CA · Québec, chez Q2CCC
++70000000;Too big;US · out of range
++abc;Not a number;US
++4001;Nuevo España;ES · Una descripción con ñ y más de cuarenta letras
++31672;Again;US · dup
+diff --git a/tests/fixtures/reflists/regen.py b/tests/fixtures/reflists/regen.py
+new file mode 100644
+index 0000000..e604335
+--- /dev/null
++++ b/tests/fixtures/reflists/regen.py
+@@ -0,0 +1,124 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: MIT
++# Copyright (c) 2026 The RadioFoundry Authors
++"""Expected results for tests/reflists.test.mjs, made by the firmware repository's tools/net_write.py itself (read_list
++with columns = { line = 2 } and without, encode_dirs, encode_def, encode_bind, and the XLX definition of
++xlx_from_dmrgateway). The country filter is done here on its own, in Python, and the filtered file read by
++net_write.py: the editor's filter must give the same entries. Run it again when net_write.py changes:
++
++  python3 tests/fixtures/reflists/regen.py PATH/TO/DM32-nxdn-p25/build/current/tools
++"""
++import base64
++import json
++import os
++import re
++import sys
++import tempfile
++import tomllib
++import zlib
++
++HERE = os.path.dirname(os.path.abspath(__file__))
++sys.path.insert(0, sys.argv[1])
++import net_write as nw  # noqa: E402
++
++BUILT = 1765100000
++COUNTRY = re.compile(r"([A-Z]{2})(?: ·|$)")
++# name, file, type, modules, the countries a filtered read keeps ("" = no country)
++CASES = [
++    ("dstar", "dstar.txt", "dstar", True, ["CH", "JP", ""]),
++    ("xlx", "xlx950.txt", "xlx", False, ["US"]),
++    ("p25", "p25.txt", "p25", False, ["US", "ES"]),
++    ("nxdn", "nxdn.txt", "nxdn", False, ["GR"]),
++]
++
++
++def rec_json(recs):
++    return [[n, a.hex(), b.hex()] for n, a, b in recs]
++
++
++def report_json(rep):
++    """The report as netdir.js newReport() keeps it: the counts, and the log without the file's name"""
++    count = lambda k: sum(n for _, n in rep.get(k, []))  # noqa: E731
++    return {"replaced": rep["replaced"], "cut": rep["cut"], "skipped": count("skipped"), "unread": count("unread"),
++            "dup": count("dup"), "split": count("split"),
++            "log": [{"line": n, "code": code, "params": params} for _, n, code, params in rep.get("log", [])]}
++
++
++def country(line, modules):
++    """The ISO code a data line's description begins with ("" for none); None for a line that is no entry"""
++    row = line.strip()
++    if not row or row.startswith("#"):
++        return None
++    cols = [c.strip() for c in row.split(nw.list_sep(row))]
++    entry = nw.module_number(cols[0]) is not None if modules else (cols[0].isascii() and cols[0].isdigit())
++    if not entry:
++        return None
++    m = COUNTRY.match(cols[2]) if len(cols) > 2 else None
++    return m[1] if m else ""
++
++
++def read(path, modules, line):
++    rep = {"replaced": 0, "cut": 0}
++    recs = nw.read_list(path, line_col=2 if line else None, report=rep, modules=modules)
++    return recs, rep
++
++
++def packed(data):
++    return base64.b64encode(zlib.compress(data, 9)).decode()
++
++
++out = {"built": BUILT, "lists": {}}
++dirs = []
++with tempfile.TemporaryDirectory() as tmp:
++    for name, fn, typ, modules, keep in CASES:
++        path = os.path.join(HERE, fn)
++        with open(path, encoding="utf-8") as f:
++            lines = f.read().splitlines()
++        codes = {}
++        for ln in lines:
++            c = country(ln, modules)
++            if c is not None:
++                codes[c] = codes.get(c, 0) + 1
++        recs, rep = read(path, modules, True)
++        plain, prep = read(path, modules, False)
++        cut = os.path.join(tmp, fn)
++        with open(cut, "w", encoding="utf-8") as f:
++            f.write("".join(("" if (c := country(ln, modules)) is not None and c not in keep else ln) + "\n" for ln in lines))
++        frecs, frep = read(cut, modules, True)
++        out["lists"][name] = {"file": fn, "type": typ, "countries": codes, "keep": keep,
++                              "line": {"records": rec_json(recs), "report": report_json(rep)},
++                              "noline": {"records": rec_json(plain), "report": report_json(prep)},
++                              "filtered": {"records": rec_json(frecs), "report": report_json(frep)}}
++        kind = 2 if modules else 1
++        dirs.append((nw.tag_bytes({"dstar": "DSTAR", "xlx": "XLX950", "p25": "P25REF", "nxdn": "NXDNREF"}[name]), kind, 2, recs))
++out["file"] = packed(nw.encode_dirs(dirs, BUILT))
++out["file_noline"] = packed(nw.encode_dirs([(b"DSTAR   ", 2, 1, read(os.path.join(HERE, "dstar.txt"), True, False)[0])], BUILT))
++
++# The definitions the editor makes for each list, as a definitions file would give them
++defs = {
++    "dstar": {"name": "D-STAR reflector", "tag": "DSTAR", "kind": "modules", "modes": ["dstar"]},
++    "p25": {"name": "P25 reflectors", "tag": "P25REF", "kind": "reflectors", "modes": ["p25"], "disconnect": 9999, "echo": 10},
++    "nxdn": {"name": "NXDN reflectors", "tag": "NXDNREF", "kind": "reflectors", "modes": ["nxdn"], "disconnect": 9999,
++             "echo": 10},
++}
++# XLX: the [XLX Network] of a hotspot linking XLX950 with the usual Base and TG, its module names the list's
++names = {}
++with open(os.path.join(HERE, "xlx950.txt"), encoding="utf-8") as f:
++    for ln in f:
++        if ln.startswith("#") or not ln.strip():
++            continue
++        label = ln.split(";")[1]
++        names[label[0]] = (label[2:].strip(), "")
++ini = {"startup": "950", "base": "64000", "tg": "6", "slot": "2", "usercontrol": "1"}
++text, _, _, _ = nw.xlx_from_dmrgateway(lambda k, d="": ini.get(k, d), names)
++xlx = tomllib.loads(text)["network"][0]
++xlx.pop("list", None)
++defs["xlx"] = xlx
++out["defs"] = {k: nw.encode_def(v).hex() for k, v in defs.items()}
++out["xlx_def"] = xlx
++# A D-STAR repeater channel bound to network 1 (the D-STAR list), as a definitions file's [[repeater]] binds it
++out["bind_dstar"] = nw.encode_bind(0, "QD-STAR Rptr", None, 0, 0).hex()
++with open(os.path.join(HERE, "expected.json"), "w") as f:
++    json.dump(out, f, indent=1, ensure_ascii=False)
++    f.write("\n")
++print(f"expected.json: {len(dirs)} directories, file {len(zlib.decompress(base64.b64decode(out['file'])))} bytes")
+diff --git a/tests/fixtures/reflists/xlx950.txt b/tests/fixtures/reflists/xlx950.txt
+new file mode 100644
+index 0000000..26b6197
+--- /dev/null
++++ b/tests/fixtures/reflists/xlx950.txt
+@@ -0,0 +1,7 @@
++# XLX950 modules through a hotspot's XLX network (DMRGateway Base 64000): a private call to 64000 + n picks module n. Columns: number;letter and name;the server's description.
++# The reflector's own DMR module IDs (4001 = A, access.json 'module_id') are for a hotspot whose DMR network points straight at the reflector.
++# Reflector data provided by DVRef — https://dvref.com/ (CC-BY-4.0, https://creativecommons.org/licenses/by/4.0/; acceptable use: https://dvref.com/aup/). Descriptions trimmed to fit.
++64001;A Q Wide;US · Q-Net sample reflector
++64002;B;US · Q-Net sample reflector
++64005;E Echo Test;US · Q-Net sample reflector
++64012;L EchoLink 73010;US · Q-Net sample reflector
+diff --git a/tests/fixtures/reflists/ysf.txt b/tests/fixtures/reflists/ysf.txt
+new file mode 100644
+index 0000000..bae3607
+--- /dev/null
++++ b/tests/fixtures/reflists/ysf.txt
+@@ -0,0 +1,6 @@
++# YSF reflectors (a line each) and the modules their server's dashboard gives a DG-ID (a made-up sample), gathered 2026-12-01 by tools/reflectors.py (access.json). Columns: reflector[:DG-ID];name;description.
++# Reflector data provided by DVRef — https://dvref.com/ (CC-BY-4.0, https://creativecommons.org/licenses/by/4.0/; acceptable use: https://dvref.com/aup/). Descriptions trimmed to fit.
++00950;QX-Q-NET;Q-Net room
++00950:10;A Wide;US · Q-Net
++00950:11;B Local;US · Q-Net
++123;Short;US
+diff --git a/tests/reflists.test.mjs b/tests/reflists.test.mjs
+new file mode 100644
+index 0000000..b2aeace
+--- /dev/null
++++ b/tests/reflists.test.mjs
+@@ -0,0 +1,212 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The RadioFoundry Authors
++// Reflector lists in the codeplug editor (codeplug/reflists.js; DM32-nxdn-p25 docs/spec/dmr-networks.md 4, 8, 9.3, 10):
++// each mode's list told apart, read with its description as the second line, cut to some countries, and loaded as a
++// network of its own, with the entries, warnings, directory bytes and definition bytes of tools/net_write.py
++// (fixtures/reflists/expected.json, made by regen.py from net_write.py itself); M17 and YSF lists read but never
++// written; the channel form's Network row offering each list to the channels of its mode only, and the binding the
++// loader writes; the lists packaged with the editor.
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { existsSync, readFileSync } from "node:fs";
++import { inflateSync } from "node:zlib";
++import { encodeDirs, decodeDirs, withDirectory, dirsFile, dirsUse, DIR_FILE_MAX, PAGE, KINDS } from "../static/js/codeplug/netdir.js";
++import { LIST_TYPES, detectList, attribution, gathered, countries, onlyCountries, readReflectors, readForeign, listNetwork, isEcho, bundleIndex, bundleText } from "../static/js/codeplug/reflists.js";
++import { encodeDef, newNetwork, fits, netMode, netEntries, NET_KEY } from "../static/js/codeplug/networks.js";
++import { networkOptions } from "../static/js/editor/networksview.js";
++import { empty, newChannel, numberAll } from "../static/js/codeplug/model.js";
++import { setKind } from "../static/js/codeplug/channelmodes.js";
++import { getValue } from "../static/js/codeplug/kv.js";
++
++const DIR = new URL("./fixtures/reflists/", import.meta.url);
++const X = JSON.parse(readFileSync(new URL("expected.json", DIR), "utf8"));
++const text = (f) => readFileSync(new URL(f, DIR), "utf8");
++const unpack = (b64) => new Uint8Array(inflateSync(Buffer.from(b64, "base64")));
++const hex = (b) => Buffer.from(b).toString("hex");
++const recs = (list) => list.map(([n, a, b]) => [n, hex(a), hex(b)]);
++const TAGS = { dstar: "DSTAR", xlx: "XLX950", p25: "P25REF", nxdn: "NXDNREF" };
++
++test("each mode's list is told apart: by its entries, its header, its file name", () => {
++	for (const c of Object.values(X.lists)) assert.equal(detectList(c.file, text(c.file))?.type, c.type, c.file);
++	assert.deepEqual(detectList("xlx950.txt", text("xlx950.txt")), { type: "xlx", xlx: "950", base: 64000 });
++	assert.equal(detectList("m17.txt", text("m17.txt")).type, "m17");
++	assert.equal(detectList("ysf.txt", text("ysf.txt")).type, "ysf");
++	// no header: the entries, then the file's name
++	assert.equal(detectList("list.txt", "REF001C\tWorldwide\n").type, "dstar");
++	assert.equal(detectList("list.txt", "M17-Q01 A;Q Wide\n").type, "m17");
++	assert.equal(detectList("list.txt", "00950:10;A Wide\n").type, "ysf");
++	assert.equal(detectList("my-nxdn.txt", "20;Q Net\n").type, "nxdn");
++	assert.deepEqual(detectList("XLX123.txt", "64001;A Main\n64002;B\n"), { type: "xlx", xlx: "123", base: 64000 });
++	// a talkgroup list is none of them
++	assert.equal(detectList("talkgroups.txt", "91;Worldwide\n3100;USA\n"), null);
++});
++
++test("the header's DVRef credit and date are kept for showing", () => {
++	const credit = attribution(text("dstar.txt"));
++	assert.equal(credit.length, 1);
++	assert.match(credit[0], /^Reflector data provided by DVRef — https:\/\/dvref\.com\/ \(CC-BY-4\.0/);
++	assert.equal(gathered(text("p25.txt")), "2026-12-01");
++	assert.deepEqual(attribution("91;Worldwide\n"), []);
++});
++
++for (const [name, c] of Object.entries(X.lists)) {
++	test(`${c.file}: net_write.py's entries and warnings, with columns = { line = 2 } and without, and cut to some countries`, () => {
++		const t = text(c.file);
++		const a = readReflectors(t, c.type);
++		assert.equal(a.strings, 2);
++		assert.deepEqual(recs(a.records), c.line.records);
++		assert.deepEqual(a.report, c.line.report);
++		const b = readReflectors(t, c.type, { line: false });
++		assert.equal(b.strings, 1);
++		assert.deepEqual(recs(b.records), c.noline.records);
++		assert.deepEqual(b.report, c.noline.report);
++		assert.deepEqual(countries(t, c.type), c.countries);
++		const f = readReflectors(t, c.type, { keep: new Set(c.keep) });
++		assert.deepEqual(recs(f.records), c.filtered.records, name);
++		assert.deepEqual(f.report, c.filtered.report, name);
++		// the lines left out are blanked: the log's numbers are the file's own
++		assert.equal(onlyCountries(t, c.type, new Set(c.keep)).split("\n").length, t.split("\n").length);
++	});
++}
++
++test("the directory file is net_write.py encode_dirs' bytes, second lines and all, and reads back", () => {
++	const dirs = Object.entries(X.lists).map(([name, c]) => {
++		const r = readReflectors(text(c.file), c.type);
++		return { tag: TAGS[name], kind: LIST_TYPES[c.type].kind, strings: r.strings, records: r.records };
++	});
++	const got = encodeDirs(dirs, X.built);
++	assert.ok(Buffer.from(got).equals(Buffer.from(unpack(X.file))), "bytes differ from net_write.py's");
++	const back = decodeDirs(got);
++	assert.deepEqual(back.list.map((d) => [d.tag, d.kind, d.strings, recs(d.records)]), dirs.map((d) => [d.tag, d.kind, 2, recs(d.records)]));
++	const plain = readReflectors(text("dstar.txt"), "dstar", { line: false });
++	assert.ok(Buffer.from(encodeDirs([{ tag: "DSTAR", kind: KINDS.modules, strings: 1, records: plain.records }], X.built)).equals(Buffer.from(unpack(X.file_noline))));
++});
++
++test("each list's network: the definition a definitions file gives (XLX: net_write.py --from-dmrgateway's)", () => {
++	for (const [name, c] of Object.entries(X.lists)) {
++		const found = detectList(c.file, text(c.file));
++		const r = readReflectors(text(c.file), c.type);
++		const net = listNetwork(found, r.records, name === "xlx" ? "XLX950" : null);
++		assert.equal(hex(encodeDef(net)), X.defs[name], name);
++		assert.equal(net.tag, TAGS[name]);
++	}
++	const xlx = listNetwork({ type: "xlx", xlx: "950", base: 64000 }, readReflectors(text("xlx950.txt"), "xlx").records);
++	assert.equal(xlx.name, "XLX950 hotspot");
++	assert.deepEqual([xlx.dialed, xlx.slotLocked, xlx.gateway, xlx.disconnect, xlx.echo], [true, true, 6, 64000, 64005]);
++	// another Base: no status call (known for 64000 only), the echo module counted from it
++	const other = listNetwork({ type: "xlx", xlx: "950", base: 4000 }, [[4005, Buffer.from("E Echo Test"), new Uint8Array(0)]]);
++	assert.deepEqual([other.disconnect, other.status, other.echo], [4000, 0, 4005]);
++	assert.ok(isEcho("Echo Test") && isEcho("EchoTest") && isEcho("Parrot"));
++	assert.ok(!isEcho("EchoLink 73010") && !isEcho("No echo") && !isEcho("Não é Echo"));
++	assert.equal(listNetwork({ type: "m17" }, []), null);
++	assert.equal(listNetwork({ type: "ysf" }, []), null);
++});
++
++test("M17 and YSF lists are read for showing and never become a directory", () => {
++	const m = readForeign(text("m17.txt"), "m17");
++	assert.deepEqual(m.rows.map((r) => r.key), ["M17-Q01 A", "M17-Q01 E", "URFQ02 B"]);
++	assert.deepEqual(m.unread, [6]);
++	assert.equal(m.rows[0].line, "US · Q4EEE".replace("·", "·"));
++	const y = readForeign(text("ysf.txt"), "ysf");
++	assert.deepEqual(y.rows.map((r) => r.key), ["00950", "00950:10", "00950:11"]);
++	assert.deepEqual(y.unread, [6]);
++	for (const type of ["m17", "ysf"]) {
++		assert.equal(LIST_TYPES[type].writable, false);
++		assert.throws(() => readReflectors(text(`${type}.txt`), type));
++	}
++});
++
++// --- A repeater entry picks the network: offered by its mode (spec 10, Fits), bound as the loader binds it (2.3) ---
++
++function codeplug() {
++	const m = empty();
++	const nets = Object.entries(X.lists).map(([name, c]) => listNetwork(detectList(c.file, text(c.file)), readReflectors(text(c.file), c.type).records));
++	m.networks.push(...nets,
++		newNetwork({ name: "Any talkgroups", tag: "TGS" }),
++		newNetwork({ name: "Dialed any", tag: "DIAL", dialed: true, gateway: 9 }),
++		newNetwork({ name: "DMR only", tag: "BM", modes: 1 }),
++		newNetwork({ name: "D-STAR calls", tag: "DSCALL", kind: 3 }));
++	const ch = (name, kind, mode = "dmr") => {
++		const c = newChannel({ name, mode });
++		m.channels.push(c);
++		if (kind) setKind(m, c, kind);
++		return c;
++	};
++	const channels = { dmr: ch("QDMR Hotspot", 0), fm: ch("QFM Rptr", 0, "fm"), p25: ch("QP25 Rptr", 2), p25t: ch("QP25 Trunk", 3), nxdn: ch("QNXDN Rptr", 4),
++		nxdns: ch("QNXDN Scr", 8), dstar: ch("QD-STAR Rptr", 9), ysf: ch("QYSF Rptr", 6), m17: ch("QM17 Rptr", 7) };
++	numberAll(m);
++	return { m, channels };
++}
++
++test("the channel form's Network row offers each list to the channels of its mode only", () => {
++	const { m, channels } = codeplug();
++	const offered = (c) => networkOptions(m, (k) => k, c).slice(1).map(([, label]) => label);
++	assert.deepEqual(offered(channels.dmr), ["XLX950 hotspot", "Any talkgroups", "Dialed any", "DMR only"]);
++	assert.deepEqual(offered(channels.p25), ["P25 reflectors", "Any talkgroups"]);
++	assert.deepEqual(offered(channels.nxdn), ["NXDN reflectors", "Any talkgroups"]);
++	assert.deepEqual(offered(channels.nxdns), ["NXDN reflectors", "Any talkgroups"]);
++	assert.deepEqual(offered(channels.dstar), ["D-STAR reflector"]);
++	for (const c of [channels.fm, channels.p25t, channels.ysf, channels.m17]) {
++		assert.equal(netMode(c), null);
++		assert.deepEqual(offered(c), []);
++	}
++	// the D-STAR call list is no channel's (9.4)
++	for (const md of ["dmr", "p25", "nxdn", "dstar"]) assert.ok(!fits({ ...newNetwork(), kind: 3 }, md));
++});
++
++test("a D-STAR channel bound to the D-STAR list: the binding is the loader's bytes", () => {
++	const { m, channels } = codeplug();
++	const dstar = m.networks.find((n) => n.tag === "DSTAR");
++	assert.equal(dstar.number, 1);
++	channels.dstar.netNetwork = dstar;
++	const out = netEntries(m, []);
++	assert.equal(hex(getValue(out, NET_KEY.bind + channels.dstar.number - 1)), X.bind_dstar);
++	assert.equal(hex(getValue(out, NET_KEY.def)), X.defs.dstar);
++});
++
++test("loaded lists go into the editor's directories and the file a write leaves", () => {
++	let dirs = null;
++	for (const [name, c] of Object.entries(X.lists)) {
++		const r = readReflectors(text(c.file), c.type);
++		dirs = withDirectory(dirs, TAGS[name], { kind: LIST_TYPES[c.type].kind, strings: r.strings, records: r.records, attribution: attribution(text(c.file)) }, X.built);
++	}
++	assert.ok(Buffer.from(dirsFile(dirs)).equals(Buffer.from(unpack(X.file))));
++	assert.equal(dirs.list[0].attribution.length, 1);
++	assert.equal(dirsUse(dirs).bytes, unpack(X.file).length);
++});
++
++// --- The lists packaged with the editor (tools/package_cps.py copies docs/data/reflectors here) ---
++
++const BUNDLE = new URL("../static/js/codeplug/lists/reflectors/", import.meta.url);
++const local = (u) => {
++	const p = new URL(u);
++	return Promise.resolve(existsSync(p) ? { ok: true, json: async () => JSON.parse(readFileSync(p, "utf8")), text: async () => readFileSync(p, "utf8") } : { ok: false, status: 404 });
++};
++
++test("the packaged lists: D-STAR, P25, NXDN and every XLX reflector, each read and loaded; M17 and YSF left out", { skip: !existsSync(new URL("index.json", BUNDLE)) }, async () => {
++	const index = await bundleIndex(local);
++	assert.match(index.gathered, /^\d{4}-\d{2}-\d{2}$/);
++	assert.match(index.attribution, /DVRef/);
++	assert.deepEqual(index.lists.map((l) => l.type), ["dstar", "p25", "nxdn"]);
++	assert.ok(index.xlx.length > 100);
++	let dirs = null;
++	const sizes = {};
++	for (const l of [...index.lists, { type: "xlx", file: index.xlx.find((x) => x.entries === 26)?.file ?? index.xlx[0].file }]) {
++		const t = await bundleText(l.file, local);
++		const found = detectList(l.file, t);
++		assert.equal(found?.type, l.type, l.file);
++		assert.ok(attribution(t).length || l.type === "xlx", l.file);
++		const r = readReflectors(t, l.type);
++		assert.ok(r.records.length > 0 && r.report.unread === 0, l.file);
++		const net = listNetwork(found, r.records);
++		const before = dirsUse(dirs).bytes;
++		dirs = withDirectory(dirs, net.tag, { kind: net.kind, strings: r.strings, records: r.records }, 1);
++		sizes[l.type] = dirsUse(dirs).bytes - before;
++	}
++	// all four with their second lines fit the radio's room together
++	assert.ok(dirsUse(dirs).bytes <= DIR_FILE_MAX, JSON.stringify(sizes));
++	for (const x of index.xlx) assert.equal(detectList(x.file, await bundleText(x.file, local))?.type, "xlx", x.file);
++	assert.equal((await local(new URL("m17.txt", BUNDLE).href)).ok, false);
++	assert.equal((await local(new URL("ysf.txt", BUNDLE).href)).ok, false);
++	assert.equal(PAGE, 4096);
++});

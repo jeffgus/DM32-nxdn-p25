@@ -1,8 +1,8 @@
 diff --git a/static/css/site.css b/static/css/site.css
-index 4ae078a..4c837e4 100644
+index 4f083a6e..05393de2 100644
 --- a/static/css/site.css
 +++ b/static/css/site.css
-@@ -1,862 +1,879 @@
+@@ -1,864 +1,881 @@
 -/* SPDX-License-Identifier: MIT */
 -/* Copyright (c) 2026 The RadioFoundry Authors */
 -/* Layout and components. Values come from tokens.css; this file holds structure only. */
@@ -943,6 +943,8 @@ index 4ae078a..4c837e4 100644
 -.grid-empty { text-align: center; padding: var(--space-5); }
 -.badge-bad { background: var(--bad-soft); color: var(--bad); }
 -dialog.editor-dialog { max-width: 52rem; max-height: calc(100vh - 4rem); overflow: auto; padding: var(--space-4); }
+-.ed-log { margin: var(--space-3) 0; }
+-.ed-log-lines { max-height: 16rem; overflow: auto; margin: var(--space-2) 0; padding-left: 0; list-style: none; font-family: var(--font-mono); }
 -.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--space-2) var(--space-4); align-items: start; }
 -.form-note { grid-column: 1 / -1; margin: 0; }
 -/* one field per line: the input at a readable width, its help under it at the text's width */
@@ -1476,6 +1478,8 @@ index 4ae078a..4c837e4 100644
 +.grid-empty { text-align: center; padding: var(--space-5); }
 +.badge-bad { background: var(--bad-soft); color: var(--bad); }
 +dialog.editor-dialog { max-width: 52rem; max-height: calc(100vh - 4rem); overflow: auto; padding: var(--space-4); }
++.ed-log { margin: var(--space-3) 0; }
++.ed-log-lines { max-height: 16rem; overflow: auto; margin: var(--space-2) 0; padding-left: 0; list-style: none; font-family: var(--font-mono); }
 +.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--space-2) var(--space-4); align-items: start; }
 +.form-note { grid-column: 1 / -1; margin: 0; }
 +/* one field per line: the input at a readable width, its help under it at the text's width */
@@ -1745,7 +1749,7 @@ index 4ae078a..4c837e4 100644
 +.aprs-codes { display: inline-flex; align-items: center; gap: 4px; }
 diff --git a/static/js/codeplug/aprssymbols.js b/static/js/codeplug/aprssymbols.js
 new file mode 100644
-index 0000000..9ab15ad
+index 00000000..9ab15adc
 --- /dev/null
 +++ b/static/js/codeplug/aprssymbols.js
 @@ -0,0 +1,247 @@
@@ -1998,7 +2002,7 @@ index 0000000..9ab15ad
 +}
 diff --git a/static/js/editor/aprspicker.js b/static/js/editor/aprspicker.js
 new file mode 100644
-index 0000000..eae3302
+index 00000000..eae3302b
 --- /dev/null
 +++ b/static/js/editor/aprspicker.js
 @@ -0,0 +1,80 @@
@@ -2083,7 +2087,7 @@ index 0000000..eae3302
 +	return { el: h("span", { class: "aprs-picker" }, button, panel), inputs: [button, search], show };
 +}
 diff --git a/static/js/editor/settingsview.js b/static/js/editor/settingsview.js
-index f16deec..601f435 100644
+index f16deec7..601f4359 100644
 --- a/static/js/editor/settingsview.js
 +++ b/static/js/editor/settingsview.js
 @@ -10,6 +10,7 @@ import { KEYS, FIELD_RECORDS, RAW_KEYS, keyValid } from "../codeplug/kv.js?v=0b0

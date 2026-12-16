@@ -27,10 +27,40 @@ Open in Chrome or Edge. Use the programming cable with the radio booted normally
 """
 
 
+def package_reflectors(src, dest):
+    """Copy the reflector lists the editor offers (docs/data/reflectors) and write their index.json: the day they were
+    gathered, the DVRef credit line, each mode's list and every XLX reflector's (number, file, modules, first names)"""
+    def data_lines(text):
+        return [l for l in text.splitlines() if l.strip() and not l.lstrip().startswith("#")]
+
+    def header(text):
+        return [l.lstrip("# ").strip() for l in text.splitlines() if l.startswith("#")]
+    dest.mkdir(parents=True, exist_ok=True)
+    index = {"gathered": "", "attribution": "", "lists": [], "xlx": []}
+    for kind in ("dstar", "p25", "nxdn"):
+        text = (src / f"{kind}.txt").read_text(encoding="utf-8")
+        shutil.copyfile(src / f"{kind}.txt", dest / f"{kind}.txt")
+        index["lists"].append({"type": kind, "file": f"{kind}.txt", "entries": len(data_lines(text))})
+        for line in header(text):
+            day = re.search(r"gathered (\d{4}-\d{2}-\d{2})", line)
+            index["gathered"] = max(index["gathered"], day[1]) if day else index["gathered"]
+            if "DVRef" in line and not index["attribution"]:
+                index["attribution"] = line
+    (dest / "dmr-xlx").mkdir(exist_ok=True)
+    for path in sorted((src / "dmr-xlx").glob("xlx*.txt")):
+        rows = data_lines(path.read_text(encoding="utf-8"))
+        names = [r.split(";")[1].strip()[2:].strip() for r in rows if r.count(";") >= 1]
+        shutil.copyfile(path, dest / "dmr-xlx" / path.name)
+        index["xlx"].append({"xlx": path.stem[3:].upper(), "file": f"dmr-xlx/{path.name}", "entries": len(rows),
+                             "names": ", ".join(n for n in names if n)[:60]})
+    (dest / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
 def package(out, source=URL, firmware_dir=ROOT / "dist"):
     strings = json.loads((ASSETS / "strings.json").read_text())
     # Later files override earlier ones (strings-dirs.json renames the ID database tab)
-    for extra in ("strings-dirs.json", "strings-settings.json", "strings-ctabs.json", "strings-aprs.json"):
+    for extra in ("strings-dirs.json", "strings-settings.json", "strings-ctabs.json", "strings-aprs.json",
+                  "strings-rptlist.json", "strings-refl.json"):
         more = json.loads((ASSETS / extra).read_text())
         for lang in strings:
             strings[lang].update(more[lang])
@@ -67,6 +97,11 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         git("apply", str(ASSETS / "aprs-symbols.patch"))
         # SmartBeaconing's seven settings (record 0xD970, Kenwood's units), in the APRS sub-tab
         git("apply", str(ASSETS / "aprs-smart.patch"))
+        # The repeater list: made from Icom's list or common CSV files, filtered, and read and written in its own area
+        git("apply", str(ASSETS / "repeater-list.patch"))
+        # Reflector lists: a mode's list loaded as a named network with its directory (D-STAR, DMR XLX, P25, NXDN), the
+        # generated lists packaged below for one click; M17 and YSF lists read and shown only (no directory on the radio yet)
+        git("apply", str(ASSETS / "reflector-lists.patch"))
         # No donation links or outside counters in this branch's editor (the jeffgus site's choice; see its
         # tools/debrand.py): support.js becomes inert, the supporter list and visit counter go
         (tree / "static/js/support.js").write_text("// SPDX-License-Identifier: MIT\n// No donation link after a write.\n"
@@ -83,6 +118,8 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         for name in ("brandmeister-talkgroups.txt", "TGList_TGIF.txt", "lists.json"):
             shutil.copyfile(ROOT / "docs/data/dmr" / name, lists / name)
         shutil.copyfile(ROOT / "docs/data/dstar/dstar-calls-quadnet.txt", lists / "dstar-calls-quadnet.txt")
+        # and the reflector lists (codeplug/reflists.js), with their index.json, in their own folder
+        package_reflectors(ROOT / "docs/data/reflectors", lists / "reflectors")
         # The matching package uses the same default signal tools as this firmware.
         shutil.copyfile(ASSETS / "signal-tools-custommodes.js", tree / "static/js/flasher/custommodes.js")
         # The pinned editor predates the DM-36. Its offline catalog drives serial identification.
@@ -128,7 +165,8 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
                         str(tree / "generator/optional-read-pin.test.mjs"), str(tree / "tests/networks.test.mjs"),
                         str(tree / "tests/netdir.test.mjs"), str(tree / "tests/settings-keys.test.mjs"),
                         str(tree / "tests/channel-tabs.test.mjs"), str(tree / "tests/bundled-lists.test.mjs"),
-                        str(tree / "tests/dstar-calls.test.mjs"), str(aprs_test)], check=True)
+                        str(tree / "tests/dstar-calls.test.mjs"), str(aprs_test), str(tree / "tests/rptlist.test.mjs"),
+                        str(tree / "tests/reflists.test.mjs")], check=True)
         paths = ["LICENSE", "NOTICE", "codeplug/index.html", "en/codeplug/index.html", "manifest.webmanifest"]
         for directory in ("static", "data"):
             paths.extend(p.relative_to(tree).as_posix() for p in sorted((tree / directory).rglob("*")) if p.is_file())
