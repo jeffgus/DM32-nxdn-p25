@@ -105,7 +105,7 @@ index 6720c37..522f27a 100644
  #if CONFIG_DMR
  void radio_req_reply_cancel(void);		// BACK on Home: end the DMR reply window
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index 4082c02..ae5c08f 100644
+index d5ffba6..7f5fabc 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
 @@ -8031,6 +8031,7 @@ static void air_stop(radio_sm_t *sm)
@@ -271,7 +271,7 @@ index cf190d9..94cb5b3 100644
  #if CONFIG_P25_TRUNK || CONFIG_NXDN
  	bool p25_req;			// PTT on a trunked channel (P25 or NXDN): a voice request waits for its grant
 diff --git a/core/radio/radio_task.c b/core/radio/radio_task.c
-index c65eddd..b338219 100644
+index 341becf..c2a24a6 100644
 --- a/core/radio/radio_task.c
 +++ b/core/radio/radio_task.c
 @@ -96,11 +96,10 @@ static radio_p25_settings_t pending_p25;	// radio_req_p25_settings -> the radio
@@ -355,7 +355,7 @@ index c65eddd..b338219 100644
  #if CONFIG_DMR
  bool radio_dmr_caller_text(uint32_t src, char *out, size_t len)
  {
-@@ -972,12 +958,6 @@ void radio_req_nxdn_settings(const radio_nxdn_settings_t *s) { nxdn_post(s, 0);
+@@ -973,12 +959,6 @@ void radio_req_nxdn_settings(const radio_nxdn_settings_t *s) { nxdn_post(s, 0);
  void radio_req_nxdn_quick(const radio_nxdn_settings_t *s, uint8_t mask) { nxdn_post(s, mask); }
  #endif
  #if CONFIG_YSF
@@ -368,7 +368,7 @@ index c65eddd..b338219 100644
  static void ysf_post(const radio_ysf_settings_t *s, uint8_t quick)
  {
  	if (view_lock == NULL) {
-@@ -990,6 +970,19 @@ static void ysf_post(const radio_ysf_settings_t *s, uint8_t quick)
+@@ -991,6 +971,19 @@ static void ysf_post(const radio_ysf_settings_t *s, uint8_t quick)
  }
  void radio_req_ysf_settings(const radio_ysf_settings_t *s) { ysf_post(s, 0); }
  void radio_req_ysf_quick(const radio_ysf_settings_t *s, uint8_t mask) { ysf_post(s, mask); }
@@ -928,6 +928,946 @@ index f9772c7..86ac9af 100644
  void radio_ysf_stats(radio_ysf_stats_t *out);
  void radio_ysf_reset_stats(void);
  #endif
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index c17d87e..c1640dc 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -312,7 +312,7 @@ msgctxt "KEYFN_WHY_YSF_ONLY"
+ msgid "DG-ID: YSF channels only"
+ msgstr "DG-ID: solo canales YSF"
+ 
+-#: core/ui/ui_app.c core/ui/ui_menus.c
++#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_wiresx.c
+ msgctxt "WHY_NOT_IN_BUILD"
+ msgid "Not in this build"
+ msgstr "No incluido en esta versión"
+@@ -1627,7 +1627,7 @@ msgctxt "DUAL_TITLE"
+ msgid "Dual Watch"
+ msgstr "Doble escucha"
+ 
+-#: core/ui/ui_dual.c
++#: core/ui/ui_dual.c core/ui/ui_wiresx.c
+ msgctxt "HINT_1_5_PICK_BACK"
+ msgid "1-5 pick  Back"
+ msgstr "1-5 elegir  Atrás"
+@@ -5877,81 +5877,6 @@ msgctxt "CPLUG_TITLE_OLD"
+ msgid "Old codeplug"
+ msgstr "Codeplug anterior"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_FIND"
+-msgid "Find node"
+-msgstr "Buscar nodo"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_CONNECT"
+-msgid "Connect by ID"
+-msgstr "Conectar por ID"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_DISCONNECT"
+-msgid "Disconnect"
+-msgstr "Desconectar"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_STATUS"
+-msgid "Status"
+-msgstr "Estado"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_NODE"
+-msgid "Node"
+-msgstr "Nodo"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_ROOM"
+-msgid "Room"
+-msgstr "Sala"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_READY"
+-msgid "Ready"
+-msgstr "Listo"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_WAITING"
+-msgid "Waiting for node"
+-msgstr "Esperando al nodo"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_LINKED"
+-msgid "Connected"
+-msgstr "Conectado"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_UNLINKED"
+-msgid "Disconnected"
+-msgstr "Desconectado"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_BUSY"
+-msgid "Node busy"
+-msgstr "Nodo ocupado"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_OFFLINE"
+-msgid "Unavailable"
+-msgstr "No disponible"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_NO_REPLY"
+-msgid "No reply"
+-msgstr "Sin respuesta"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_REFUSED"
+-msgid "TX refused"
+-msgstr "TX rechazado"
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_ENTER_ID"
+-msgid "Enter a 5-digit ID"
+-msgstr "Escribe un ID de 5 dígitos"
+-
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_FOUR_HINT"
+ msgid "4 digits then OK"
+@@ -7032,6 +6957,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
+ msgid "6.25k"
+ msgstr "6.25k"
+ 
++#: core/ui/ui_screens.c
++msgctxt "QUICK_VALUE_NODE"
++msgid "Node"
++msgstr ""
++
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_VALUE_ALL"
+ msgid "All"
+@@ -7181,3 +7111,118 @@ msgstr "Zona no legible por esta radio"
+ msgctxt "SHARE_ERR_OFFER_GONE"
+ msgid "The offer is gone"
+ msgstr "La oferta ya no existe"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_STILL_ASKING"
++msgid "Still asking the node"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_YSF_ONLY"
++msgid "Wires-X: on a YSF channel only"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_CONNECTING"
++msgid "Connecting..."
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_DISCONNECTING"
++msgid "Disconnecting..."
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_ASKING"
++msgid "Asking the node..."
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NO_ANSWER_TEXT"
++msgid "No answer from the node"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_CANT_SEND"
++msgid "Can't send now: channel in use, or no transmit here"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NO_ROOM_FOUND"
++msgid "No room found"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NODE_REFUSED_TEXT"
++msgid "The node couldn't connect"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_NOT_ASKED"
++msgid "Status asks the node. Each row transmits briefly."
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_STATE_BUSY"
++msgid "busy"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_STATE_NOT_CONNECTED"
++msgid "not connected"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_STATUS"
++msgid "Status"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_ROOMS"
++msgid "Rooms"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_SEARCH"
++msgid "Search rooms"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_CONNECT_ID"
++msgid "Connect by ID"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_DISCONNECT"
++msgid "Disconnect"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_ID_FIVE"
++msgid "A room ID has 5 digits"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_NO_ROOMS"
++msgid "The node has no rooms"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_PARTIAL"
++msgid "Part of the list was lost"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_PREVIOUS_PAGE"
++msgid "Previous page"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_NEXT_PAGE"
++msgid "Next page"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_HINT_ROOMS"
++msgid "OK connect  Back"
++msgstr ""
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index 5b6eb38..9b16807 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -312,7 +312,7 @@ msgctxt "KEYFN_WHY_YSF_ONLY"
+ msgid "DG-ID: YSF channels only"
+ msgstr "DG-ID : canaux YSF seulement"
+ 
+-#: core/ui/ui_app.c core/ui/ui_menus.c
++#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_wiresx.c
+ msgctxt "WHY_NOT_IN_BUILD"
+ msgid "Not in this build"
+ msgstr "Non disponible"
+@@ -1627,7 +1627,7 @@ msgctxt "DUAL_TITLE"
+ msgid "Dual Watch"
+ msgstr "Double écoute"
+ 
+-#: core/ui/ui_dual.c
++#: core/ui/ui_dual.c core/ui/ui_wiresx.c
+ msgctxt "HINT_1_5_PICK_BACK"
+ msgid "1-5 pick  Back"
+ msgstr "1-5 choix  Retour"
+@@ -5877,81 +5877,6 @@ msgctxt "CPLUG_TITLE_OLD"
+ msgid "Old codeplug"
+ msgstr "Ancien codeplug"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_FIND"
+-msgid "Find node"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_CONNECT"
+-msgid "Connect by ID"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_DISCONNECT"
+-msgid "Disconnect"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_STATUS"
+-msgid "Status"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_NODE"
+-msgid "Node"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_ROOM"
+-msgid "Room"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_READY"
+-msgid "Ready"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_WAITING"
+-msgid "Waiting for node"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_LINKED"
+-msgid "Connected"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_UNLINKED"
+-msgid "Disconnected"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_BUSY"
+-msgid "Node busy"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_OFFLINE"
+-msgid "Unavailable"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_NO_REPLY"
+-msgid "No reply"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_REFUSED"
+-msgid "TX refused"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_ENTER_ID"
+-msgid "Enter a 5-digit ID"
+-msgstr ""
+-
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_FOUR_HINT"
+ msgid "4 digits then OK"
+@@ -7032,6 +6957,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
+ msgid "6.25k"
+ msgstr "6.25k"
+ 
++#: core/ui/ui_screens.c
++msgctxt "QUICK_VALUE_NODE"
++msgid "Node"
++msgstr ""
++
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_VALUE_ALL"
+ msgid "All"
+@@ -7181,3 +7111,118 @@ msgstr "Zone non lue radio"
+ msgctxt "SHARE_ERR_OFFER_GONE"
+ msgid "The offer is gone"
+ msgstr "L'offre a expiré"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_STILL_ASKING"
++msgid "Still asking the node"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_YSF_ONLY"
++msgid "Wires-X: on a YSF channel only"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_CONNECTING"
++msgid "Connecting..."
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_DISCONNECTING"
++msgid "Disconnecting..."
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_ASKING"
++msgid "Asking the node..."
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NO_ANSWER_TEXT"
++msgid "No answer from the node"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_CANT_SEND"
++msgid "Can't send now: channel in use, or no transmit here"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NO_ROOM_FOUND"
++msgid "No room found"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NODE_REFUSED_TEXT"
++msgid "The node couldn't connect"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_NOT_ASKED"
++msgid "Status asks the node. Each row transmits briefly."
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_STATE_BUSY"
++msgid "busy"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_STATE_NOT_CONNECTED"
++msgid "not connected"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_STATUS"
++msgid "Status"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_ROOMS"
++msgid "Rooms"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_SEARCH"
++msgid "Search rooms"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_CONNECT_ID"
++msgid "Connect by ID"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_DISCONNECT"
++msgid "Disconnect"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_ID_FIVE"
++msgid "A room ID has 5 digits"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_NO_ROOMS"
++msgid "The node has no rooms"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_PARTIAL"
++msgid "Part of the list was lost"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_PREVIOUS_PAGE"
++msgid "Previous page"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_NEXT_PAGE"
++msgid "Next page"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_HINT_ROOMS"
++msgid "OK connect  Back"
++msgstr ""
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index bb3a39b..1614483 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -312,7 +312,7 @@ msgctxt "KEYFN_WHY_YSF_ONLY"
+ msgid "DG-ID: YSF channels only"
+ msgstr "DG-ID: solo canali YSF"
+ 
+-#: core/ui/ui_app.c core/ui/ui_menus.c
++#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_wiresx.c
+ msgctxt "WHY_NOT_IN_BUILD"
+ msgid "Not in this build"
+ msgstr "Non incluso in questa versione"
+@@ -1627,7 +1627,7 @@ msgctxt "DUAL_TITLE"
+ msgid "Dual Watch"
+ msgstr "Doppio ascolto"
+ 
+-#: core/ui/ui_dual.c
++#: core/ui/ui_dual.c core/ui/ui_wiresx.c
+ msgctxt "HINT_1_5_PICK_BACK"
+ msgid "1-5 pick  Back"
+ msgstr "1-5 scegli  Indietro"
+@@ -5877,81 +5877,6 @@ msgctxt "CPLUG_TITLE_OLD"
+ msgid "Old codeplug"
+ msgstr "Codeplug precedente"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_FIND"
+-msgid "Find node"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_CONNECT"
+-msgid "Connect by ID"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_DISCONNECT"
+-msgid "Disconnect"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_STATUS"
+-msgid "Status"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_NODE"
+-msgid "Node"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_ROOM"
+-msgid "Room"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_READY"
+-msgid "Ready"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_WAITING"
+-msgid "Waiting for node"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_LINKED"
+-msgid "Connected"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_UNLINKED"
+-msgid "Disconnected"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_BUSY"
+-msgid "Node busy"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_OFFLINE"
+-msgid "Unavailable"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_NO_REPLY"
+-msgid "No reply"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_REFUSED"
+-msgid "TX refused"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_ENTER_ID"
+-msgid "Enter a 5-digit ID"
+-msgstr ""
+-
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_FOUR_HINT"
+ msgid "4 digits then OK"
+@@ -7032,6 +6957,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
+ msgid "6.25k"
+ msgstr "6.25k"
+ 
++#: core/ui/ui_screens.c
++msgctxt "QUICK_VALUE_NODE"
++msgid "Node"
++msgstr ""
++
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_VALUE_ALL"
+ msgid "All"
+@@ -7181,3 +7111,118 @@ msgstr "Zona non leggibile qui"
+ msgctxt "SHARE_ERR_OFFER_GONE"
+ msgid "The offer is gone"
+ msgstr "L'offerta non c'è più"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_STILL_ASKING"
++msgid "Still asking the node"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_YSF_ONLY"
++msgid "Wires-X: on a YSF channel only"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_CONNECTING"
++msgid "Connecting..."
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_DISCONNECTING"
++msgid "Disconnecting..."
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_ASKING"
++msgid "Asking the node..."
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NO_ANSWER_TEXT"
++msgid "No answer from the node"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_CANT_SEND"
++msgid "Can't send now: channel in use, or no transmit here"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NO_ROOM_FOUND"
++msgid "No room found"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NODE_REFUSED_TEXT"
++msgid "The node couldn't connect"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_NOT_ASKED"
++msgid "Status asks the node. Each row transmits briefly."
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_STATE_BUSY"
++msgid "busy"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_STATE_NOT_CONNECTED"
++msgid "not connected"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_STATUS"
++msgid "Status"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_ROOMS"
++msgid "Rooms"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_SEARCH"
++msgid "Search rooms"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_CONNECT_ID"
++msgid "Connect by ID"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_DISCONNECT"
++msgid "Disconnect"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_ID_FIVE"
++msgid "A room ID has 5 digits"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_NO_ROOMS"
++msgid "The node has no rooms"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_PARTIAL"
++msgid "Part of the list was lost"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_PREVIOUS_PAGE"
++msgid "Previous page"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_NEXT_PAGE"
++msgid "Next page"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_HINT_ROOMS"
++msgid "OK connect  Back"
++msgstr ""
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index 9d9f3f7..10b118e 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -314,7 +314,7 @@ msgctxt "KEYFN_WHY_YSF_ONLY"
+ msgid "DG-ID: YSF channels only"
+ msgstr "DG-ID：仅限YSF信道"
+ 
+-#: core/ui/ui_app.c core/ui/ui_menus.c
++#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_wiresx.c
+ msgctxt "WHY_NOT_IN_BUILD"
+ msgid "Not in this build"
+ msgstr "本版本无"
+@@ -1629,7 +1629,7 @@ msgctxt "DUAL_TITLE"
+ msgid "Dual Watch"
+ msgstr "双守候"
+ 
+-#: core/ui/ui_dual.c
++#: core/ui/ui_dual.c core/ui/ui_wiresx.c
+ msgctxt "HINT_1_5_PICK_BACK"
+ msgid "1-5 pick  Back"
+ msgstr "1-5 选  返回"
+@@ -5879,81 +5879,6 @@ msgctxt "CPLUG_TITLE_OLD"
+ msgid "Old codeplug"
+ msgstr "旧电台频率"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_FIND"
+-msgid "Find node"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_CONNECT"
+-msgid "Connect by ID"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_DISCONNECT"
+-msgid "Disconnect"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_STATUS"
+-msgid "Status"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_NODE"
+-msgid "Node"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_ROOM"
+-msgid "Room"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_READY"
+-msgid "Ready"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_WAITING"
+-msgid "Waiting for node"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_LINKED"
+-msgid "Connected"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_UNLINKED"
+-msgid "Disconnected"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_BUSY"
+-msgid "Node busy"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_OFFLINE"
+-msgid "Unavailable"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_NO_REPLY"
+-msgid "No reply"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_REFUSED"
+-msgid "TX refused"
+-msgstr ""
+-
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_ENTER_ID"
+-msgid "Enter a 5-digit ID"
+-msgstr ""
+-
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_FOUR_HINT"
+ msgid "4 digits then OK"
+@@ -7034,6 +6959,11 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
+ msgid "6.25k"
+ msgstr "6.25k"
+ 
++#: core/ui/ui_screens.c
++msgctxt "QUICK_VALUE_NODE"
++msgid "Node"
++msgstr ""
++
+ #: core/ui/ui_screens.c
+ msgctxt "QUICK_VALUE_ALL"
+ msgid "All"
+@@ -7183,3 +7113,118 @@ msgstr "本机无法识别该区域"
+ msgctxt "SHARE_ERR_OFFER_GONE"
+ msgid "The offer is gone"
+ msgstr "该邀请已失效"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_STILL_ASKING"
++msgid "Still asking the node"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_YSF_ONLY"
++msgid "Wires-X: on a YSF channel only"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_CONNECTING"
++msgid "Connecting..."
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_DISCONNECTING"
++msgid "Disconnecting..."
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_ASKING"
++msgid "Asking the node..."
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NO_ANSWER_TEXT"
++msgid "No answer from the node"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_CANT_SEND"
++msgid "Can't send now: channel in use, or no transmit here"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NO_ROOM_FOUND"
++msgid "No room found"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NODE_REFUSED_TEXT"
++msgid "The node couldn't connect"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_NOT_ASKED"
++msgid "Status asks the node. Each row transmits briefly."
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_STATE_BUSY"
++msgid "busy"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_STATE_NOT_CONNECTED"
++msgid "not connected"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_STATUS"
++msgid "Status"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_ROOMS"
++msgid "Rooms"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_SEARCH"
++msgid "Search rooms"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_CONNECT_ID"
++msgid "Connect by ID"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_DISCONNECT"
++msgid "Disconnect"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_ID_FIVE"
++msgid "A room ID has 5 digits"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_NO_ROOMS"
++msgid "The node has no rooms"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_BODY_PARTIAL"
++msgid "Part of the list was lost"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_PREVIOUS_PAGE"
++msgid "Previous page"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_NEXT_PAGE"
++msgid "Next page"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_HINT_ROOMS"
++msgid "OK connect  Back"
++msgstr ""
 diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
 index 7d215ff..1e45500 100644
 --- a/core/ui/ui_app.c
@@ -976,7 +1916,7 @@ index 7d215ff..1e45500 100644
  	if (scanning != ui_st.scanning && (ui_svc_features() & UI_FEAT_SCAN)) {
  		ui_st.scanning = scanning;
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 052fe52..a42fe26 100644
+index 704ba21..3cd662b 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
 @@ -112,6 +112,9 @@ extern const ui_scr_def_t ui_satellite_passes_screen;	// ui_satellite.c
@@ -1038,7 +1978,7 @@ index 052fe52..a42fe26 100644
  	default: break;
  	}
  }
-@@ -11241,141 +11252,9 @@ static const ui_scr_def_t cpf_screen = {
+@@ -11245,141 +11256,9 @@ static const ui_scr_def_t cpf_screen = {
  	.count = cpf_count, .item = cpf_item, .select = cpf_select, .body = cpf_body,
  };
  
@@ -1180,7 +2120,7 @@ index 052fe52..a42fe26 100644
  #endif
  	[SCR_HOME] = &home_screen, [SCR_QUICK] = &quick_screen, [SCR_HUB] = &hub_screen,
  	[SCR_FIND] = &ui_find_screen,
-@@ -11501,4 +11380,7 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+@@ -11505,4 +11384,7 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
  	[SCR_DUAL] = &ui_dual_screen, [SCR_DUAL_PICK] = &ui_dual_pick_screen,
  	[SCR_DUAL_ZONE] = &ui_dual_zone_screen,
  #endif
@@ -1301,7 +2241,7 @@ index bcf8cfb..403a40d 100644
  // The tile kind at position 0..8 (keys 1..9) for this channel or the VFO
  bool ui_talkaround_available(const radio_view_t *v);
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index 147f27c..575473d 100644
+index 8a845e9..ea6964b 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
 @@ -107,10 +107,16 @@ bool ui_svc_air_target(uint32_t id);
@@ -2678,7 +3618,7 @@ index 80717ee..bacabca 100644
 +#endif
  #endif
 diff --git a/docs/build-config.md b/docs/build-config.md
-index 181b0d9..b4b2e37 100644
+index e16d845..cac33f9 100644
 --- a/docs/build-config.md
 +++ b/docs/build-config.md
 @@ -146,6 +146,7 @@ below are for an STM32F4 radio.
@@ -3076,7 +4016,7 @@ index 0fa7077..94fd4f3 100644
  				}
  			}
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index 3f7ff9b..917e288 100644
+index 511336c..80e229d 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
 @@ -4623,13 +4623,6 @@ void radio_req_nxdn_quick(const radio_nxdn_settings_t *s, uint8_t mask)
@@ -3472,7 +4412,7 @@ index 3f7ff9b..917e288 100644
  #if CONFIG_P25 && CONFIG_NXDN && CONFIG_YSF
  #if CONFIG_APRS_RX
  static void test_air_after_fm_capture(void)
-@@ -15305,12 +15395,17 @@ int main(int argc, char **argv)
+@@ -15314,12 +15404,17 @@ int main(int argc, char **argv)
  #if CONFIG_YSF
  	test_ysf_vfo_tx();
  	test_ysf_pcm_handoff();
@@ -3742,7 +4682,7 @@ index 16e99b9..ac2baf6 100644
  		hotspot_on = strcmp(arg, "on") == 0;
  #if CONFIG_HOTSPOT_M17
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 601191e..25449b1 100644
+index 67f2343..7185561 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
 @@ -121,10 +121,6 @@ static const flow_t flows[] = {

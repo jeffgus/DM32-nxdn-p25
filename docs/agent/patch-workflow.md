@@ -134,3 +134,12 @@ my-radio-digital-identity's My radio rows and uiFlowTest defines beside ours; ap
 SmartBeaconing's; the fork's `gps:on` sim token against our `gps:LAT,LON` (ours now leaves on/off to it); the fork's
 zone/VFO stop checks before our `caller_checks()`. A key whose English a patch changes keeps the old translation in
 `i18n.py --sync`: check for stale `msgstr` after each patch with catalogs (M17_ROW_ECHO, SET_LABEL_SEND_IN_DMR_CALLS).
+
+On 2026-12-16 (fork e11171e, which merged several of our PRs): the per-patch `git apply --3way --exclude='core/ui/lang/*'`
+loop, with `i18n.py --sync` after each patch and every catalog entry the patch had added or changed taken from the old
+tree after it (by key and English), was enough; then each patch whose original no longer gives its tree byte for byte
+was regenerated. A fork patch that is one of ours merged (`afsk-twist`) leaves our series; a fork overlay with the same
+name as ours (`caller-details`) makes ours `*-series`. The editor's patches were re-fitted as a commit chain in a
+scratch clone of the pinned editor (cherry-pick of ours onto the fork's merged `networks` and `channel-tabs`). Conflicts:
+the fork's MGRS position format against Units (`ui_svc.h`) and against settings-keys' 17-settings.md rows; the
+positionFormat key (0xD961) now goes to 4.

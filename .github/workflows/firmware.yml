@@ -15,6 +15,7 @@ name: Firmware
 on:
   push:
     branches: [main]
+    paths-ignore: [".github/workflows/dm32-languages.yml"]
   pull_request:
     branches: [main]
   workflow_dispatch:

@@ -271,7 +271,7 @@ index 36b0c74..a2c92e2 100644
  static inline int radio_tone_row(uint16_t key)
  {
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index 54f72cd..1c52c19 100644
+index da412d9..d4bf8c8 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
 @@ -2200,7 +2200,10 @@ static const char *find_name_text_in(radio_sm_t *sm, uint32_t id, bool group, bo
@@ -287,7 +287,7 @@ index 54f72cd..1c52c19 100644
  		}
  #endif
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index b81c819..cc08524 100644
+index 8f9af21..25a5f44 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
 @@ -4003,9 +4003,9 @@ msgid "AMBE+2 codec: DVSI (stock)"
@@ -315,7 +315,7 @@ index b81c819..cc08524 100644
  #: core/ui/ui_menus.c
  msgctxt "CRASH_BODY_NONE"
  msgid "No crash recorded."
-@@ -4762,6 +4767,11 @@ msgctxt "SET_VALUE_ACCENT_PINK"
+@@ -4767,6 +4772,11 @@ msgctxt "SET_VALUE_ACCENT_PINK"
  msgid "Pink"
  msgstr "Rosa"
  
@@ -327,7 +327,7 @@ index b81c819..cc08524 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_STYLE_CENTERED"
  msgid "Centered Home"
-@@ -4847,10 +4857,10 @@ msgctxt "SET_VALUE_THEME_NIGHT_GREEN"
+@@ -4852,10 +4862,10 @@ msgctxt "SET_VALUE_THEME_NIGHT_GREEN"
  msgid "Night Shift Green"
  msgstr "Noche (verde)"
  
@@ -342,7 +342,7 @@ index b81c819..cc08524 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_ACCENT_RED"
-@@ -4908,9 +4918,14 @@ msgid "Deg min sec"
+@@ -4913,9 +4923,14 @@ msgid "Deg min sec"
  msgstr "Gra min seg"
  
  #: core/ui/ui_menus.c
@@ -360,7 +360,7 @@ index b81c819..cc08524 100644
  
  #: core/ui/ui_menus.c
  msgctxt "KEYFN_VALUE_NOTHING"
-@@ -5027,6 +5042,11 @@ msgctxt "SET_VALUE_UPDOWN_CHANNEL"
+@@ -5032,6 +5047,11 @@ msgctxt "SET_VALUE_UPDOWN_CHANNEL"
  msgid "Channel"
  msgstr "Canal"
  
@@ -372,7 +372,7 @@ index b81c819..cc08524 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_MSGFMT_ETSI_SHORT"
  msgid "ETSI short"
-@@ -5038,15 +5058,35 @@ msgid "By DMR ID"
+@@ -5043,15 +5063,35 @@ msgid "By DMR ID"
  msgstr "Por ID DMR"
  
  #: core/ui/ui_menus.c
@@ -411,7 +411,7 @@ index b81c819..cc08524 100644
  #: core/ui/ui_menus.c
  msgctxt "SCAN_CURRENT_FREQ"
  msgid "Current frequency"
-@@ -5097,6 +5137,11 @@ msgctxt "SCAN_HOLD_TIME"
+@@ -5102,6 +5142,11 @@ msgctxt "SCAN_HOLD_TIME"
  msgid "Scan hold time"
  msgstr "Tiempo de pausa"
  
@@ -423,7 +423,7 @@ index b81c819..cc08524 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_PERMIT_CHIRP"
  msgid "Chirp"
-@@ -5108,9 +5153,19 @@ msgid "Triple beep"
+@@ -5113,9 +5158,19 @@ msgid "Triple beep"
  msgstr "Triple pitido"
  
  #: core/ui/ui_menus.c
@@ -446,7 +446,7 @@ index b81c819..cc08524 100644
  
  #: core/ui/ui_menus.c core/ui/ui_screens.c
  msgctxt "TITLE_VOLUME"
-@@ -5128,9 +5183,9 @@ msgid "Tone volume"
+@@ -5133,9 +5188,9 @@ msgid "Tone volume"
  msgstr "Volumen de tonos"
  
  #: core/ui/ui_menus.c
@@ -459,7 +459,7 @@ index b81c819..cc08524 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_CALL_END_TONE"
-@@ -5162,11 +5217,6 @@ msgctxt "SET_LABEL_EMERGENCY_TONE"
+@@ -5167,11 +5222,6 @@ msgctxt "SET_LABEL_EMERGENCY_TONE"
  msgid "Emergency tone"
  msgstr "Tono de emergencia"
  
@@ -471,7 +471,7 @@ index b81c819..cc08524 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_MESSAGE_TONE"
  msgid "Message / alert tones"
-@@ -5177,11 +5227,6 @@ msgctxt "SET_LABEL_VIBRATE"
+@@ -5182,11 +5232,6 @@ msgctxt "SET_LABEL_VIBRATE"
  msgid "Vibrate"
  msgstr "Vibrar"
  
@@ -483,7 +483,7 @@ index b81c819..cc08524 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_ROGER_BEEP"
  msgid "FM roger beep"
-@@ -5198,9 +5243,9 @@ msgid "FM MDC unit ID"
+@@ -5203,9 +5248,9 @@ msgid "FM MDC unit ID"
  msgstr "ID de unidad MDC en FM"
  
  #: core/ui/ui_menus.c
@@ -496,7 +496,7 @@ index b81c819..cc08524 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_DIGITAL_RX_LEVEL"
-@@ -5218,9 +5263,9 @@ msgid "Digital RX treble"
+@@ -5223,9 +5268,9 @@ msgid "Digital RX treble"
  msgstr "Agudos RX digital"
  
  #: core/ui/ui_menus.c
@@ -509,7 +509,7 @@ index b81c819..cc08524 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_BRIGHTNESS"
-@@ -5322,6 +5367,16 @@ msgctxt "SET_VALUE_DSTAR_TONE_TREBLE"
+@@ -5327,6 +5372,16 @@ msgctxt "SET_VALUE_DSTAR_TONE_TREBLE"
  msgid "Treble"
  msgstr "Agudos"
  
@@ -526,7 +526,7 @@ index b81c819..cc08524 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_REPLY_WINDOW"
  msgid "Reply window"
-@@ -5457,11 +5512,6 @@ msgctxt "SET_LABEL_POSITION_FORMAT"
+@@ -5462,11 +5517,6 @@ msgctxt "SET_LABEL_POSITION_FORMAT"
  msgid "Position format"
  msgstr "Formato"
  
@@ -538,7 +538,7 @@ index b81c819..cc08524 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_ANSWER_GPS_REQUESTS"
  msgid "Answer GPS requests"
-@@ -5712,6 +5762,11 @@ msgctxt "KEYFN_VALUE_NEXT_ZONE_VFO"
+@@ -5717,6 +5767,11 @@ msgctxt "KEYFN_VALUE_NEXT_ZONE_VFO"
  msgid "Next zone/VFO"
  msgstr "Zona sig./VFO"
  
@@ -550,7 +550,7 @@ index b81c819..cc08524 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_WHY_PRIVACY_VFO_AES"
  msgid "The VFO uses its own: NXDN AES"
-@@ -5977,6 +6032,11 @@ msgctxt "SCAN_MENU_START"
+@@ -5982,6 +6037,11 @@ msgctxt "SCAN_MENU_START"
  msgid "Start scan"
  msgstr "Iniciar escaneo"
  
@@ -562,7 +562,7 @@ index b81c819..cc08524 100644
  #: core/ui/ui_menus.c
  msgctxt "SCAN_ROW_SKIP_FOR_NOW"
  msgid "Skip channel for now"
-@@ -7507,7 +7567,7 @@ msgctxt "APRS_ERR_COMMENT_NOT_SAVED"
+@@ -7512,7 +7572,7 @@ msgctxt "APRS_ERR_COMMENT_NOT_SAVED"
  msgid "Comment not saved: no APRS set in the codeplug"
  msgstr "Comentario no guardado: sin APRS en el codeplug"
  
@@ -572,7 +572,7 @@ index b81c819..cc08524 100644
  msgid "Couldn't write the codeplug: not saved"
  msgstr "Error al escribir codeplug: no guardado"
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index 47cc859..69e3d5e 100644
+index 3c0d87e..c00f053 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
 @@ -4003,9 +4003,9 @@ msgid "AMBE+2 codec: DVSI (stock)"
@@ -600,7 +600,7 @@ index 47cc859..69e3d5e 100644
  #: core/ui/ui_menus.c
  msgctxt "CRASH_BODY_NONE"
  msgid "No crash recorded."
-@@ -4762,6 +4767,11 @@ msgctxt "SET_VALUE_ACCENT_PINK"
+@@ -4767,6 +4772,11 @@ msgctxt "SET_VALUE_ACCENT_PINK"
  msgid "Pink"
  msgstr "Rose"
  
@@ -612,7 +612,7 @@ index 47cc859..69e3d5e 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_STYLE_CENTERED"
  msgid "Centered Home"
-@@ -4847,10 +4857,10 @@ msgctxt "SET_VALUE_THEME_NIGHT_GREEN"
+@@ -4852,10 +4862,10 @@ msgctxt "SET_VALUE_THEME_NIGHT_GREEN"
  msgid "Night Shift Green"
  msgstr "Nuit (vert)"
  
@@ -627,7 +627,7 @@ index 47cc859..69e3d5e 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_ACCENT_RED"
-@@ -4908,9 +4918,14 @@ msgid "Deg min sec"
+@@ -4913,9 +4923,14 @@ msgid "Deg min sec"
  msgstr "Deg min sec"
  
  #: core/ui/ui_menus.c
@@ -645,7 +645,7 @@ index 47cc859..69e3d5e 100644
  
  #: core/ui/ui_menus.c
  msgctxt "KEYFN_VALUE_NOTHING"
-@@ -5027,6 +5042,11 @@ msgctxt "SET_VALUE_UPDOWN_CHANNEL"
+@@ -5032,6 +5047,11 @@ msgctxt "SET_VALUE_UPDOWN_CHANNEL"
  msgid "Channel"
  msgstr "Canal"
  
@@ -657,7 +657,7 @@ index 47cc859..69e3d5e 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_MSGFMT_ETSI_SHORT"
  msgid "ETSI short"
-@@ -5038,15 +5058,35 @@ msgid "By DMR ID"
+@@ -5043,15 +5063,35 @@ msgid "By DMR ID"
  msgstr "Par ID DMR"
  
  #: core/ui/ui_menus.c
@@ -696,7 +696,7 @@ index 47cc859..69e3d5e 100644
  #: core/ui/ui_menus.c
  msgctxt "SCAN_CURRENT_FREQ"
  msgid "Current frequency"
-@@ -5097,6 +5137,11 @@ msgctxt "SCAN_HOLD_TIME"
+@@ -5102,6 +5142,11 @@ msgctxt "SCAN_HOLD_TIME"
  msgid "Scan hold time"
  msgstr "Temps de pause"
  
@@ -708,7 +708,7 @@ index 47cc859..69e3d5e 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_PERMIT_CHIRP"
  msgid "Chirp"
-@@ -5108,9 +5153,19 @@ msgid "Triple beep"
+@@ -5113,9 +5158,19 @@ msgid "Triple beep"
  msgstr "Triple bip"
  
  #: core/ui/ui_menus.c
@@ -731,7 +731,7 @@ index 47cc859..69e3d5e 100644
  
  #: core/ui/ui_menus.c core/ui/ui_screens.c
  msgctxt "TITLE_VOLUME"
-@@ -5128,9 +5183,9 @@ msgid "Tone volume"
+@@ -5133,9 +5188,9 @@ msgid "Tone volume"
  msgstr "Volume des bips"
  
  #: core/ui/ui_menus.c
@@ -744,7 +744,7 @@ index 47cc859..69e3d5e 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_CALL_END_TONE"
-@@ -5162,11 +5217,6 @@ msgctxt "SET_LABEL_EMERGENCY_TONE"
+@@ -5167,11 +5222,6 @@ msgctxt "SET_LABEL_EMERGENCY_TONE"
  msgid "Emergency tone"
  msgstr "Tonalité urgence"
  
@@ -756,7 +756,7 @@ index 47cc859..69e3d5e 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_MESSAGE_TONE"
  msgid "Message / alert tones"
-@@ -5177,11 +5227,6 @@ msgctxt "SET_LABEL_VIBRATE"
+@@ -5182,11 +5232,6 @@ msgctxt "SET_LABEL_VIBRATE"
  msgid "Vibrate"
  msgstr "Vibration"
  
@@ -768,7 +768,7 @@ index 47cc859..69e3d5e 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_ROGER_BEEP"
  msgid "FM roger beep"
-@@ -5198,9 +5243,9 @@ msgid "FM MDC unit ID"
+@@ -5203,9 +5248,9 @@ msgid "FM MDC unit ID"
  msgstr "ID radio MDC en FM"
  
  #: core/ui/ui_menus.c
@@ -781,7 +781,7 @@ index 47cc859..69e3d5e 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_DIGITAL_RX_LEVEL"
-@@ -5218,9 +5263,9 @@ msgid "Digital RX treble"
+@@ -5223,9 +5268,9 @@ msgid "Digital RX treble"
  msgstr ""
  
  #: core/ui/ui_menus.c
@@ -794,7 +794,7 @@ index 47cc859..69e3d5e 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_BRIGHTNESS"
-@@ -5322,6 +5367,16 @@ msgctxt "SET_VALUE_DSTAR_TONE_TREBLE"
+@@ -5327,6 +5372,16 @@ msgctxt "SET_VALUE_DSTAR_TONE_TREBLE"
  msgid "Treble"
  msgstr "Aigus"
  
@@ -811,7 +811,7 @@ index 47cc859..69e3d5e 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_REPLY_WINDOW"
  msgid "Reply window"
-@@ -5457,11 +5512,6 @@ msgctxt "SET_LABEL_POSITION_FORMAT"
+@@ -5462,11 +5517,6 @@ msgctxt "SET_LABEL_POSITION_FORMAT"
  msgid "Position format"
  msgstr "Format de position"
  
@@ -823,7 +823,7 @@ index 47cc859..69e3d5e 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_ANSWER_GPS_REQUESTS"
  msgid "Answer GPS requests"
-@@ -5712,6 +5762,11 @@ msgctxt "KEYFN_VALUE_NEXT_ZONE_VFO"
+@@ -5717,6 +5767,11 @@ msgctxt "KEYFN_VALUE_NEXT_ZONE_VFO"
  msgid "Next zone/VFO"
  msgstr "Zone suiv./VFO"
  
@@ -835,7 +835,7 @@ index 47cc859..69e3d5e 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_WHY_PRIVACY_VFO_AES"
  msgid "The VFO uses its own: NXDN AES"
-@@ -5977,6 +6032,11 @@ msgctxt "SCAN_MENU_START"
+@@ -5982,6 +6037,11 @@ msgctxt "SCAN_MENU_START"
  msgid "Start scan"
  msgstr "Lancer le balayage"
  
@@ -847,7 +847,7 @@ index 47cc859..69e3d5e 100644
  #: core/ui/ui_menus.c
  msgctxt "SCAN_ROW_SKIP_FOR_NOW"
  msgid "Skip channel for now"
-@@ -7507,7 +7567,7 @@ msgctxt "APRS_ERR_COMMENT_NOT_SAVED"
+@@ -7512,7 +7572,7 @@ msgctxt "APRS_ERR_COMMENT_NOT_SAVED"
  msgid "Comment not saved: no APRS set in the codeplug"
  msgstr "Commentaire non enregistré : pas d'APRS dans le codeplug"
  
@@ -857,7 +857,7 @@ index 47cc859..69e3d5e 100644
  msgid "Couldn't write the codeplug: not saved"
  msgstr "Erreur écrit codeplug"
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index 6712734..261714e 100644
+index ed4054c..239a7e6 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
 @@ -4003,9 +4003,9 @@ msgid "AMBE+2 codec: DVSI (stock)"
@@ -885,7 +885,7 @@ index 6712734..261714e 100644
  #: core/ui/ui_menus.c
  msgctxt "CRASH_BODY_NONE"
  msgid "No crash recorded."
-@@ -4762,6 +4767,11 @@ msgctxt "SET_VALUE_ACCENT_PINK"
+@@ -4767,6 +4772,11 @@ msgctxt "SET_VALUE_ACCENT_PINK"
  msgid "Pink"
  msgstr "Rosa"
  
@@ -897,7 +897,7 @@ index 6712734..261714e 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_STYLE_CENTERED"
  msgid "Centered Home"
-@@ -4847,10 +4857,10 @@ msgctxt "SET_VALUE_THEME_NIGHT_GREEN"
+@@ -4852,10 +4862,10 @@ msgctxt "SET_VALUE_THEME_NIGHT_GREEN"
  msgid "Night Shift Green"
  msgstr "Notte (verde)"
  
@@ -912,7 +912,7 @@ index 6712734..261714e 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_ACCENT_RED"
-@@ -4908,9 +4918,14 @@ msgid "Deg min sec"
+@@ -4913,9 +4923,14 @@ msgid "Deg min sec"
  msgstr "Gr min sec"
  
  #: core/ui/ui_menus.c
@@ -930,7 +930,7 @@ index 6712734..261714e 100644
  
  #: core/ui/ui_menus.c
  msgctxt "KEYFN_VALUE_NOTHING"
-@@ -5027,6 +5042,11 @@ msgctxt "SET_VALUE_UPDOWN_CHANNEL"
+@@ -5032,6 +5047,11 @@ msgctxt "SET_VALUE_UPDOWN_CHANNEL"
  msgid "Channel"
  msgstr "Canale"
  
@@ -942,7 +942,7 @@ index 6712734..261714e 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_MSGFMT_ETSI_SHORT"
  msgid "ETSI short"
-@@ -5038,15 +5058,35 @@ msgid "By DMR ID"
+@@ -5043,15 +5063,35 @@ msgid "By DMR ID"
  msgstr "Per ID DMR"
  
  #: core/ui/ui_menus.c
@@ -981,7 +981,7 @@ index 6712734..261714e 100644
  #: core/ui/ui_menus.c
  msgctxt "SCAN_CURRENT_FREQ"
  msgid "Current frequency"
-@@ -5097,6 +5137,11 @@ msgctxt "SCAN_HOLD_TIME"
+@@ -5102,6 +5142,11 @@ msgctxt "SCAN_HOLD_TIME"
  msgid "Scan hold time"
  msgstr "Durata pausa"
  
@@ -993,7 +993,7 @@ index 6712734..261714e 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_PERMIT_CHIRP"
  msgid "Chirp"
-@@ -5108,9 +5153,19 @@ msgid "Triple beep"
+@@ -5113,9 +5158,19 @@ msgid "Triple beep"
  msgstr "Triplo bip"
  
  #: core/ui/ui_menus.c
@@ -1016,7 +1016,7 @@ index 6712734..261714e 100644
  
  #: core/ui/ui_menus.c core/ui/ui_screens.c
  msgctxt "TITLE_VOLUME"
-@@ -5128,9 +5183,9 @@ msgid "Tone volume"
+@@ -5133,9 +5188,9 @@ msgid "Tone volume"
  msgstr "Volume toni"
  
  #: core/ui/ui_menus.c
@@ -1029,7 +1029,7 @@ index 6712734..261714e 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_CALL_END_TONE"
-@@ -5162,11 +5217,6 @@ msgctxt "SET_LABEL_EMERGENCY_TONE"
+@@ -5167,11 +5222,6 @@ msgctxt "SET_LABEL_EMERGENCY_TONE"
  msgid "Emergency tone"
  msgstr "Tono emergenza"
  
@@ -1041,7 +1041,7 @@ index 6712734..261714e 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_MESSAGE_TONE"
  msgid "Message / alert tones"
-@@ -5177,11 +5227,6 @@ msgctxt "SET_LABEL_VIBRATE"
+@@ -5182,11 +5232,6 @@ msgctxt "SET_LABEL_VIBRATE"
  msgid "Vibrate"
  msgstr "Vibrazione"
  
@@ -1053,7 +1053,7 @@ index 6712734..261714e 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_ROGER_BEEP"
  msgid "FM roger beep"
-@@ -5198,9 +5243,9 @@ msgid "FM MDC unit ID"
+@@ -5203,9 +5248,9 @@ msgid "FM MDC unit ID"
  msgstr "ID unità MDC in FM"
  
  #: core/ui/ui_menus.c
@@ -1066,7 +1066,7 @@ index 6712734..261714e 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_DIGITAL_RX_LEVEL"
-@@ -5218,9 +5263,9 @@ msgid "Digital RX treble"
+@@ -5223,9 +5268,9 @@ msgid "Digital RX treble"
  msgstr ""
  
  #: core/ui/ui_menus.c
@@ -1079,7 +1079,7 @@ index 6712734..261714e 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_BRIGHTNESS"
-@@ -5322,6 +5367,16 @@ msgctxt "SET_VALUE_DSTAR_TONE_TREBLE"
+@@ -5327,6 +5372,16 @@ msgctxt "SET_VALUE_DSTAR_TONE_TREBLE"
  msgid "Treble"
  msgstr "Acuti"
  
@@ -1096,7 +1096,7 @@ index 6712734..261714e 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_REPLY_WINDOW"
  msgid "Reply window"
-@@ -5457,11 +5512,6 @@ msgctxt "SET_LABEL_POSITION_FORMAT"
+@@ -5462,11 +5517,6 @@ msgctxt "SET_LABEL_POSITION_FORMAT"
  msgid "Position format"
  msgstr "Formato posiz."
  
@@ -1108,7 +1108,7 @@ index 6712734..261714e 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_ANSWER_GPS_REQUESTS"
  msgid "Answer GPS requests"
-@@ -5712,6 +5762,11 @@ msgctxt "KEYFN_VALUE_NEXT_ZONE_VFO"
+@@ -5717,6 +5767,11 @@ msgctxt "KEYFN_VALUE_NEXT_ZONE_VFO"
  msgid "Next zone/VFO"
  msgstr "Zona succ./VFO"
  
@@ -1120,7 +1120,7 @@ index 6712734..261714e 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_WHY_PRIVACY_VFO_AES"
  msgid "The VFO uses its own: NXDN AES"
-@@ -5977,6 +6032,11 @@ msgctxt "SCAN_MENU_START"
+@@ -5982,6 +6037,11 @@ msgctxt "SCAN_MENU_START"
  msgid "Start scan"
  msgstr "Avvia scansione"
  
@@ -1132,7 +1132,7 @@ index 6712734..261714e 100644
  #: core/ui/ui_menus.c
  msgctxt "SCAN_ROW_SKIP_FOR_NOW"
  msgid "Skip channel for now"
-@@ -7507,7 +7567,7 @@ msgctxt "APRS_ERR_COMMENT_NOT_SAVED"
+@@ -7512,7 +7572,7 @@ msgctxt "APRS_ERR_COMMENT_NOT_SAVED"
  msgid "Comment not saved: no APRS set in the codeplug"
  msgstr "Commento non salvato: nessun APRS nel codeplug"
  
@@ -1142,7 +1142,7 @@ index 6712734..261714e 100644
  msgid "Couldn't write the codeplug: not saved"
  msgstr "Scrittura codeplug non riuscita: non salvato"
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index 6ca3a10..bbabed1 100644
+index fa5c9c6..2b64383 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
 @@ -4005,9 +4005,9 @@ msgid "AMBE+2 codec: DVSI (stock)"
@@ -1170,7 +1170,7 @@ index 6ca3a10..bbabed1 100644
  #: core/ui/ui_menus.c
  msgctxt "CRASH_BODY_NONE"
  msgid "No crash recorded."
-@@ -4764,6 +4769,11 @@ msgctxt "SET_VALUE_ACCENT_PINK"
+@@ -4769,6 +4774,11 @@ msgctxt "SET_VALUE_ACCENT_PINK"
  msgid "Pink"
  msgstr "粉"
  
@@ -1182,7 +1182,7 @@ index 6ca3a10..bbabed1 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_STYLE_CENTERED"
  msgid "Centered Home"
-@@ -4849,10 +4859,10 @@ msgctxt "SET_VALUE_THEME_NIGHT_GREEN"
+@@ -4854,10 +4864,10 @@ msgctxt "SET_VALUE_THEME_NIGHT_GREEN"
  msgid "Night Shift Green"
  msgstr "晚间（绿色）"
  
@@ -1197,7 +1197,7 @@ index 6ca3a10..bbabed1 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_ACCENT_RED"
-@@ -4910,9 +4920,14 @@ msgid "Deg min sec"
+@@ -4915,9 +4925,14 @@ msgid "Deg min sec"
  msgstr "度分秒"
  
  #: core/ui/ui_menus.c
@@ -1215,7 +1215,7 @@ index 6ca3a10..bbabed1 100644
  
  #: core/ui/ui_menus.c
  msgctxt "KEYFN_VALUE_NOTHING"
-@@ -5029,6 +5044,11 @@ msgctxt "SET_VALUE_UPDOWN_CHANNEL"
+@@ -5034,6 +5049,11 @@ msgctxt "SET_VALUE_UPDOWN_CHANNEL"
  msgid "Channel"
  msgstr "信道"
  
@@ -1227,7 +1227,7 @@ index 6ca3a10..bbabed1 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_MSGFMT_ETSI_SHORT"
  msgid "ETSI short"
-@@ -5040,15 +5060,35 @@ msgid "By DMR ID"
+@@ -5045,15 +5065,35 @@ msgid "By DMR ID"
  msgstr "按 DMR ID"
  
  #: core/ui/ui_menus.c
@@ -1266,7 +1266,7 @@ index 6ca3a10..bbabed1 100644
  #: core/ui/ui_menus.c
  msgctxt "SCAN_CURRENT_FREQ"
  msgid "Current frequency"
-@@ -5099,6 +5139,11 @@ msgctxt "SCAN_HOLD_TIME"
+@@ -5104,6 +5144,11 @@ msgctxt "SCAN_HOLD_TIME"
  msgid "Scan hold time"
  msgstr "扫描保持时间"
  
@@ -1278,7 +1278,7 @@ index 6ca3a10..bbabed1 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_PERMIT_CHIRP"
  msgid "Chirp"
-@@ -5110,8 +5155,18 @@ msgid "Triple beep"
+@@ -5115,8 +5160,18 @@ msgid "Triple beep"
  msgstr "3 声提示"
  
  #: core/ui/ui_menus.c
@@ -1299,7 +1299,7 @@ index 6ca3a10..bbabed1 100644
  msgstr "双音"
  
  #: core/ui/ui_menus.c core/ui/ui_screens.c
-@@ -5130,9 +5185,9 @@ msgid "Tone volume"
+@@ -5135,9 +5190,9 @@ msgid "Tone volume"
  msgstr "提示音音量"
  
  #: core/ui/ui_menus.c
@@ -1312,7 +1312,7 @@ index 6ca3a10..bbabed1 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_CALL_END_TONE"
-@@ -5164,11 +5219,6 @@ msgctxt "SET_LABEL_EMERGENCY_TONE"
+@@ -5169,11 +5224,6 @@ msgctxt "SET_LABEL_EMERGENCY_TONE"
  msgid "Emergency tone"
  msgstr "紧急提示音"
  
@@ -1324,7 +1324,7 @@ index 6ca3a10..bbabed1 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_MESSAGE_TONE"
  msgid "Message / alert tones"
-@@ -5179,11 +5229,6 @@ msgctxt "SET_LABEL_VIBRATE"
+@@ -5184,11 +5234,6 @@ msgctxt "SET_LABEL_VIBRATE"
  msgid "Vibrate"
  msgstr "振动"
  
@@ -1336,7 +1336,7 @@ index 6ca3a10..bbabed1 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_ROGER_BEEP"
  msgid "FM roger beep"
-@@ -5200,9 +5245,9 @@ msgid "FM MDC unit ID"
+@@ -5205,9 +5250,9 @@ msgid "FM MDC unit ID"
  msgstr "FM MDC 电台 ID"
  
  #: core/ui/ui_menus.c
@@ -1349,7 +1349,7 @@ index 6ca3a10..bbabed1 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_DIGITAL_RX_LEVEL"
-@@ -5220,9 +5265,9 @@ msgid "Digital RX treble"
+@@ -5225,9 +5270,9 @@ msgid "Digital RX treble"
  msgstr ""
  
  #: core/ui/ui_menus.c
@@ -1362,7 +1362,7 @@ index 6ca3a10..bbabed1 100644
  
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_BRIGHTNESS"
-@@ -5324,6 +5369,16 @@ msgctxt "SET_VALUE_DSTAR_TONE_TREBLE"
+@@ -5329,6 +5374,16 @@ msgctxt "SET_VALUE_DSTAR_TONE_TREBLE"
  msgid "Treble"
  msgstr "高音"
  
@@ -1379,7 +1379,7 @@ index 6ca3a10..bbabed1 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_REPLY_WINDOW"
  msgid "Reply window"
-@@ -5459,11 +5514,6 @@ msgctxt "SET_LABEL_POSITION_FORMAT"
+@@ -5464,11 +5519,6 @@ msgctxt "SET_LABEL_POSITION_FORMAT"
  msgid "Position format"
  msgstr "位置格式"
  
@@ -1391,7 +1391,7 @@ index 6ca3a10..bbabed1 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_LABEL_ANSWER_GPS_REQUESTS"
  msgid "Answer GPS requests"
-@@ -5714,6 +5764,11 @@ msgctxt "KEYFN_VALUE_NEXT_ZONE_VFO"
+@@ -5719,6 +5769,11 @@ msgctxt "KEYFN_VALUE_NEXT_ZONE_VFO"
  msgid "Next zone/VFO"
  msgstr "下一区域/VFO"
  
@@ -1403,7 +1403,7 @@ index 6ca3a10..bbabed1 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_WHY_PRIVACY_VFO_AES"
  msgid "The VFO uses its own: NXDN AES"
-@@ -5979,6 +6034,11 @@ msgctxt "SCAN_MENU_START"
+@@ -5984,6 +6039,11 @@ msgctxt "SCAN_MENU_START"
  msgid "Start scan"
  msgstr "开始扫描"
  
@@ -1415,7 +1415,7 @@ index 6ca3a10..bbabed1 100644
  #: core/ui/ui_menus.c
  msgctxt "SCAN_ROW_SKIP_FOR_NOW"
  msgid "Skip channel for now"
-@@ -7509,7 +7569,7 @@ msgctxt "APRS_ERR_COMMENT_NOT_SAVED"
+@@ -7514,7 +7574,7 @@ msgctxt "APRS_ERR_COMMENT_NOT_SAVED"
  msgid "Comment not saved: no APRS set in the codeplug"
  msgstr ""
  
@@ -1510,7 +1510,7 @@ index 5e44b7e..9b92012 100644
  #endif
 diff --git a/core/ui/ui_keys.h b/core/ui/ui_keys.h
 new file mode 100644
-index 0000000..1ed2b36
+index 0000000..e326b74
 --- /dev/null
 +++ b/core/ui/ui_keys.h
 @@ -0,0 +1,155 @@
@@ -1610,7 +1610,7 @@ index 0000000..1ed2b36
 +	CODEPLUG_KEY_ROW(CODEPLUG_KEY_DUAL_TALK_BACK, CODEPLUG_T_BOOL, CONFIG_DUAL_WATCH, ui_keys_t, dual_talk_back, 0, 1),
 +	CODEPLUG_KEY_ROW(CODEPLUG_KEY_DSTAR_TX_TONE, CODEPLUG_T_ENUM, CONFIG_DSTAR_TX_EQ, ui_keys_t, dstar_tx_tone, 0, 2),
 +	CODEPLUG_KEY_ROW(CODEPLUG_KEY_GPS, CODEPLUG_T_BOOL, 1, ui_keys_t, gps, 0, 1),
-+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_POSITION_FORMAT, CODEPLUG_T_ENUM, 1, ui_keys_t, pos_format, 0, CONFIG_GPS_UTM ? 3 : 2),
++	CODEPLUG_KEY_ROW(CODEPLUG_KEY_POSITION_FORMAT, CODEPLUG_T_ENUM, 1, ui_keys_t, pos_format, 0, CONFIG_GPS_UTM ? 4 : 2),
 +	CODEPLUG_KEY_ROW(CODEPLUG_KEY_POSITION_SOURCE, CODEPLUG_T_ENUM, CONFIG_POSITION, ui_keys_t, pos_source, 0, 3),
 +	CODEPLUG_KEY_ROW(CODEPLUG_KEY_POSITION_IN_CALLS, CODEPLUG_T_BOOL, CONFIG_POSITION && CONFIG_DMR_GPS, ui_keys_t,
 +			 pos_in_calls, 0, 1),
@@ -1670,7 +1670,7 @@ index 0000000..1ed2b36
 +
 +#endif
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 9c00ffa..bf6f4a8 100644
+index c43a817..1177e27 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
 @@ -7578,7 +7578,7 @@ enum { RM_ZONE, RM_NOW, RM_LOCK, RM_SURVEY, RM_BEACON, RM_LEN, RM_PROBE, RM_COUN
@@ -1692,7 +1692,7 @@ index 9c00ffa..bf6f4a8 100644
  
  static const char *crash_body(void)
  {
-@@ -9505,7 +9506,7 @@ static const tr_id_t n_style[] = {
+@@ -9509,7 +9510,7 @@ static const tr_id_t n_style[] = {
  #else
  	TRN(SET_VALUE_ACCENT_PINK, "Pink"),
  #endif
@@ -1701,7 +1701,7 @@ index 9c00ffa..bf6f4a8 100644
  	TRN(SET_VALUE_STYLE_CENTERED, "Centered Home"), TRX(SET_VALUE_STYLE_FACTORY, "Factory Classic"),
  #if CONFIG_UI_BUBBLES
  	TRN(SET_VALUE_ACCENT_PINK, "Pink"), TRN(SET_VALUE_STYLE_BUBBLE_TAN, "Bubble Tan"),
-@@ -9521,19 +9522,13 @@ _Static_assert(sizeof v_style / sizeof v_style[0] == sizeof n_style / sizeof n_s
+@@ -9525,19 +9526,13 @@ _Static_assert(sizeof v_style / sizeof v_style[0] == sizeof n_style / sizeof n_s
  #endif
  static const int16_t v_theme[] = { UI_THEME_DARK, UI_THEME_LIGHT, UI_THEME_HIGH_CONTRAST, UI_THEME_NIGHT,
  	UI_THEME_BLACK_ORANGE, UI_THEME_NIGHT_GREEN };
@@ -1723,8 +1723,8 @@ index 9c00ffa..bf6f4a8 100644
  	TRN(SET_VALUE_ACCENT_ORANGE, "Orange"), TRN(SET_VALUE_ACCENT_YELLOW, "Yellow"),
  	TRN(SET_VALUE_ACCENT_TEAL, "Teal"), TRN(SET_VALUE_ACCENT_LIGHT_BLUE, "Light blue"),
  	TRN(SET_VALUE_ACCENT_PURPLE, "Purple"), TRN(SET_VALUE_ACCENT_PINK, "Pink") };
-@@ -9557,20 +9552,17 @@ static const tr_id_t n_posfmt[] = { TRN(SET_VALUE_POSFMT_DEGREES, "Degrees"),
- 	TRX(SET_VALUE_POSFMT_UTM, "UTM"),
+@@ -9561,20 +9556,17 @@ static const tr_id_t n_posfmt[] = { TRN(SET_VALUE_POSFMT_DEGREES, "Degrees"),
+ 	TRX(SET_VALUE_POSFMT_UTM, "UTM"), TRX(SET_VALUE_POSFMT_MGRS, "MGRS"),
  #endif
  };
 -static const int16_t v_possend[] = { 0, 60, 300, 900 };
@@ -1746,7 +1746,7 @@ index 9c00ffa..bf6f4a8 100644
  #if CONFIG_KEY_ASSIGN
  // Side keys (core/input/keyassign.h, KEYFN_* values): monitor needs the key held, so it is a press only;
  // emergency is hold to activate, so a long press only
-@@ -9719,7 +9711,7 @@ static const tr_id_t n_updown[] = { TRN(SET_VALUE_UPDOWN_CHANNEL, "Channel"), TR
+@@ -9723,7 +9715,7 @@ static const tr_id_t n_updown[] = { TRN(SET_VALUE_UPDOWN_CHANNEL, "Channel"), TR
  	TRN(KEYFN_VALUE_TALK_TARGET, "Talk target") };
  #if CONFIG_VFO
  static const int16_t v_step[] = { 0, 250, 500, 625, 833, 1000, 1250, 2000, 2500, 5000, 10000 };	// 10 Hz units
@@ -1755,7 +1755,7 @@ index 9c00ffa..bf6f4a8 100644
  	TRX(VALUE_6_25_KHZ, "6.25 kHz"), TRX(VALUE_8_33_KHZ, "8.33 kHz"), TRX(VALUE_10_KHZ, "10 kHz"),
  	TRX(VALUE_12_5_KHZ, "12.5 kHz"), TRX(VALUE_20_KHZ, "20 kHz"), TRX(VALUE_25_KHZ, "25 kHz"),
  	TRX(VALUE_50_KHZ, "50 kHz"), TRX(VALUE_100_KHZ, "100 kHz") };
-@@ -9748,13 +9740,13 @@ static const int16_t v_msgfmt[] = {
+@@ -9752,13 +9744,13 @@ static const int16_t v_msgfmt[] = {
  #endif
  };
  static const tr_id_t n_msgfmt[] = {
@@ -1772,7 +1772,7 @@ index 9c00ffa..bf6f4a8 100644
  static const int16_t v_netlink[] = { 0, 1 };
  static const tr_id_t n_netlink[] = { TRN(SET_VALUE_USB_ADDR_BY_DMR_ID, "By DMR ID"),
  	TRX(SET_VALUE_USB_ADDR_192_168_10_X, "192.168.10.x") };
-@@ -9765,7 +9757,7 @@ static const int16_t v_sfrrx[] = { 0, 1,	// dmr_sfr_rx_t
+@@ -9769,7 +9761,7 @@ static const int16_t v_sfrrx[] = { 0, 1,	// dmr_sfr_rx_t
  				   2,
  #endif
  };
@@ -1781,7 +1781,7 @@ index 9c00ffa..bf6f4a8 100644
  	TRN(SET_VALUE_SFR_RX_DUAL_PATH, "Dual-path RX") };
  #endif
  #if CONFIG_SFR_CWID
-@@ -9774,8 +9766,8 @@ static const tr_id_t n_sfrcwid[] = { TRN(VALUE_OFF, "Off"), TRN(VALUE_5_MIN, "5
+@@ -9778,8 +9770,8 @@ static const tr_id_t n_sfrcwid[] = { TRN(VALUE_OFF, "Off"), TRN(VALUE_5_MIN, "5
  	TRN(VALUE_15_MIN, "15 min"), TRN(VALUE_30_MIN, "30 min") };
  #endif
  static const int16_t v_ptype[] = { 0, 1, 2 };	// dmrPrivacyType_t
@@ -1792,7 +1792,7 @@ index 9c00ffa..bf6f4a8 100644
  
  #define TOGGLE(nm, syn_, sid) { nm, syn_, ST_TOGGLE, sid, 0, { { 0, 1, 1, NULL } } }
  #define NUMBER(nm, syn_, sid, lo, hi, st, u) { nm, syn_, ST_NUMBER, sid, 0, { { lo, hi, st, u } } }
-@@ -9806,22 +9798,23 @@ static const set_item_t s_zone_scan[] = {
+@@ -9810,22 +9802,23 @@ static const set_item_t s_zone_scan[] = {
  	NUMBER(TRN(SCAN_HOLD_TIME, "Scan hold time"), "scan hold seconds", UI_SET_SCAN_HOLD, 1, 60, 1, " s"),
  };
  
@@ -1823,7 +1823,7 @@ index 9c00ffa..bf6f4a8 100644
  static const int16_t v_fm_mdc_when[] = { 0, CODEPLUG_ANI_PRE, CODEPLUG_ANI_POST, CODEPLUG_ANI_PRE | CODEPLUG_ANI_POST };
  static const tr_id_t n_fm_mdc_when[] = { TRN(VALUE_OFF, "Off"), TRN(VALUE_AT_START, "At start"),
  	TRN(VALUE_AT_END, "At end"), TRN(VALUE_START_AND_END, "Start and end") };
-@@ -9830,19 +9823,18 @@ static const set_item_t s_sound[] = {
+@@ -9834,19 +9827,18 @@ static const set_item_t s_sound[] = {
  	NUMBER(TRN(TITLE_VOLUME, "Volume"), "speaker loudness", UI_SET_VOLUME, 0, RADIO_VOLUME_MAX, 1, NULL),
  	TOGGLE(TRN(SET_LABEL_KEY_TONES, "Key tones"), "beep", UI_SET_KEY_TONES),
  	NUMBER(TRN(SET_LABEL_TONE_VOLUME, "Tone volume"), NULL, UI_SET_TONE_VOLUME, 0, 10, 1, NULL),
@@ -1845,7 +1845,7 @@ index 9c00ffa..bf6f4a8 100644
  #if CONFIG_MDC1200
  	LIST(TRN(SET_LABEL_ROGER_BEEP, "FM roger beep"), "transmit end tone MDC Motorola",
  	     UI_SET_ROGER_BEEP, v_fm_roger, n_fm_roger),
-@@ -9853,7 +9845,8 @@ static const set_item_t s_sound[] = {
+@@ -9857,7 +9849,8 @@ static const set_item_t s_sound[] = {
  #else
  	TOGGLE(TRN(SET_LABEL_ROGER_BEEP, "FM roger beep"), "transmit end tone", UI_SET_ROGER_BEEP),
  #endif
@@ -1855,7 +1855,7 @@ index 9c00ffa..bf6f4a8 100644
  #if CONFIG_DIGITAL_RX_TRIM
  	LIST(TRN(SET_LABEL_DIGITAL_RX_LEVEL, "Digital RX level"), "decoded voice level", UI_SET_DIGITAL_RX_TRIM,
  	     v_digital_rx_level, n_digital_rx_level),
-@@ -9866,9 +9859,9 @@ static const int16_t v_led_mode[] = { RADIO_LED_NORMAL,
+@@ -9870,9 +9863,9 @@ static const int16_t v_led_mode[] = { RADIO_LED_NORMAL,
  	RADIO_LED_SCAN_AMBER,
  #endif
  	RADIO_LED_OFF };
@@ -1867,7 +1867,7 @@ index 9c00ffa..bf6f4a8 100644
  #endif
  	TRN(VALUE_OFF, "Off") };
  
-@@ -9922,8 +9915,15 @@ static const int16_t v_ta[] = { 0, 1, 2, 3 };
+@@ -9926,8 +9919,15 @@ static const int16_t v_ta[] = { 0, 1, 2, 3 };
  static const tr_id_t n_ta[] = { TRX(TA_ASCII, "ASCII 7-bit"), TRX(TA_ISO8, "ISO 8-bit"),
  	TRX(TA_UTF8, "UTF-8"), TRX(TA_UTF16, "UTF-16BE") };
  #endif
@@ -1884,7 +1884,7 @@ index 9c00ffa..bf6f4a8 100644
  	LIST(TRN(SET_LABEL_TX_TIMEOUT, "TX timeout"), "TOT", UI_SET_TOT_S, v_tot, n_tot),
  	NUMBER(TRN(SET_LABEL_DEFAULT_SQUELCH, "Default squelch"), NULL, UI_SET_SQUELCH, 0, 9, 1, NULL),
  #if CONFIG_VFO
-@@ -9961,6 +9961,7 @@ static const set_item_t s_talk[] = {
+@@ -9965,6 +9965,7 @@ static const set_item_t s_talk[] = {
  	TOGGLE(TRN(SET_LABEL_DMR_RECORDING, "Record calls"), "record replay voice this session", UI_SET_DMR_REPLAY),
  #endif
  #if CONFIG_VOX
@@ -1892,7 +1892,7 @@ index 9c00ffa..bf6f4a8 100644
  	NUMBER(TRN(SET_LABEL_VOX_LEVEL, "VOX sensitivity"), "voice activation", UI_SET_VOX_LEVEL, 1, 10, 1, NULL),
  	NUMBER(TRN(SET_LABEL_VOX_TAIL, "VOX delay"), "voice hang time", UI_SET_VOX_TAIL_MS, 0, 5000, 100, " ms"),
  #endif
-@@ -10001,7 +10002,6 @@ static void keep_dstar_message(void)
+@@ -10005,7 +10006,6 @@ static void keep_dstar_message(void)
  static const set_item_t s_location[] = {
  	TOGGLE(TRX(WORD_GPS, "GPS"), NULL, UI_SET_GPS),
  	LIST(TRN(SET_LABEL_POSITION_FORMAT, "Position format"), NULL, UI_SET_POS_FORMAT, v_posfmt, n_posfmt),
@@ -1900,7 +1900,7 @@ index 9c00ffa..bf6f4a8 100644
  	TOGGLE(TRN(SET_LABEL_ANSWER_GPS_REQUESTS, "Answer GPS requests"), "LRRP position location", UI_SET_POS_REPLY),
  #if CONFIG_POSITION
  	// What every position report sends (docs/spec/position.md): DMR GPS Info, LRRP, APRS. After the rows above, so
-@@ -10024,7 +10024,9 @@ static const set_item_t s_location[] = {
+@@ -10028,7 +10028,9 @@ static const set_item_t s_location[] = {
  // on PTT" toggle is folded into it; settings_t.dstar_dprs stays in the record, unread)
  };
  static const set_item_t s_connections[] = {
@@ -1910,7 +1910,7 @@ index 9c00ffa..bf6f4a8 100644
  	TOGGLE(TRN(SET_LABEL_ANSWER_RADIO_CHECKS, "Answer radio checks"), NULL, UI_SET_CHECK_REPLY),
  	TOGGLE(TRN(SET_LABEL_ANSWER_CALL_ALERTS, "Answer call alerts"), NULL, UI_SET_ALERT_ANSWER),
  #if CONFIG_TFTP
-@@ -10042,7 +10044,7 @@ static const set_item_t s_connections[] = {
+@@ -10046,7 +10048,7 @@ static const set_item_t s_connections[] = {
  	TOGGLE(TRN(SET_LABEL_USB_NETWORK_AT_START, "USB network at start"), "dispatch control station",
  		UI_SET_USB_BOOT_NET),
  #endif
@@ -1919,7 +1919,7 @@ index 9c00ffa..bf6f4a8 100644
  	TOGGLE(TRN(SET_LABEL_PC_ANSWERS_DATA, "PC answers data"), "dispatch control station passthrough",
  		UI_SET_PC_ENDPOINT),
  	LIST(TRN(SET_LABEL_USB_ADDRESS, "USB address"), "dispatch IP link", UI_SET_USB_FIXED_LINK, v_netlink,
-@@ -10318,30 +10320,81 @@ static const set_item_t *set_item_at(uint16_t i)
+@@ -10322,30 +10324,81 @@ static const set_item_t *set_item_at(uint16_t i)
  }
  
  #if CONFIG_KEY_ASSIGN
@@ -2020,7 +2020,7 @@ index 9c00ffa..bf6f4a8 100644
  #endif
  
  static void set_value_text(const set_item_t *s, int32_t v, char *out, size_t len)
-@@ -10353,24 +10406,11 @@ static void set_value_text(const set_item_t *s, int32_t v, char *out, size_t len
+@@ -10357,24 +10410,11 @@ static void set_value_text(const set_item_t *s, int32_t v, char *out, size_t len
  		sb_str(&b, v ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
  		break;
  	case ST_LIST:
@@ -2049,7 +2049,7 @@ index 9c00ffa..bf6f4a8 100644
  		}
  #endif
  		for (uint8_t k = 0; k < s->n; k++) {
-@@ -10382,6 +10422,10 @@ static void set_value_text(const set_item_t *s, int32_t v, char *out, size_t len
+@@ -10386,6 +10426,10 @@ static void set_value_text(const set_item_t *s, int32_t v, char *out, size_t len
  		sb_i32(&b, v);
  		break;
  	case ST_NUMBER:
@@ -2060,7 +2060,7 @@ index 9c00ffa..bf6f4a8 100644
  #if CONFIG_REF_TRIM
  		if (s->id == UI_SET_REF_TRIM) {
  			sb_ppm(&b, v);
-@@ -10527,10 +10571,7 @@ static const char *set_why_not(const set_item_t *s)
+@@ -10531,10 +10575,7 @@ static const char *set_why_not(const set_item_t *s)
  	if (s->type == ST_ACTION)
  		return NULL;
  	switch (s->id) {
@@ -2071,7 +2071,7 @@ index 9c00ffa..bf6f4a8 100644
  		return CONFIG_BEEP && (CONFIG_FM || CONFIG_DMR) ? NULL :
  			TR(WHY_PERMIT_TONE_NOT_IN_BUILD, "Talk permit tone: not in this build");
  	case UI_SET_ROGER_BEEP:
-@@ -10580,6 +10621,7 @@ static const char *set_why_not(const set_item_t *s)
+@@ -10584,6 +10625,7 @@ static const char *set_why_not(const set_item_t *s)
  				return TR(SET_WHY_NIGHT_GREEN_ONLY, "Night theme uses green");
  		}
  		return NULL;
@@ -2079,7 +2079,7 @@ index 9c00ffa..bf6f4a8 100644
  	case UI_SET_VOX_LEVEL:
  	case UI_SET_VOX_TAIL_MS:
  		return feats() & UI_FEAT_VOX ? NULL : TR(WHY_VOX_NOT_ON_RADIO_YET, "VOX: not on this radio yet");
-@@ -10613,7 +10655,6 @@ static const char *set_why_not(const set_item_t *s)
+@@ -10617,7 +10659,6 @@ static const char *set_why_not(const set_item_t *s)
  			TR(SET_WHY_PICK_KEY_TYPE_FIRST, "Pick a key type first") : NULL;
  	case UI_SET_GPS:
  	case UI_SET_POS_FORMAT:
@@ -2087,7 +2087,7 @@ index 9c00ffa..bf6f4a8 100644
  		return board_has_gps() ? NULL : TR(SET_WHY_NO_GPS_ON_RADIO, "No GPS on this radio");
  	case UI_SET_POS_DMR_CALLS:
  		return CONFIG_DMR_GPS ? NULL : TR(WHY_DMR_POSITION_NOT_IN_BUILD, "DMR position: not in this build");
-@@ -11312,7 +11353,7 @@ static void scan_item(uint16_t i, ui_item_t *it)
+@@ -11316,7 +11357,7 @@ static void scan_item(uint16_t i, ui_item_t *it)
  				if (hz)
  					sb_freq(&b, hz);
  				else
@@ -2097,7 +2097,7 @@ index 9c00ffa..bf6f4a8 100644
  		} else {
  			str_copy(it->label, sizeof it->label, TR(TOOLS_ROW_ZONE_SCAN_SPEED, "Zone scan speed"));
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index 92e8c9a..9cad00c 100644
+index 19a92b0..84eaf45 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
 @@ -635,6 +635,7 @@ typedef enum {
@@ -2861,10 +2861,10 @@ index 9f270bc..1e11379 100644
 +WEAK uint8_t ui_svc_setkeys_serial(void) { return 0; }
  WEAK bool ui_svc_setting_set(uint8_t id, int32_t value) { return ui_svc_ram_set(id, value); }
 diff --git a/docs/spec/aprs.md b/docs/spec/aprs.md
-index 5bb053c..8847695 100644
+index 962700e..c4fe8a8 100644
 --- a/docs/spec/aprs.md
 +++ b/docs/spec/aprs.md
-@@ -518,7 +518,8 @@ is still to run on the HR_C7000 boards. Per-radio levels and results are in the
+@@ -521,7 +521,8 @@ is still to run on the HR_C7000 boards. Per-radio levels and results are in the
  - Default triggers: SmartBeaconing on with a 10 min interval fallback, after-PTT and boot off.
  - A registered tocall instead of APZRDF.
  - The LRRP request ID and token for unsolicited reports to BrandMeister; whether LRRP answers should use the APRS
@@ -2970,7 +2970,7 @@ index 8b8f189..b1bfa95 100644
  Once the repeater answers and the voice goes out, red is solid as for any transmission. The tick and the poll keep
 diff --git a/docs/spec/settings-keys.md b/docs/spec/settings-keys.md
 new file mode 100644
-index 0000000..5a65745
+index 0000000..5ea57f6
 --- /dev/null
 +++ b/docs/spec/settings-keys.md
 @@ -0,0 +1,217 @@
@@ -3090,7 +3090,7 @@ index 0000000..5a65745
 +| 0xD944 | txInhibit | bool | 1 | 0 off, 1 on | rs.tx_inhibit | radio core | none |
 +| 0xD950 | defaultPrivacy | record | 3 | record, 3 bytes (below) | st.privacy_type[0], st.privacy_key[0] | UI | `CONFIG_DMR_PRIVACY` |
 +| 0xD960 | gps | bool | 1 | 0 off, 1 on | st.gps | UI | none |
-+| 0xD961 | positionFormat | enum | 1 | 0 Degrees; 1 Deg min sec; 2 Grid; 3 UTM | st.pos_format (low bits; bit 7 is Units on RadioFoundry) | UI | (3 needs `CONFIG_GPS_UTM`) |
++| 0xD961 | positionFormat | enum | 1 | 0 Degrees; 1 Deg min sec; 2 Grid; 3 UTM; 4 MGRS | st.pos_format (low bits; bit 7 is Units on RadioFoundry) | UI | (3 and 4 need `CONFIG_GPS_UTM`) |
 +| 0xD962 | answerLocation | bool | 1 | 0 off, 1 on | ds.lrrpReply (radio core key table) | radio core | `CONFIG_DMR_DATA_CORE`, `CONFIG_DMR_LRRP` |
 +| 0xD963 | positionSource | enum | 1 | 0 Best available; 1 GPS; 2 Computer; 3 Fixed | st.aprs_pos_src | UI | `CONFIG_POSITION` |
 +| 0xD964 | fixedPosition | record | 8 | record, 8 bytes (below) | st.aprs_lat, st.aprs_lon | UI | `CONFIG_POSITION` |
@@ -3192,7 +3192,7 @@ index 0000000..5a65745
 +- A key in this range would be renumbered into 0x0001-0x7FFF if RadioFoundry took the setting; both numbers could be
 +  read for a while.
 diff --git a/docs/spec/ui.md b/docs/spec/ui.md
-index a640070..e0fd0d6 100644
+index f4593c9..0085a46 100644
 --- a/docs/spec/ui.md
 +++ b/docs/spec/ui.md
 @@ -192,11 +192,12 @@ without its label, for the cursor's steps. With 1024 channels a key took 0.34 s
@@ -3322,7 +3322,7 @@ index 582edb1..a94d6ab 100644
  | Beacon length | How long each beacon lasts: 1 to 10 s (4 s by default) |
  | Wake probe | On: the radio briefly keys up a quiet repeater to measure it. This transmits. Off by default |
 diff --git a/docs/user/17-settings.md b/docs/user/17-settings.md
-index 97505e2..fe6dca8 100644
+index 1375cbf..9a81335 100644
 --- a/docs/user/17-settings.md
 +++ b/docs/user/17-settings.md
 @@ -17,6 +17,10 @@ Each row shows its current value.
@@ -3423,7 +3423,7 @@ index 97505e2..fe6dca8 100644
 @@ -111,9 +114,8 @@ Some settings are on the menu before the feature behind them exists, or don't ap
  |---|---|---|---|---|
  | GPS | On, Off | On | The GPS receiver, on radios that have one ([Radio reference](23-radios.md)). Off powers the module down and the radio has no fix (APRS and DMR use the computer's or the fixed position); the change takes effect at once. Without GPS the row is dimmed and says "No GPS on this radio" | Dimmed without GPS |
- | Position format | Degrees, Deg min sec, Grid, UTM | Degrees | Coordinate format on Tools > Position > Status. UTM shows WGS 84 zone, hemisphere, easting and northing in meters when included in the build | Dimmed without GPS |
+ | Position format | Degrees, Deg min sec, Grid, UTM, MGRS | Degrees | Coordinate format on Tools > Position > Status. UTM shows WGS 84 zone, hemisphere, easting and northing in meters; MGRS shows the military grid reference, such as `16S EE` over `11826 75648`, to 1 m. Both when included in the build | Dimmed without GPS |
 -| Send position | Off, 1 min, 5 min, 15 min | Off | Send your position at this interval | Dimmed without GPS |
  | Answer GPS requests | On, Off | On | Answer LRRP location requests (Find also finds it as "position"). With no position the answer is "no fix" | Works |
 -| Position source | Auto, GPS, Computer, Fixed | Auto | Where your position comes from, for DMR calls, location requests and APRS. See Position below | Works |
@@ -3544,7 +3544,7 @@ index 05a3e51..c5a2ab8 100644
      with tempfile.TemporaryDirectory() as d:
          defs_path = write_lists(d)
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index f478468..dd31d7b 100644
+index 0c5e5eb..a0afc98 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
 @@ -5915,10 +5915,9 @@ static void test_ui_glue(void)
@@ -3792,7 +3792,7 @@ index f478468..dd31d7b 100644
  }
  static void nxdn_ids_off(void)
  {
-@@ -17506,6 +17694,7 @@ int main(int argc, char **argv)
+@@ -17515,6 +17703,7 @@ int main(int argc, char **argv)
  	test_dual_two_vfos();
  #endif
  	test_ui_settings();
@@ -3879,7 +3879,7 @@ index 08d0ce8..b09cba2 100644
  	return failures != 0;
  }
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index a22c610..59837f3 100644
+index b5d228f..a64a178 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
 @@ -98,6 +98,24 @@ typedef struct {

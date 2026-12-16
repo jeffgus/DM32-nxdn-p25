@@ -96,8 +96,160 @@ index 4ada8fe..9c863b2 100644
  // The radio's channel editor: channel ch was renamed (its binding follows), deleted, or copied to ch_to under name
  void net_bind_renamed(uint16_t ch, const char *old_name, const char *new_name);
  void net_bind_deleted(uint16_t ch);
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index fcc9313..10fd21d 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -2772,6 +2772,21 @@ msgctxt "LABEL_MODE"
+ msgid "Mode"
+ msgstr "Modo"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_NETWORK"
++msgid "Network"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_NET_PREFIX"
++msgid "Hotspot prefix"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_NET_TG"
++msgid "Default TG"
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_RATE"
+ msgid "Rate"
+@@ -2937,6 +2952,11 @@ msgctxt "CHAN_LABEL_DATA_TYPE"
+ msgid "Data type"
+ msgstr "Tipo de datos"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_VALUE_NET_CONTACT"
++msgid "The contact"
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_VALUE_TRUNK_ALL"
+ msgid "All groups"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index 780d52c..75dba9e 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -2772,6 +2772,21 @@ msgctxt "LABEL_MODE"
+ msgid "Mode"
+ msgstr "Mode"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_NETWORK"
++msgid "Network"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_NET_PREFIX"
++msgid "Hotspot prefix"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_NET_TG"
++msgid "Default TG"
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_RATE"
+ msgid "Rate"
+@@ -2937,6 +2952,11 @@ msgctxt "CHAN_LABEL_DATA_TYPE"
+ msgid "Data type"
+ msgstr "Type de données"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_VALUE_NET_CONTACT"
++msgid "The contact"
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_VALUE_TRUNK_ALL"
+ msgid "All groups"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index 180c2b1..9a9778b 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -2772,6 +2772,21 @@ msgctxt "LABEL_MODE"
+ msgid "Mode"
+ msgstr "Modo"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_NETWORK"
++msgid "Network"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_NET_PREFIX"
++msgid "Hotspot prefix"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_NET_TG"
++msgid "Default TG"
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_RATE"
+ msgid "Rate"
+@@ -2937,6 +2952,11 @@ msgctxt "CHAN_LABEL_DATA_TYPE"
+ msgid "Data type"
+ msgstr "Tipo di dati"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_VALUE_NET_CONTACT"
++msgid "The contact"
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_VALUE_TRUNK_ALL"
+ msgid "All groups"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index 5eaa43a..4b30e95 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -2774,6 +2774,21 @@ msgctxt "LABEL_MODE"
+ msgid "Mode"
+ msgstr "模式"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_NETWORK"
++msgid "Network"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_NET_PREFIX"
++msgid "Hotspot prefix"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_NET_TG"
++msgid "Default TG"
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_RATE"
+ msgid "Rate"
+@@ -2939,6 +2954,11 @@ msgctxt "CHAN_LABEL_DATA_TYPE"
+ msgid "Data type"
+ msgstr "数据类型"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_VALUE_NET_CONTACT"
++msgid "The contact"
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_VALUE_TRUNK_ALL"
+ msgid "All groups"
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 303e108..4195024 100644
+index 687d86c..2aac91c 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
 @@ -3011,7 +3011,7 @@ static const ui_scr_def_t chlist_screen = {
@@ -382,7 +534,7 @@ index 5d660ca..1bbd2ab 100644
  #if CONFIG_UI_KAWAII
  #include "kawaii_photo.h"
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index ed73f61..f920260 100644
+index 29274cb..8a1a2ee 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
 @@ -162,6 +162,21 @@ bool ui_svc_net_air_call(uint8_t what);
@@ -857,7 +1009,7 @@ index eda06c0..9a88815 100644
  	uint8_t net_call_what;		// one's kind (0 a connect) and number
  	uint32_t net_call_number;
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 68c10a1..e62c502 100644
+index 50e7403..483e25b 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
 @@ -162,6 +162,37 @@ static const flow_t flows[] = {

@@ -16,7 +16,7 @@ index b81de0f..c808c47 100644
  // focused transmits to it once (one-shot) and keeps it as the talk target for the reply window, then the channel's
  // (or the chosen) target is back. BACK on Home (radio_req_reply_cancel) ends it at once
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index 54f39be..e81d7d6 100644
+index 91afc3b..d109a6c 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
 @@ -8427,13 +8427,27 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
@@ -148,7 +148,7 @@ index e8b2bce..6cc467c 100644
  
  #if CONFIG_MONITOR_SCAN
 diff --git a/core/radio/radio_task.c b/core/radio/radio_task.c
-index a78be94..4f4a83f 100644
+index f6ce606..4c774df 100644
 --- a/core/radio/radio_task.c
 +++ b/core/radio/radio_task.c
 @@ -755,6 +755,8 @@ static void post(uint8_t type, int32_t arg, TickType_t wait)
@@ -160,7 +160,7 @@ index a78be94..4f4a83f 100644
  void radio_req_stats(uint32_t *handled, uint32_t *dropped)
  {
  	*handled = req_handled;
-@@ -923,12 +925,24 @@ void radio_req_dmr_timeslot(uint8_t ts) { post(RREQ_DMR_TS, ts, 0); }
+@@ -924,12 +926,24 @@ void radio_req_dmr_timeslot(uint8_t ts) { post(RREQ_DMR_TS, ts, 0); }
  void radio_req_dmr_color_code(uint8_t cc) { post(RREQ_DMR_CC, cc, 0); }
  void radio_req_vfo_sfr(uint8_t a) { post(RREQ_VFO_SFR, a, 0); }
  void radio_req_dmr_hear_all(bool on) { post(RREQ_DMR_HEAR_ALL, on, 0); }
@@ -188,6 +188,138 @@ index a78be94..4f4a83f 100644
  // A lost focus change would send the next PTT to the wrong target: wait a little for room in the queue
  void radio_req_dmr_focus(uint32_t id, bool private_call)
  {
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index 8dac02d..fcc9313 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -6052,6 +6052,11 @@ msgctxt "NET_HINT_FOUND"
+ msgid "OK pick  Hold: favorite  Back"
+ msgstr ""
+ 
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_GATEWAY"
++msgid "Gateway: "
++msgstr ""
++
+ #: core/ui/ui_net.c
+ msgctxt "NET_SAY_SENT"
+ msgid "Sent. The node answers by voice."
+@@ -6087,6 +6092,16 @@ msgctxt "NET_ROW_KEEP"
+ msgid "Keep talkgroup"
+ msgstr ""
+ 
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_LINK_BY_NAME"
++msgid "Link by name"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_WHY_MODULE"
++msgid "Reflector and module: REF001 C"
++msgstr ""
++
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_TYPE_NUMBER"
+ msgid "Type the number, then OK"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index 5ce8296..780d52c 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -6052,6 +6052,11 @@ msgctxt "NET_HINT_FOUND"
+ msgid "OK pick  Hold: favorite  Back"
+ msgstr ""
+ 
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_GATEWAY"
++msgid "Gateway: "
++msgstr ""
++
+ #: core/ui/ui_net.c
+ msgctxt "NET_SAY_SENT"
+ msgid "Sent. The node answers by voice."
+@@ -6087,6 +6092,16 @@ msgctxt "NET_ROW_KEEP"
+ msgid "Keep talkgroup"
+ msgstr ""
+ 
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_LINK_BY_NAME"
++msgid "Link by name"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_WHY_MODULE"
++msgid "Reflector and module: REF001 C"
++msgstr ""
++
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_TYPE_NUMBER"
+ msgid "Type the number, then OK"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index 501fef9..180c2b1 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -6052,6 +6052,11 @@ msgctxt "NET_HINT_FOUND"
+ msgid "OK pick  Hold: favorite  Back"
+ msgstr ""
+ 
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_GATEWAY"
++msgid "Gateway: "
++msgstr ""
++
+ #: core/ui/ui_net.c
+ msgctxt "NET_SAY_SENT"
+ msgid "Sent. The node answers by voice."
+@@ -6087,6 +6092,16 @@ msgctxt "NET_ROW_KEEP"
+ msgid "Keep talkgroup"
+ msgstr ""
+ 
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_LINK_BY_NAME"
++msgid "Link by name"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_WHY_MODULE"
++msgid "Reflector and module: REF001 C"
++msgstr ""
++
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_TYPE_NUMBER"
+ msgid "Type the number, then OK"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index df78cda..5eaa43a 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -6054,6 +6054,11 @@ msgctxt "NET_HINT_FOUND"
+ msgid "OK pick  Hold: favorite  Back"
+ msgstr ""
+ 
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_GATEWAY"
++msgid "Gateway: "
++msgstr ""
++
+ #: core/ui/ui_net.c
+ msgctxt "NET_SAY_SENT"
+ msgid "Sent. The node answers by voice."
+@@ -6089,6 +6094,16 @@ msgctxt "NET_ROW_KEEP"
+ msgid "Keep talkgroup"
+ msgstr ""
+ 
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_LINK_BY_NAME"
++msgid "Link by name"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_WHY_MODULE"
++msgid "Reflector and module: REF001 C"
++msgstr ""
++
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_TYPE_NUMBER"
+ msgid "Type the number, then OK"
 diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
 index 9d457ec..76b23f0 100644
 --- a/core/ui/ui_nav.h
@@ -540,7 +672,7 @@ index 10f23c6..5d660ca 100644
  #endif
  	if (v->vfo && (kind == QT_MONITOR || kind == QT_PRIVACY || (air_mode && kind == QT_VOX)))
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index 065d44b..ed73f61 100644
+index 2abf9ec..29274cb 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
 @@ -156,6 +156,11 @@ bool ui_svc_net_call(uint32_t number, uint8_t what);
@@ -718,7 +850,7 @@ index 55fa8b3..e7f4db5 100644
          defs_path = write_lists(d)
          defs, base = nw.load_defs(defs_path)
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index a4683d5..a181632 100644
+index e8d2a09..f0576f6 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
 @@ -14595,6 +14595,7 @@ static void test_m17(void)
@@ -1032,7 +1164,7 @@ index 5b748e6..fa8fdd9 100644
  			if (view.vfo || (view.ch.mode != RADIO_MODE_P25 && view.ch.mode != RADIO_MODE_NXDN))
  				return false;
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 3ff74d1..68c10a1 100644
+index 40008fa..50e7403 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
 @@ -903,6 +903,24 @@ static const flow_t flows[] = {

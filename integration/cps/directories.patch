@@ -1,5 +1,5 @@
 diff --git a/static/css/site.css b/static/css/site.css
-index e0156e45..ed64095a 100644
+index e0156e4..ed64095 100644
 --- a/static/css/site.css
 +++ b/static/css/site.css
 @@ -610,6 +610,8 @@ table.grid tr.selected td { background: var(--accent-soft); }
@@ -12,7 +12,7 @@ index e0156e45..ed64095a 100644
  .form-note { grid-column: 1 / -1; margin: 0; }
  /* one field per line: the input at a readable width, its help under it at the text's width */
 diff --git a/static/js/codeplug/fakecps.js b/static/js/codeplug/fakecps.js
-index a3777ed4..f71f5a60 100644
+index a3777ed..f71f5a6 100644
 --- a/static/js/codeplug/fakecps.js
 +++ b/static/js/codeplug/fakecps.js
 @@ -4,8 +4,13 @@
@@ -187,7 +187,7 @@ index a3777ed4..f71f5a60 100644
  				this.commits++;
 diff --git a/static/js/codeplug/netdir.js b/static/js/codeplug/netdir.js
 new file mode 100644
-index 00000000..89fd3ada
+index 0000000..89fd3ad
 --- /dev/null
 +++ b/static/js/codeplug/netdir.js
 @@ -0,0 +1,535 @@
@@ -727,7 +727,7 @@ index 00000000..89fd3ada
 +	return { bytes: pages * PAGE, max: DIR_FILE_MAX, pages };
 +}
 diff --git a/static/js/codeplug/netimport.js b/static/js/codeplug/netimport.js
-index dceb408c..e21fd2ee 100644
+index 5e83830..0b8d5d4 100644
 --- a/static/js/codeplug/netimport.js
 +++ b/static/js/codeplug/netimport.js
 @@ -176,6 +176,9 @@ export function radioText(s, limit) {
@@ -749,7 +749,7 @@ index dceb408c..e21fd2ee 100644
  		if (!(ownId >= 0 && ownId <= OWN_ID_MAX)) throw new ImportError(`${what}: own_id ${ownId} is not a DMR ID`);
  		return newNetwork({
 diff --git a/static/js/codeplug/sources/output.js b/static/js/codeplug/sources/output.js
-index 62980975..132970d7 100644
+index 6298097..132970d 100644
 --- a/static/js/codeplug/sources/output.js
 +++ b/static/js/codeplug/sources/output.js
 @@ -9,11 +9,14 @@ import { LIMITS } from "../records.js?v=4a6f63fa1c";
@@ -770,7 +770,7 @@ index 62980975..132970d7 100644
  
  // The ID database's size for these records ([{id, text}]) and how many fit before end. Format N: textLen characters
 diff --git a/static/js/codeplug/transport.js b/static/js/codeplug/transport.js
-index 93309221..c0a82d2f 100644
+index 9330922..c0a82d2 100644
 --- a/static/js/codeplug/transport.js
 +++ b/static/js/codeplug/transport.js
 @@ -18,6 +18,7 @@ import { crc32, sleep } from "../flasher/bytes.js?v=c16ffd9bbf";
@@ -931,7 +931,7 @@ index 93309221..c0a82d2f 100644
  	async finish() {
  		await this.link.cpsClose();
 diff --git a/static/js/editor/app.js b/static/js/editor/app.js
-index 3dd42d9f..ed11c651 100644
+index bc34214..38f4d0b 100644
 --- a/static/js/editor/app.js
 +++ b/static/js/editor/app.js
 @@ -14,7 +14,7 @@ import { CodeplugImage, IDDB_HEADER, EDITOR_REGIONS } from "../codeplug/image.js
@@ -943,16 +943,16 @@ index 3dd42d9f..ed11c651 100644
  import { FastError } from "../codeplug/fastlink.js?v=d7aaac3b33";
  import { KEYS, RECORD_KEYS, SIG_STEPS, SIG_HZ_MAX, SIG_HZ_UNIT, SIG_MS_MAX, recordValid, sameRecord } from "../codeplug/kv.js?v=ad0b2d983d";
  import { convert as convertDb, readHeader as dbHeader } from "../codeplug/iddb.js?v=c16ffd9bbf";
-@@ -27,6 +27,8 @@ import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel,
- import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=121b47d6ea";
+@@ -28,6 +28,8 @@ import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modes
  import { networkForm, blankNetwork, importDefinitions, importDmrGateway } from "./networksview.js";
  import { NET_MAX } from "../codeplug/networks.js";
+ import { CHANNEL_TABS, shownTabs, inTab, tabById, tabColumns, newChannelOfTab } from "./channeltabs.js";
 +import { directoriesPanel, nxdnSection } from "./dirsview.js";
 +import { decodeDirs, dirsFile } from "../codeplug/netdir.js";
  import { drawBootPreview, BOOT_PREVIEW_WIDTH, BOOT_PREVIEW_HEIGHT } from "./bootpreview.js?v=e2482525d8";
  import { syncModes, withoutSecrets } from "../codeplug/channelmodes.js?v=dfce712279";
  import { openFile, saveBytes, secretFreeBytes, settingsForWrite, isRestrictedSnapshot, writeBaseline, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=4cdafb8752";
-@@ -101,7 +103,9 @@ function draftSoon() {
+@@ -103,7 +105,9 @@ function draftSoon() {
  	clearTimeout(draftTimer);
  	draftTimer = setTimeout(() => {
  		try {
@@ -963,7 +963,7 @@ index 3dd42d9f..ed11c651 100644
  		} catch {
  			// an invalid model can't be encoded yet; the next change saves it
  		}
-@@ -194,13 +198,14 @@ function renderToolbar(errors) {
+@@ -196,7 +200,7 @@ function renderToolbar(errors) {
  function renderView(p) {
  	const tab = S.tab;
  	if (tab === "radio") return view.replaceChildren(radioTab());
@@ -971,29 +971,30 @@ index 3dd42d9f..ed11c651 100644
 +	if (tab === "iddb") return view.replaceChildren(extensions.iddbTab(api()), nxdnSection(api()));
  	if (tab === "systems") return view.replaceChildren(systemsTab(api(), features()));
  	if (tab === "problems") return view.replaceChildren(problemsTab(p));
- 	// a table: keep the grid (focus, sort, selection) when only its rows changed
- 	if (S.grid && S.grid.table === tab) {
- 		S.grid.g.setRows(S.model[tab]);
+ 	// the Channels tab: All, or one mode's channels with its own columns (channeltabs.js)
+@@ -208,6 +212,7 @@ function renderView(p) {
+ 		S.grid.modes?.replaceChildren(...channelTabButtons());
+ 		S.grid.g.setRows(rowsOf());
  		S.grid.update();
 +		S.grid.below?.replaceChildren(directoriesPanel(api()));
  		return;
  	}
  	const g = new Grid({
-@@ -230,9 +235,11 @@ function renderView(p) {
- 		} });
+@@ -239,9 +244,11 @@ function renderView(p) {
  	const actions = h("div", { class: "ed-actions" });
  	const update = () => actions.replaceChildren(...tableActions(tab, g));
--	S.grid = { table: tab, g, update };
+ 	const modes = sub ? h("div", { class: "ed-subtabs ctab-bar", role: "tablist", "aria-label": t("editor.ctab.label") }, ...channelTabButtons()) : null;
+-	S.grid = { table: key, g, update, modes };
 +	// the Networks tab's directories, under its table (dirsview.js)
 +	const below = tab === "networks" ? h("div", {}, directoriesPanel(api())) : null;
-+	S.grid = { table: tab, g, update, below };
++	S.grid = { table: key, g, update, below, modes };
  	update();
--	view.replaceChildren(h("div", { class: "ed-bar" }, actions, filter), g.el);
-+	view.replaceChildren(h("div", { class: "ed-bar" }, actions, filter), g.el, ...(below ? [below] : []));
+-	view.replaceChildren(...(modes ? [modes] : []), h("div", { class: "ed-bar" }, actions, filter), g.el);
++	view.replaceChildren(...(modes ? [modes] : []), h("div", { class: "ed-bar" }, actions, filter), g.el, ...(below ? [below] : []));
  }
  
- function tableActions(tab, g) {
-@@ -860,9 +867,12 @@ async function connect() {
+ // The Channels tab's mode tabs, each with its count
+@@ -901,9 +908,12 @@ async function connect() {
  		// #sim-compact: firmware that reads a format C ID database; &release=vYY.M: a radio that runs that release;
  		// &git_time=N: a build of a commit from that time (Unix seconds)
  		const hash = location.hash;
@@ -1008,7 +1009,7 @@ index 3dd42d9f..ed11c651 100644
  			gitTime: Number(hash.match(/[#&]git_time=(\d+)/)?.[1]) || 0 });
  		stream = S.fake.stream();
  	} else {
-@@ -1118,8 +1128,19 @@ async function readRadio() {
+@@ -1159,8 +1169,19 @@ async function readRadio() {
  			const readDb = dbBytes > 0 && (seconds < IDDB_ASK || await askIddb(c, db, dbBytes, seconds));
  			const t0 = performance.now(), moved = c.transport.moved;
  			// the header just read serves as the cache for its own block on a first read
@@ -1030,7 +1031,7 @@ index 3dd42d9f..ed11c651 100644
  			// how fast this radio and cable read, for the next estimate (a read from the cache says nothing): by the bytes
  			// that crossed the link, not the progress, which also counts blank blocks the fast protocol skips. A read of a
  			// few blocks is mostly round trips: too few to tell
-@@ -1133,6 +1154,10 @@ async function readRadio() {
+@@ -1174,6 +1195,10 @@ async function readRadio() {
  				img.bytes.fill(0xFF, IDDB_HEADER[0], IDDB_HEADER[1]);
  			}
  			load(decode(img), `${c.radio.id}-codeplug`, { fromRadio: true, restricted });
@@ -1041,7 +1042,7 @@ index 3dd42d9f..ed11c651 100644
  			c.dbKnown = !db || readDb;
  			S.iddbSkipped = db && !readDb ? { count: db.count, bytes: dbBytes, seconds } : null;
  			if (S.iddbSkipped) refresh();
-@@ -1197,6 +1222,32 @@ async function offerUpdate(c) {
+@@ -1238,6 +1263,32 @@ async function offerUpdate(c) {
  	}, () => {}, { cancel: t("editor.update.later") });
  }
  
@@ -1074,7 +1075,7 @@ index 3dd42d9f..ed11c651 100644
  function writeRadio() {
  	return exclusive(planWrite);
  }
-@@ -1242,18 +1293,21 @@ async function planWrite() {
+@@ -1283,18 +1334,21 @@ async function planWrite() {
  		const kept = keepIdentity(file, c.image);
  		const differs = IDENTITY.some(([a, b]) => kept.bytes.subarray(a, b).some((x, i) => x !== file.bytes[a + i]));
  		const plans = { file: await c.transport.plan(file, c.image, { iddb }) };
@@ -1100,7 +1101,7 @@ index 3dd42d9f..ed11c651 100644
  			if (iddb) text.push(t(c.transport.fast ? "editor.write_iddb_fast" : "editor.write_iddb", { n: dbHeader(file.bytes)?.count ?? 0 }));
  			if (older) text.push(t("editor.write_iddb_older"));
  			if (older?.dropped) text.push(t("editor.write_iddb_cut", { dropped: fmtNum(older.dropped) }));
-@@ -1274,7 +1328,7 @@ async function planWrite() {
+@@ -1315,7 +1369,7 @@ async function planWrite() {
  		}
  		dialog(t("editor.write"), body, t("editor.write"), (close) => {
  			close();
@@ -1109,7 +1110,7 @@ index 3dd42d9f..ed11c651 100644
  		});
  	} catch (e) {
  		await fail(stage, e);
-@@ -1305,7 +1359,7 @@ function keepPref(v) {
+@@ -1346,7 +1400,7 @@ function keepPref(v) {
  	return !!v;
  }
  
@@ -1118,7 +1119,7 @@ index 3dd42d9f..ed11c651 100644
  	return exclusive(async () => {
  		let step = "write codeplug";
  		try {
-@@ -1314,6 +1368,11 @@ function writeChosen(c, { want }, iddb, prepared, editBase) {
+@@ -1355,6 +1409,11 @@ function writeChosen(c, { want }, iddb, prepared, editBase) {
  				const r = await c.transport.write(want, iddb && !c.transport.fast ? null : c.image, { iddb, signal, progress: (n, total) => bar.set(n, total, t("editor.progress.write")) });
  				step = "verify codeplug";
  				await c.transport.verify(want, r.plan, { progress: (n, total) => bar.set(n, total, t("editor.progress.verify")) });
@@ -1130,7 +1131,7 @@ index 3dd42d9f..ed11c651 100644
  				step = "finish write";
  				await c.transport.finish();
  				return r;
-@@ -1321,13 +1380,18 @@ function writeChosen(c, { want }, iddb, prepared, editBase) {
+@@ -1362,13 +1421,18 @@ function writeChosen(c, { want }, iddb, prepared, editBase) {
  			diag.note("write done", { bytes: res.bytes, sectors: res.sectors });
  			c.image = want.clone();
  			if (iddb) c.dbKnown = true;
@@ -1150,7 +1151,7 @@ index 3dd42d9f..ed11c651 100644
  		} catch (e) {
  			await fail(step, e);
  		}
-@@ -1459,6 +1523,7 @@ async function start() {
+@@ -1500,6 +1564,7 @@ async function start() {
  	const draft = await loadDraft();
  	if (draft?.bytes) {
  		load(decode(imageFrom(draft.bytes)), draft.name || "codeplug");
@@ -1160,7 +1161,7 @@ index 3dd42d9f..ed11c651 100644
  		say(t("editor.draft_restored", { time: fmtDate(new Date(draft.at), { dateStyle: "medium", timeStyle: "short" }) }), "info");
 diff --git a/static/js/editor/dirsview.js b/static/js/editor/dirsview.js
 new file mode 100644
-index 00000000..909ca843
+index 0000000..909ca84
 --- /dev/null
 +++ b/static/js/editor/dirsview.js
 @@ -0,0 +1,219 @@
@@ -1384,7 +1385,7 @@ index 00000000..909ca843
 +		...status(api));
 +}
 diff --git a/static/js/editor/networksview.js b/static/js/editor/networksview.js
-index 06b7e4d7..c2441fe7 100644
+index 70588de..f0b81ff 100644
 --- a/static/js/editor/networksview.js
 +++ b/static/js/editor/networksview.js
 @@ -6,6 +6,8 @@
@@ -1413,7 +1414,7 @@ index 06b7e4d7..c2441fe7 100644
  		col("dialed", "editor.net.col.select", "select", (r, k, v) => { r[k] = v; }, { options: () => [[false, t("editor.net.direct")], [true, t("editor.net.dialed")]] }),
  		col("gateway", "editor.net.col.gateway", "text", num(t), { numeric: true, format: (v) => v || "" }),
 diff --git a/static/js/editor/undo.js b/static/js/editor/undo.js
-index a9c58db1..2eec9eab 100644
+index a9c58db..2eec9ea 100644
 --- a/static/js/editor/undo.js
 +++ b/static/js/editor/undo.js
 @@ -4,7 +4,7 @@
@@ -1444,7 +1445,7 @@ index a9c58db1..2eec9eab 100644
  export class History {
 diff --git a/tests/fixtures/netdir/comma.csv b/tests/fixtures/netdir/comma.csv
 new file mode 100644
-index 00000000..d7544253
+index 0000000..d754425
 --- /dev/null
 +++ b/tests/fixtures/netdir/comma.csv
 @@ -0,0 +1,6 @@
@@ -1456,7 +1457,7 @@ index 00000000..d7544253
 +3;semi line
 diff --git a/tests/fixtures/netdir/expected.json b/tests/fixtures/netdir/expected.json
 new file mode 100644
-index 00000000..b597a4db
+index 0000000..b597a4d
 --- /dev/null
 +++ b/tests/fixtures/netdir/expected.json
 @@ -0,0 +1,554 @@
@@ -2016,7 +2017,7 @@ index 00000000..b597a4db
 +}
 diff --git a/tests/fixtures/netdir/modules.txt b/tests/fixtures/netdir/modules.txt
 new file mode 100644
-index 00000000..c87a4113
+index 0000000..c87a411
 --- /dev/null
 +++ b/tests/fixtures/netdir/modules.txt
 @@ -0,0 +1,6 @@
@@ -2028,7 +2029,7 @@ index 00000000..c87a4113
 +XRF999 Z;Last
 diff --git a/tests/fixtures/netdir/nxdn.csv b/tests/fixtures/netdir/nxdn.csv
 new file mode 100644
-index 00000000..92196649
+index 0000000..9219664
 --- /dev/null
 +++ b/tests/fixtures/netdir/nxdn.csv
 @@ -0,0 +1,16 @@
@@ -2050,7 +2051,7 @@ index 00000000..92196649
 +0,QM1MMM,Zero,,,,
 diff --git a/tests/fixtures/netdir/prefixed.txt b/tests/fixtures/netdir/prefixed.txt
 new file mode 100644
-index 00000000..f686335d
+index 0000000..f686335
 --- /dev/null
 +++ b/tests/fixtures/netdir/prefixed.txt
 @@ -0,0 +1,4 @@
@@ -2060,7 +2061,7 @@ index 00000000..f686335d
 +91;no prefix
 diff --git a/tests/fixtures/netdir/reflectors.txt b/tests/fixtures/netdir/reflectors.txt
 new file mode 100644
-index 00000000..ac0a1919
+index 0000000..ac0a191
 --- /dev/null
 +++ b/tests/fixtures/netdir/reflectors.txt
 @@ -0,0 +1,5 @@
@@ -2071,7 +2072,7 @@ index 00000000..ac0a1919
 +4004;Short
 diff --git a/tests/fixtures/netdir/regen.py b/tests/fixtures/netdir/regen.py
 new file mode 100644
-index 00000000..f502a7ce
+index 0000000..f502a7c
 --- /dev/null
 +++ b/tests/fixtures/netdir/regen.py
 @@ -0,0 +1,79 @@
@@ -2156,7 +2157,7 @@ index 00000000..f502a7ce
 +print(f"expected.json: {len(dirs)} directories, big file {len(big_file)} bytes")
 diff --git a/tests/fixtures/netdir/tabs.txt b/tests/fixtures/netdir/tabs.txt
 new file mode 100644
-index 00000000..353fce0c
+index 0000000..353fce0
 --- /dev/null
 +++ b/tests/fixtures/netdir/tabs.txt
 @@ -0,0 +1,4 @@
@@ -2166,7 +2167,7 @@ index 00000000..353fce0c
 +	
 diff --git a/tests/fixtures/netdir/talkgroups.txt b/tests/fixtures/netdir/talkgroups.txt
 new file mode 100644
-index 00000000..1acbfac8
+index 0000000..1acbfac
 --- /dev/null
 +++ b/tests/fixtures/netdir/talkgroups.txt
 @@ -0,0 +1,22 @@
@@ -2194,7 +2195,7 @@ index 00000000..1acbfac8
 +  #  not a comment once stripped? yes it is
 diff --git a/tests/netdir.test.mjs b/tests/netdir.test.mjs
 new file mode 100644
-index 00000000..da2669d3
+index 0000000..da2669d
 --- /dev/null
 +++ b/tests/netdir.test.mjs
 @@ -0,0 +1,272 @@

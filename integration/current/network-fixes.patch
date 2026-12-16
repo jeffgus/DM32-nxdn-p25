@@ -1,5 +1,5 @@
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index e81d7d6..6022104 100644
+index d109a6c..ae5832d 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
 @@ -1471,6 +1471,11 @@ static void set_channel(radio_sm_t *sm, uint16_t pos, const channel_t *ch)
@@ -73,8 +73,72 @@ index e81d7d6..6022104 100644
  	}
  }
  #endif
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index 10fd21d..19fffa3 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -3067,6 +3067,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+ msgid "DCS codes use digits 0-7"
+ msgstr "Códigos DCS: dígitos 0-7"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_TOAST_NET_TG_LONG"
++msgid "Too long for the hotspot prefix"
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_NXDN_ID_MAX"
+ msgid "NXDN IDs go up to 65519"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index 75dba9e..e461e19 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -3067,6 +3067,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+ msgid "DCS codes use digits 0-7"
+ msgstr "Codes DCS: 0 à 7"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_TOAST_NET_TG_LONG"
++msgid "Too long for the hotspot prefix"
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_NXDN_ID_MAX"
+ msgid "NXDN IDs go up to 65519"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index 9a9778b..f364139 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -3067,6 +3067,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+ msgid "DCS codes use digits 0-7"
+ msgstr "Codici DCS: cifre 0-7"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_TOAST_NET_TG_LONG"
++msgid "Too long for the hotspot prefix"
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_NXDN_ID_MAX"
+ msgid "NXDN IDs go up to 65519"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index 4b30e95..7841766 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -3069,6 +3069,11 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+ msgid "DCS codes use digits 0-7"
+ msgstr "DCS 码仅用 0-7"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_TOAST_NET_TG_LONG"
++msgid "Too long for the hotspot prefix"
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_NXDN_ID_MAX"
+ msgid "NXDN IDs go up to 65519"
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 4195024..b62e253 100644
+index 2aac91c..d3abd93 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
 @@ -3099,7 +3099,7 @@ static uint8_t ced_n;
@@ -215,7 +279,7 @@ index 81e45b3..86359c0 100644
  
  // Home's talk line there: the talk group's name from the directory, after its number ("" when it has none)
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index f920260..a76f688 100644
+index 8a1a2ee..865473a 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
 @@ -162,9 +162,9 @@ bool ui_svc_net_air_call(uint8_t what);
@@ -534,7 +598,7 @@ index 64499ca..f679668 100644
              try:
                  nw.encode_def({"name": "X", "tag": "T", **nw.tomllib.loads(bad)})
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index a181632..f9df263 100644
+index f0576f6..4151af9 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
 @@ -4037,6 +4037,35 @@ static void test_dmr_networks(void)
@@ -643,7 +707,7 @@ index cc658e6..ee44c75 100644
  		net_sim_defs = true;
  		return true;
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index e62c502..cbddd1d 100644
+index 483e25b..d34c320 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
 @@ -183,7 +183,16 @@ static const flow_t flows[] = {

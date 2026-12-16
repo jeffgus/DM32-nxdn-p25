@@ -38,12 +38,38 @@ class BuildTreeGuards(unittest.TestCase):
                 self.assertEqual(applied.count('capacity-plus.patch'), 1)
                 self.assertEqual(applied.count('air-grid-dtmf.patch'), 1)
                 self.assertEqual(applied.count('easy-controls.patch'), 1)
+                self.assertEqual(applied.count('registry-make-env.patch'), 1)
                 self.assertEqual(applied.count('factory-centered-scroll-ci.patch'), 1)
                 self.assertEqual(applied.count('radio-issues-dec14.patch'), 1)
                 tracking = 'p25-phase2-rx-tracking.patch'
                 self.assertEqual(applied.count(tracking), int(bool(options)))
                 if options:
                     self.assertLess(applied.index('p25-simulcast.patch'), applied.index(tracking))
+
+    def test_caller_extensions_build_with_the_registry_fix(self):
+        # This branch builds the fork's caller overlays in (its own series): --extension refuses them; the fork's
+        # registry patch (make variables kept to each board) is still applied, before this branch's series
+        options = ['--extension', 'p25-gps', '--extension', 'ysf-gps']
+        with patch('sys.argv', ['build_current.py', *options]), \
+                patch.object(build_current, 'check_monitor_cw'), \
+                patch.object(build_current, 'prepare'), \
+                patch.object(build_current, 'run'), \
+                patch('sys.stderr'), self.assertRaises(SystemExit):
+            build_current.main()
+        with patch('sys.argv', ['build_current.py']), \
+                patch.object(build_current, 'check_monitor_cw'), \
+                patch.object(build_current, 'prepare'), \
+                patch.object(build_current, 'out', side_effect=['eeb1b0ef', '1796523680']), \
+                patch.object(build_current, 'run') as run:
+            build_current.main()
+            applied = [call.args[-1].name for call in run.call_args_list
+                       if call.args[:3] == ('git', 'apply', '--binary')]
+            self.assertEqual(applied.count('registry-make-env.patch'), 1)
+            self.assertLess(applied.index('registry-make-env.patch'), applied.index('dstar-series.patch'))
+            self.assertNotIn('caller-details.patch', applied)
+            # the AFSK twist fix is the fork's (prepare()) since PR #441: never applied again by the series
+            self.assertNotIn('afsk-twist.patch', applied)
+            self.assertEqual(applied.count('caller-details-series.patch'), 1)
 
     def test_refuses_nonempty_directory_without_initializing_git(self):
         with TemporaryDirectory() as directory:

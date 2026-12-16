@@ -1014,7 +1014,7 @@ index 10b949e..ff61751 100644
  // focused transmits to it once (one-shot) and keeps it as the talk target for the reply window, then the channel's
  // (or the chosen) target is back. BACK on Home (radio_req_reply_cancel) ends it at once
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index 9b0fd19..7adfffc 100644
+index 072021e..34b287b 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
 @@ -2165,6 +2165,17 @@ static const char *find_name_text(radio_sm_t *sm, uint32_t id, bool group)
@@ -1345,10 +1345,10 @@ index 6ef5707..c58b752 100644
  	uint32_t one_shot_id;
  	bool one_shot_private;
 diff --git a/core/radio/radio_task.c b/core/radio/radio_task.c
-index 8fd09a4..62e6a6e 100644
+index 5833518..14dcd0c 100644
 --- a/core/radio/radio_task.c
 +++ b/core/radio/radio_task.c
-@@ -923,6 +923,11 @@ void radio_req_dmr_timeslot(uint8_t ts) { post(RREQ_DMR_TS, ts, 0); }
+@@ -924,6 +924,11 @@ void radio_req_dmr_timeslot(uint8_t ts) { post(RREQ_DMR_TS, ts, 0); }
  void radio_req_dmr_color_code(uint8_t cc) { post(RREQ_DMR_CC, cc, 0); }
  void radio_req_vfo_sfr(uint8_t a) { post(RREQ_VFO_SFR, a, 0); }
  void radio_req_dmr_hear_all(bool on) { post(RREQ_DMR_HEAR_ALL, on, 0); }
@@ -1360,6 +1360,1078 @@ index 8fd09a4..62e6a6e 100644
  // A lost focus change would send the next PTT to the wrong target: wait a little for room in the queue
  void radio_req_dmr_focus(uint32_t id, bool private_call)
  {
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index 87559a2..956a1e3 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -27,7 +27,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
+ msgid "Power-cycle to exit"
+ msgstr "Reinicia para salir"
+ 
+-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
++#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_satellite.c core/ui/ui_screens.c
+ msgctxt "VALUE_OFF"
+ msgid "Off"
+ msgstr "No"
+@@ -312,7 +312,7 @@ msgctxt "KEYFN_WHY_YSF_ONLY"
+ msgid "DG-ID: YSF channels only"
+ msgstr "DG-ID: solo canales YSF"
+ 
+-#: core/ui/ui_app.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_wiresx.c
++#: core/ui/ui_app.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "WHY_NOT_IN_BUILD"
+ msgid "Not in this build"
+ msgstr "No incluido en esta versión"
+@@ -587,6 +587,11 @@ msgctxt "QUICK_TOAST_VOX_ON"
+ msgid "VOX on: speak to transmit"
+ msgstr "VOX on: habla para transmitir"
+ 
++#: core/ui/ui_app.c
++msgctxt "NET_WHY_SLOT_FIXED"
++msgid "Slot fixed on this network"
++msgstr ""
++
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_TIMESLOT_1"
+ msgid "Timeslot 1"
+@@ -1157,7 +1162,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
+ msgid "NMEA on USB"
+ msgstr "NMEA por USB"
+ 
+-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
++#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_screens.c
+ msgctxt "VALUE_ON"
+ msgid "On"
+ msgstr "Sí"
+@@ -1917,7 +1922,7 @@ msgctxt "GPS_HINT"
+ msgid "Up Down page  Back"
+ msgstr "Arr Ab página  Atrás"
+ 
+-#: core/ui/ui_m17.c
++#: core/ui/ui_m17.c core/ui/ui_net.c
+ msgctxt "M17_TOAST_STILL_SENDING"
+ msgid "Still sending"
+ msgstr ""
+@@ -1927,7 +1932,7 @@ msgctxt "M17_WHY_M17_ONLY"
+ msgid "On an M17 channel only"
+ msgstr ""
+ 
+-#: core/ui/ui_m17.c
++#: core/ui/ui_m17.c core/ui/ui_net.c
+ msgctxt "M17_SAY_SENDING"
+ msgid "Sending..."
+ msgstr ""
+@@ -1937,7 +1942,7 @@ msgctxt "M17_SAY_SENT"
+ msgid "Sent. The gateway answers by voice."
+ msgstr ""
+ 
+-#: core/ui/ui_m17.c core/ui/ui_wiresx.c
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "WX_SAY_CANT_SEND"
+ msgid "Can't send now: channel in use, or no transmit here"
+ msgstr ""
+@@ -1957,7 +1962,7 @@ msgctxt "M17_ROW_ALL"
+ msgid "Call everyone"
+ msgstr ""
+ 
+-#: core/ui/ui_m17.c
++#: core/ui/ui_m17.c core/ui/ui_net.c
+ msgctxt "M17_ROW_ECHO"
+ msgid "Echo test"
+ msgstr ""
+@@ -1982,12 +1987,12 @@ msgctxt "M17_WHY_REFLECTOR_NAME"
+ msgid "Name and module: M17-USA A"
+ msgstr ""
+ 
+-#: core/ui/ui_m17.c
++#: core/ui/ui_m17.c core/ui/ui_net.c
+ msgctxt "M17_TOAST_ECHO"
+ msgid "PTT and talk: it plays back"
+ msgstr ""
+ 
+-#: core/ui/ui_m17.c core/ui/ui_wiresx.c
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "HINT_1_6_PICK_BACK"
+ msgid "1-6 pick  Back"
+ msgstr ""
+@@ -4917,6 +4922,16 @@ msgctxt "KEYFN_VALUE_DGID_DOWN"
+ msgid "DG-ID down"
+ msgstr "DG-ID abajo"
+ 
++#: core/ui/ui_menus.c core/ui/ui_screens.c
++msgctxt "QUICK_LABEL_LINK"
++msgid "Link"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "KEYFN_VALUE_TIMESLOT"
++msgid "Timeslot"
++msgstr ""
++
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "TITLE_EMERGENCY"
+ msgid "Emergency"
+@@ -5942,6 +5957,156 @@ msgctxt "CPLUG_TITLE_OLD"
+ msgid "Old codeplug"
+ msgstr "Codeplug anterior"
+ 
++#: core/ui/ui_net.c
++msgctxt "NET_WHY_NOT_A_NETWORK"
++msgid "This channel is not on a network"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_WHY_NUMBER"
++msgid "Not a number of this network"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HOME_NOT_LINKED"
++msgid "Not linked"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HOME_NO_LINK_KNOWN"
++msgid "No link asked"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HOME_MARK_ELSEWHERE"
++msgid " (asked elsewhere)"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HOME_MARK_ASKED"
++msgid " (asked)"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_TALKGROUP_SET"
++msgid "Talkgroup set"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_SEARCH"
++msgid "Search by name"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_WHY_FAVORITES_FULL"
++msgid "Favorites are full: 8"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_FAVORITE_REMOVED"
++msgid "Removed from favorites"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_FAVORITE_ADDED"
++msgid "Added to favorites"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_OK_USES_IT"
++msgid ": OK uses it"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TITLE_DIRECTORY"
++msgid "Directory"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HINT_DIRECTORY"
++msgid "OK pick  0-9 number  Hold: fav"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_SEARCHING"
++msgid "Searching..."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_NONE_FOUND"
++msgid "No name has that text."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_FIRST_FOUND"
++msgid "The first 24. Type more to narrow it."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TITLE_FOUND"
++msgid "Found"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HINT_FOUND"
++msgid "OK pick  Hold: favorite  Back"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_SAY_SENT"
++msgid "Sent. The node answers by voice."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_DIALED"
++msgid "The radio calls the node itself. PTT only talks."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_DIRECT"
++msgid "Pick a talkgroup, then PTT."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_STATUS"
++msgid "Status"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_DIAL"
++msgid "Dial a number"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_DISCONNECT"
++msgid "Disconnect"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_KEEP"
++msgid "Keep talkgroup"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_TYPE_NUMBER"
++msgid "Type the number, then OK"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_KEEP_ON"
++msgid "Talkgroup kept between repeaters"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_KEEP_OFF"
++msgid "Each repeater's default"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TITLE_LINK"
++msgid "Link"
++msgstr ""
++
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_FOUR_HINT"
+ msgid "4 digits then OK"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index 07e8185..59213f1 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -27,7 +27,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
+ msgid "Power-cycle to exit"
+ msgstr "Redémarrer pr sortir"
+ 
+-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
++#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_satellite.c core/ui/ui_screens.c
+ msgctxt "VALUE_OFF"
+ msgid "Off"
+ msgstr "Désactivé"
+@@ -312,7 +312,7 @@ msgctxt "KEYFN_WHY_YSF_ONLY"
+ msgid "DG-ID: YSF channels only"
+ msgstr "DG-ID : canaux YSF seulement"
+ 
+-#: core/ui/ui_app.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_wiresx.c
++#: core/ui/ui_app.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "WHY_NOT_IN_BUILD"
+ msgid "Not in this build"
+ msgstr "Non disponible"
+@@ -587,6 +587,11 @@ msgctxt "QUICK_TOAST_VOX_ON"
+ msgid "VOX on: speak to transmit"
+ msgstr "VOX on: parler p/ TX"
+ 
++#: core/ui/ui_app.c
++msgctxt "NET_WHY_SLOT_FIXED"
++msgid "Slot fixed on this network"
++msgstr ""
++
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_TIMESLOT_1"
+ msgid "Timeslot 1"
+@@ -1157,7 +1162,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
+ msgid "NMEA on USB"
+ msgstr "NMEA sur USB"
+ 
+-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
++#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_screens.c
+ msgctxt "VALUE_ON"
+ msgid "On"
+ msgstr "Activé"
+@@ -1917,7 +1922,7 @@ msgctxt "GPS_HINT"
+ msgid "Up Down page  Back"
+ msgstr "Haut/Bas page  Ret."
+ 
+-#: core/ui/ui_m17.c
++#: core/ui/ui_m17.c core/ui/ui_net.c
+ msgctxt "M17_TOAST_STILL_SENDING"
+ msgid "Still sending"
+ msgstr ""
+@@ -1927,7 +1932,7 @@ msgctxt "M17_WHY_M17_ONLY"
+ msgid "On an M17 channel only"
+ msgstr ""
+ 
+-#: core/ui/ui_m17.c
++#: core/ui/ui_m17.c core/ui/ui_net.c
+ msgctxt "M17_SAY_SENDING"
+ msgid "Sending..."
+ msgstr ""
+@@ -1937,7 +1942,7 @@ msgctxt "M17_SAY_SENT"
+ msgid "Sent. The gateway answers by voice."
+ msgstr ""
+ 
+-#: core/ui/ui_m17.c core/ui/ui_wiresx.c
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "WX_SAY_CANT_SEND"
+ msgid "Can't send now: channel in use, or no transmit here"
+ msgstr ""
+@@ -1957,7 +1962,7 @@ msgctxt "M17_ROW_ALL"
+ msgid "Call everyone"
+ msgstr ""
+ 
+-#: core/ui/ui_m17.c
++#: core/ui/ui_m17.c core/ui/ui_net.c
+ msgctxt "M17_ROW_ECHO"
+ msgid "Echo test"
+ msgstr ""
+@@ -1982,12 +1987,12 @@ msgctxt "M17_WHY_REFLECTOR_NAME"
+ msgid "Name and module: M17-USA A"
+ msgstr ""
+ 
+-#: core/ui/ui_m17.c
++#: core/ui/ui_m17.c core/ui/ui_net.c
+ msgctxt "M17_TOAST_ECHO"
+ msgid "PTT and talk: it plays back"
+ msgstr ""
+ 
+-#: core/ui/ui_m17.c core/ui/ui_wiresx.c
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "HINT_1_6_PICK_BACK"
+ msgid "1-6 pick  Back"
+ msgstr ""
+@@ -4917,6 +4922,16 @@ msgctxt "KEYFN_VALUE_DGID_DOWN"
+ msgid "DG-ID down"
+ msgstr "DG-ID précédent"
+ 
++#: core/ui/ui_menus.c core/ui/ui_screens.c
++msgctxt "QUICK_LABEL_LINK"
++msgid "Link"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "KEYFN_VALUE_TIMESLOT"
++msgid "Timeslot"
++msgstr ""
++
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "TITLE_EMERGENCY"
+ msgid "Emergency"
+@@ -5942,6 +5957,156 @@ msgctxt "CPLUG_TITLE_OLD"
+ msgid "Old codeplug"
+ msgstr "Ancien codeplug"
+ 
++#: core/ui/ui_net.c
++msgctxt "NET_WHY_NOT_A_NETWORK"
++msgid "This channel is not on a network"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_WHY_NUMBER"
++msgid "Not a number of this network"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HOME_NOT_LINKED"
++msgid "Not linked"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HOME_NO_LINK_KNOWN"
++msgid "No link asked"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HOME_MARK_ELSEWHERE"
++msgid " (asked elsewhere)"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HOME_MARK_ASKED"
++msgid " (asked)"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_TALKGROUP_SET"
++msgid "Talkgroup set"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_SEARCH"
++msgid "Search by name"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_WHY_FAVORITES_FULL"
++msgid "Favorites are full: 8"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_FAVORITE_REMOVED"
++msgid "Removed from favorites"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_FAVORITE_ADDED"
++msgid "Added to favorites"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_OK_USES_IT"
++msgid ": OK uses it"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TITLE_DIRECTORY"
++msgid "Directory"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HINT_DIRECTORY"
++msgid "OK pick  0-9 number  Hold: fav"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_SEARCHING"
++msgid "Searching..."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_NONE_FOUND"
++msgid "No name has that text."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_FIRST_FOUND"
++msgid "The first 24. Type more to narrow it."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TITLE_FOUND"
++msgid "Found"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HINT_FOUND"
++msgid "OK pick  Hold: favorite  Back"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_SAY_SENT"
++msgid "Sent. The node answers by voice."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_DIALED"
++msgid "The radio calls the node itself. PTT only talks."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_DIRECT"
++msgid "Pick a talkgroup, then PTT."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_STATUS"
++msgid "Status"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_DIAL"
++msgid "Dial a number"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_DISCONNECT"
++msgid "Disconnect"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_KEEP"
++msgid "Keep talkgroup"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_TYPE_NUMBER"
++msgid "Type the number, then OK"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_KEEP_ON"
++msgid "Talkgroup kept between repeaters"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_KEEP_OFF"
++msgid "Each repeater's default"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TITLE_LINK"
++msgid "Link"
++msgstr ""
++
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_FOUR_HINT"
+ msgid "4 digits then OK"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index ba6160c..7361bb9 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -27,7 +27,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
+ msgid "Power-cycle to exit"
+ msgstr "Riavvia per uscire"
+ 
+-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
++#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_satellite.c core/ui/ui_screens.c
+ msgctxt "VALUE_OFF"
+ msgid "Off"
+ msgstr "No"
+@@ -312,7 +312,7 @@ msgctxt "KEYFN_WHY_YSF_ONLY"
+ msgid "DG-ID: YSF channels only"
+ msgstr "DG-ID: solo canali YSF"
+ 
+-#: core/ui/ui_app.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_wiresx.c
++#: core/ui/ui_app.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "WHY_NOT_IN_BUILD"
+ msgid "Not in this build"
+ msgstr "Non incluso in questa versione"
+@@ -587,6 +587,11 @@ msgctxt "QUICK_TOAST_VOX_ON"
+ msgid "VOX on: speak to transmit"
+ msgstr "VOX on: parla per trasmettere"
+ 
++#: core/ui/ui_app.c
++msgctxt "NET_WHY_SLOT_FIXED"
++msgid "Slot fixed on this network"
++msgstr ""
++
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_TIMESLOT_1"
+ msgid "Timeslot 1"
+@@ -1157,7 +1162,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
+ msgid "NMEA on USB"
+ msgstr "NMEA su USB"
+ 
+-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
++#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_screens.c
+ msgctxt "VALUE_ON"
+ msgid "On"
+ msgstr "Sì"
+@@ -1917,7 +1922,7 @@ msgctxt "GPS_HINT"
+ msgid "Up Down page  Back"
+ msgstr "Su Giù pagina  Indietro"
+ 
+-#: core/ui/ui_m17.c
++#: core/ui/ui_m17.c core/ui/ui_net.c
+ msgctxt "M17_TOAST_STILL_SENDING"
+ msgid "Still sending"
+ msgstr ""
+@@ -1927,7 +1932,7 @@ msgctxt "M17_WHY_M17_ONLY"
+ msgid "On an M17 channel only"
+ msgstr ""
+ 
+-#: core/ui/ui_m17.c
++#: core/ui/ui_m17.c core/ui/ui_net.c
+ msgctxt "M17_SAY_SENDING"
+ msgid "Sending..."
+ msgstr ""
+@@ -1937,7 +1942,7 @@ msgctxt "M17_SAY_SENT"
+ msgid "Sent. The gateway answers by voice."
+ msgstr ""
+ 
+-#: core/ui/ui_m17.c core/ui/ui_wiresx.c
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "WX_SAY_CANT_SEND"
+ msgid "Can't send now: channel in use, or no transmit here"
+ msgstr ""
+@@ -1957,7 +1962,7 @@ msgctxt "M17_ROW_ALL"
+ msgid "Call everyone"
+ msgstr ""
+ 
+-#: core/ui/ui_m17.c
++#: core/ui/ui_m17.c core/ui/ui_net.c
+ msgctxt "M17_ROW_ECHO"
+ msgid "Echo test"
+ msgstr ""
+@@ -1982,12 +1987,12 @@ msgctxt "M17_WHY_REFLECTOR_NAME"
+ msgid "Name and module: M17-USA A"
+ msgstr ""
+ 
+-#: core/ui/ui_m17.c
++#: core/ui/ui_m17.c core/ui/ui_net.c
+ msgctxt "M17_TOAST_ECHO"
+ msgid "PTT and talk: it plays back"
+ msgstr ""
+ 
+-#: core/ui/ui_m17.c core/ui/ui_wiresx.c
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "HINT_1_6_PICK_BACK"
+ msgid "1-6 pick  Back"
+ msgstr ""
+@@ -4917,6 +4922,16 @@ msgctxt "KEYFN_VALUE_DGID_DOWN"
+ msgid "DG-ID down"
+ msgstr "DG-ID giù"
+ 
++#: core/ui/ui_menus.c core/ui/ui_screens.c
++msgctxt "QUICK_LABEL_LINK"
++msgid "Link"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "KEYFN_VALUE_TIMESLOT"
++msgid "Timeslot"
++msgstr ""
++
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "TITLE_EMERGENCY"
+ msgid "Emergency"
+@@ -5942,6 +5957,156 @@ msgctxt "CPLUG_TITLE_OLD"
+ msgid "Old codeplug"
+ msgstr "Codeplug precedente"
+ 
++#: core/ui/ui_net.c
++msgctxt "NET_WHY_NOT_A_NETWORK"
++msgid "This channel is not on a network"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_WHY_NUMBER"
++msgid "Not a number of this network"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HOME_NOT_LINKED"
++msgid "Not linked"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HOME_NO_LINK_KNOWN"
++msgid "No link asked"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HOME_MARK_ELSEWHERE"
++msgid " (asked elsewhere)"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HOME_MARK_ASKED"
++msgid " (asked)"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_TALKGROUP_SET"
++msgid "Talkgroup set"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_SEARCH"
++msgid "Search by name"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_WHY_FAVORITES_FULL"
++msgid "Favorites are full: 8"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_FAVORITE_REMOVED"
++msgid "Removed from favorites"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_FAVORITE_ADDED"
++msgid "Added to favorites"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_OK_USES_IT"
++msgid ": OK uses it"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TITLE_DIRECTORY"
++msgid "Directory"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HINT_DIRECTORY"
++msgid "OK pick  0-9 number  Hold: fav"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_SEARCHING"
++msgid "Searching..."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_NONE_FOUND"
++msgid "No name has that text."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_FIRST_FOUND"
++msgid "The first 24. Type more to narrow it."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TITLE_FOUND"
++msgid "Found"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HINT_FOUND"
++msgid "OK pick  Hold: favorite  Back"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_SAY_SENT"
++msgid "Sent. The node answers by voice."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_DIALED"
++msgid "The radio calls the node itself. PTT only talks."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_DIRECT"
++msgid "Pick a talkgroup, then PTT."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_STATUS"
++msgid "Status"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_DIAL"
++msgid "Dial a number"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_DISCONNECT"
++msgid "Disconnect"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_KEEP"
++msgid "Keep talkgroup"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_TYPE_NUMBER"
++msgid "Type the number, then OK"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_KEEP_ON"
++msgid "Talkgroup kept between repeaters"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_KEEP_OFF"
++msgid "Each repeater's default"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TITLE_LINK"
++msgid "Link"
++msgstr ""
++
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_FOUR_HINT"
+ msgid "4 digits then OK"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index a502391..f8cc6a8 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -29,7 +29,7 @@ msgctxt "STUB_HINT_POWER_CYCLE"
+ msgid "Power-cycle to exit"
+ msgstr "断电重启退出"
+ 
+-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
++#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_satellite.c core/ui/ui_screens.c
+ msgctxt "VALUE_OFF"
+ msgid "Off"
+ msgstr "关"
+@@ -314,7 +314,7 @@ msgctxt "KEYFN_WHY_YSF_ONLY"
+ msgid "DG-ID: YSF channels only"
+ msgstr "DG-ID：仅限YSF信道"
+ 
+-#: core/ui/ui_app.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_wiresx.c
++#: core/ui/ui_app.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "WHY_NOT_IN_BUILD"
+ msgid "Not in this build"
+ msgstr "本版本无"
+@@ -589,6 +589,11 @@ msgctxt "QUICK_TOAST_VOX_ON"
+ msgid "VOX on: speak to transmit"
+ msgstr "VOX 开：说话即发射"
+ 
++#: core/ui/ui_app.c
++msgctxt "NET_WHY_SLOT_FIXED"
++msgid "Slot fixed on this network"
++msgstr ""
++
+ #: core/ui/ui_app.c
+ msgctxt "QUICK_TOAST_TIMESLOT_1"
+ msgid "Timeslot 1"
+@@ -1159,7 +1164,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
+ msgid "NMEA on USB"
+ msgstr "USB NMEA"
+ 
+-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
++#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_net.c core/ui/ui_screens.c
+ msgctxt "VALUE_ON"
+ msgid "On"
+ msgstr "开"
+@@ -1919,7 +1924,7 @@ msgctxt "GPS_HINT"
+ msgid "Up Down page  Back"
+ msgstr "上下翻页  返回"
+ 
+-#: core/ui/ui_m17.c
++#: core/ui/ui_m17.c core/ui/ui_net.c
+ msgctxt "M17_TOAST_STILL_SENDING"
+ msgid "Still sending"
+ msgstr ""
+@@ -1929,7 +1934,7 @@ msgctxt "M17_WHY_M17_ONLY"
+ msgid "On an M17 channel only"
+ msgstr ""
+ 
+-#: core/ui/ui_m17.c
++#: core/ui/ui_m17.c core/ui/ui_net.c
+ msgctxt "M17_SAY_SENDING"
+ msgid "Sending..."
+ msgstr ""
+@@ -1939,7 +1944,7 @@ msgctxt "M17_SAY_SENT"
+ msgid "Sent. The gateway answers by voice."
+ msgstr ""
+ 
+-#: core/ui/ui_m17.c core/ui/ui_wiresx.c
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "WX_SAY_CANT_SEND"
+ msgid "Can't send now: channel in use, or no transmit here"
+ msgstr ""
+@@ -1959,7 +1964,7 @@ msgctxt "M17_ROW_ALL"
+ msgid "Call everyone"
+ msgstr ""
+ 
+-#: core/ui/ui_m17.c
++#: core/ui/ui_m17.c core/ui/ui_net.c
+ msgctxt "M17_ROW_ECHO"
+ msgid "Echo test"
+ msgstr ""
+@@ -1984,12 +1989,12 @@ msgctxt "M17_WHY_REFLECTOR_NAME"
+ msgid "Name and module: M17-USA A"
+ msgstr ""
+ 
+-#: core/ui/ui_m17.c
++#: core/ui/ui_m17.c core/ui/ui_net.c
+ msgctxt "M17_TOAST_ECHO"
+ msgid "PTT and talk: it plays back"
+ msgstr ""
+ 
+-#: core/ui/ui_m17.c core/ui/ui_wiresx.c
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "HINT_1_6_PICK_BACK"
+ msgid "1-6 pick  Back"
+ msgstr ""
+@@ -4919,6 +4924,16 @@ msgctxt "KEYFN_VALUE_DGID_DOWN"
+ msgid "DG-ID down"
+ msgstr "DG-ID 下"
+ 
++#: core/ui/ui_menus.c core/ui/ui_screens.c
++msgctxt "QUICK_LABEL_LINK"
++msgid "Link"
++msgstr ""
++
++#: core/ui/ui_menus.c
++msgctxt "KEYFN_VALUE_TIMESLOT"
++msgid "Timeslot"
++msgstr ""
++
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "TITLE_EMERGENCY"
+ msgid "Emergency"
+@@ -5944,6 +5959,156 @@ msgctxt "CPLUG_TITLE_OLD"
+ msgid "Old codeplug"
+ msgstr "旧电台频率"
+ 
++#: core/ui/ui_net.c
++msgctxt "NET_WHY_NOT_A_NETWORK"
++msgid "This channel is not on a network"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_WHY_NUMBER"
++msgid "Not a number of this network"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HOME_NOT_LINKED"
++msgid "Not linked"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HOME_NO_LINK_KNOWN"
++msgid "No link asked"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HOME_MARK_ELSEWHERE"
++msgid " (asked elsewhere)"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HOME_MARK_ASKED"
++msgid " (asked)"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_TALKGROUP_SET"
++msgid "Talkgroup set"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_SEARCH"
++msgid "Search by name"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_WHY_FAVORITES_FULL"
++msgid "Favorites are full: 8"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_FAVORITE_REMOVED"
++msgid "Removed from favorites"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_FAVORITE_ADDED"
++msgid "Added to favorites"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_OK_USES_IT"
++msgid ": OK uses it"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TITLE_DIRECTORY"
++msgid "Directory"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HINT_DIRECTORY"
++msgid "OK pick  0-9 number  Hold: fav"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_SEARCHING"
++msgid "Searching..."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_NONE_FOUND"
++msgid "No name has that text."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_FIRST_FOUND"
++msgid "The first 24. Type more to narrow it."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TITLE_FOUND"
++msgid "Found"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_HINT_FOUND"
++msgid "OK pick  Hold: favorite  Back"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_SAY_SENT"
++msgid "Sent. The node answers by voice."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_DIALED"
++msgid "The radio calls the node itself. PTT only talks."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_BODY_DIRECT"
++msgid "Pick a talkgroup, then PTT."
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_STATUS"
++msgid "Status"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_DIAL"
++msgid "Dial a number"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_DISCONNECT"
++msgid "Disconnect"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_ROW_KEEP"
++msgid "Keep talkgroup"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_TYPE_NUMBER"
++msgid "Type the number, then OK"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_KEEP_ON"
++msgid "Talkgroup kept between repeaters"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TOAST_KEEP_OFF"
++msgid "Each repeater's default"
++msgstr ""
++
++#: core/ui/ui_net.c
++msgctxt "NET_TITLE_LINK"
++msgid "Link"
++msgstr ""
++
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_FOUR_HINT"
+ msgid "4 digits then OK"
 diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
 index f936f41..b788286 100644
 --- a/core/ui/ui_app.c
@@ -1493,10 +2565,10 @@ index f936f41..b788286 100644
  	if (ui_wiresx_tick(now_ms))
  		dirty = true;
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 1c586aa..433b8d0 100644
+index 04586f1..c03f182 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -9350,6 +9350,9 @@ static const int16_t v_keyfn_press[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_MONITO
+@@ -9354,6 +9354,9 @@ static const int16_t v_keyfn_press[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_MONITO
  #if CONFIG_YSF
  					 KEYFN_DGID_UP, KEYFN_DGID_DOWN,
  #endif
@@ -1506,7 +2578,7 @@ index 1c586aa..433b8d0 100644
  };
  static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN_VALUE_NOTHING, "Nothing"),
  	TRN(KEYFN_VALUE_MONITOR, "Monitor"), TRN(KEYFN_VALUE_TALK_TARGET, "Talk target"),
-@@ -9385,6 +9388,9 @@ static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYF
+@@ -9389,6 +9392,9 @@ static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYF
  #if CONFIG_YSF
  					     TRN(KEYFN_VALUE_DGID_UP, "DG-ID up"), TRN(KEYFN_VALUE_DGID_DOWN, "DG-ID down"),
  #endif
@@ -1516,7 +2588,7 @@ index 1c586aa..433b8d0 100644
  };
  static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TARGET, KEYFN_POWER, KEYFN_ZONE_UP,
  					KEYFN_ZONE_DOWN, KEYFN_SCAN,
-@@ -9414,6 +9420,9 @@ static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TA
+@@ -9418,6 +9424,9 @@ static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TA
  #if CONFIG_YSF
  					KEYFN_DGID_UP, KEYFN_DGID_DOWN,
  #endif
@@ -1526,7 +2598,7 @@ index 1c586aa..433b8d0 100644
  };
  static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN_VALUE_NOTHING, "Nothing"),
  	TRN(KEYFN_VALUE_TALK_TARGET, "Talk target"), TRN(KEYFN_VALUE_POWER_LEVEL, "Power level"),
-@@ -9448,6 +9457,9 @@ static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN
+@@ -9452,6 +9461,9 @@ static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN
  #if CONFIG_YSF
  					     TRN(KEYFN_VALUE_DGID_UP, "DG-ID up"), TRN(KEYFN_VALUE_DGID_DOWN, "DG-ID down"),
  #endif
@@ -1536,7 +2608,7 @@ index 1c586aa..433b8d0 100644
  };
  #endif
  static const int16_t v_updown[] = { 0, 1, 2 };
-@@ -11385,6 +11397,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+@@ -11389,6 +11401,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
  #if CONFIG_M17
  	[SCR_M17] = &ui_m17_screen,
  #endif
@@ -2280,7 +3352,7 @@ index 21c276a..c628d3e 100644
  // The tile kind at position 0..8 (keys 1..9) for this channel or the VFO
  bool ui_talkaround_available(const radio_view_t *v);
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index e723d31..db7d2d1 100644
+index 5088688..7c6ccff 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
 @@ -116,6 +116,47 @@ bool ui_svc_m17_command(const char *dest);
@@ -2556,7 +3628,7 @@ index 84897ab..c4354c2 100644
  WEAK bool ui_svc_m17_command(const char *dest) { (void)dest; return false; }
  WEAK uint8_t ui_svc_m17_cmd_state(void) { return RADIO_M17_CMD_IDLE; }
 diff --git a/docs/build-config.md b/docs/build-config.md
-index b4b2e37..f662965 100644
+index cac33f9..66a8a2d 100644
 --- a/docs/build-config.md
 +++ b/docs/build-config.md
 @@ -140,6 +140,7 @@ below are for an STM32F4 radio.
@@ -2790,7 +3862,7 @@ index 6dbc91d..1d5f5b3 100644
  | 0x7550 | 16 | Boot text line 2 |
  | 0x7590 | 0x38 | VFO A, channel record format (7.3.3) |
 diff --git a/docs/spec/ui.md b/docs/spec/ui.md
-index c979f73..5d12d9e 100644
+index 316ef1c..6845f94 100644
 --- a/docs/spec/ui.md
 +++ b/docs/spec/ui.md
 @@ -515,6 +515,8 @@ position in the list is its role. Each role has a press and a long press, and ea
@@ -3631,7 +4703,7 @@ index 0000000..55fa8b3
 +if __name__ == "__main__":
 +    sys.exit(main())
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index aec3e04..c09ca8e 100644
+index 55ddc5a..6878e35 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
 @@ -3942,6 +3942,173 @@ static void tx_once(void)
@@ -3808,7 +4880,7 @@ index aec3e04..c09ca8e 100644
  static void test_dmr_voice_features(void)
  {
  	const radio_dmr_view_t *d = &sm.view.dmr;
-@@ -15699,6 +15866,9 @@ int main(int argc, char **argv)
+@@ -15708,6 +15875,9 @@ int main(int argc, char **argv)
  	test_dmr_voice_features();
  	test_dmr_contact_added();
  	test_ui_requests();
@@ -4173,7 +5245,7 @@ index ec14b9d..44f975b 100644
  	char last_text[48];
  	char last_aprs_to[11];	// destination callsign of the last APRS message
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 577859a..06b0c77 100644
+index 5078c24..49883a5 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
 @@ -118,6 +118,57 @@ static const flow_t flows[] = {

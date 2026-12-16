@@ -58,12 +58,11 @@ def package_reflectors(src, dest):
 
 def package(out, source=URL, firmware_dir=ROOT / "dist"):
     strings = json.loads((ASSETS / "strings.json").read_text())
-    # Later files override earlier ones (strings-dirs.json renames the ID database tab)
-    for extra in ("strings-dirs.json", "strings-settings.json", "strings-ctabs.json", "strings-aprs.json",
-                  "strings-rptlist.json", "strings-refl.json"):
-        more = json.loads((ASSETS / extra).read_text())
+    # Each editor feature's strings (strings-<feature>.json) are read after strings.json and may override its texts
+    for extra in sorted(ASSETS.glob("strings-*.json")):
+        more = json.loads(extra.read_text())
         for lang in strings:
-            strings[lang].update(more[lang])
+            strings[lang].update(more.get(lang, {}))
     editor_source = ROOT / "build/current/site"
     with tempfile.TemporaryDirectory() as tmp:
         tree = Path(tmp)
@@ -101,14 +100,15 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         subprocess.run(["node", "--test", str(tree / "tests/capacity-plus.test.mjs")], check=True)
         shutil.copyfile(ASSETS / "p25-adp.test.mjs", tree / "tests/p25-adp.test.mjs")
         subprocess.run(["node", "--test", str(tree / "tests/p25-adp.test.mjs")], check=True)
-        # Channel networks: the Networks tab, a channel's network and hotspot prefix, the networks file and DMRGateway imports
+        # Channel networks: the Networks tab, a channel's network and hotspot prefix, the networks file and DMRGateway
+        # imports (the fork's, merged from this branch's PR #450)
         git("apply", str(ASSETS / "networks.patch"))
+        # The Channels tab's mode tabs: All, and a tab per mode with its own fields (the fork's, merged from PR #453)
+        git("apply", str(ASSETS / "channel-tabs.patch"))
         # Network directories and the NXDN ID list: the Networks tab's lists, the ID databases tab, read and write
         git("apply", str(ASSETS / "directories.patch"))
         # Every radio-wide setting as a codeplug key, in a Settings area with sub-tabs; the side keys; the D-STAR message
         git("apply", str(ASSETS / "settings-editor.patch"))
-        # The Channels tab's mode tabs (All, DMR, P25, NXDN, YSF, M17, D-STAR, FM), P25 Soft ID and NXDN Type-C trunking
-        git("apply", str(ASSETS / "channel-tabs.patch"))
         # One-click talkgroup lists (BrandMeister, TGIF, packaged below) and RadioID's NXDN list downloaded
         git("apply", str(ASSETS / "lists.patch"))
         # The D-STAR call list (call routing): the "calls" kind, its reader and QuadNet's Smart Groups as a starter list

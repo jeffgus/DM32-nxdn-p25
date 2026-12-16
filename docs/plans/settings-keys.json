@@ -1121,7 +1121,7 @@
    "label": "Position format",
    "radio_field": "st.pos_format (low bits; bit 7 is Units on RadioFoundry)",
    "min": 0,
-   "max": 3,
+   "max": 4,
    "options": [
     {
      "value": 0,
@@ -1138,6 +1138,10 @@
     {
      "value": 3,
      "label": "UTM"
+    },
+    {
+     "value": 4,
+     "label": "MGRS"
     }
    ]
   },

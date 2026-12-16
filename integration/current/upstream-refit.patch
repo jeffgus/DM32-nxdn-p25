@@ -76,7 +76,7 @@ index f7382de..d8a1438 100644
  		cmd_staged = false;
  		cmd_state = RADIO_M17_CMD_REFUSED;
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index 66373d1..722acfc 100644
+index 95a86a0..c78af25 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
 @@ -8129,7 +8129,16 @@ static void heard_pos_tx(const radio_sm_t *sm, uint32_t now_ms)
@@ -121,11 +121,75 @@ index de64ec2..4f5658d 100644
  #endif
  }
  
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index 19fffa3..02df5f6 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -5432,11 +5432,6 @@ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
+ msgid "D-STAR TX message"
+ msgstr "Mensaje TX D-STAR"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "SET_LABEL_DPRS_PTT"
+-msgid "D-PRS on PTT"
+-msgstr "D-PRS al pulsar PTT"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_HOTSPOT_ALLOWED"
+ msgid "Hotspot allowed"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index e461e19..28dd645 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -5432,11 +5432,6 @@ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
+ msgid "D-STAR TX message"
+ msgstr "Message TX D-STAR"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "SET_LABEL_DPRS_PTT"
+-msgid "D-PRS on PTT"
+-msgstr "D-PRS sur PTT"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_HOTSPOT_ALLOWED"
+ msgid "Hotspot allowed"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index f364139..025ae76 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -5432,11 +5432,6 @@ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
+ msgid "D-STAR TX message"
+ msgstr "Messaggio TX D-STAR"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "SET_LABEL_DPRS_PTT"
+-msgid "D-PRS on PTT"
+-msgstr "D-PRS su PTT"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_HOTSPOT_ALLOWED"
+ msgid "Hotspot allowed"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index 7841766..8ea2f5e 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -5434,11 +5434,6 @@ msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
+ msgid "D-STAR TX message"
+ msgstr "D-STAR 发射消息"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "SET_LABEL_DPRS_PTT"
+-msgid "D-PRS on PTT"
+-msgstr "按 PTT 发送 D-PRS"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_HOTSPOT_ALLOWED"
+ msgid "Hotspot allowed"
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index dff2d1a..839dfea 100644
+index d1f4d71..4d6bb40 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -9919,9 +9919,8 @@ static const set_item_t s_location[] = {
+@@ -9923,9 +9923,8 @@ static const set_item_t s_location[] = {
  #if CONFIG_DSTAR && CONFIG_CHANNEL_EDIT
  	ACTION(TRN(SET_LABEL_DSTAR_TX_MESSAGE, "D-STAR TX message"), "DV text", SA_DSTAR_MESSAGE),
  #endif
@@ -179,7 +243,7 @@ index ad24a98..e4c8632 100644
  			sb_str(&b, "To ");
  			sb_str(&b, v->ysf.dest);
 diff --git a/docs/build-config.md b/docs/build-config.md
-index 8a95876..c21a09e 100644
+index 40b4cc0..c455a44 100644
 --- a/docs/build-config.md
 +++ b/docs/build-config.md
 @@ -149,7 +149,7 @@ below are for an STM32F4 radio.
@@ -248,7 +312,7 @@ index 4d4f184..368ee11 100644
  | `tests/host/uiFlowTest.c` | the Settings > Location rows, the Fixed position page and its editor; a D-STAR caller's range on Home (`uiFlowTestDstar`); the caller line's turns in YSF, M17 (`uiFlowTestM17`) and D-STAR: the speed in its turn, the range again, the line unchanged when nothing is said, no course when standing still |
  | `tests/host/ysfGpsTest.c`, `m17Test.c` | the YSF message's speed and course bytes (hand-made, ours there and back, the unknown forms); the M17 GNSS data with and without its valid bits |
 diff --git a/docs/spec/ui.md b/docs/spec/ui.md
-index 5d12d9e..d6441c7 100644
+index 6845f94..4b83d0e 100644
 --- a/docs/spec/ui.md
 +++ b/docs/spec/ui.md
 @@ -509,13 +509,12 @@ position in the list is its role. Each role has a press and a long press, and ea
@@ -321,7 +385,7 @@ index 9a76983..e7609e5 100644
  uiFlowTestNxdnScrambler: uiFlowTest.c $(UIDEPS)
  	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_YSF_WIRESX=1 -DCONFIG_NXDN_SCRAMBLER=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index 23aa725..b56406d 100644
+index 5ca913a..1632e3a 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
 @@ -10238,7 +10238,7 @@ static void test_nxdn_tx(void)
@@ -427,7 +491,7 @@ index 23aa725..b56406d 100644
  	}
  #endif
  	dstar_engine_close(&far);
-@@ -16577,26 +16589,20 @@ static void dpos_call(dstar_engine_t *far, const dstar_header_t *h, const char *
+@@ -16586,26 +16598,20 @@ static void dpos_call(dstar_engine_t *far, const dstar_header_t *h, const char *
  	CHECK(!sm.view.dstar.rx);
  }
  
@@ -463,7 +527,7 @@ index 23aa725..b56406d 100644
  // sign or from NMEA sentences (dv_data.h), is in the view with the distance and bearing from us, with its speed,
  // course and altitude, and gone with the next call that has none
  static void test_dstar_position(void)
-@@ -16606,8 +16612,7 @@ static void test_dstar_position(void)
+@@ -16615,8 +16621,7 @@ static void test_dstar_position(void)
  		.tx_slow = dpos_tx };
  	static dstar_engine_t far;
  	dstar_header_t from = { .flags = { 0 } };
@@ -473,7 +537,7 @@ index 23aa725..b56406d 100644
  
  	memset(&dpos, 0, sizeof dpos);
  	memcpy(from.rpt2, "DIRECT  ", 8);
-@@ -16619,6 +16624,9 @@ static void test_dstar_position(void)
+@@ -16628,6 +16633,9 @@ static void test_dstar_position(void)
  	cp_radio_name = "xe1abc";
  	add(3, "DV simplex", 446100000, RADIO_MODE_DMR, false, 2);
  	chans[3].kind = CODEPLUG_KIND_DSTAR;
@@ -483,7 +547,7 @@ index 23aa725..b56406d 100644
  	start();
  	req(RREQ_ZONE_POS, 2);
  	run(100);
-@@ -16628,17 +16636,18 @@ static void test_dstar_position(void)
+@@ -16637,17 +16645,18 @@ static void test_dstar_position(void)
  	aud.feed = aud.feed_signal = true;
  	air_clock_step = 18000;
  
@@ -507,7 +571,7 @@ index 23aa725..b56406d 100644
  	req(RREQ_PTT, 1);
  	run(3000);
  	req(RREQ_PTT, 0);
-@@ -16666,11 +16675,11 @@ static void test_dstar_position(void)
+@@ -16675,11 +16684,11 @@ static void test_dstar_position(void)
  		      dpos.lines == lines);
  	}
  #endif
@@ -521,7 +585,7 @@ index 23aa725..b56406d 100644
  	dpos_call(&far, &from, line, "HELLO THERE");
  	CHECK(!strcmp(sm.view.dstar.source, "N0CALL") && sm.view.heard.valid && sm.view.heard.range);
  	CHECK(labs((long)sm.view.heard.lat - 482300000) < 1700 && labs((long)sm.view.heard.lon - 116750000) < 1700);
-@@ -16681,7 +16690,7 @@ static void test_dstar_position(void)
+@@ -16690,7 +16699,7 @@ static void test_dstar_position(void)
  	CHECK(sm.view.heard.speed_kmh == 35 && sm.view.heard.course == 90 && sm.view.heard.alt_m == 519);
  	// A line that says neither; then, in the same call, the speed and course, and a higher speed: each reaches the
  	// view with the position as it was
@@ -530,7 +594,7 @@ index 23aa725..b56406d 100644
  	air_session_tx_clear(&far.session);
  	dpos.tx = line;
  	dpos.tx_text = NULL;
-@@ -16691,15 +16700,15 @@ static void test_dstar_position(void)
+@@ -16700,15 +16709,15 @@ static void test_dstar_position(void)
  	CHECK(sm.view.dstar.rx && sm.view.heard.valid && sm.view.heard.speed_kmh == 0xFFFFu &&
  	      sm.view.heard.course == 0xFFFFu && sm.view.heard.alt_m == INT32_MIN);
  	{
@@ -549,7 +613,7 @@ index 23aa725..b56406d 100644
  		dpos.tx = line;
  		run(2500);
  		CHECK(sm.view.heard.speed_kmh == 72 && sm.view.heard.course == 90 && sm.view.heard.lat == la);
-@@ -16728,11 +16737,11 @@ static void test_dstar_position(void)
+@@ -16737,11 +16746,11 @@ static void test_dstar_position(void)
  	      labs((long)sm.view.heard.lon + 1512091667) < 2 && sm.view.heard.dist_m > 16000000);
  	CHECK(sm.view.heard.speed_kmh == 41 && sm.view.heard.course == 84 && sm.view.heard.alt_m == 545);
  	// Another station's line in the caller's stream (a gateway can send those): not the caller's position
@@ -564,7 +628,7 @@ index 23aa725..b56406d 100644
  	line[bad] ^= 1;
  	dpos_call(&far, &from, line, NULL);
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 60a7a15..a7365cc 100644
+index e20316d..f2551a0 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
 @@ -234,7 +234,7 @@ static const flow_t flows[] = {
@@ -585,7 +649,7 @@ index 60a7a15..a7365cc 100644
  	{ "YSF Quick: two-digit DG-ID 99", "dlmode:ysf", "quick 2 9 9 ok", "screen=quick shows=DG-ID aircode=99 temporary=1", 5, false },
  	{ "YSF Quick: reset DG-ID 99 to 00", "dlmode:ysf quick 2 9 9 ok", "2 0 0 ok",
  	  "screen=quick shows=00 hides=00/99 aircode=0 temporary=1", 4, false },
-@@ -3300,7 +3300,8 @@ static void factory_wiresx_checks(void)
+@@ -3302,7 +3302,8 @@ static void factory_wiresx_checks(void)
          if (!sim_run("ok 7 2 down down down down down down down down ok ok ok showhome wait:2000 vfokey quick 4 4 back wait:4000", err, sizeof err)) {
              printf("FAIL Classic WIRES-X setup %s: %s\n", sizes[i], err); fails++; continue;
          }

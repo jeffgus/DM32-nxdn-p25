@@ -1,8 +1,8 @@
 diff --git a/static/css/site.css b/static/css/site.css
-index e0156e4..4ae078a 100644
+index ed64095..4f083a6 100644
 --- a/static/css/site.css
 +++ b/static/css/site.css
-@@ -641,6 +641,27 @@ dialog.editor-dialog { max-width: 52rem; max-height: calc(100vh - 4rem); overflo
+@@ -643,6 +643,27 @@ dialog.editor-dialog { max-width: 52rem; max-height: calc(100vh - 4rem); overflo
  .form-table .ed-actions .btn { padding: 0 0.45em; min-width: 1.9rem; }
  .form-table > .btn { margin-top: 2px; padding-left: 0; }
  .ed-radio-form { max-width: 60rem; }
@@ -113,7 +113,7 @@ index 7b60c36..fc25220 100644
  // How many secrets an image's settings area holds
  export function countSecrets(b) {
 diff --git a/static/js/codeplug/kv.js b/static/js/codeplug/kv.js
-index bf40d49..886bbd1 100644
+index bf40d49..16e965b 100644
 --- a/static/js/codeplug/kv.js
 +++ b/static/js/codeplug/kv.js
 @@ -18,7 +18,7 @@ export const ID_MAX = 16776415;
@@ -185,7 +185,7 @@ index bf40d49..886bbd1 100644
 +		["busyLockout", 0xD943, "enum", 1, 0, 2, [0, 1, 2]],
 +		["txInhibit", 0xD944, "bool"],
 +		["gps", 0xD960, "bool"],
-+		["positionFormat", 0xD961, "enum", 1, 0, 3, [0, 1, 2, 3]],
++		["positionFormat", 0xD961, "enum", 1, 0, 4, [0, 1, 2, 3, 4]],
 +		["answerLocation", 0xD962, "bool"],
 +		["positionSource", 0xD963, "enum", 1, 0, 3, [0, 1, 2, 3]],
 +		["positionInCalls", 0xD965, "bool"],
@@ -577,10 +577,10 @@ index 7095190..4c58291 100644
 +	encodeKeyAssign(s.keyAssign, b);
  }
 diff --git a/static/js/editor/app.js b/static/js/editor/app.js
-index 7e5d118..8c03ad1 100644
+index 38f4d0b..e0f3ba6 100644
 --- a/static/js/editor/app.js
 +++ b/static/js/editor/app.js
-@@ -16,21 +16,22 @@ import { LIMITS, decodeGeneral } from "../codeplug/records.js?v=4a6f63fa1c";
+@@ -16,14 +16,14 @@ import { LIMITS, decodeGeneral } from "../codeplug/records.js?v=4a6f63fa1c";
  import { BOOT_IMAGE_EDGE, packBootImage, BOOT_COLOR_EDGE, packBootColor, bootColorForWrite } from "../codeplug/bootimage.js?v=e2482525d8";
  import { CpsSerial, TransportError, estimate, keepIdentity, IDENTITY, iddbRanges, idDbEnd } from "../codeplug/transport.js?v=c646c8ea83";
  import { FastError } from "../codeplug/fastlink.js?v=d7aaac3b33";
@@ -597,6 +597,7 @@ index 7e5d118..8c03ad1 100644
  import { systemsTab, systemsShown, modeSettingsPart, keyringPart } from "./modesview.js?v=121b47d6ea";
  import { networkForm, blankNetwork, importDefinitions, importDmrGateway } from "./networksview.js";
  import { NET_MAX } from "../codeplug/networks.js";
+@@ -31,7 +31,8 @@ import { CHANNEL_TABS, shownTabs, inTab, tabById, tabColumns, newChannelOfTab }
  import { directoriesPanel, nxdnSection } from "./dirsview.js";
  import { decodeDirs, dirsFile } from "../codeplug/netdir.js";
  import { drawBootPreview, BOOT_PREVIEW_WIDTH, BOOT_PREVIEW_HEIGHT } from "./bootpreview.js?v=e2482525d8";
@@ -606,7 +607,7 @@ index 7e5d118..8c03ad1 100644
  import { openFile, saveBytes, secretFreeBytes, settingsForWrite, isRestrictedSnapshot, writeBaseline, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js?v=4cdafb8752";
  import { extensions } from "./extensions.js?v=c16ffd9bbf";
  import "./parts.js?v=5ee27a7c00";
-@@ -40,7 +41,7 @@ import { updateFor } from "../flasher/version.js?v=c16ffd9bbf";
+@@ -41,7 +42,7 @@ import { updateFor } from "../flasher/version.js?v=c16ffd9bbf";
  
  // Keep common adapters for reconnect, and let the user select any vendor on first connection.
  const CABLES = [0x0403, 0x1A86, 0x10C4, 0x067B].map((usbVendorId) => ({ usbVendorId }));
@@ -615,7 +616,7 @@ index 7e5d118..8c03ad1 100644
  const TABLE_MAX = { channels: LIMITS.channels, zones: LIMITS.zones, contacts: LIMITS.contacts, rxLists: LIMITS.rxLists, dtmfContacts: LIMITS.dtmfContacts, aprs: LIMITS.aprs, networks: NET_MAX };
  
  const S = {
-@@ -48,7 +49,8 @@ const S = {
+@@ -50,7 +51,8 @@ const S = {
  	history: new History(),
  	fileName: "codeplug",
  	dirty: false,
@@ -625,7 +626,7 @@ index 7e5d118..8c03ad1 100644
  	grid: null,
  	channelClipboard: null,
  	radios: [],
-@@ -151,7 +153,7 @@ function refresh() {
+@@ -153,7 +155,7 @@ function refresh() {
  	// the Systems tab only where a mode that has systems is offered, or the codeplug has systems
  	tabs.replaceChildren(...TABS.filter((k) => k !== "systems" || systemsShown(S.model, features())).map((k) => {
  		const b = h("button", { type: "button", role: "tab", "aria-selected": String(S.tab === k), class: k === "problems" && errors ? "has-errors" : "",
@@ -634,7 +635,7 @@ index 7e5d118..8c03ad1 100644
  		return b;
  	}));
  	const conn = S.conn ? t("editor.status.connected", { radio: S.conn.radio.name }) : "";
-@@ -197,7 +199,7 @@ function renderToolbar(errors) {
+@@ -199,7 +201,7 @@ function renderToolbar(errors) {
  
  function renderView(p) {
  	const tab = S.tab;
@@ -643,7 +644,7 @@ index 7e5d118..8c03ad1 100644
  	if (tab === "iddb") return view.replaceChildren(extensions.iddbTab(api()), nxdnSection(api()));
  	if (tab === "systems") return view.replaceChildren(systemsTab(api(), features()));
  	if (tab === "problems") return view.replaceChildren(problemsTab(p));
-@@ -503,7 +505,7 @@ function bootImageField(g) {
+@@ -533,7 +535,7 @@ function bootImageField(g) {
  		h("span", { class: "small muted" }, t("editor.general.boot_image_help")), err);
  }
  
@@ -652,7 +653,7 @@ index 7e5d118..8c03ad1 100644
  	const g = S.model.general;
  	const field = (key, label, max, help, parse) => {
  		const input = h("input", { type: "text", value: g[key] ?? "", maxlength: max, id: "g-" + key, spellcheck: "false" });
-@@ -524,72 +526,52 @@ function radioTab() {
+@@ -554,72 +556,52 @@ function radioTab() {
  		const n = Number(v.trim() || 0);
  		return Number.isInteger(n) && n >= lo && n <= hi ? { value: n } : { error: t("editor.err.range", { min: lo, max: hi }) };
  	};
@@ -767,7 +768,7 @@ index 7e5d118..8c03ad1 100644
  }
  
  // --- Signaling tone roll and preview ---
-@@ -653,7 +635,7 @@ function signalingTones(general) {
+@@ -683,7 +665,7 @@ function signalingTones(general) {
  				h("span", { class: tone.hz[i] === 0 ? "sig-pause" : "", style:
  					`width:${ms / SIG_MS_MAX * 100}%;height:${Math.max(8, tone.hz[i] / SIG_HZ_MAX * 100)}%` })));
  		}
@@ -776,13 +777,14 @@ index 7e5d118..8c03ad1 100644
  		update();
  		return h("details", { class: "sig-card", open: current != null },
  			h("summary", {}, h("strong", {}, title), summary),
-@@ -710,11 +692,14 @@ async function playSignalingTone(tone, row) {
+@@ -740,12 +722,15 @@ async function playSignalingTone(tone, row) {
  function problemsTab(p) {
  	if (!p.length) return notice(t("editor.problems.none"), "ok");
  	const rows = p.map((x) => {
 -		const what = x.item ? (x.item.number ? `${t(`editor.tab.${x.table}`)} ${x.item.number} · ${x.item.name}` : `${t(`editor.tab.${x.table}`)} · ${x.item.name}`) : t(`editor.tab.${x.table === "general" ? "radio" : x.table}`);
 +		const what = x.item ? (x.item.number ? `${t(`editor.tab.${x.table}`)} ${x.item.number} · ${x.item.name}` : `${t(`editor.tab.${x.table}`)} · ${x.item.name}`) : x.table === "general" ? `${t("editor.tab.settings")} · ${t(`editor.set.tab.${tabOfField(x.field)}`)}` : t(`editor.tab.${x.table}`);
  		const go = x.item ? button(t("editor.problems.show"), () => {
+ 			if (x.table === "channels") S.chanTab = "all";	// every channel is on All
  			show(x.table);
  			S.grid?.g.focusRow(x.item);
 -		}, { quiet: true }) : button(t("editor.problems.show"), () => show(x.table === "general" ? "radio" : x.table), { quiet: true });
@@ -793,7 +795,7 @@ index 7e5d118..8c03ad1 100644
  		const actions = [go];
  		if (x.table === "channels" && x.code === "duplicate") {
  			const label = t("editor.problems.unique");
-@@ -837,7 +822,15 @@ function saveFile(kind) {
+@@ -868,7 +853,15 @@ function saveFile(kind) {
  	if (errors.length) return say(t("editor.err.fix_first", { n: errors.length }), "bad");
  	const img = encode(S.model);
  	withoutSecrets(img.bytes);

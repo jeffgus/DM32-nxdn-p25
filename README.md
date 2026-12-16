@@ -846,6 +846,7 @@ El perfil habitual conserva sus modos y sus idiomas. La opción `--lto` de `tool
 Usa `--extension NOMBRE` para probar funciones adicionales. Dentro de cada grupo puedes repetir la opción. Los tres grupos modifican archivos comunes y se compilan por separado.
 
 - `p25-gps`, `p25-alias`, `dstar-gps`, `ysf-gps` y `m17-gps` muestran información recibida de la estación. El envío de Soft ID en P25 requiere activar Talker alias en el canal convencional.
+- `caller-details` añade **Herramientas → Datos del llamante**: la última estación escuchada en cualquier modo, con lo que las opciones anteriores elegidas leen de ella.
 - `networks` y `repeaters` permiten definir redes y buscar repetidores. La acción Link puede iniciar una transmisión breve. Comprueba el destino y la autorización de tu canal antes de usarla.
 - `units` permite seleccionar unidades métricas o imperiales.
 

@@ -455,6 +455,8 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'fd6818-dcs-copy.patch', cwd=tree)
 	# Home names the last P25 and NXDN call, a scan says SCAN not DMon (#363); the channel editor offers dPMR (#362)
 	run('git', 'apply', '--binary', PATCH_DIR / 'ui-air-last-heard-scan-word-dpmr.patch', cwd=tree)
+	# APRS AFSK twist: a board's 1200 Hz tone gain over 2200 Hz; the DM-32 sent 2200 Hz 3.5 dB louder (measured off air)
+	run('git', 'apply', '--binary', PATCH_DIR / 'afsk-twist.patch', cwd=tree)
 	if dstar:
 		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-tx-gmsk.patch', cwd=tree)
 		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-rfb-interop.patch', cwd=tree)
@@ -465,8 +467,8 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'talkaround-key-vfo-home.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'battery-poll.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'p25-trunk-display.patch', cwd=tree)
-	# This branch's D-STAR changes (gateway commands, positions sent and heard, the last text), on the fork's D-STAR
-	# sources and patches; src/dstar stays as the fork has it
+	run('git', 'apply', '--binary', PATCH_DIR / 'scan-skip-unknown.patch', cwd=tree)
+	run('python3', tree / 'tools/i18n.py', '--sync', cwd=tree)
 	run('git', 'submodule', 'update', '--init', '--depth=1', 'third_party/FreeRTOS-Kernel', cwd=tree)
 
 
@@ -534,7 +536,7 @@ def apply_branch_series(tree, dstar=True):
 	run('git', 'apply', '--binary', PATCH_DIR / 'units-setting-series.patch', cwd=tree)
 	# Tools > Caller details: the last station heard in any mode (its call sign or name, where its call went, its
 	# text, position, distance and movement), in place of the D-STAR-only Tools > D-STAR RX
-	run('git', 'apply', '--binary', PATCH_DIR / 'caller-details.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'caller-details-series.patch', cwd=tree)
 	# P25 Soft ID: the caller's name taken from one RS-checked copy, and our radio name sent in the low speed data on a
 	# channel whose Talker alias row is on (CONFIG_P25_ALIAS); its own string and translations come with it
 	run('git', 'apply', '--binary', PATCH_DIR / 'p25-alias-tx.patch', cwd=tree)
@@ -572,8 +574,7 @@ def apply_branch_series(tree, dstar=True):
 	run('git', 'apply', '--binary', PATCH_DIR / 'dstar-calls.patch', cwd=tree)
 	# A talkgroup's timeslot from a list column (columns.slot), kept first in its entry's line: the loader only so far
 	run('git', 'apply', '--binary', PATCH_DIR / 'tg-slot.patch', cwd=tree)
-	# APRS AFSK twist: a board's 1200 Hz tone gain over 2200 Hz; the DM-32 sent 2200 Hz 3.5 dB louder (measured off air)
-	run('git', 'apply', '--binary', PATCH_DIR / 'afsk-twist.patch', cwd=tree)
+	# (APRS AFSK twist: the fork's own since e11171e, PR #441, applied in prepare())
 	# SmartBeaconing settings (Kenwood's units and defaults) on their own page, codeplug key aprsSmart 0xD970
 	run('git', 'apply', '--binary', PATCH_DIR / 'smartbeaconing.patch', cwd=tree)
 	# The fork's D-STAR suffix key (0x000B, dstar-rfb-interop.patch) in the codeplug key table, which check_keys reads
@@ -606,7 +607,8 @@ def main():
 	                help='dedicated build directory (must be empty on first use)')
 	ap.add_argument('--cross', default=os.environ.get('CROSS', str(ROOT / 'toolchain/bin/csky-elf-')))
 	ap.add_argument('--extension', action='append', default=[], choices=(
-		'units', 'saver', 'p25-gps', 'p25-alias', 'dstar-gps', 'ysf-gps', 'm17-gps', 'networks', 'repeaters'),
+		'units', 'saver', 'p25-gps', 'p25-alias', 'dstar-gps', 'ysf-gps', 'm17-gps', 'caller-details', 'networks',
+		'repeaters'),
 		help='opt-in feature for a custom image, repeatable within the same family')
 	ap.add_argument('--lto', action='store_true', help='enable link-time optimization for the firmware image')
 	ap.add_argument('--jobs', type=int, default=min(os.cpu_count() or 2, 8))
@@ -678,11 +680,11 @@ def main():
 	if default_lang != 'en':
 		languages.add(LANGUAGES[default_lang])
 	extra = set(args.extension)
-	# This branch's series has the caller, networks, repeater and units features built in (the fork's overlays of them
-	# are this branch's pull requests); only the battery saver is the fork's own
+	# This branch's series has the caller (Caller details included), networks, repeater and units features built in
+	# (the fork's overlays of them are this branch's pull requests); only the battery saver is the fork's own
 	if extra - {'saver'}:
 		ap.error('--extension %s: this branch builds it in already' % ', '.join(sorted(extra - {'saver'})))
-	caller = extra & {'p25-gps', 'p25-alias', 'dstar-gps', 'ysf-gps', 'm17-gps'}
+	caller = extra & {'p25-gps', 'p25-alias', 'dstar-gps', 'ysf-gps', 'm17-gps', 'caller-details'}
 	directory = extra & {'networks', 'repeaters'}
 	if sum((bool(caller), bool(directory), 'units' in extra)) > 1:
 		ap.error('caller metadata, networks/repeaters and display units use separate source overlays')
@@ -749,9 +751,14 @@ def main():
 	run('git', 'apply', '--binary', PATCH_DIR / 'capacity-plus.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'air-grid-dtmf.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'easy-controls.patch', cwd=tree)
+	# The board registry step reads each board's make variables without this build's CONFIG_ values, so an extension
+	# whose mode another board lacks (--extension p25-gps) no longer fails a check on that board
+	run('git', 'apply', '--binary', PATCH_DIR / 'registry-make-env.patch', cwd=tree)
 	# Keep all existing styles and use the supported size optimization on full images.
 	for patch in ('factory-centered-scroll.patch', 'factory-centered-scroll-tests.patch'):
 		run('git', 'apply', '--binary', '-C1', PATCH_DIR / patch, cwd=tree)
+	# GPS: MGRS beside UTM as a Position format, from the same WGS 84 projection
+	run('git', 'apply', '--binary', PATCH_DIR / 'gps-mgrs.patch', cwd=tree)
 	# Optional overlays are independent of the shipped presets. Keep explicit selections
 	# and fail the build on overflow rather than switching off an existing mode.
 	if 'saver' in extra:
@@ -761,6 +768,9 @@ def main():
 		for patch in ('p25-caller-position.patch', 'p25-soft-id.patch', 'p25-soft-id-tx.patch',
 		              'dstar-caller-position.patch', 'ysf-caller-position.patch', 'm17-caller-position.patch'):
 			run('git', 'apply', '--binary', PATCH_DIR / patch, cwd=tree)
+		# Tools > Caller details (CONFIG_CALLER_DETAILS): the last station heard in any mode, with what the caller
+		# switches chosen read of it
+		run('git', 'apply', '--binary', PATCH_DIR / 'caller-details.patch', cwd=tree)
 	if directory:
 		for patch in ('repeater-networks.patch', 'repeater-list.patch'):
 			run('git', 'apply', '--binary', PATCH_DIR / patch, cwd=tree)

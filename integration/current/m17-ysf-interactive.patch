@@ -901,7 +901,7 @@ index 4a0ca0a..431df51 100644
  // the VFO). False: no provider or no fit (M17 then receives nothing and refuses PTT)
  bool radio_m17_begin(const channel_t *ch, uint16_t number);
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index ae5c08f..9b0fd19 100644
+index 7f5fabc..072021e 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
 @@ -616,6 +616,9 @@ static bool clear_temporary(radio_sm_t *sm)
@@ -1224,7 +1224,7 @@ index 94cb5b3..6ef5707 100644
  #if CONFIG_P25_TRUNK || CONFIG_NXDN
  	bool p25_req;			// PTT on a trunked channel (P25 or NXDN): a voice request waits for its grant
 diff --git a/core/radio/radio_task.c b/core/radio/radio_task.c
-index b338219..8fd09a4 100644
+index c2a24a6..5833518 100644
 --- a/core/radio/radio_task.c
 +++ b/core/radio/radio_task.c
 @@ -101,6 +101,10 @@ static radio_ysf_settings_t pending_ysf;	// radio_req_ysf_settings -> the radio
@@ -1261,7 +1261,7 @@ index b338219..8fd09a4 100644
  #if CONFIG_MONITOR_SCAN
  				} else if (req.type == RREQ_MONITOR_SCAN_START) {
  					xSemaphoreTake(view_lock, portMAX_DELAY);
-@@ -985,6 +1005,32 @@ bool radio_req_ysf_wx(const radio_ysf_wx_req_t *r)
+@@ -986,6 +1006,32 @@ bool radio_req_ysf_wx(const radio_ysf_wx_req_t *r)
  #endif
  #endif
  
@@ -1514,6 +1514,826 @@ index d74a2aa..5479573 100644
  } settings_t;
  
  // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index c1640dc..87559a2 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -312,7 +312,7 @@ msgctxt "KEYFN_WHY_YSF_ONLY"
+ msgid "DG-ID: YSF channels only"
+ msgstr "DG-ID: solo canales YSF"
+ 
+-#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_wiresx.c
++#: core/ui/ui_app.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_wiresx.c
+ msgctxt "WHY_NOT_IN_BUILD"
+ msgid "Not in this build"
+ msgstr "No incluido en esta versión"
+@@ -1627,7 +1627,7 @@ msgctxt "DUAL_TITLE"
+ msgid "Dual Watch"
+ msgstr "Doble escucha"
+ 
+-#: core/ui/ui_dual.c core/ui/ui_wiresx.c
++#: core/ui/ui_dual.c
+ msgctxt "HINT_1_5_PICK_BACK"
+ msgid "1-5 pick  Back"
+ msgstr "1-5 elegir  Atrás"
+@@ -1917,6 +1917,81 @@ msgctxt "GPS_HINT"
+ msgid "Up Down page  Back"
+ msgstr "Arr Ab página  Atrás"
+ 
++#: core/ui/ui_m17.c
++msgctxt "M17_TOAST_STILL_SENDING"
++msgid "Still sending"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_WHY_M17_ONLY"
++msgid "On an M17 channel only"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_SAY_SENDING"
++msgid "Sending..."
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_SAY_SENT"
++msgid "Sent. The gateway answers by voice."
++msgstr ""
++
++#: core/ui/ui_m17.c core/ui/ui_wiresx.c
++msgctxt "WX_SAY_CANT_SEND"
++msgid "Can't send now: channel in use, or no transmit here"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_BODY_HELP"
++msgid "Link, Info and Unlink transmit briefly."
++msgstr ""
++
++#: core/ui/ui_m17.c core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_DEST"
++msgid "Destination"
++msgstr "Destino"
++
++#: core/ui/ui_m17.c
++msgctxt "M17_ROW_ALL"
++msgid "Call everyone"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_ROW_ECHO"
++msgid "Echo test"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_ROW_LINK"
++msgid "Link reflector"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_ROW_INFO"
++msgid "Gateway info"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_ROW_UNLINK"
++msgid "Unlink"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_WHY_REFLECTOR_NAME"
++msgid "Name and module: M17-USA A"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_TOAST_ECHO"
++msgid "PTT and talk: it plays back"
++msgstr ""
++
++#: core/ui/ui_m17.c core/ui/ui_wiresx.c
++msgctxt "HINT_1_6_PICK_BACK"
++msgid "1-6 pick  Back"
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "HUB_ROW_LAST_CALLER"
+ msgid "Last caller"
+@@ -2692,11 +2767,6 @@ msgctxt "CHAN_LABEL_RATE"
+ msgid "Rate"
+ msgstr "Velocidad"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "CHAN_LABEL_DEST"
+-msgid "Destination"
+-msgstr "Destino"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_TRUNK"
+ msgid "Trunk"
+@@ -5304,14 +5374,9 @@ msgstr "Posición fija"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_SEND_IN_DMR_CALLS"
+-msgid "Send in DMR calls"
++msgid "Send in calls"
+ msgstr "Enviar en llam. DMR"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "SET_LABEL_SEND_IN_YSF_CALLS"
+-msgid "Send in YSF calls"
+-msgstr "Enviar en llamadas YSF"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "SAVE_GPS_POSITION"
+ msgid "Save GPS position"
+@@ -6562,6 +6627,16 @@ msgctxt "CALL_HINT_MON_DMON"
+ msgid "MON: digital monitor"
+ msgstr "MON: monitor digital"
+ 
++#: core/ui/ui_screens.c
++msgctxt "CALL_WHY_OTHER_DGID"
++msgid "Other DG-ID: not played"
++msgstr ""
++
++#: core/ui/ui_screens.c
++msgctxt "CALL_WHY_OTHER_CAN"
++msgid "Other CAN: not played"
++msgstr ""
++
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_AM_UNAVAILABLE"
+ msgid "AM unavailable"
+@@ -7142,11 +7217,6 @@ msgctxt "WX_SAY_NO_ANSWER_TEXT"
+ msgid "No answer from the node"
+ msgstr ""
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_SAY_CANT_SEND"
+-msgid "Can't send now: channel in use, or no transmit here"
+-msgstr ""
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_SAY_NO_ROOM_FOUND"
+ msgid "No room found"
+@@ -7197,11 +7267,21 @@ msgctxt "WX_ROW_DISCONNECT"
+ msgid "Disconnect"
+ msgstr ""
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_FAVORITES"
++msgid "Favorites"
++msgstr ""
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_WHY_ID_FIVE"
+ msgid "A room ID has 5 digits"
+ msgstr ""
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_NO_FAVORITES"
++msgid "None yet: hold OK on a room"
++msgstr ""
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_BODY_NO_ROOMS"
+ msgid "The node has no rooms"
+@@ -7222,6 +7302,21 @@ msgctxt "WX_ROW_NEXT_PAGE"
+ msgid "Next page"
+ msgstr ""
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_FAVORITES_FULL"
++msgid "Favorites are full"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_FAVORITE_ADDED"
++msgid "Added to favorites"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_FAVORITE_REMOVED"
++msgid "Removed from favorites"
++msgstr ""
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_HINT_ROOMS"
+ msgid "OK connect  Back"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index 9b16807..07e8185 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -312,7 +312,7 @@ msgctxt "KEYFN_WHY_YSF_ONLY"
+ msgid "DG-ID: YSF channels only"
+ msgstr "DG-ID : canaux YSF seulement"
+ 
+-#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_wiresx.c
++#: core/ui/ui_app.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_wiresx.c
+ msgctxt "WHY_NOT_IN_BUILD"
+ msgid "Not in this build"
+ msgstr "Non disponible"
+@@ -1627,7 +1627,7 @@ msgctxt "DUAL_TITLE"
+ msgid "Dual Watch"
+ msgstr "Double écoute"
+ 
+-#: core/ui/ui_dual.c core/ui/ui_wiresx.c
++#: core/ui/ui_dual.c
+ msgctxt "HINT_1_5_PICK_BACK"
+ msgid "1-5 pick  Back"
+ msgstr "1-5 choix  Retour"
+@@ -1917,6 +1917,81 @@ msgctxt "GPS_HINT"
+ msgid "Up Down page  Back"
+ msgstr "Haut/Bas page  Ret."
+ 
++#: core/ui/ui_m17.c
++msgctxt "M17_TOAST_STILL_SENDING"
++msgid "Still sending"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_WHY_M17_ONLY"
++msgid "On an M17 channel only"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_SAY_SENDING"
++msgid "Sending..."
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_SAY_SENT"
++msgid "Sent. The gateway answers by voice."
++msgstr ""
++
++#: core/ui/ui_m17.c core/ui/ui_wiresx.c
++msgctxt "WX_SAY_CANT_SEND"
++msgid "Can't send now: channel in use, or no transmit here"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_BODY_HELP"
++msgid "Link, Info and Unlink transmit briefly."
++msgstr ""
++
++#: core/ui/ui_m17.c core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_DEST"
++msgid "Destination"
++msgstr "Destination"
++
++#: core/ui/ui_m17.c
++msgctxt "M17_ROW_ALL"
++msgid "Call everyone"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_ROW_ECHO"
++msgid "Echo test"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_ROW_LINK"
++msgid "Link reflector"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_ROW_INFO"
++msgid "Gateway info"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_ROW_UNLINK"
++msgid "Unlink"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_WHY_REFLECTOR_NAME"
++msgid "Name and module: M17-USA A"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_TOAST_ECHO"
++msgid "PTT and talk: it plays back"
++msgstr ""
++
++#: core/ui/ui_m17.c core/ui/ui_wiresx.c
++msgctxt "HINT_1_6_PICK_BACK"
++msgid "1-6 pick  Back"
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "HUB_ROW_LAST_CALLER"
+ msgid "Last caller"
+@@ -2692,11 +2767,6 @@ msgctxt "CHAN_LABEL_RATE"
+ msgid "Rate"
+ msgstr "Débit"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "CHAN_LABEL_DEST"
+-msgid "Destination"
+-msgstr "Destination"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_TRUNK"
+ msgid "Trunk"
+@@ -5304,14 +5374,9 @@ msgstr "Position fixe"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_SEND_IN_DMR_CALLS"
+-msgid "Send in DMR calls"
++msgid "Send in calls"
+ msgstr "Pos. dans appels DMR"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "SET_LABEL_SEND_IN_YSF_CALLS"
+-msgid "Send in YSF calls"
+-msgstr "Envoyer en appels YSF"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "SAVE_GPS_POSITION"
+ msgid "Save GPS position"
+@@ -6562,6 +6627,16 @@ msgctxt "CALL_HINT_MON_DMON"
+ msgid "MON: digital monitor"
+ msgstr "MON: moniteur num."
+ 
++#: core/ui/ui_screens.c
++msgctxt "CALL_WHY_OTHER_DGID"
++msgid "Other DG-ID: not played"
++msgstr ""
++
++#: core/ui/ui_screens.c
++msgctxt "CALL_WHY_OTHER_CAN"
++msgid "Other CAN: not played"
++msgstr ""
++
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_AM_UNAVAILABLE"
+ msgid "AM unavailable"
+@@ -7142,11 +7217,6 @@ msgctxt "WX_SAY_NO_ANSWER_TEXT"
+ msgid "No answer from the node"
+ msgstr ""
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_SAY_CANT_SEND"
+-msgid "Can't send now: channel in use, or no transmit here"
+-msgstr ""
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_SAY_NO_ROOM_FOUND"
+ msgid "No room found"
+@@ -7197,11 +7267,21 @@ msgctxt "WX_ROW_DISCONNECT"
+ msgid "Disconnect"
+ msgstr ""
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_FAVORITES"
++msgid "Favorites"
++msgstr ""
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_WHY_ID_FIVE"
+ msgid "A room ID has 5 digits"
+ msgstr ""
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_NO_FAVORITES"
++msgid "None yet: hold OK on a room"
++msgstr ""
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_BODY_NO_ROOMS"
+ msgid "The node has no rooms"
+@@ -7222,6 +7302,21 @@ msgctxt "WX_ROW_NEXT_PAGE"
+ msgid "Next page"
+ msgstr ""
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_FAVORITES_FULL"
++msgid "Favorites are full"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_FAVORITE_ADDED"
++msgid "Added to favorites"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_FAVORITE_REMOVED"
++msgid "Removed from favorites"
++msgstr ""
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_HINT_ROOMS"
+ msgid "OK connect  Back"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index 1614483..ba6160c 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -312,7 +312,7 @@ msgctxt "KEYFN_WHY_YSF_ONLY"
+ msgid "DG-ID: YSF channels only"
+ msgstr "DG-ID: solo canali YSF"
+ 
+-#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_wiresx.c
++#: core/ui/ui_app.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_wiresx.c
+ msgctxt "WHY_NOT_IN_BUILD"
+ msgid "Not in this build"
+ msgstr "Non incluso in questa versione"
+@@ -1627,7 +1627,7 @@ msgctxt "DUAL_TITLE"
+ msgid "Dual Watch"
+ msgstr "Doppio ascolto"
+ 
+-#: core/ui/ui_dual.c core/ui/ui_wiresx.c
++#: core/ui/ui_dual.c
+ msgctxt "HINT_1_5_PICK_BACK"
+ msgid "1-5 pick  Back"
+ msgstr "1-5 scegli  Indietro"
+@@ -1917,6 +1917,81 @@ msgctxt "GPS_HINT"
+ msgid "Up Down page  Back"
+ msgstr "Su Giù pagina  Indietro"
+ 
++#: core/ui/ui_m17.c
++msgctxt "M17_TOAST_STILL_SENDING"
++msgid "Still sending"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_WHY_M17_ONLY"
++msgid "On an M17 channel only"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_SAY_SENDING"
++msgid "Sending..."
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_SAY_SENT"
++msgid "Sent. The gateway answers by voice."
++msgstr ""
++
++#: core/ui/ui_m17.c core/ui/ui_wiresx.c
++msgctxt "WX_SAY_CANT_SEND"
++msgid "Can't send now: channel in use, or no transmit here"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_BODY_HELP"
++msgid "Link, Info and Unlink transmit briefly."
++msgstr ""
++
++#: core/ui/ui_m17.c core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_DEST"
++msgid "Destination"
++msgstr "Destinazione"
++
++#: core/ui/ui_m17.c
++msgctxt "M17_ROW_ALL"
++msgid "Call everyone"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_ROW_ECHO"
++msgid "Echo test"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_ROW_LINK"
++msgid "Link reflector"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_ROW_INFO"
++msgid "Gateway info"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_ROW_UNLINK"
++msgid "Unlink"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_WHY_REFLECTOR_NAME"
++msgid "Name and module: M17-USA A"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_TOAST_ECHO"
++msgid "PTT and talk: it plays back"
++msgstr ""
++
++#: core/ui/ui_m17.c core/ui/ui_wiresx.c
++msgctxt "HINT_1_6_PICK_BACK"
++msgid "1-6 pick  Back"
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "HUB_ROW_LAST_CALLER"
+ msgid "Last caller"
+@@ -2692,11 +2767,6 @@ msgctxt "CHAN_LABEL_RATE"
+ msgid "Rate"
+ msgstr "Velocità"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "CHAN_LABEL_DEST"
+-msgid "Destination"
+-msgstr "Destinazione"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_TRUNK"
+ msgid "Trunk"
+@@ -5304,14 +5374,9 @@ msgstr "Posizione fissa"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_SEND_IN_DMR_CALLS"
+-msgid "Send in DMR calls"
++msgid "Send in calls"
+ msgstr "Invia in chiam. DMR"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "SET_LABEL_SEND_IN_YSF_CALLS"
+-msgid "Send in YSF calls"
+-msgstr "Invia in chiamata YSF"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "SAVE_GPS_POSITION"
+ msgid "Save GPS position"
+@@ -6562,6 +6627,16 @@ msgctxt "CALL_HINT_MON_DMON"
+ msgid "MON: digital monitor"
+ msgstr "MON: monitor digitale"
+ 
++#: core/ui/ui_screens.c
++msgctxt "CALL_WHY_OTHER_DGID"
++msgid "Other DG-ID: not played"
++msgstr ""
++
++#: core/ui/ui_screens.c
++msgctxt "CALL_WHY_OTHER_CAN"
++msgid "Other CAN: not played"
++msgstr ""
++
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_AM_UNAVAILABLE"
+ msgid "AM unavailable"
+@@ -7142,11 +7217,6 @@ msgctxt "WX_SAY_NO_ANSWER_TEXT"
+ msgid "No answer from the node"
+ msgstr ""
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_SAY_CANT_SEND"
+-msgid "Can't send now: channel in use, or no transmit here"
+-msgstr ""
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_SAY_NO_ROOM_FOUND"
+ msgid "No room found"
+@@ -7197,11 +7267,21 @@ msgctxt "WX_ROW_DISCONNECT"
+ msgid "Disconnect"
+ msgstr ""
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_FAVORITES"
++msgid "Favorites"
++msgstr ""
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_WHY_ID_FIVE"
+ msgid "A room ID has 5 digits"
+ msgstr ""
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_NO_FAVORITES"
++msgid "None yet: hold OK on a room"
++msgstr ""
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_BODY_NO_ROOMS"
+ msgid "The node has no rooms"
+@@ -7222,6 +7302,21 @@ msgctxt "WX_ROW_NEXT_PAGE"
+ msgid "Next page"
+ msgstr ""
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_FAVORITES_FULL"
++msgid "Favorites are full"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_FAVORITE_ADDED"
++msgid "Added to favorites"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_FAVORITE_REMOVED"
++msgid "Removed from favorites"
++msgstr ""
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_HINT_ROOMS"
+ msgid "OK connect  Back"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index 10b118e..a502391 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -314,7 +314,7 @@ msgctxt "KEYFN_WHY_YSF_ONLY"
+ msgid "DG-ID: YSF channels only"
+ msgstr "DG-ID：仅限YSF信道"
+ 
+-#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_wiresx.c
++#: core/ui/ui_app.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_wiresx.c
+ msgctxt "WHY_NOT_IN_BUILD"
+ msgid "Not in this build"
+ msgstr "本版本无"
+@@ -1629,7 +1629,7 @@ msgctxt "DUAL_TITLE"
+ msgid "Dual Watch"
+ msgstr "双守候"
+ 
+-#: core/ui/ui_dual.c core/ui/ui_wiresx.c
++#: core/ui/ui_dual.c
+ msgctxt "HINT_1_5_PICK_BACK"
+ msgid "1-5 pick  Back"
+ msgstr "1-5 选  返回"
+@@ -1919,6 +1919,81 @@ msgctxt "GPS_HINT"
+ msgid "Up Down page  Back"
+ msgstr "上下翻页  返回"
+ 
++#: core/ui/ui_m17.c
++msgctxt "M17_TOAST_STILL_SENDING"
++msgid "Still sending"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_WHY_M17_ONLY"
++msgid "On an M17 channel only"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_SAY_SENDING"
++msgid "Sending..."
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_SAY_SENT"
++msgid "Sent. The gateway answers by voice."
++msgstr ""
++
++#: core/ui/ui_m17.c core/ui/ui_wiresx.c
++msgctxt "WX_SAY_CANT_SEND"
++msgid "Can't send now: channel in use, or no transmit here"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_BODY_HELP"
++msgid "Link, Info and Unlink transmit briefly."
++msgstr ""
++
++#: core/ui/ui_m17.c core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_DEST"
++msgid "Destination"
++msgstr "目标"
++
++#: core/ui/ui_m17.c
++msgctxt "M17_ROW_ALL"
++msgid "Call everyone"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_ROW_ECHO"
++msgid "Echo test"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_ROW_LINK"
++msgid "Link reflector"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_ROW_INFO"
++msgid "Gateway info"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_ROW_UNLINK"
++msgid "Unlink"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_WHY_REFLECTOR_NAME"
++msgid "Name and module: M17-USA A"
++msgstr ""
++
++#: core/ui/ui_m17.c
++msgctxt "M17_TOAST_ECHO"
++msgid "PTT and talk: it plays back"
++msgstr ""
++
++#: core/ui/ui_m17.c core/ui/ui_wiresx.c
++msgctxt "HINT_1_6_PICK_BACK"
++msgid "1-6 pick  Back"
++msgstr ""
++
+ #: core/ui/ui_menus.c
+ msgctxt "HUB_ROW_LAST_CALLER"
+ msgid "Last caller"
+@@ -2694,11 +2769,6 @@ msgctxt "CHAN_LABEL_RATE"
+ msgid "Rate"
+ msgstr "速率"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "CHAN_LABEL_DEST"
+-msgid "Destination"
+-msgstr "目标"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_TRUNK"
+ msgid "Trunk"
+@@ -5306,14 +5376,9 @@ msgstr "固定位置"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "SET_LABEL_SEND_IN_DMR_CALLS"
+-msgid "Send in DMR calls"
++msgid "Send in calls"
+ msgstr "DMR 通话带位置"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "SET_LABEL_SEND_IN_YSF_CALLS"
+-msgid "Send in YSF calls"
+-msgstr "在 YSF 呼叫中发送"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "SAVE_GPS_POSITION"
+ msgid "Save GPS position"
+@@ -6564,6 +6629,16 @@ msgctxt "CALL_HINT_MON_DMON"
+ msgid "MON: digital monitor"
+ msgstr "MON：数字监听"
+ 
++#: core/ui/ui_screens.c
++msgctxt "CALL_WHY_OTHER_DGID"
++msgid "Other DG-ID: not played"
++msgstr ""
++
++#: core/ui/ui_screens.c
++msgctxt "CALL_WHY_OTHER_CAN"
++msgid "Other CAN: not played"
++msgstr ""
++
+ #: core/ui/ui_screens.c
+ msgctxt "HOME_AM_UNAVAILABLE"
+ msgid "AM unavailable"
+@@ -7144,11 +7219,6 @@ msgctxt "WX_SAY_NO_ANSWER_TEXT"
+ msgid "No answer from the node"
+ msgstr ""
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_SAY_CANT_SEND"
+-msgid "Can't send now: channel in use, or no transmit here"
+-msgstr ""
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_SAY_NO_ROOM_FOUND"
+ msgid "No room found"
+@@ -7199,11 +7269,21 @@ msgctxt "WX_ROW_DISCONNECT"
+ msgid "Disconnect"
+ msgstr ""
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_ROW_FAVORITES"
++msgid "Favorites"
++msgstr ""
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_WHY_ID_FIVE"
+ msgid "A room ID has 5 digits"
+ msgstr ""
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_NO_FAVORITES"
++msgid "None yet: hold OK on a room"
++msgstr ""
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_BODY_NO_ROOMS"
+ msgid "The node has no rooms"
+@@ -7224,6 +7304,21 @@ msgctxt "WX_ROW_NEXT_PAGE"
+ msgid "Next page"
+ msgstr ""
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_FAVORITES_FULL"
++msgid "Favorites are full"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_FAVORITE_ADDED"
++msgid "Added to favorites"
++msgstr ""
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_FAVORITE_REMOVED"
++msgid "Removed from favorites"
++msgstr ""
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_HINT_ROOMS"
+ msgid "OK connect  Back"
 diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
 index 1e45500..f936f41 100644
 --- a/core/ui/ui_app.c
@@ -1811,7 +2631,7 @@ index 0000000..03b0836
 +}
 +#endif
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index a42fe26..1c586aa 100644
+index 3cd662b..04586f1 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
 @@ -112,6 +112,9 @@ extern const ui_scr_def_t ui_satellite_passes_screen;	// ui_satellite.c
@@ -1824,7 +2644,7 @@ index a42fe26..1c586aa 100644
  #if CONFIG_YSF_WIRESX
  extern const ui_scr_def_t ui_wiresx_screen, ui_wiresx_rooms_screen;	// ui_wiresx.c
  #endif
-@@ -9740,10 +9743,9 @@ static const set_item_t s_location[] = {
+@@ -9744,10 +9747,9 @@ static const set_item_t s_location[] = {
  	LIST(TRN(SET_LABEL_POSITION_SOURCE, "Position source"), "GPS computer fixed auto", UI_SET_POS_SOURCE, v_possrc,
  		n_possrc),
  	ACTION(TRN(SET_LABEL_FIXED_POSITION, "Fixed position"), "latitude longitude coordinates", SA_FIXED_POS),
@@ -1836,7 +2656,7 @@ index a42fe26..1c586aa 100644
  #endif
  #if CONFIG_GPS && CONFIG_SATELLITE_TLE
  	ACTION(TRN(SAVE_GPS_POSITION, "Save GPS position"), "save current GPS fix as fixed fallback", SA_SAVE_GPS_POS),
-@@ -11380,6 +11382,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+@@ -11384,6 +11386,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
  	[SCR_DUAL] = &ui_dual_screen, [SCR_DUAL_PICK] = &ui_dual_pick_screen,
  	[SCR_DUAL_ZONE] = &ui_dual_zone_screen,
  #endif
@@ -2121,7 +2941,7 @@ index 403a40d..21c276a 100644
  };
  // The tile kind at position 0..8 (keys 1..9) for this channel or the VFO
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index 575473d..e723d31 100644
+index ea6964b..5088688 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
 @@ -107,6 +107,15 @@ bool ui_svc_air_target(uint32_t id);
@@ -2705,10 +3525,10 @@ index bacabca..77ab142 100644
  // ── Transmit: a request as Data FR frames ──
  typedef struct {
 diff --git a/docs/spec/aprs.md b/docs/spec/aprs.md
-index 966cd6e..5bb053c 100644
+index 1323dd6..962700e 100644
 --- a/docs/spec/aprs.md
 +++ b/docs/spec/aprs.md
-@@ -412,7 +412,7 @@ The page shows the rows the build has:
+@@ -415,7 +415,7 @@ The page shows the rows the build has:
  | No `CONFIG_APRS_DMR` | Send via, DMR destination | the same |
  | No `CONFIG_APRS_AFSK` | Frequency, Power, Path, Send via, Symbol, Comment, Stations heard, SSID; "KISS on USB" reads "NMEA on USB" | position, next beacon, count |
  
@@ -3101,7 +3921,7 @@ index 70ffccf..582edb1 100644
  
  The codeplug setting is the one to use when radios are programmed from a computer: nothing has to be set on the radio. This works on a radio without APRS, and on a radio
 diff --git a/docs/user/17-settings.md b/docs/user/17-settings.md
-index adab394..d607128 100644
+index e22956d..d2d6e5f 100644
 --- a/docs/user/17-settings.md
 +++ b/docs/user/17-settings.md
 @@ -114,13 +114,13 @@ Some settings are on the menu before the feature behind them exists, or don't ap
@@ -3432,7 +4252,7 @@ index 7e7eee1..51f3159 100644
  	printf("m17Test: %s\n", fails ? "FAILED" : "all passed");
  	return fails != 0;
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index 917e288..aec3e04 100644
+index 80e229d..55ddc5a 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
 @@ -4645,6 +4645,21 @@ bool radio_req_ysf_wx(const radio_ysf_wx_req_t *r)
@@ -3856,7 +4676,7 @@ index 917e288..aec3e04 100644
  	aud.feed = aud.feed_signal = false;
  	cp_radio_name = "";
  }
-@@ -15400,6 +15755,9 @@ int main(int argc, char **argv)
+@@ -15409,6 +15764,9 @@ int main(int argc, char **argv)
  #if CONFIG_YSF && CONFIG_P25 && CONFIG_IMBE
  	test_ysf_cross_dt_rx();
  #endif
@@ -4180,7 +5000,7 @@ index ac2baf6..9455f1a 100644
  	if (strcmp(t, "wxnode") == 0 && arg != NULL) {	// the Wires-X node answers (on), is silent (off), or the radio can't send (refuse)
  		wx_sim_mode = strcmp(arg, "off") == 0 ? WX_SIM_OFF : strcmp(arg, "refuse") == 0 ? WX_SIM_REFUSE : WX_SIM_ON;
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 25449b1..577859a 100644
+index 7185561..5078c24 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
 @@ -116,8 +116,16 @@ static const flow_t flows[] = {

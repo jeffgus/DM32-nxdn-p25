@@ -1,8 +1,8 @@
 diff --git a/static/js/codeplug/model.js b/static/js/codeplug/model.js
-index 1cebbda..1ef9b85 100644
+index caaaf8e..cfa652f 100644
 --- a/static/js/codeplug/model.js
 +++ b/static/js/codeplug/model.js
-@@ -16,10 +16,11 @@ import {
+@@ -17,10 +17,11 @@ import {
  } from "./records.js?v=4a6f63fa1c";
  import { parseTone } from "./fields.js?v=c16ffd9bbf";
  import { readHeader } from "./iddb.js?v=c16ffd9bbf";
@@ -16,7 +16,7 @@ index 1cebbda..1ef9b85 100644
  
  const REFS = ["contact", "rxList", "aprs"];
  
-@@ -55,6 +56,7 @@ export function decode(image) {
+@@ -56,6 +57,7 @@ export function decode(image) {
  		if (c) m.channels.push(linkRefs(m, { number: n, ...c }));
  	}
  	decodeModes(m, b);
@@ -24,7 +24,7 @@ index 1cebbda..1ef9b85 100644
  	for (const a of VFO) {
  		const c = decodeChannel(b.subarray(a, a + CH_SIZE));
  		m.vfo.push(c ? linkRefs(m, c) : null);
-@@ -130,6 +132,7 @@ export function numberAll(m) {
+@@ -131,6 +133,7 @@ export function numberAll(m) {
  	assignNumbers(m.dtmfContacts, LIMITS.dtmfContacts);
  	assignNumbers(m.aprs, LIMITS.aprs);
  	assignNumbers(m.systems ??= [], MODE_LIMITS.systems);
@@ -32,7 +32,7 @@ index 1cebbda..1ef9b85 100644
  }
  
  function same(a, b, keys) {
-@@ -237,6 +240,9 @@ export function encode(m) {
+@@ -240,6 +243,9 @@ export function encode(m) {
  	encodeGeneral(m.general, b);
  	// the modes' records after the records they name (channel-modes.md 2.4: the record first, then its tag)
  	encodeModes(m, b, () => channelNames(m.base.bytes));
@@ -42,7 +42,7 @@ index 1cebbda..1ef9b85 100644
  	encodeBootColor(b, m.general.bootColor, m.general.bootImage);
  	fixLucz(b, m);
  	return img;
-@@ -263,7 +269,8 @@ export function newChannel(fields = {}) {
+@@ -266,7 +272,8 @@ export function newChannel(fields = {}) {
  		txTone: "", bw: 12.5, rxOnly: false, allSkip: false, zoneSkip: false, vox: false, squelch: 0, colorCode: 1,
  		timeslot: 1, contact: null, rxList: null, aprs: null, dmrId: 0, noBeep: false, noEco: false, dmo: false,
  		roam: false, aliasTs1: 0, aliasTs2: 0, useLocation: false, lat: 0, lon: 0, sfr: false, sfrA: 0, sfrB: 0,
@@ -52,7 +52,7 @@ index 1cebbda..1ef9b85 100644
  	};
  }
  
-@@ -276,6 +283,7 @@ export function remove(m, table, items) {
+@@ -279,6 +286,7 @@ export function remove(m, table, items) {
  	const gone = new Set(items);
  	m[table] = m[table].filter((x) => !gone.has(x));
  	removeModes(m, table, gone);
@@ -60,7 +60,7 @@ index 1cebbda..1ef9b85 100644
  	if (table === "channels") {
  		for (const z of m.zones) z.channels = z.channels.filter((c) => !gone.has(c));
  	} else if (table === "contacts") {
-@@ -386,5 +394,16 @@ export function validate(m, { bands = null, features = null } = {}) {
+@@ -389,5 +397,16 @@ export function validate(m, { bands = null, features = null } = {}) {
  		if (a.comment.length > LIMITS.aprsComment) err("aprs", a, "comment", "too_long", { max: LIMITS.aprsComment });
  	}
  	validateModes(m, err, warn, { features, baseNames: () => (m.base ? channelNames(m.base.bytes) : new Map()) });
@@ -84,7 +84,7 @@ index 0000000..dceb408
 +++ b/static/js/codeplug/netimport.js
 @@ -0,0 +1,337 @@
 +// SPDX-License-Identifier: MIT
-+// Copyright (c) 2026 Jeff Gustafson
++// Copyright (c) 2026 The RadioFoundry Authors
 +// Importing channel networks into the codeplug editor, by the rules of DM32-nxdn-p25's tools/net_write.py
 +// (docs/spec/dmr-networks.md 6): a definitions file (TOML: [[network]] and [[repeater]] tables), and a copy of a
 +// Pi-Star DMRGateway file (an INI file) for each hotspot network's prefix and width. List files (a definition's
@@ -427,7 +427,7 @@ index 0000000..3f9524c
 +++ b/static/js/codeplug/networks.js
 @@ -0,0 +1,334 @@
 +// SPDX-License-Identifier: MIT
-+// Copyright (c) 2026 Jeff Gustafson
++// Copyright (c) 2026 The RadioFoundry Authors
 +// Channel networks (DM32-nxdn-p25 docs/spec/dmr-networks.md): network definitions and the channels' bindings, keyed
 +// records of the codeplug settings area (kv.js).
 +//
@@ -761,7 +761,7 @@ index 0000000..3f9524c
 +	return true;
 +}
 diff --git a/static/js/editor/app.js b/static/js/editor/app.js
-index afd232d..3dd42d9 100644
+index 3f6da5f..08c2a3c 100644
 --- a/static/js/editor/app.js
 +++ b/static/js/editor/app.js
 @@ -25,6 +25,8 @@ import { holdChannels, canPasteChannels, planChannelPaste } from "./channelclipb
@@ -818,7 +818,7 @@ index afd232d..3dd42d9 100644
  	case "aprs": return { number: null, name: "APRS", ssid: 7, lat: 0, lon: 0, path1: "WIDE1-1", path2: "", symTable: "/", symCode: ">", comment: "", txHz: 0, baud300: false, useFixed: false, qsy: false, silent: false, ambiguity: 0 };
  	}
  }
-@@ -435,6 +439,8 @@ function openRecord(tab, r) {
+@@ -445,6 +449,8 @@ function openRecord(tab, r) {
  	} else if (tab === "zones") {
  		membersDialog(t("editor.zone_title", { name: r.name }), r.channels, [...S.model.channels].sort((a, b) => a.number - b.number), LIMITS.zoneChannels, t,
  			(c) => `${c.number} · ${c.name}`, (list) => change(t("editor.undo.edit"), () => (r.channels = list)));
@@ -841,7 +841,7 @@ index 472a376..0f7dcf2 100644
  function copyChannel(channel) {
  	const copy = { ...channel };
 diff --git a/static/js/editor/files.js b/static/js/editor/files.js
-index 46764d4..7de8c78 100644
+index f7d20bf..874bd94 100644
 --- a/static/js/editor/files.js
 +++ b/static/js/editor/files.js
 @@ -5,6 +5,7 @@
@@ -852,7 +852,7 @@ index 46764d4..7de8c78 100644
  import { CodeplugImage, CODEPLUG_SPAN, TFTP_SIZE } from "../codeplug/image.js?v=c16ffd9bbf";
  import { recordSize, extent, convert, readHeader } from "../codeplug/iddb.js?v=c16ffd9bbf";
  import { openBundle, bundleFolder } from "../flasher/backup.js?v=c16ffd9bbf";
-@@ -252,7 +253,10 @@ export function settingsForWrite(file, radio, model, { fromRadio, stockAes }) {
+@@ -255,7 +256,10 @@ export function settingsForWrite(file, radio, model, { fromRadio, stockAes }) {
  					throw new RangeError("A protected system on the radio occupies this P25 system slot");
  			}
  		}
@@ -870,7 +870,7 @@ index 0000000..06b7e4d
 +++ b/static/js/editor/networksview.js
 @@ -0,0 +1,297 @@
 +// SPDX-License-Identifier: MIT
-+// Copyright (c) 2026 Jeff Gustafson
++// Copyright (c) 2026 The RadioFoundry Authors
 +// The codeplug editor's channel networks (DM32-nxdn-p25 docs/spec/dmr-networks.md): the Networks tab's columns and
 +// form, a channel's Network, Prefix, Width, Default TG and Sends, and the imports of a definitions file and of a
 +// Pi-Star DMRGateway file.
@@ -1180,7 +1180,7 @@ index b4641ce..a9c58db 100644
  
  function snapshot(m) {
 diff --git a/static/js/editor/views.js b/static/js/editor/views.js
-index c6d713f..df973e3 100644
+index b311529..ffa01b1 100644
 --- a/static/js/editor/views.js
 +++ b/static/js/editor/views.js
 @@ -12,6 +12,7 @@ import { keyValid } from "../codeplug/kv.js?v=0b03c0496e";
@@ -1191,7 +1191,7 @@ index c6d713f..df973e3 100644
  
  // --- Parsers shared by the columns and the forms ---
  
-@@ -257,8 +258,12 @@ export function columns(table, m, t, { features = null } = {}) {
+@@ -272,8 +273,12 @@ export function columns(table, m, t, { features = null } = {}) {
  				set: (r, v) => { if (!isLowFm(r)) rxOnlySet(r, v); },
  			},
  			col("zoneSkip", "editor.col.zone_skip", "bool", bool),
@@ -1204,7 +1204,7 @@ index c6d713f..df973e3 100644
  	case "zones":
  		return [
  			col("name", "editor.col.name", "text", name(LIMITS.name)(t)),
-@@ -524,6 +529,7 @@ export function channelForm(m, t, { features = null } = {}) {
+@@ -541,6 +546,7 @@ export function channelForm(m, t, { features = null } = {}) {
  		dmr(sel("aliasTs1", "editor.col.alias_ts1", () => aliasOptions(t))),
  		dmr(sel("aliasTs2", "editor.col.alias_ts2", () => aliasOptions(t))),
  		dmr(chk("noBeep", "editor.col.no_beep")),
@@ -1219,7 +1219,7 @@ index 0000000..04c2d2b
 +++ b/tests/networks.test.mjs
 @@ -0,0 +1,382 @@
 +// SPDX-License-Identifier: MIT
-+// Copyright (c) 2026 Jeff Gustafson
++// Copyright (c) 2026 The RadioFoundry Authors
 +// Channel networks in the codeplug editor (DM32-nxdn-p25 docs/spec/dmr-networks.md 2): the definitions and bindings
 +// must be the bytes tools/net_write.py writes, and an edit must keep every other key of the settings area.
 +import assert from "node:assert/strict";
