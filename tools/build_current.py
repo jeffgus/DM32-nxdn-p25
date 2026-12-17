@@ -606,6 +606,9 @@ def apply_branch_series(tree, dstar=True):
 	run('git', 'apply', '--binary', PATCH_DIR / 'status-battery-icon.patch', cwd=tree)
 	# Settings > Display > Battery: the status bar's battery as an icon (default), a percentage or both; key 0xD921
 	run('git', 'apply', '--binary', PATCH_DIR / 'battery-style-setting.patch', cwd=tree)
+	# A refused PTT (NO TX: a DMR repeater that did not answer, RX only, the TX timeout) on the Bubble cards, not the
+	# Classic Home (tester report, 2026-12-17)
+	run('git', 'apply', '--binary', PATCH_DIR / 'bubble-tx-denied.patch', cwd=tree)
 
 
 def main():
