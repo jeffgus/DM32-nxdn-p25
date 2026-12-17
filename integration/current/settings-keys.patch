@@ -1513,7 +1513,7 @@ new file mode 100644
 index 0000000..e326b74
 --- /dev/null
 +++ b/core/ui/ui_keys.h
-@@ -0,0 +1,155 @@
+@@ -0,0 +1,156 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 The RadioFoundry Authors
 +// The UI's settings that the codeplug's settings area holds (docs/spec/settings-keys.md): this branch's keys in
@@ -1530,6 +1530,7 @@ index 0000000..e326b74
 +#include "codeplug/codeplug_keys.h"
 +#include "settings/settings.h"
 +#include "radio/radio_keys.h"
++#include "ui_svc.h"
 +
 +#define UI_KEYS_APRS_MORE_LEN	18	// docs/spec/settings-keys.md, aprsMore
 +#define UI_KEYS_ZONES_LEN	SETTINGS_ROAM_ZONE_BYTES
@@ -1583,14 +1584,14 @@ index 0000000..e326b74
 +	CODEPLUG_KEY_ROW(CODEPLUG_KEY_DIGITAL_TREBLE, CODEPLUG_T_INT, CONFIG_DIGITAL_RX_TRIM, ui_keys_t, digital_treble, -12,
 +			 12),
 +	CODEPLUG_KEY_ROW(CODEPLUG_KEY_BRIGHTNESS, CODEPLUG_T_UINT, 1, ui_keys_t, brightness, 10, 100),
-+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_THEME, CODEPLUG_T_ENUM, CONFIG_UI_COLOR, ui_keys_t, theme, 0, 4),
++	CODEPLUG_KEY_ROW(CODEPLUG_KEY_THEME, CODEPLUG_T_ENUM, CONFIG_UI_COLOR, ui_keys_t, theme, 0, SETTINGS_THEME_NIGHT_GREEN),
 +	CODEPLUG_KEY_ROW(CODEPLUG_KEY_HIGHLIGHT, CODEPLUG_T_ENUM, CONFIG_UI_COLOR, ui_keys_t, highlight, 0, 7),
 +	CODEPLUG_KEY_ROW(CODEPLUG_KEY_STATUS_BAR, CODEPLUG_T_ENUM, CONFIG_UI_COLOR, ui_keys_t, status_bar, 0, 1),
 +	CODEPLUG_KEY_ROW(CODEPLUG_KEY_LARGE_TEXT, CODEPLUG_T_BOOL, 1, ui_keys_t, large_text, 0, 1),
 +	CODEPLUG_KEY_ROW(CODEPLUG_KEY_HINT_ROW, CODEPLUG_T_BOOL, 1, ui_keys_t, hint_row, 0, 1),
 +	CODEPLUG_KEY_ROW(CODEPLUG_KEY_TG_NAME_FIRST, CODEPLUG_T_BOOL, CONFIG_DMR, ui_keys_t, tg_name_first, 0, 1),
 +	CODEPLUG_KEY_ROW(CODEPLUG_KEY_VISUAL_STYLE, CODEPLUG_T_ENUM, CONFIG_UI_COLOR && CONFIG_UI_KAWAII, ui_keys_t,
-+			 visual_style, 0, 3),
++			 visual_style, 0, UI_STYLE_COUNT - 1),
 +	CODEPLUG_KEY_ROW(CODEPLUG_KEY_LARGE_CHANNEL_NAME, CODEPLUG_T_BOOL, CONFIG_UI_COLOR && CONFIG_UI_KAWAII, ui_keys_t,
 +			 large_channel_name, 0, 1),
 +	CODEPLUG_KEY_ROW(CODEPLUG_KEY_ZONE_NAME_HOME, CODEPLUG_T_BOOL, 1, ui_keys_t, zone_name_home, 0, 1),
@@ -3052,13 +3053,13 @@ index 0000000..5ea57f6
 +| 0xD90B | digitalTreble | int | 1 | -12-12, steps of 3 | st.digital_treble_db | UI | `CONFIG_DIGITAL_RX_TRIM` |
 +| 0xD910 | brightness | uint | 1 | 10-100, steps of 10 | st.brightness | UI | none |
 +| 0xD911 | backlight | enum | 1 | 0 Dim after 5 s, off after 20 s; 1 Dim after 10 s, off after 40 s; 2 Dim after 30 s, off after 2 min; 3 Dim after 1 min, off after 4 min; 4 Dim after 2 min, off after 8 min; 5 Dim after 10 s, never off; 6 Dim after 30 s, never off; 7 Dim after 1 min, never off; 8 Dim after 2 min, never off; 9 Never dim | rs.backlight_dim_s, rs.backlight_off_s (the pairs in the key's order; a pair not in the list has no key value) | radio core | none |
-+| 0xD912 | theme | enum | 1 | 0 Dark; 1 Light; 2 High contrast; 3 Night (red); 4 Black and orange | st.theme bits 0-1 + st.home_flags ORANGE_THEME | UI | `CONFIG_UI_COLOR` |
++| 0xD912 | theme | enum | 1 | 0 Dark; 1 Light; 2 High contrast; 3 Night (red); 4 Black and orange; 5 Night Shift Green | st.theme bits 0-1 + theme flags | UI | `CONFIG_UI_COLOR` |
 +| 0xD913 | highlight | enum | 1 | 0 Theme's; 1 Red; 2 Orange; 3 Yellow; 4 Teal; 5 Light blue; 6 Purple; 7 Pink | st.accent bits 0-2 | UI | `CONFIG_UI_COLOR` |
 +| 0xD914 | statusBar | enum | 1 | 0 Filled; 1 Plain | st.accent bit 3 | UI | `CONFIG_UI_COLOR` |
 +| 0xD915 | largeText | bool | 1 | 0 off, 1 on | st.ui_flags | UI | none |
 +| 0xD916 | hintRow | bool | 1 | 0 off, 1 on | st.ui_flags | UI | none |
 +| 0xD917 | tgNameFirst | bool | 1 | 0 off, 1 on | st.updown_home bit 7 | UI | `CONFIG_DMR` |
-+| 0xD918 | visualStyle | enum | 1 | 0 Pink; 1 Classic; 2 Centered Home; 3 Factory Classic | st.classic_style (map to its values) | UI | `CONFIG_UI_COLOR`, `CONFIG_UI_KAWAII` |
++| 0xD918 | visualStyle | enum | 1 | 0 build default; 1 Classic; 2 Centered Home; 3 Factory Classic; 4–14 additional styles in Bubble builds | st.classic_style (UI_STYLE_COUNT bounds) | UI | `CONFIG_UI_COLOR`, `CONFIG_UI_KAWAII` |
 +| 0xD919 | largeChannelName | bool | 1 | 0 off, 1 on | st.home_name_first | UI | `CONFIG_UI_COLOR`, `CONFIG_UI_KAWAII` |
 +| 0xD91A | statusLeds | enum | 1 | 0 TX red, RX green; 1 TX/RX and scan blink; 2 Off | rs.led_mode | radio core | none |
 +| 0xD91B | zoneNameHome | bool | 1 | 0 off, 1 on | st.home_flags NO_ZONE (inverted) | UI | none |
@@ -3587,7 +3588,7 @@ index 0c5e5eb..a0afc98 100644
  	// VOX: refused on a radio that can't measure the mic (the UI says so instead of "VOX on"); with a mic level, on
  	// every FM channel, off again (the radio's settings)
  	CHECK(!ui_svc_vox(true));
-@@ -6233,6 +6241,187 @@ static void test_ui_glue(void)
+@@ -6233,6 +6241,212 @@ static void test_ui_glue(void)
  
  // Every setting ui_svc_storage.c answers: where it is read from, the clamps on the way in, the privacy key slot,
  // and the codeplug jobs' refusals (no channel, a job still pending, the channel unreadable)
@@ -3736,6 +3737,31 @@ index 0c5e5eb..a0afc98 100644
 +	CHECK(ui_svc_setting_set(UI_SET_BRIGHTNESS, 70));
 +	setkeys_sync();
 +	CHECK(kv_len(CODEPLUG_KEY_BRIGHTNESS, v, sizeof v) == 1 && v[0] == 70);
++#if CONFIG_UI_COLOR
++	// Exercise the codeplug write and startup re-apply path for every supported theme.
++	for (uint8_t theme = 0; theme < UI_THEME_COUNT; theme++) {
++		kv_put(CODEPLUG_KEY_THEME, (const uint8_t[]){ (uint8_t)((theme + 1) % UI_THEME_COUNT) }, 1);
++		setkeys_sync();
++		CHECK(ui_svc_setting_set(UI_SET_THEME, theme));
++		setkeys_sync();
++		CHECK(kv_len(CODEPLUG_KEY_THEME, v, sizeof v) == 1 && v[0] == theme);
++		ui_svc_setkeys_forget();
++		setkeys_sync();
++		CHECK(ui_svc_setting_get(UI_SET_THEME) == theme);
++	}
++#if CONFIG_UI_KAWAII
++	for (uint8_t style = 0; style < UI_STYLE_COUNT; style++) {
++		kv_put(CODEPLUG_KEY_VISUAL_STYLE, (const uint8_t[]){ (uint8_t)((style + 1) % UI_STYLE_COUNT) }, 1);
++		setkeys_sync();
++		CHECK(ui_svc_setting_set(UI_SET_CLASSIC_STYLE, style));
++		setkeys_sync();
++		CHECK(kv_len(CODEPLUG_KEY_VISUAL_STYLE, v, sizeof v) == 1 && v[0] == style);
++		ui_svc_setkeys_forget();
++		setkeys_sync();
++		CHECK(ui_svc_setting_get(UI_SET_CLASSIC_STYLE) == style);
++	}
++#endif
++#endif
 +	// The radio's own copy follows the key: removed, the radio keeps its last value
 +	CHECK(codeplug_kv_remove(CODEPLUG_KEY_BRIGHTNESS));
 +	setkeys_sync();
@@ -3775,7 +3801,7 @@ index 0c5e5eb..a0afc98 100644
  static void test_ui_settings(void)
  {
  	settings_t sv;
-@@ -6299,7 +6488,6 @@ static void test_ui_settings(void)
+@@ -6299,7 +6513,6 @@ static void test_ui_settings(void)
  	CHECK(ui_svc_setting_set(UI_SET_LONG_PRESS_MS, 10) && ui_svc_setting_get(UI_SET_LONG_PRESS_MS) == 200);
  	CHECK(ui_svc_setting_set(UI_SET_REPEAT_MS, 5000) && ui_svc_setting_get(UI_SET_REPEAT_MS) == 1000);
  	CHECK(ui_svc_setting_set(UI_SET_POS_FORMAT, 9) && ui_svc_setting_get(UI_SET_POS_FORMAT) == UI_POS_FORMAT_MAX);
@@ -3783,7 +3809,7 @@ index 0c5e5eb..a0afc98 100644
  	CHECK(ui_svc_setting_set(UI_SET_GPS, 0) && ui_svc_setting_get(UI_SET_GPS) == 0);
  	CHECK(ui_svc_setting_set(UI_SET_THEME, -3) && ui_svc_setting_get(UI_SET_THEME) == 0);
  	// The fifth theme must survive the settings service without consuming the crash contact's bits.
-@@ -10483,7 +10671,7 @@ static void nxdn_ids_on(void)
+@@ -10483,7 +10696,7 @@ static void nxdn_ids_on(void)
  		CHECK(sim_flash.erase(base + a));
  		CHECK(sim_flash.write(base + a, &f[a], 4096));
  	}
@@ -3792,7 +3818,7 @@ index 0c5e5eb..a0afc98 100644
  }
  static void nxdn_ids_off(void)
  {
-@@ -17515,6 +17703,7 @@ int main(int argc, char **argv)
+@@ -17515,6 +17728,7 @@ int main(int argc, char **argv)
  	test_dual_two_vfos();
  #endif
  	test_ui_settings();
