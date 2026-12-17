@@ -1,0 +1,40 @@
+diff --git a/static/js/codeplug/kv.js b/static/js/codeplug/kv.js
+index 4db7ff6..30c3b1e 100644
+--- a/static/js/codeplug/kv.js
++++ b/static/js/codeplug/kv.js
+@@ -58,6 +58,7 @@ export const KEYS = [
+ 		["scanNumber", 0xD91E, "bool"],
+ 		["units", 0xD91F, "enum", 1, 0, 1, [0, 1]],
+ 		["language", 0xD920, "enum", 1, 0, 4, [0, 1, 2, 3, 4]],
++		["batteryStyle", 0xD921, "enum", 1, 0, 2, [0, 1, 2]],
+ 		// 0-30 s, or 255: the codeplug's hang time
+ 		["replyWindow", 0xD930, "uint", 1, 0, 255],
+ 		["txTimeout", 0xD931, "enum", 2, 0, 600, [0, 30, 60, 120, 180, 300, 600]],
+diff --git a/static/js/editor/settingsview.js b/static/js/editor/settingsview.js
+index 1562c84..ba00837 100644
+--- a/static/js/editor/settingsview.js
++++ b/static/js/editor/settingsview.js
+@@ -23,7 +23,7 @@ export const SETTINGS_TABS = [
+ 		["digital", "dmrReleaseBeep", "digitalRxLevel", "digitalBass", "digitalTreble"],
+ 		["signaling", "@signaling"]] },
+ 	{ id: "display", sections: [
+-		["screen", "brightness", "backlight", "theme", "highlight", "homeTextColor", "statusBar", "largeText", "hintRow"],
++		["screen", "brightness", "backlight", "theme", "highlight", "homeTextColor", "statusBar", "batteryStyle", "largeText", "hintRow"],
+ 		["home", "visualStyle", "largeChannelName", "zoneNameHome", "tgNameFirst", "hideSecondPane", "scanNumber"],
+ 		["general", "statusLeds", "units", "language"]] },
+ 	{ id: "talk", sections: [
+diff --git a/tests/settings-keys.test.mjs b/tests/settings-keys.test.mjs
+index 5da4fe1..641f875 100644
+--- a/tests/settings-keys.test.mjs
++++ b/tests/settings-keys.test.mjs
+@@ -26,8 +26,8 @@ function sample(row) {
+ }
+ 
+ test("every settings key of the contract has a row, on one sub-tab", () => {
+-	assert.equal(SETTING_KEYS.length, 97);
+-	assert.equal(new Set(SETTING_KEYS.map((r) => r.key)).size, 97);
++	assert.equal(SETTING_KEYS.length, 98);
++	assert.equal(new Set(SETTING_KEYS.map((r) => r.key)).size, 98);
+ 	assert.ok(SETTING_KEYS.every((r) => r.key >= 0xD900 && r.key <= 0xD9FF));
+ 	const placed = SETTINGS_TABS.flatMap((t) => t.sections.flatMap(([, ...rows]) => rows));
+ 	for (const r of [...KEYS, ...FIELD_RECORDS, ...RAW_KEYS]) assert.equal(placed.filter((x) => x === r.name).length, 1, r.name);

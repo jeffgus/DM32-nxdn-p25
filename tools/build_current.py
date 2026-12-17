@@ -604,6 +604,8 @@ def apply_branch_series(tree, dstar=True):
 	run('git', 'apply', '--binary', PATCH_DIR / 'ui-bubble-lists.patch', cwd=tree)
 	# The status bar's battery as the icon alone, without the percentage beside it (owner, 2026-12-16)
 	run('git', 'apply', '--binary', PATCH_DIR / 'status-battery-icon.patch', cwd=tree)
+	# Settings > Display > Battery: the status bar's battery as an icon (default), a percentage or both; key 0xD921
+	run('git', 'apply', '--binary', PATCH_DIR / 'battery-style-setting.patch', cwd=tree)
 
 
 def main():

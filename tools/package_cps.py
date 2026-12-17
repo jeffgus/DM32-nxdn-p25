@@ -123,6 +123,8 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         # Reflector lists: a mode's list loaded as a named network with its directory (D-STAR, DMR XLX, P25, NXDN), the
         # generated lists packaged below for one click; M17 and YSF lists read and shown only (no directory on the radio yet)
         git("apply", str(ASSETS / "reflector-lists.patch"))
+        # The status bar's battery as an icon, a percentage or both (key 0xD921, Settings > Display)
+        git("apply", str(ASSETS / "battery-style.patch"))
         # No donation links or outside counters in this branch's editor (the jeffgus site's choice; see its
         # tools/debrand.py): support.js becomes inert, the supporter list and visit counter go
         (tree / "static/js/support.js").write_text("// SPDX-License-Identifier: MIT\n// No donation link after a write.\n"

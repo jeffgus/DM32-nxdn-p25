@@ -633,6 +633,31 @@
    "help": "A language the radio's build lacks is kept and ignored."
   },
   {
+   "key": "0xD921",
+   "name": "batteryStyle",
+   "type": "enum",
+   "size": 1,
+   "tab": "Display",
+   "label": "Battery",
+   "radio_field": "st.battery_style",
+   "min": 0,
+   "max": 2,
+   "options": [
+    {
+     "value": 0,
+     "label": "Icon"
+    },
+    {
+     "value": 1,
+     "label": "Percent"
+    },
+    {
+     "value": 2,
+     "label": "Both"
+    }
+   ]
+  },
+  {
    "key": "0xD930",
    "name": "replyWindow",
    "type": "uint",
