@@ -31,9 +31,9 @@ diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
  	setkeys_sync();
  	CHECK(kv_len(CODEPLUG_KEY_BRIGHTNESS, v, sizeof v) == 1 && v[0] == 70);
 +#if CONFIG_UI_COLOR
-+	// Exercise the codeplug write and startup re-apply path for every supported theme.
-+	for (uint8_t theme = 0; theme < UI_THEME_COUNT; theme++) {
-+		kv_put(CODEPLUG_KEY_THEME, (const uint8_t[]){ (uint8_t)((theme + 1) % UI_THEME_COUNT) }, 1);
++	// Use the persisted theme enum, also available in headless host builds.
++	for (uint8_t theme = 0; theme < (SETTINGS_THEME_NIGHT_GREEN + 1); theme++) {
++		kv_put(CODEPLUG_KEY_THEME, (const uint8_t[]){ (uint8_t)((theme + 1) % (SETTINGS_THEME_NIGHT_GREEN + 1)) }, 1);
 +		setkeys_sync();
 +		CHECK(ui_svc_setting_set(UI_SET_THEME, theme));
 +		setkeys_sync();
