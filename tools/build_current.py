@@ -736,6 +736,7 @@ def main():
 	run('git', 'apply', '-C1', '--directory=site', ROOT / 'integration/cps/dpmr446.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'night-shift-green.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'ui-bubble-channels.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'ui-bubble-tx-denied.patch', cwd=tree)
 	# WIRES-X acquisition and reply handling on YSF channels and the VFO
 	run('git', 'apply', '--binary', PATCH_DIR / 'ysf-wiresx-reply.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'ysf-wiresx-soft-rx.patch', cwd=tree)
