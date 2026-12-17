@@ -1,0 +1,60 @@
+diff --git a/core/ui/ui_keys.h b/core/ui/ui_keys.h
+--- a/core/ui/ui_keys.h
++++ b/core/ui/ui_keys.h
+@@ -16,3 +16,4 @@
+ #include "radio/radio_keys.h"
++#include "ui_svc.h"
+ 
+ #define UI_KEYS_APRS_MORE_LEN	18	// docs/spec/settings-keys.md, aprsMore
+@@ -75,7 +76,7 @@
+ 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_DIGITAL_TREBLE, CODEPLUG_T_INT, CONFIG_DIGITAL_RX_TRIM, ui_keys_t, digital_treble, -12,
+ 			 12),
+ 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_BRIGHTNESS, CODEPLUG_T_UINT, 1, ui_keys_t, brightness, 10, 100),
+-	CODEPLUG_KEY_ROW(CODEPLUG_KEY_THEME, CODEPLUG_T_ENUM, CONFIG_UI_COLOR, ui_keys_t, theme, 0, 4),
++	CODEPLUG_KEY_ROW(CODEPLUG_KEY_THEME, CODEPLUG_T_ENUM, CONFIG_UI_COLOR, ui_keys_t, theme, 0, SETTINGS_THEME_NIGHT_GREEN),
+ 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_HIGHLIGHT, CODEPLUG_T_ENUM, CONFIG_UI_COLOR, ui_keys_t, highlight, 0, 7),
+ 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_STATUS_BAR, CODEPLUG_T_ENUM, CONFIG_UI_COLOR, ui_keys_t, status_bar, 0, 1),
+ 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_LARGE_TEXT, CODEPLUG_T_BOOL, 1, ui_keys_t, large_text, 0, 1),
+@@ -82,6 +83,6 @@
+ 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_HINT_ROW, CODEPLUG_T_BOOL, 1, ui_keys_t, hint_row, 0, 1),
+ 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_TG_NAME_FIRST, CODEPLUG_T_BOOL, CONFIG_DMR, ui_keys_t, tg_name_first, 0, 1),
+ 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_VISUAL_STYLE, CODEPLUG_T_ENUM, CONFIG_UI_COLOR && CONFIG_UI_KAWAII, ui_keys_t,
+-			 visual_style, 0, 3),
++			 visual_style, 0, UI_STYLE_COUNT - 1),
+ 	CODEPLUG_KEY_ROW(CODEPLUG_KEY_LARGE_CHANNEL_NAME, CODEPLUG_T_BOOL, CONFIG_UI_COLOR && CONFIG_UI_KAWAII, ui_keys_t,
+ 			 large_channel_name, 0, 1),
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -6400,6 +6400,31 @@
+ 	CHECK(ui_svc_setting_set(UI_SET_BRIGHTNESS, 70));
+ 	setkeys_sync();
+ 	CHECK(kv_len(CODEPLUG_KEY_BRIGHTNESS, v, sizeof v) == 1 && v[0] == 70);
++#if CONFIG_UI_COLOR
++	// Exercise the codeplug write and startup re-apply path for every supported theme.
++	for (uint8_t theme = 0; theme < UI_THEME_COUNT; theme++) {
++		kv_put(CODEPLUG_KEY_THEME, (const uint8_t[]){ (uint8_t)((theme + 1) % UI_THEME_COUNT) }, 1);
++		setkeys_sync();
++		CHECK(ui_svc_setting_set(UI_SET_THEME, theme));
++		setkeys_sync();
++		CHECK(kv_len(CODEPLUG_KEY_THEME, v, sizeof v) == 1 && v[0] == theme);
++		ui_svc_setkeys_forget();
++		setkeys_sync();
++		CHECK(ui_svc_setting_get(UI_SET_THEME) == theme);
++	}
++#if CONFIG_UI_KAWAII
++	for (uint8_t style = 0; style < UI_STYLE_COUNT; style++) {
++		kv_put(CODEPLUG_KEY_VISUAL_STYLE, (const uint8_t[]){ (uint8_t)((style + 1) % UI_STYLE_COUNT) }, 1);
++		setkeys_sync();
++		CHECK(ui_svc_setting_set(UI_SET_CLASSIC_STYLE, style));
++		setkeys_sync();
++		CHECK(kv_len(CODEPLUG_KEY_VISUAL_STYLE, v, sizeof v) == 1 && v[0] == style);
++		ui_svc_setkeys_forget();
++		setkeys_sync();
++		CHECK(ui_svc_setting_get(UI_SET_CLASSIC_STYLE) == style);
++	}
++#endif
++#endif
+ 	// The radio's own copy follows the key: removed, the radio keeps its last value
+ 	CHECK(codeplug_kv_remove(CODEPLUG_KEY_BRIGHTNESS));
+ 	setkeys_sync();
