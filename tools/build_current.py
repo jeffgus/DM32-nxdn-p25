@@ -602,6 +602,8 @@ def apply_branch_series(tree, dstar=True):
 	# Bubble lists: Link on every mode, Repeaters, Find, the message view and every other list with a help text or a
 	# header drawn in the Bubble style (the text in a card, smaller pills below it), not in the classic layout
 	run('git', 'apply', '--binary', PATCH_DIR / 'ui-bubble-lists.patch', cwd=tree)
+	# The status bar's battery as the icon alone, without the percentage beside it (owner, 2026-12-16)
+	run('git', 'apply', '--binary', PATCH_DIR / 'status-battery-icon.patch', cwd=tree)
 
 
 def main():

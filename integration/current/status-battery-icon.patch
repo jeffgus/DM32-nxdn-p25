@@ -1,0 +1,134 @@
+diff --git a/core/ui/custom_ui.inc b/core/ui/custom_ui.inc
+index a63637c..8bd84c9 100644
+--- a/core/ui/custom_ui.inc
++++ b/core/ui/custom_ui.inc
+@@ -534,19 +534,13 @@ static void cu_strip(const radio_view_t *v, const ui_state_t *s, radio_state_t s
+ 	}
+ 	int x = px + pw + 8;
+ 
+-	// Right side, right to left: battery percent, battery, signal
++	// Right side, right to left: battery, signal. The battery is the icon alone, its fill the charge (the percentage
++	// is on the battery page)
+ 	int rx = w - CU_STRIP_X_PAD - 5;
+ 	if (!s->no_battery) {
+-		char pct[6];
+-		sbuf_t b;
+-		sb_init(&b, pct, sizeof pct);
+-		sb_u32(&b, s->battery_pct, 1);
+-		sb_chr(&b, '%');
+-		int tw = cu_tw(f, pct);
+ 		uint8_t low = s->low_batt_pct ? s->low_batt_pct : 15;
+ 		bool warn = s->battery_pct <= low;
+-		cu_text(f, rx - tw, cy, pct, warn ? CU_WARN : CU_TAN, CU_LEFT, 999);
+-		rx -= tw + 8 + 32;	// a gap, then the battery with its nub
++		rx -= 32;	// the battery with its nub
+ 		cu_battery(rx, cy, s->battery_pct, warn ? CU_WARN : CU_TAN);
+ 		rx -= 10;
+ 	}
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index e45751a..110d1ae 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -890,21 +890,16 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
+ 	}
+ 	int ty = (ph - f->h + 1) / 2;
+ 
+-	// Right side, right to left: battery %, battery icon, signal bars, unread messages, lock
++	// Right side, right to left: battery icon (no percentage: its fill is the charge), signal bars, unread messages,
++	// lock
+ 	sbuf_t b;
+ 	int rx = w;
+ 	if (!merged) {
+ 		color_t bc = sfg;
+ 		if (!s->no_battery) {
+-			char pct[6];
+-			sb_init(&b, pct, sizeof pct);
+-			sb_u32(&b, s->battery_pct, 1);
+-			sb_chr(&b, '%');
+-			rx -= gfx_text_width(f, pct);
+ 			// Settings > Power saving > Low battery warning
+ 			uint8_t low = s->low_batt_pct ? s->low_batt_pct : 15;
+ 			bc = s->battery_pct <= low ? swarn : sfg;
+-			gfx_text(f, rx, ty, pct, bc);
+ 		}
+ 		int bh = f->ascent - 2 < 5 ? 5 : f->ascent - 2;
+ 		// Leave room for the mode and the lock and unread indicators when they are present.
+diff --git a/docs/user/06-home-screen.md b/docs/user/06-home-screen.md
+index 0585b1d..aa5b616 100644
+--- a/docs/user/06-home-screen.md
++++ b/docs/user/06-home-screen.md
+@@ -22,7 +22,7 @@ the bottom.
+ 
+ | Region | Shows |
+ |---|---|
+-| Status line | Left: the state (IDLE, RX, TX, or NO TX when a transmission is refused; RX whenever the squelch is open, monitor included), the mode (DMR or FM), SCAN or MON when scan or monitor is on, and IP while USB is a network adapter, with an up and a down arrow after it once the computer has connected to it. Right: "L" when the keys are locked, "M" and a number for unread messages, the signal bars, the battery icon and the battery percentage. On a color screen the line is filled with the highlight color, its text black (Settings > Display > Filled status bar) |
++| Status line | Left: the state (IDLE, RX, TX, or NO TX when a transmission is refused; RX whenever the squelch is open, monitor included), the mode (DMR or FM), SCAN or MON when scan or monitor is on, and IP while USB is a network adapter, with an up and a down arrow after it once the computer has connected to it. Right: "L" when the keys are locked, "M" and a number for unread messages, the signal bars and the battery icon. On a color screen the line is filled with the highlight color, its text black (Settings > Display > Filled status bar) |
+ | Place | The zone name and the channel's position in the zone ("3/16"). In the VFO: "VFO" |
+ | Channel | The channel number and name, as large as they fit. In the VFO: the frequency |
+ | Talk target | An arrow and where **PTT** goes. DMR: a talkgroup or person, as "TG 91 World"; a name too long to fit is cut ("TG 201 Main O…") before it is dropped. FM: the receive frequency while listening or idle. During the reply window: a return arrow in a filled box, and a countdown. To read the talkgroup's name first ("World TG 91"), turn on **Settings > Display > Talkgroup name first**, or give a side key **TG name / number** (Settings > Keys) |
+diff --git a/docs/user/16-battery-and-power.md b/docs/user/16-battery-and-power.md
+index 35a1ec7..fe5eb66 100644
+--- a/docs/user/16-battery-and-power.md
++++ b/docs/user/16-battery-and-power.md
+@@ -10,9 +10,9 @@ battery warnings.
+ 
+ ## Battery level
+ 
+-The status line shows the battery as an icon and a percentage. On a small screen a page's title takes over the
+-status line, so the battery shows on Home and on the larger screens' pages. The percentage turns to the warning color at the low
+-battery warning level and below. The level is set in **Settings > Power saving > Low battery warning** (15 % by default).
++The status line shows the battery as an icon, filled to the charge left; Tools > Battery gives the percentage. On a
++small screen a page's title takes over the status line, so the battery shows on Home and on the larger screens' pages. The
++icon turns to the warning color at the low battery warning level and below. The level is set in **Settings > Power saving > Low battery warning** (15 % by default).
+ 
+ **OK**, **6**, **9** opens Tools > Battery, which shows the level. At the warning level and below it also shows "charge
+ soon".
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index a32f3a6..508e556 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -3126,7 +3126,7 @@ static void tools_shortcut_checks(void)
+ static void no_battery_checks(void)
+ {
+ 	static const struct { const char *name, *script, *expect; } cases[] = {
+-		{ "strip with a battery", "", "shows=84%" },
++		{ "strip with a battery", "", "hides=%" },	// the icon alone, no percentage
+ 		{ "strip", "nobattery", "hides=%" },
+ 		{ "no warning", "nobattery battery:14", "banner=none" },
+ 		{ "Tools with a battery", "ok 6 " SIM_TOOLS_BATTERY, "screen=info shows=Battery" },
+@@ -3267,14 +3267,14 @@ static void volume_bar_checks(void)
+ #endif
+ 
+ // A page's title is centered on every display class. Where it shares the status strip (displays under UI_TALL_PX)
+-// the battery gives way to it; on tall displays the strip above the title row keeps the battery
++// the battery gives way to it; on tall displays the strip above the title row keeps the battery (an icon alone, so
++// no percentage shows on any display)
+ static void title_row_checks(void)
+ {
+ 	char err[300], buf[200];
+ 	for (int g = 0; g < sim_geom_count; g++) {
+-		bool merged = sim_geoms[g].h - 2 * sim_geoms[g].inset_tb < UI_TALL_PX;	// as ui_draw_top's gfx_height()
+ 		sim_reset(&sim_geoms[g], SIM_MAP_K);
+-		snprintf(buf, sizeof buf, "ok 7 expect:screen=settings expect:centered=Settings expect:%s=%%", merged ? "hides" : "shows");
++		snprintf(buf, sizeof buf, "ok 7 expect:screen=settings expect:centered=Settings expect:hides=%%");
+ 		bool ok = sim_run(buf, err, sizeof err);
+ 		if (ok) {	// a group page, opened from its sentence case row
+ 			sim_reset(&sim_geoms[g], SIM_MAP_K);
+@@ -3654,7 +3654,7 @@ static void factory_classic_checks(void)
+         if (!sim_run("ok 7 2 down down down down down down down down expect:shows=Visual_style ok ok ok "
+                      "expect:shows=Factory_Classic showhome wait:2000", err, sizeof err) ||
+             ui_svc_setting_get(UI_SET_CLASSIC_STYLE) != UI_STYLE_FACTORY ||
+-            !sim_run("reboot battery:100 expect:shows=100%", err, sizeof err) ||
++            !sim_run("reboot battery:100 expect:screen=home expect:hides=%", err, sizeof err) ||
+             ui_svc_setting_get(UI_SET_CLASSIC_STYLE) != UI_STYLE_FACTORY) {
+             printf("FAIL Factory Classic selection/reboot [%s]: %s\n", sizes[i], err);
+             fails++;
+@@ -3748,7 +3748,7 @@ static void centered_home_checks(void)
+ 			     "expect:shows=Centered_Home showhome wait:2000 expect:shows=Local_repeaters "
+ 			     "expect:centered=COUNTY_DMR expect:centered=TG_3100_USA", err, sizeof err) ||
+ 		    ui_svc_setting_get(UI_SET_CLASSIC_STYLE) != UI_STYLE_CENTERED || ui_layout.strip_h <= old_height ||
+-		    !sim_run("reboot expect:centered=COUNTY_DMR color:light_blue battery:100 expect:shows=100%", err, sizeof err)) {
++		    !sim_run("reboot expect:centered=COUNTY_DMR color:light_blue battery:100 expect:screen=home expect:hides=%", err, sizeof err)) {
+ 			printf("FAIL Centered Home selection [%s]: %s\n", sizes[i], err);
+ 			fails++;
+ 			continue;
