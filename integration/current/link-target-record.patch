@@ -1,0 +1,642 @@
+diff --git a/core/codeplug/net_cfg.c b/core/codeplug/net_cfg.c
+index 6b102c6..e1e029d 100644
+--- a/core/codeplug/net_cfg.c
++++ b/core/codeplug/net_cfg.c
+@@ -10,7 +10,8 @@
+ 
+ #define DEF_FIXED	50u	// a definition up to its favorites
+ #define DEF_MAX		(DEF_FIXED + 3u * NET_FAV_MAX)
+-#define BIND_LEN	9u
++#define BIND_FIXED	9u	// a binding up to its default talkgroup: the record's first layout
++#define BIND_LEN	(BIND_FIXED + NET_LINK_TEXT)	// and the link text after it (dmr-networks.md 2.3)
+ 
+ static uint32_t le(const uint8_t *b, unsigned n)
+ {
+@@ -167,25 +168,34 @@ static int bind_raw(uint16_t ch, uint8_t v[BIND_LEN])
+ 	return codeplug_kv_get(bind_key(ch), v, BIND_LEN);
+ }
+ 
+-bool net_bind_get(uint16_t ch, const char *name, net_bind_t *b, net_def_t *d)
++bool net_bind_read(uint16_t ch, const char *name, net_bind_t *b)
+ {
+ 	uint8_t v[BIND_LEN];
+-	net_def_t def;
+ 	int len = bind_raw(ch, v);
+ 	if (len < 4 || v[0] != 1u || le(&v[2], 2) != codeplug_name_check(name)) {
+ 		return false;
+ 	}
+-	net_def_t *got = d != NULL ? d : &def;
+-	if (!net_def_get(v[1], got) || got->kind == NET_KIND_CALLS) {
+-		return false;	// (the D-STAR call list is every D-STAR channel's, no channel's network)
+-	}
+ 	b->net = v[1];
+ 	b->prefix = len > 4 && v[4] <= 9u ? v[4] : NET_NONE;
+ 	b->width = len > 5 && v[5] >= 1u && v[5] <= 7u ? v[5] : 6u;
+-	b->def_tg = le(&v[6], 3);
++	b->def_tg = le(&v[6], 3);	// (bind_raw zeroes what a short record lacks)
++	unsigned n = 0;
++	while (n < NET_LINK_TEXT && v[BIND_FIXED + n] != 0u && v[BIND_FIXED + n] != 0xFFu) {
++		b->link[n] = (char)v[BIND_FIXED + n];	// the text ends at a 0x00 or a 0xFF (erased flash), or after 9
++		n++;
++	}
++	b->link[n] = '\0';
+ 	return true;
+ }
+ 
++bool net_bind_get(uint16_t ch, const char *name, net_bind_t *b, net_def_t *d)
++{
++	net_def_t def;
++	net_def_t *got = d != NULL ? d : &def;
++	// (no network, NET_NONE: a link target only. The D-STAR call list is every D-STAR channel's, no channel's network)
++	return net_bind_read(ch, name, b) && net_def_get(b->net, got) && got->kind != NET_KIND_CALLS;
++}
++
+ static uint32_t pow10u(uint8_t w)
+ {
+ 	uint32_t p = 1;
+@@ -279,14 +289,16 @@ bool net_fav_toggle(net_def_t *d, uint32_t number)
+ 	return true;
+ }
+ 
+-bool net_bind_set(uint16_t ch, const char *name, uint8_t net, uint8_t prefix, uint8_t width, uint32_t def_tg)
++bool net_bind_set(uint16_t ch, const char *name, uint8_t net, uint8_t prefix, uint8_t width, uint32_t def_tg,
++		  const char *link)
+ {
+ 	uint8_t v[BIND_LEN];
+ 	int len = bind_raw(ch, v);
++	size_t text = link != NULL ? strlen(link) : 0u;
+ 	if (ch == 0u || ch > 1024u) {
+ 		return false;
+ 	}
+-	if (net == NET_NONE) {
++	if (net == NET_NONE && def_tg == 0u && text == 0u) {
+ 		return len < 0 || codeplug_kv_remove(bind_key(ch));
+ 	}
+ 	if (len < 6 || v[0] != 1u) {	// none, or one this build can't read: a new one, of the usual width
+@@ -295,12 +307,17 @@ bool net_bind_set(uint16_t ch, const char *name, uint8_t net, uint8_t prefix, ui
+ 	}
+ 	v[1] = net;
+ 	put(&v[2], codeplug_name_check(name), 2);
+-	v[4] = prefix <= 9u ? prefix : NET_NONE;
+-	if (width >= 1u && width <= 7u) {
++	v[4] = prefix <= 9u && net != NET_NONE ? prefix : NET_NONE;
++	if (net == NET_NONE) {
++		v[5] = 0;	// a link target alone: no prefix, the usual width (2.3)
++	} else if (width >= 1u && width <= 7u) {
+ 		v[5] = width;
+ 	}
+ 	put(&v[6], def_tg, 3);
+-	return codeplug_kv_set(bind_key(ch), v, BIND_LEN);
++	// The text after the first layout only when there is one: a record without stays as older firmware wrote it
++	memset(&v[BIND_FIXED], 0, NET_LINK_TEXT);
++	memcpy(&v[BIND_FIXED], link != NULL ? link : "", text < NET_LINK_TEXT ? text : NET_LINK_TEXT);
++	return codeplug_kv_set(bind_key(ch), v, (uint16_t)(text != 0u ? BIND_LEN : BIND_FIXED));
+ }
+ 
+ void net_bind_renamed(uint16_t ch, const char *old_name, const char *new_name)
+diff --git a/core/codeplug/net_cfg.h b/core/codeplug/net_cfg.h
+index 4dce22c..cbf3b25 100644
+--- a/core/codeplug/net_cfg.h
++++ b/core/codeplug/net_cfg.h
+@@ -26,6 +26,7 @@
+ #define NET_KEY_DS_DEFAULT	15		// a command's key time, tenths of a second
+ #define NET_KIND_CALLS		3		// D-STAR call signs to call (call routing): one list for every D-STAR channel
+ #define NET_ID_MAX		16776415u	// the largest DMR ID (CODEPLUG_DMR_ID_MAX)
++#define NET_LINK_TEXT		9		// a binding's link target as text: an M17 reflector and module, "M17-USA A"
+ 
+ // A command of a definition, also the bit of its call type in call_private
+ typedef enum { NET_CMD_CONNECT, NET_CMD_DISCONNECT, NET_CMD_STATUS, NET_CMD_ECHO } net_cmd_t;
+@@ -56,7 +57,10 @@ typedef struct {
+ 	uint8_t net;			// the definition's number
+ 	uint8_t prefix;			// 0-9, NET_NONE = no prefix
+ 	uint8_t width;			// digits after the prefix
+-	uint32_t def_tg;		// the default talkgroup in the network's numbering, 0 = the channel's contact
++	uint32_t def_tg;		// the default talkgroup in the network's numbering, 0 = the channel's contact. Also the
++					// link target as a number (dmr-networks.md 2.3): a dialed network's entry, a P25 or
++					// NXDN talk group, a D-STAR reflector and module, a Wires-X room; 0 = none
++	char link[NET_LINK_TEXT + 1];	// the link target as text (M17), "" = none
+ } net_bind_t;
+ 
+ // What the user last chose on a network, kept across power-off: the talkgroup in use on a direct network, the entry
+@@ -76,6 +80,9 @@ bool net_def_get(uint8_t n, net_def_t *d);
+ // The live binding of channel ch (1-based) whose name is name: false when there is none, its name check is another
+ // name's, or its network has no definition (d is filled when true; d may be NULL)
+ bool net_bind_get(uint16_t ch, const char *name, net_bind_t *b, net_def_t *d);
++// The binding record of channel ch named name, whatever its network: b->net may be NET_NONE (a link target only) or a
++// network with no definition. False: none, or its name check is another name's
++bool net_bind_read(uint16_t ch, const char *name, net_bind_t *b);
+ // A network number as this repeater sends it (the prefix), and a received group ID as the network's number. False:
+ // the number doesn't fit the prefix's width or is no DMR ID (out); the ID doesn't carry the prefix (in: *number = id)
+ bool net_number_out(const net_bind_t *b, uint32_t number, uint32_t *id);
+@@ -87,8 +94,10 @@ bool net_fav_is(const net_def_t *d, uint32_t number);
+ bool net_fav_toggle(net_def_t *d, uint32_t number);
+ // The radio's channel editor: channel ch, named name, is on network net from now, NET_NONE on none (a codeplug
+ // write), with this prefix (NET_NONE: none), the digits after it (1 to 7; another value keeps the width the binding
+-// had, 6 for a new one) and default talkgroup. False: the write failed
+-bool net_bind_set(uint16_t ch, const char *name, uint8_t net, uint8_t prefix, uint8_t width, uint32_t def_tg);
++// had, 6 for a new one), default talkgroup (or link target number) and link text (NULL or "": none). On no network
++// with no link target the record is removed. False: the write failed
++bool net_bind_set(uint16_t ch, const char *name, uint8_t net, uint8_t prefix, uint8_t width, uint32_t def_tg,
++		  const char *link);
+ // The radio's channel editor: channel ch was renamed (its binding follows), deleted, or copied to ch_to under name
+ void net_bind_renamed(uint16_t ch, const char *old_name, const char *new_name);
+ void net_bind_deleted(uint16_t ch);
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index 5eb0bdf..1b05c6b 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -186,13 +186,17 @@ typedef struct {
+ 	uint8_t net;		// UI_NET_NO_NET: on none
+ 	uint8_t prefix;		// the digit a hotspot puts before the network's numbers, UI_NET_NO_NET: none
+ 	uint8_t width;		// digits after the prefix, 1 to 7 (6 for a new binding)
+-	uint32_t def_tg;	// the default talkgroup in the network's numbering, 0 = the channel's contact
++	uint32_t def_tg;	// the default talkgroup in the network's numbering, 0 = the channel's contact; on any other
++				// channel with a Link screen its link target as a number (0: none): a dialed network's
++				// entry, a P25 or NXDN talk group, a D-STAR reflector and module (ui_net.c), a Wires-X room
++	char link[10];		// an M17 channel's link target, a reflector and module ("M17-USA A"), "" none
+ } ui_net_bind_t;
+ typedef struct {
+ 	char name[17];
+ 	uint8_t kind, modes;
+ 	bool dialed;		// never used on a P25 or NXDN channel (dmr-networks.md 8)
+ } ui_net_def_t;
++// (of: a record without a network, net UI_NET_NO_NET, still gives its link target)
+ void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b);
+ bool ui_svc_net_def(uint8_t n, ui_net_def_t *d);
+ // Takes the channel editor's binding, before the channel's write is posted; written after that write, from
+diff --git a/core/ui/ui_svc_net.c b/core/ui/ui_svc_net.c
+index ebab519..ac223e1 100644
+--- a/core/ui/ui_svc_net.c
++++ b/core/ui/ui_svc_net.c
+@@ -58,7 +58,7 @@ static void net_job(void *ctx)
+ 	}
+ 	if (job.bind) {		// the same
+ 		bool ok = net_bind_set(job.bind_ch, job.bind_name, job.bind_to.net, job.bind_to.prefix,
+-				       job.bind_to.width, job.bind_to.def_tg);
++				       job.bind_to.width, job.bind_to.def_tg, job.bind_to.link);
+ 		job.bind = false;
+ 		if (!ok) {	// the channel was written and its network not: the editor's "Saved" was not the whole story
+ 			ui_event_t ev;
+@@ -195,11 +195,17 @@ void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b)
+ 	b->net = b->prefix = UI_NET_NO_NET;
+ 	b->width = 6;
+ 	b->def_tg = 0;
+-	if (net_bind_get(ch, name, &nb, NULL)) {
+-		b->net = nb.net;
+-		b->prefix = nb.prefix;
+-		b->width = nb.width;
++	b->link[0] = '\0';
++	// A link target with no network, or with one the codeplug defines (the caller judges whether it fits the
++	// channel: dmr-networks.md 2.4). A binding to a network that is gone gives nothing, its target none
++	if (net_bind_read(ch, name, &nb) && (nb.net == NET_NONE || net_bind_get(ch, name, &nb, NULL))) {
+ 		b->def_tg = nb.def_tg;
++		memcpy(b->link, nb.link, sizeof b->link);
++		if (nb.net != NET_NONE) {
++			b->net = nb.net;
++			b->prefix = nb.prefix;
++			b->width = nb.width;
++		}
+ 	}
+ }
+ 
+diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
+index 0c9ca41..f5acc3b 100644
+--- a/core/ui/ui_svc_stub.c
++++ b/core/ui/ui_svc_stub.c
+@@ -57,7 +57,7 @@ WEAK bool ui_svc_ysf_destination(const char *dest) { (void)dest; return false; }
+ WEAK bool ui_svc_ysf_dt(uint8_t dt) { (void)dt; return false; }
+ #if CONFIG_DMR_NETWORKS
+ WEAK bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out) { (void)ch; (void)name; (void)out; return false; }
+-WEAK void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b) { (void)ch; (void)name; b->net = b->prefix = UI_NET_NO_NET; b->width = 6; b->def_tg = 0; }
++WEAK void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b) { (void)ch; (void)name; b->net = b->prefix = UI_NET_NO_NET; b->width = 6; b->def_tg = 0; b->link[0] = 0; }
+ WEAK bool ui_svc_net_def(uint8_t n, ui_net_def_t *d) { (void)n; (void)d; return false; }
+ WEAK bool ui_svc_net_bind(uint16_t ch, const char *name, const ui_net_bind_t *b) { (void)ch; (void)name; (void)b; return false; }
+ WEAK bool ui_svc_net_at(uint16_t i, uint32_t *number, char *name, size_t len) { (void)i; (void)number; (void)name; (void)len; return false; }
+diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
+index 0bc391c..a4b3176 100644
+--- a/docs/spec/dmr-networks.md
++++ b/docs/spec/dmr-networks.md
+@@ -114,16 +114,43 @@ A shorter record reads the fields it lacks as 0. Favorites are changed on the ra
+ | Offset | Size | Field |
+ |---|---|---|
+ | 0 | 1 | Layout: 1 |
+-| 1 | 1 | Network definition n |
++| 1 | 1 | Network definition n; 0xFF = none (a link target alone) |
+ | 2 | 2 | Check of the channel's name (`channel-modes.md` 2.2) |
+ | 4 | 1 | Prefix digit 0-9; 0xFF = none |
+ | 5 | 1 | Width; 0 = 6 |
+-| 6 | 3 | Default talkgroup, 0 = the channel's contact |
++| 6 | 3 | Default talkgroup, 0 = the channel's contact. Also the link target's number (2.4) |
++| 9 | 9 | Optional: the link target as text, zero padded (2.4); a 0x00 or 0xFF ends it. Absent: none |
+ 
+ Live when the channel's name's check equals the stored one and the definition exists, on a plain DMR channel, and
+ on a conventional P25 or NXDN channel (8) or a D-STAR channel (9) with a definition they can use. Any other binding
+ is kept as found and never applied. The prefix, width and default talkgroup are a DMR channel's: other modes pass
+-them over.
++them over. A record of 9 octets is written when it has no text, 18 with one; a record with no network, no number
++and no text is removed. One with no network is written with prefix 0xFF and width 0, whatever the caller passed.
++Firmware from before 2.4 reads the first 9 octets as before and finds no definition 0xFF, so a record with no network
++is never live there; its editor shows the channel on no network and writes a binding only for a channel that is or
++was on one. A rename there leaves a record with no network behind under the old name's check: the target of a
++channel without a network (a room, a reflector, an M17 reflector) is orphaned, and renaming the channel back finds
++it again. This firmware's editor writes it again under the new name (10, Save).
++
++### 2.4 Link target
++
++What the channel's Link would ask for first (`ui_net.c`, `ui_wiresx.c`, `ui_m17.c`), one per channel, read by the
++radio's "Link to" row (10) and the web editor whatever the network (`net_bind_read`). Octets 6-8 are a link target
++only when the record has no network (0xFF) or one the codeplug defines that fits the channel (10's Network row: the
++same test, `ui_net_mode_fits`). A record bound to a network that does not fit, or to one that is gone (a DMR
++network on what is now a Fusion channel), has no target: the Link to row says None, hold 9 says "No link target
++saved", and the editor leaves the record exactly as found on a save unless a network is picked or a Link to set.
++`ui_svc_net_of` gives the network with the target whether or not it fits, and nothing for a network that is gone.
++
++| Channel | Target | Held as |
++|---|---|---|
++| DMR, dialed network | The entry to link | Octets 6-8 |
++| DMR, direct network | The default talkgroup | Octets 6-8 (the row stays "Default TG") |
++| P25, NXDN on a network | The talk group, 1 to 65535 | Octets 6-8 |
++| D-STAR | Reflector and module, network or not | Octets 6-8: type x 100000 + reflector x 100 + module (9.3), REF001 C = 100103 |
++| Fusion | A Wires-X room, five digits, network or not | Octets 6-8; shown with its leading zeros (00014) |
++| M17 | Reflector and module, nine characters (`M17-USA A`), network or not | Octets 9-17 |
++| Classic DMR, FM, trunked, a DMR, P25 or NXDN channel on no network | None | |
+ 
+ ## 3. A command call
+ 
+@@ -218,7 +245,17 @@ It is written from the housekeeping task, as every codeplug write is.
+ `tools/net_write.py build|put|show|restore`, over the fast codeplug protocol. Its definitions file is TOML:
+ `nxdn_ids` (4.1), `[[network]]` tables (name, tag, list, columns, strip_prefix, kind, select, connect_call, gateway, disconnect,
+ status, echo, slot_locked, listen_only, module_base, modes, key_time, favorites, own_id) and `[[repeater]]` tables
+-(channel, network, prefix, width, default). A command is a number, or `{ number = N, call = "private" }`. A key
++(channel, network, prefix, width, default, link). `link` is the link target (2.4), held to the rules of the radio's
++Link to row (10) and the web editor's, ASCII only. Without a network it is the record alone (no prefix, width or
++default): a Wires-X room as five digits in quotes (`"00014"`, 1 to 99999; a TOML integer is an error, its leading
++zeros would be lost), a D-STAR reflector and module (`REF001 C`, `DCS`, `XRF`: three digits and a letter; spaces are
++passed over as the radio's editor passes them, so `REF 001 C` is REF001 C and `REF1000 C` is an error), or an M17
++reflector and module: `M17-`, three letters or digits, a space and the module letter (`M17-USA A`). The radio's own
++Link to row takes any nine characters ending in a module; the loader and the web editor keep to this stricter form,
++so all they write the radio reads the same. With a network it takes the place
++of `default` (both is an error): a number, as a TOML integer or digits in quotes, 1 to 16777215, at most 65535 on a
++network whose `modes` are only `p25` and `nxdn`; a reflector and module on a network of kind `modules`. Text with a
++network is an error. A command is a number, or `{ number = N, call = "private" }`. A key
+ that is none of these is an error. A repeater whose prefix can't send its default talkgroup or one of its
+ network's numbers (gateway, disconnect, status, echo) is an error. The loader binds by channel name and does not
+ look at the channel's mode. `modes` is a list of `dmr`, `p25`, `nxdn`, `dstar`: the channel editor offers the network to those only. A repeater names a channel that is already stored. List files are a number and a name a line. The separator is the file's: a tab, else whichever of `;` and `,` comes first on its first entry (a name may hold the other); whitespace at either end of a line, a trailing tab among it, is not looked at. A later line of entries in another separator is left out, and the loader counts and names them in a warning. So is a line that begins as an entry (a digit, or a reflector's type and a digit) and can't be read as one, and an entry whose number the radio can't hold (0, or over 16777215): no line of data is left out without a warning. The first line that begins otherwise, before any entry, is a header; any later one is left out and counted too. A repeated number keeps its first line; the later ones are counted. Every line left out or changed (a name folded or cut, a timeslot neither 1 nor 2) is also logged with its line number and the reason, and the loader prints the log after its warnings (`bm.txt:9: left out: 91 is already on line 3, whose name is kept`); a line whose number is in the second column says to put it first. The web codeplug editor shows the same log in its import dialog.
+@@ -382,29 +419,31 @@ from the loader.
+ | Network | On a plain DMR channel and on a P25, NXDN or D-STAR channel, when the codeplug holds a definition that fits or the channel is bound. Not in a listen band, not on Copy here | The next definition that fits, by its number; None after the last |
+ | Hotspot prefix | On a plain DMR channel with a network picked | None, 0 to 9, None |
+ | Width | The same, with a prefix (not None) | The digits after the prefix: 1 to 7, then 1. A new prefix has the binding's width, 6 for a new binding |
+-| Default TG | On a plain DMR channel with a network picked | Opens it: digits type a talkgroup in the network's numbering, OK keeps it. 0 is the channel's contact |
++| Default TG | On a plain DMR channel with a direct network picked | Opens it: digits type a talkgroup in the network's numbering, OK keeps it. 0 is the channel's contact |
++| Link to | On a DMR channel with a dialed network (the entry), a P25 or NXDN channel with a network (the talk group), and on every D-STAR, Fusion (`CONFIG_YSF_WIRESX`) and M17 channel, network or not (2.4). Not on Copy here | Dialed, P25, NXDN: digits as Default TG; P25 and NXDN refuse a number over 65535 ("Not a number of this network"). Fusion: five digits, leading zeros kept; any other length but 0 is refused ("A room ID has 5 digits"). D-STAR: text entry prefilled with the target or `REF`, read as 9.3's Link by name ("Reflector and module: REF001 C", the row unchanged). M17: text entry prefilled with the target or `M17-`, nine characters ending in the module, or empty ("Name and module: M17-USA A"). The value: None, the room as 00014, REF001 C, M17-USA A |
+ | Sends | The same, on a direct network (a dialed one's PTT goes to its gateway talkgroup) | Nothing: read only. The ID the default talkgroup goes out as: the default, or the contact's talkgroup as the network numbers it (1.4: an ID carrying the prefix is the number after it), with the prefix (prefix x 10^width + number); a private contact as it is, never prefixed. "Too long" where the prefix can't send it (more digits than the width, or above 16776415, the largest ID it sends: 1.4); a default typed on the radio is refused for the same reasons, "None" where there is no contact |
+ 
+ | Item | |
+ |---|---|
+ | Where | The channel's settings, under Mode, with `CONFIG_CHANNEL_EDIT` |
+-| Fits | D-STAR: definitions of kind 2 only. DMR, P25, NXDN: every other definition but kind 3 (the D-STAR call list, 9.4, no channel's), a dialed one on DMR only. A definition that names its modes (2.2, octet 31) is offered to those only; one that names none, to every mode its kind allows |
+-| A stored binding that does not fit | The loader can leave one (it does not look at the mode). The row says None and a save leaves the record alone, unless a network is picked |
++| Fits | D-STAR: definitions of kind 2 only. DMR, P25, NXDN: every other definition but kind 3 (the D-STAR call list, 9.4, no channel's), a dialed one on DMR only. A definition that names its modes (2.2, octet 31) is offered to those only; one that names none, to every mode its kind allows. Fusion and M17 have no networks. Hold 9 uses the same test (`ui_net_mode_fits`, 2.4) |
++| A stored binding that does not fit | The loader can leave one (it does not look at the mode), and so can a channel whose mode was changed elsewhere; so is one whose network is gone. Network and Link to say None (its number is the other network's, no target: 2.4), and a save leaves the record exactly as found unless a network is picked or a Link to set; then it is written with what the rows say |
+ | Default TG and the prefix | A talkgroup of more digits than the binding's width is refused when typed ("Too long for the hotspot prefix"); stepping the prefix onto one that no longer fits makes it the contact. Stepping the width keeps it: Sends says "Too long", and saved so, the radio uses the contact (1.4) |
+ | One write at a time | The storage task holds one job. The binding is handed over first and waits (`ui_svc_net.c`, never posted by `ui_svc_net_bind` itself); the channel's write is posted next. The housekeeping task outranks the UI task, so the channel's job may run and fail before the editor's call returns: the binding, already waiting, is dropped with it. A channel write the storage service does not take drops the binding at once; `ui_svc_net_poll`, every UI tick, posts it once no codeplug write is pending, running, held for the foreign codeplug question or queued (`ui_svc_write_busy`). Favorites, the talkgroup kept and the "keep" setting wait the same way |
+ | A write not taken | `ui_svc_net_bind` returns false only while the binding saved before is not written yet. The rows stay marked as changed (Back asks), the toast says "Couldn't save the channel's network", and the next save writes the binding |
+ | A write that fails | `net_bind_set` failing on the storage task raises `UI_EV_SAVE_FAILED` with the same text |
+ | A held write dropped | The foreign codeplug question answered Cancel or Use, or the channel's write failing on the storage task (the channel's own job, or the zone edit that adds a Copy here): the binding saved with the channel is dropped too (`ui_svc_net_bind_drop`), never written |
+ | The channel in use | The radio core takes a binding written after its channel's reload: a key written (`codeplug_kv_serial`) that changes the binding of the channel in use (none, another network, prefix, default, a new name's binding) loads the channel again (`net_kv_check`). Other keys (favorites, the talkgroup kept) leave it as it is |
+-| Mode stepped | A network that no longer fits is dropped with the step, and the prefix (width back to 6) and default talkgroup with it or when the channel is no longer DMR |
++| Mode stepped | A network that no longer fits is dropped with the step, and the prefix (width back to 6) and default talkgroup with it or when the channel is no longer DMR. A step to another kind of link target (2.4: Fusion to M17, DMR to D-STAR) clears the target |
+ | Another network picked | The prefix is None, the width 6 and the default talkgroup the contact again: they were the other network's |
+-| Save | `net_bind_set` on the storage task, after the channel's own write, whenever the channel is or was bound, with the prefix, width and default talkgroup. The binding is found by the channel's number and its name's check, so it is written again for a new name and for Save as new channel |
++| Save | `net_bind_set` on the storage task, after the channel's own write, whenever the channel is or was bound or has or had a link target, with the prefix, width, default talkgroup and link text. The binding is found by the channel's number and its name's check, so it is written again for a new name and for Save as new channel |
+ | Width | Read from the binding (6 when it has none). Set to None, the prefix hides the row and the width is kept; it counts as a change only while a prefix is set. `net_bind_set` writes a width of 1 to 7 and keeps the stored one for any other value |
+-| None | The binding's record is removed |
+-| New channel from current | Starts on the network of the channel in use, with its prefix and default talkgroup; saved, the new channel is bound |
+-| Copy here | Never bound, whether the source is the channel in use or another one: the Network row is not shown there. The copy is on no network until its own editor puts it on one |
++| None | Clears the network only. On a DMR, P25 or NXDN channel the Link to row is a network's and goes with it, its target too; on a D-STAR channel the reflector stays. Link to set to None clears the target. The record is removed when neither a network nor a target is left (2.3) |
++| New channel from current | Starts on the network of the channel in use, with its prefix, default talkgroup and link target; saved, the new channel is bound |
++| Save as new channel | Writes the binding the rows show, network and link target, for the new channel, as it writes the other fields; the channel it came from keeps its own |
++| Copy here | Never bound and given no link target, whether the source is the channel in use or another one: the Network and Link to rows are not shown there. The copy is on no network until its own editor puts it on one |
+ | Channel deleted | `codeplug_delete_channel` removes its binding with its tag |
+ 
+ Not written: the default talkgroup is not checked against the directory. Cost in the
+ default image of the first radio it was built for: 1740 bytes of flash, 56 of RAM. Host tested (`uiFlowTest`
+-"Net editor", `netCfgTest`, `netWriteTest.py`), not on a radio.
++"Net editor", "Link to", `netCfgTest`, `netWriteTest.py`), not on a radio.
+diff --git a/tests/host/netCfgTest.c b/tests/host/netCfgTest.c
+index af8d739..2bf84e1 100644
+--- a/tests/host/netCfgTest.c
++++ b/tests/host/netCfgTest.c
+@@ -394,30 +394,75 @@ static void test_cfg(void)
+ 	CHECK(!net_bind_get(30, "HS copy", &b, &d));
+ 	// The editor's Network rows: the same network under a new name with what the rows say, the width kept; another
+ 	// network; a new binding has the usual width; none removes it; no channel 0. A definition's modes
+-	CHECK(net_bind_set(7, "HS renamed", 3, 4, 0, 91) && net_bind_get(7, "HS renamed", &b, &d) && b.prefix == 4 &&
++	CHECK(net_bind_set(7, "HS renamed", 3, 4, 0, 91, NULL) && net_bind_get(7, "HS renamed", &b, &d) && b.prefix == 4 &&
+ 	      b.def_tg == 91 && !net_bind_get(7, "HS SystemX", &b, &d));
+ 	put_bind(8, "Wide", 3, 4, 5, 91, 9);
+-	CHECK(net_bind_set(8, "Wide", 3, 7, 0, 310) && net_bind_get(8, "Wide", &b, &d) && b.prefix == 7 && b.width == 5 &&
++	CHECK(net_bind_set(8, "Wide", 3, 7, 0, 310, NULL) && net_bind_get(8, "Wide", &b, &d) && b.prefix == 7 && b.width == 5 &&
+ 	      b.def_tg == 310);
+ 	// The editor's Width row: a width of 1 to 7 is written, another keeps the one stored
+-	CHECK(net_bind_set(8, "Wide", 3, 7, 4, 310) && net_bind_get(8, "Wide", &b, &d) && b.width == 4 && b.prefix == 7);
+-	CHECK(net_bind_set(8, "Wide", 3, 7, 8, 310) && net_bind_get(8, "Wide", &b, &d) && b.width == 4);
+-	CHECK(net_bind_set(8, "Wide", 3, NET_NONE, 7, 0) && net_bind_get(8, "Wide", &b, &d) && b.width == 7 &&
++	CHECK(net_bind_set(8, "Wide", 3, 7, 4, 310, NULL) && net_bind_get(8, "Wide", &b, &d) && b.width == 4 && b.prefix == 7);
++	CHECK(net_bind_set(8, "Wide", 3, 7, 8, 310, NULL) && net_bind_get(8, "Wide", &b, &d) && b.width == 4);
++	CHECK(net_bind_set(8, "Wide", 3, NET_NONE, 7, 0, NULL) && net_bind_get(8, "Wide", &b, &d) && b.width == 7 &&
+ 	      b.prefix == NET_NONE);
+-	CHECK(net_bind_set(7, "HS SystemX", 0, NET_NONE, 0, 0) && net_bind_get(7, "HS SystemX", &b, &d) && b.net == 0 &&
++	CHECK(net_bind_set(7, "HS SystemX", 0, NET_NONE, 0, 0, NULL) && net_bind_get(7, "HS SystemX", &b, &d) && b.net == 0 &&
+ 	      b.prefix == NET_NONE && b.def_tg == 0);
+ 	net_bind_deleted(7);
+ 	net_bind_deleted(8);
+ 	CHECK(!net_bind_get(7, "HS SystemX", &b, &d) && !net_bind_get(8, "Wide", &b, &d));
+-	CHECK(!net_bind_get(40, "New rpt", &b, &d) && net_bind_set(40, "New rpt", 3, NET_NONE, 0, 0) &&
++	CHECK(!net_bind_get(40, "New rpt", &b, &d) && net_bind_set(40, "New rpt", 3, NET_NONE, 0, 0, NULL) &&
+ 	      net_bind_get(40, "New rpt", &b, &d) && b.net == 3 && b.prefix == NET_NONE && b.width == 6 && b.def_tg == 0);
+ 	net_bind_copied(40, "New rpt", 41, "Kept");
+-	CHECK(net_bind_set(40, "Renamed", 3, 12, 0, 0) && !net_bind_get(40, "New rpt", &b, &d) &&
++	CHECK(net_bind_set(40, "Renamed", 3, 12, 0, 0, NULL) && !net_bind_get(40, "New rpt", &b, &d) &&
+ 	      net_bind_get(40, "Renamed", &b, &d) && b.prefix == NET_NONE);	// no digit: no prefix
+-	CHECK(net_bind_set(40, "Renamed", NET_NONE, NET_NONE, 0, 0) && !net_bind_get(40, "Renamed", &b, &d) &&
++	CHECK(net_bind_set(40, "Renamed", NET_NONE, NET_NONE, 0, 0, NULL) && !net_bind_get(40, "Renamed", &b, &d) &&
+ 	      net_bind_get(41, "Kept", &b, &d) && b.net == 3);
+-	CHECK(net_bind_set(40, "Renamed", NET_NONE, NET_NONE, 0, 0) && !net_bind_set(0, "x", 3, NET_NONE, 0, 0) &&
+-	      !net_bind_set(1025, "x", 3, NET_NONE, 0, 0));
++	CHECK(net_bind_set(40, "Renamed", NET_NONE, NET_NONE, 0, 0, NULL) && !net_bind_set(0, "x", 3, NET_NONE, 0, 0, NULL) &&
++	      !net_bind_set(1025, "x", 3, NET_NONE, 0, 0, NULL));
++	// A link target (dmr-networks.md 2.3): the number in the default's place, text after the first layout, with or
++	// without a network. A network with no definition (NET_NONE) gives no live binding, only the target
++	CHECK(net_bind_set(42, "Fusion rpt", NET_NONE, NET_NONE, 0, 14, NULL));
++	CHECK(!net_bind_get(42, "Fusion rpt", &b, &d) && net_bind_read(42, "Fusion rpt", &b) && b.net == NET_NONE &&
++	      b.def_tg == 14 && b.link[0] == '\0' && !net_bind_read(42, "Other", &b));
++	CHECK(codeplug_kv_get((uint16_t)(NET_KEY_BIND + 41), NULL, 0) == 9);	// no text: the first layout's length
++	CHECK(net_bind_set(43, "M17 rpt", NET_NONE, NET_NONE, 0, 0, "M17-USA A") && net_bind_read(43, "M17 rpt", &b) &&
++	      strcmp(b.link, "M17-USA A") == 0 && b.def_tg == 0);
++	CHECK(codeplug_kv_get((uint16_t)(NET_KEY_BIND + 42), NULL, 0) == 18);
++	net_bind_renamed(43, "M17 rpt", "M17 home");	// the text follows a new name, and a copy
++	net_bind_copied(43, "M17 home", 44, "M17 copy");
++	CHECK(net_bind_read(43, "M17 home", &b) && strcmp(b.link, "M17-USA A") == 0);
++	CHECK(net_bind_read(44, "M17 copy", &b) && strcmp(b.link, "M17-USA A") == 0);
++	CHECK(net_bind_set(44, "M17 copy", NET_NONE, NET_NONE, 0, 0, "M17-USA-LONGER") && net_bind_read(44, "M17 copy", &b) &&
++	      strcmp(b.link, "M17-USA-L") == 0);		// nine characters at most
++	CHECK(net_bind_set(45, "Dial rpt", 3, NET_NONE, 0, 4001, NULL) && net_bind_get(45, "Dial rpt", &b, &d) &&
++	      b.net == 3 && b.def_tg == 4001 && b.link[0] == '\0');
++	CHECK(net_bind_set(45, "Dial rpt", 3, NET_NONE, 0, 4001, "") && net_bind_get(45, "Dial rpt", &b, &d));
++	// No network and no target: the record goes; a record of the first layout reads with no text
++	CHECK(net_bind_set(42, "Fusion rpt", NET_NONE, NET_NONE, 0, 0, "") && !net_bind_read(42, "Fusion rpt", &b) &&
++	      codeplug_kv_get((uint16_t)(NET_KEY_BIND + 41), NULL, 0) < 0);
++	put_bind(46, "Old rpt", 3, 4, 0, 91, 9);
++	CHECK(net_bind_get(46, "Old rpt", &b, &d) && b.link[0] == '\0' && b.def_tg == 91);
++	// The text ends at a 0x00 or a 0xFF: a record padded with 0xFF reads as the text before it, not as nine 0xFF
++	{
++		uint8_t r[18] = { 1, NET_NONE, 0, 0, NET_NONE, 0, 0, 0, 0, 'M', '1', '7', '-', 'A', 0xFF, 0xFF, 0xFF, 0xFF };
++		put16(&r[2], codeplug_name_check("Padded"));
++		CHECK(codeplug_kv_set((uint16_t)(NET_KEY_BIND + 47 - 1u), r, 18) && net_bind_read(47, "Padded", &b) &&
++		      strcmp(b.link, "M17-A") == 0);
++		memset(&r[9], 0xFF, 9);
++		CHECK(codeplug_kv_set((uint16_t)(NET_KEY_BIND + 47 - 1u), r, 18) && net_bind_read(47, "Padded", &b) &&
++		      b.link[0] == '\0');
++		net_bind_deleted(47);
++	}
++	// A target with no network is written with the none prefix and width, whatever the caller passed
++	{
++		uint8_t r[18];
++		CHECK(net_bind_set(48, "No net", NET_NONE, 4, 3, 14, NULL) && codeplug_kv_get((uint16_t)(NET_KEY_BIND + 47), r, 18) == 9 &&
++		      r[1] == NET_NONE && r[4] == NET_NONE && r[5] == 0 && net_bind_read(48, "No net", &b) && b.prefix == NET_NONE &&
++		      b.width == 6 && b.def_tg == 14);
++		net_bind_deleted(48);
++	}
++	net_bind_deleted(43);
++	net_bind_deleted(44);
++	CHECK(!net_bind_read(43, "M17 home", &b) && !net_bind_read(44, "M17 copy", &b));
+ 	// A channel deleted from the codeplug takes its binding with it
+ 	put_bind(50, "Going", 3, 4, 6, 91, 9);
+ 	CHECK(net_bind_get(50, "Going", &b, &d) && codeplug_delete_channel(50) && !net_bind_get(50, "Going", &b, &d));
+@@ -541,6 +586,18 @@ static void test_ui_service(void)
+ 	CHECK(ub.net == 11 && ub.prefix == 7 && ub.width == 5 && ub.def_tg == 91);
+ 	ui_svc_net_of(63, "None", &ub);
+ 	CHECK(ub.net == UI_NET_NO_NET && ub.prefix == UI_NET_NO_NET && ub.width == 6 && ub.def_tg == 0);
++	// A target with a network: the network is given whether or not it fits the channel, for the caller to judge
++	// (dmr-networks.md 2.4: a network on what is now a Fusion channel is no room). One with no network is the target alone.
++	// One whose network is gone gives nothing
++	put_bind(70, "Was DMR", 12, 5, 3, 3100, 9);
++	ui_svc_net_of(70, "Was DMR", &ub);
++	CHECK(ub.net == 12 && ub.prefix == 5 && ub.width == 3 && ub.def_tg == 3100);
++	put_bind(71, "Room only", NET_NONE, NET_NONE, 0, 14, 9);
++	ui_svc_net_of(71, "Room only", &ub);
++	CHECK(ub.net == UI_NET_NO_NET && ub.def_tg == 14);
++	put_bind(72, "Net gone", 13, 5, 3, 3100, 9);
++	ui_svc_net_of(72, "Net gone", &ub);
++	CHECK(ub.net == UI_NET_NO_NET && ub.def_tg == 0 && ub.link[0] == '\0');
+ 	// A binding is written on the storage task, posted by the UI tick (ui_svc_net_poll), never by the call that takes
+ 	// it. One that can't be taken says so and is not left half posted
+ 	ub = (ui_net_bind_t){ .net = 11, .prefix = 3, .width = 6, .def_tg = 310 };
+diff --git a/tests/host/netWriteTest.py b/tests/host/netWriteTest.py
+index a97b22a..293a026 100644
+--- a/tests/host/netWriteTest.py
++++ b/tests/host/netWriteTest.py
+@@ -511,6 +511,64 @@ def slot_column_check(d):
+             check(why in str(e), f"refused: {e}")
+ 
+ 
++def link_check(d):
++    """A [[repeater]]'s link (dmr-networks.md 2.3): the target Home's 9 held links, a number in the default's place, a
++    D-STAR reflector as its directory number, text after the record's first nine bytes; with or without a network"""
++    # The editor's rules (dmr-networks.md 10, Link to): a room is five digits, 1 to 99999, in quotes; a D-STAR target a
++    # valid REF/DCS/XRF encoding; an M17 one nine ASCII characters ending in the module; a network's a number, a P25 or
++    # NXDN network's at most 65535; a TOML integer only for a network's number
++    check(nw.parse_link("00014") == (14, b"") and nw.parse_link("99999") == (99999, b""), "a Wires-X room keeps no zeros")
++    check(nw.parse_link("REF001 C") == (100103, b"") and nw.parse_link("dcs006b") == (200602, b""), "a D-STAR reflector")
++    check(nw.parse_link("M17-USA A") == (0, b"M17-USA A") and nw.parse_link("m17-001 b") == (0, b"M17-001 B"),
++          "an M17 reflector as text")
++    check(nw.parse_link("REF 001 C") == (100103, b"") and nw.parse_link("REF001  C") == (100103, b""),
++          "spaces in a D-STAR reflector passed over, as the radio does")
++    p25 = {"name": "P25 refl", "modes": ["p25", "nxdn"]}
++    check(nw.parse_link(14, {"name": "SX"}) == (14, b"") and nw.parse_link("4001", {"name": "SX"}) == (4001, b"") and
++          nw.parse_link(65535, p25) == (65535, b""), "a network's number, an integer or digits")
++    check(nw.parse_link("REF001 C", {"name": "DV", "kind": "modules"}) == (100103, b""), "a D-STAR network's reflector")
++    for bad, net in (("0", None), ("00000", None), ("14", None), (14, None), ("100103", None), ("M17-USA-LONG A", None),
++                     ("", None), ("M17-USA", None), ("M17-USA  ", None), ("M17-\u00dcSA A", None), (True, None),
++                     (16777216, {"name": "SX"}), (65536, p25), ("REF001 C", {"name": "SX"}), ("M17-USA A", {"name": "SX"}),
++                     ("4001", {"name": "DV", "kind": "modules"}), ("REF001", None), ("REF1000 C", None),
++                     ("M17-USAA A", None), ("M17_USA A", None), ("ABCDEFG H", None), ("M17-US  A", None)):
++        try:
++            nw.parse_link(bad, net)
++            check(False, f"link {bad!r} accepted")
++        except nw.DefsError:
++            pass
++    chans = {1: b"Fusion rpt", 2: b"M17 rpt", 3: b"Dial rpt", 4: b"BM rpt", 5: b"DV rpt"}
++    defs = nw.tomllib.loads(DEFS + """
++[[network]]
++name = "DV"
++kind = "modules"
++""")
++    defs["repeater"] = [{"channel": "Fusion rpt", "link": "00014"}, {"channel": "M17 rpt", "link": "M17-USA A"},
++                        {"channel": "Dial rpt", "network": "SystemX", "prefix": 4, "link": 4001},
++                        {"channel": "BM rpt", "network": "BrandMeister", "link": 3100},
++                        {"channel": "DV rpt", "network": "DV", "link": "REF001 C"}]
++    b = nw.bindings(defs, chans)
++    check(b[1] == nw.encode_bind(0xFF, b"Fusion rpt", None, 0, 14) and len(b[1]) == 9 and b[1][1] == 0xFF and
++          b[1][6:9] == (14).to_bytes(3, "little"), f"a room with no network: {b[1].hex()}")
++    check(len(b[2]) == 18 and b[2][9:] == b"M17-USA A" and b[2][6:9] == bytes(3), f"text after nine bytes: {b[2].hex()}")
++    check(b[3][1] == 1 and b[3][4] == 4 and b[3][6:9] == (4001).to_bytes(3, "little"), "a dialed network's entry")
++    check(b[4][6:9] == (3100).to_bytes(3, "little"), "a direct network's link is its default talkgroup")
++    check(b[5][6:9] == (100103).to_bytes(3, "little"), "a D-STAR reflector on a network of modules")
++    for rp, why in (({"channel": "Fusion rpt"}, "a network, or a link"),
++                    ({"channel": "Fusion rpt", "link": "00014", "prefix": 4}, "a network, or a link"),
++                    ({"channel": "BM rpt", "network": "BrandMeister", "link": 91, "default": 91}, "not both"),
++                    ({"channel": "Dial rpt", "network": "SystemX", "link": "M17-USA A"}, "is a number"),
++                    ({"channel": "BM rpt", "network": "BrandMeister", "link": "REF001 C"}, "is a number"),
++                    ({"channel": "DV rpt", "network": "DV", "link": 3100}, "reflector and module"),
++                    ({"channel": "Fusion rpt", "link": 14}, "five digits in quotes"),
++                    ({"channel": "Dial rpt", "network": "SystemX", "prefix": 4, "link": 1234567}, "longer")):
++        try:
++            nw.bindings({**defs, "repeater": [rp]}, chans)
++            check(False, f"accepted: {rp}")
++        except nw.DefsError as e:
++            check(why in str(e), f"{rp}: {e}")
++
++
+ def dump(path, tag):
+     r = subprocess.run([os.path.join(HERE, "netCfgTest"), path, tag], capture_output=True)
+     lines = r.stdout.decode("latin-1").split("\n")
+@@ -639,6 +697,7 @@ def main():
+         nxdn_ids_check(d)
+         dstar_calls_check(d)
+         slot_column_check(d)
++        link_check(d)
+     # A list saved with a byte order mark keeps its first entry
+     with tempfile.TemporaryDirectory() as d:
+         bom = os.path.join(d, "bom.txt")
+diff --git a/tools/net_write.py b/tools/net_write.py
+index aae0870..3f943b1 100644
+--- a/tools/net_write.py
++++ b/tools/net_write.py
+@@ -16,7 +16,7 @@ protocol (tools/cps_fast.py). The firmware reads them with core/codeplug/net_dir
+ 
+ DEFS is a TOML file (docs/spec/dmr-networks.md 6): nxdn_ids = "nxdn.csv" (radioid.net's NXDN list, 4.1), [[network]] tables (name, tag, list, select, gateway, disconnect,
+ status, echo, slot_locked, modes, favorites, ...) and [[repeater]] tables (channel, network, prefix, width,
+-default). Lists are
++default, link: the target Home's 9 held links, with or without a network). Lists are
+ text files of a number and a name a line, separated by ';' or ','; lines starting with '#' are skipped.
+ """
+ import argparse
+@@ -63,7 +63,8 @@ CMDS = ("connect", "disconnect", "status", "echo")
+ NET_KEYS = ("name", "tag", "list", "columns", "strip_prefix", "strip_width", "kind", "modes", "select", "connect_call",
+             "gateway", "disconnect", "status", "echo", "slot_locked", "listen_only", "module_base", "key_time",
+             "favorites", "own_id")
+-REPEATER_KEYS = ("channel", "network", "prefix", "width", "default")
++REPEATER_KEYS = ("channel", "network", "prefix", "width", "default", "link")
++LINK_TEXT = 9                   # a link target as text (net_cfg.h NET_LINK_TEXT): an M17 reflector and module
+ TOP_KEYS = ("network", "repeater", "nxdn_ids", "built")
+ 
+ 
+@@ -530,9 +531,53 @@ def encode_def(net):
+             bytes([max(0, min(255, key_ds)), len(favs)]) + b"".join(u24(f) for f in favs))
+ 
+ 
+-def encode_bind(net_n, chan_name, prefix, width, default):
++def encode_bind(net_n, chan_name, prefix, width, default, text=b""):
++    """A binding (net_cfg.c net_bind_set): net_n 0xFF for none (a link target only); default is also the link target
++    as a number; text, the link target as text, goes after the first layout's nine bytes only when there is one"""
+     return (bytes([1, net_n]) + struct.pack("<H", name_check(chan_name)) +
+-            bytes([0xFF if prefix is None else prefix, width]) + struct.pack("<I", default)[:3])
++            bytes([0xFF if prefix is None else prefix, width]) + struct.pack("<I", default)[:3] +
++            (text.ljust(LINK_TEXT, b"\0") if text else b""))
++
++
++def parse_link(value, net=None):
++    """A [[repeater]]'s link (dmr-networks.md 2.3, 6) as (number, text), held to the rules the radio's editor keeps for
++    its Link to row (10), so a target the loader writes is one the radio would take:
++    - with no network: a Wires-X room, five digits in quotes ("00014": 1 to 99999); a D-STAR reflector and module
++      (REF001 C, DCS or XRF: three digits and a letter; spaces are passed over, as the radio does: "REF 001 C" is
++      REF001 C); an M17 reflector and module, M17- with three letters or digits, a space and the module ("M17-USA A")
++    - with a network of kind "modules" (D-STAR): a reflector and module, as above
++    - with another network: a number, a TOML integer or digits in quotes; 1 to 65535 on a network only for P25 or NXDN
++      (a talk group), else 1 to 16777215. A text target is never a network's"""
++    kind = net.get("kind", "talkgroups") if net is not None else None
++    if isinstance(value, bool) or not isinstance(value, (int, str)):
++        raise DefsError(f"link {value!r}: a number or a text in quotes")
++    if isinstance(value, int) and net is None:
++        raise DefsError(f"link {value!r}: a room is five digits in quotes (\"{value:05d}\"), the leading zeros kept")
++    s = str(value).strip()
++    if any(not 0x20 <= ord(c) < 0x7F for c in s):
++        raise DefsError(f"link {value!r}: ASCII only")
++    m = re.fullmatch(r"(REF|DCS|XRF)(\d{3})([A-Z])", s.upper().replace(" ", ""))
++    if m and kind in (None, "modules"):
++        return ("REF", "DCS", "XRF").index(m[1]) * 100000 + 100000 + int(m[2]) * 100 + ord(m[3]) - 64, b""
++    if kind == "modules":
++        raise DefsError(f"link {value!r}: a D-STAR network's link is a reflector and module (REF001 C)")
++    if s.isdigit() and net is None:
++        if len(s) != 5 or not 0 < int(s) <= 99999:
++            raise DefsError(f"link {value!r}: a room ID is five digits, 00001 to 99999")
++        return int(s), b""
++    if s.isdigit():
++        modes = net.get("modes") or []
++        top = 65535 if modes and all(x in ("p25", "nxdn") for x in modes) else 0xFFFFFF
++        if not 0 < int(s) <= top:
++            raise DefsError(f"link {value!r}: a number from 1 to {top}")
++        return int(s), b""
++    if net is not None:
++        raise DefsError(f"link {value!r}: a network's link target is a number")
++    text = s.upper()
++    if not re.fullmatch(r"M17-[A-Z0-9]{3} [A-Z]", text):
++        raise DefsError(f"link {value!r}: digits, a D-STAR reflector (REF001 C) or an M17 reflector and module "
++                        "(M17-USA A)")
++    return 0, text.encode("ascii")
+ 
+ 
+ def load_defs(path):
+@@ -772,13 +817,28 @@ def bindings(defs, chans):
+         where = by_name.get(name, [])
+         if len(where) != 1:
+             raise DefsError(f"repeater {rp['channel']!r}: {'no' if not where else 'more than one'} channel of that name")
++        if "network" not in rp:
++            # A link target alone (a Fusion, M17 or D-STAR channel): no network, nothing that is a network's
++            if "link" not in rp or any(k in rp for k in ("prefix", "width", "default")):
++                raise DefsError(f"repeater {rp['channel']!r}: a network, or a link alone")
++            number, text = parse_link(rp["link"])
++            out[where[0]] = encode_bind(0xFF, name, None, 0, number, text)
++            continue
+         if rp.get("network") not in nets:
+             raise DefsError(f"repeater {rp['channel']!r}: no network {rp.get('network')!r}")
++        if "link" in rp and "default" in rp:
++            raise DefsError(f"repeater {rp['channel']!r}: default or link, not both (on a direct network the default "
++                            "talkgroup is its link target)")
++        try:
++            number, _ = parse_link(rp["link"], defs["network"][nets.index(rp["network"])]) if "link" in rp else (0, b"")
++        except DefsError as e:
++            raise DefsError(f"repeater {rp['channel']!r}: {e}") from None
+         prefix, width = rp.get("prefix"), int(rp.get("width", 6))
+         if prefix is not None and not 0 <= int(prefix) <= 9 or not 1 <= width <= 7:
+             raise DefsError(f"repeater {rp['channel']!r}: a prefix is one digit, a width 1 to 7")
+-        default = int(rp.get("default", 0))
+-        if default:
++        default = int(rp.get("default", number))
++        kind = defs["network"][nets.index(rp["network"])].get("kind", "talkgroups")
++        if default and kind != "modules":   # (a D-STAR reflector's number is the directory's, never sent as an ID)
+             number_out(prefix, width, default)
+         # The network's own numbers go through this repeater's prefix too: one that can't is found here, not on the air
+         net = defs["network"][nets.index(rp["network"])]
+@@ -942,11 +1002,16 @@ def show(link, out=sys.stdout):
+         if KEY_BIND <= k < KEY_BIND + 1024 and len(v) >= 4:
+             ch = k - KEY_BIND + 1
+             name = chans.get(ch)
+-            live = name is not None and struct.unpack_from("<H", v, 2)[0] == name_check(name) and v[1] in nets
++            live = (name is not None and struct.unpack_from("<H", v, 2)[0] == name_check(name) and
++                    (v[1] in nets or v[1] == 0xFF))
+             prefix = "" if len(v) < 5 or v[4] > 9 else f", prefix {v[4]}"
+             default = int.from_bytes(v[6:9], "little") if len(v) >= 9 else 0
+-            print(f"repeater: channel {ch} {(name or b'?').decode('latin-1')!r} on network {v[1]}{prefix}"
+-                  f"{f', default {default}' if default else ''}{'' if live else ' (stale: not applied)'}", file=out)
++            text = v[9:9 + LINK_TEXT].split(b"\0")[0].split(b"\xff")[0].decode("latin-1")   # (ends at 0x00 or 0xFF)
++            where = "on no network" if v[1] == 0xFF else f"on network {v[1]}"
++            what = (f", link {text!r}" if text else f", link {default}" if default and v[1] == 0xFF else
++                    f", default {default}" if default else "")
++            print(f"repeater: channel {ch} {(name or b'?').decode('latin-1')!r} {where}{prefix}"
++                  f"{what}{'' if live else ' (stale: not applied)'}", file=out)
+     print(f"keyed area: {used} of {PAGE} bytes used", file=out)
+ 
+ 

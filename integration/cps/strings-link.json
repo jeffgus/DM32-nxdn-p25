@@ -1,0 +1,20 @@
+{
+  "es": {
+    "editor.net.col.link": "Enlazar a",
+    "editor.net.link_help": "Lo que enlaza mantener el 9 en la pantalla principal de la radio: los cinco dígitos de una sala Fusion (00014), un reflector D-STAR y su módulo (REF001 C), un reflector M17 y su módulo (M17-USA A), un grupo de conversación P25 o NXDN. Vacío es ninguno. Las mismas reglas que la fila Enlazar a de la radio; un canal en una red que no es de su modo no tiene ninguno. Mantener el 9 envía la orden de enlace como la pantalla Enlace; elegir el canal nunca transmite por sí solo.",
+    "editor.problem.net_link_room": "Una sala tiene cinco dígitos, de 00001 a 99999, como 00014",
+    "editor.problem.net_link_dstar": "Un reflector y su módulo: REF, DCS o XRF, tres dígitos y una letra, como REF001 C",
+    "editor.problem.net_link_m17": "Un reflector M17 y su módulo: M17-, tres letras o dígitos, un espacio y el módulo, como M17-USA A",
+    "editor.problem.net_link_tg": "Un grupo de conversación, de 1 a 65535",
+    "editor.field.netLink": "destino de enlace"
+  },
+  "en": {
+    "editor.net.col.link": "Link to",
+    "editor.net.link_help": "What holding 9 on the radio's Home links: a Fusion room's five digits (00014), a D-STAR reflector and module (REF001 C), an M17 reflector and module (M17-USA A), a P25 or NXDN talk group. Empty is none. The same rules as the radio's Link to row; a channel on a network that is not for its mode has none. Holding 9 sends the link command as the Link screen does; it never transmits on its own when you pick the channel.",
+    "editor.problem.net_link_room": "A room ID has five digits, 00001 to 99999, such as 00014",
+    "editor.problem.net_link_dstar": "A reflector and module: REF, DCS or XRF, three digits and a letter, such as REF001 C",
+    "editor.problem.net_link_m17": "An M17 reflector and module: M17-, three letters or digits, a space and the module, such as M17-USA A",
+    "editor.problem.net_link_tg": "A talk group, 1 to 65535",
+    "editor.field.netLink": "link target"
+  }
+}

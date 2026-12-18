@@ -1,0 +1,508 @@
+diff --git a/static/js/codeplug/model.js b/static/js/codeplug/model.js
+index 8fade85..8ebe81a 100644
+--- a/static/js/codeplug/model.js
++++ b/static/js/codeplug/model.js
+@@ -273,7 +273,7 @@ export function newChannel(fields = {}) {
+ 		timeslot: 1, contact: null, rxList: null, aprs: null, dmrId: 0, noBeep: false, noEco: false, dmo: false,
+ 		roam: false, aliasTs1: 0, aliasTs2: 0, useLocation: false, lat: 0, lon: 0, sfr: false, sfrA: 0, sfrB: 0,
+ 		toneBurst: false, aniType: 0, aniSend: 0, aniDecode: false, aniId: 0, acceptBadCrc: false, kind: 0,
+-		netNetwork: null, netPrefix: null, netWidth: 6, netDefault: 0, ...fields,
++		netNetwork: null, netPrefix: null, netWidth: 6, netDefault: 0, netLink: "", ...fields,
+ 	};
+ }
+ 
+diff --git a/static/js/codeplug/netimport.js b/static/js/codeplug/netimport.js
+index 0b8d5d4..e9febcd 100644
+--- a/static/js/codeplug/netimport.js
++++ b/static/js/codeplug/netimport.js
+@@ -5,7 +5,8 @@
+ // Pi-Star DMRGateway file (an INI file) for each hotspot network's prefix and width. List files (a definition's
+ // talkgroup names) are not read here: the directories are written to the radio by net_write.py.
+ 
+-import { newNetwork, KINDS, MODES, FAV_MAX, NAME_MAX, NUM_MAX, ID_MAX, DEFAULT_WIDTH, OWN_ID_MAX, numberOut, tagValid } from "./networks.js";
++import { newNetwork, KINDS, MODES, FAV_MAX, NAME_MAX, NUM_MAX, ID_MAX, DEFAULT_WIDTH, OWN_ID_MAX, numberOut, tagValid, LINK_DSTAR, LINK_M17, dstarForm } from "./networks.js";
++import { moduleNumber } from "./netdir.js";
+ 
+ export class ImportError extends Error {}
+ 
+@@ -138,7 +139,35 @@ export function parseToml(text) {
+ 
+ const NET_KEYS = ["name", "tag", "list", "columns", "strip_prefix", "strip_width", "kind", "modes", "select", "connect_call",
+ 	"gateway", "disconnect", "status", "echo", "slot_locked", "listen_only", "module_base", "key_time", "favorites", "own_id"];
+-const REPEATER_KEYS = ["channel", "network", "prefix", "width", "default"];
++const REPEATER_KEYS = ["channel", "network", "prefix", "width", "default", "link"];
++
++// A repeater's link (net_write.py parse_link, dmr-networks.md 6): the radio editor's rules for its Link to row, ASCII
++// only. With no network: a Wires-X room as five digits in quotes ("00014", 1 to 99999; a TOML integer is refused, its
++// zeros lost), a D-STAR reflector and module (REF001 C, spaces passed over), an M17 reflector and module ("M17-USA A").
++// With a network of kind modules, a reflector and module; with another, a number (an integer or digits), at most
++// 65535 on a network only for P25 or NXDN. net: the repeater's network, null for none
++function linkOf(value, what, net) {
++	const bad = (why) => new ImportError(`${what}: link ${JSON.stringify(value)}: ${why}`);
++	if (typeof value === "boolean" || (typeof value !== "number" && typeof value !== "string")) throw bad("a number or a text in quotes");
++	if (typeof value === "number" && !net) throw bad("a room is five digits in quotes, the leading zeros kept");
++	const s = String(value).trim().toUpperCase();
++	if (!/^[\x20-\x7E]*$/.test(s)) throw bad("ASCII only");
++	if (LINK_DSTAR.test(dstarForm(s)) && (!net || net.kind === 2)) return { number: moduleNumber(dstarForm(s)), text: "" };
++	if (net && net.kind === 2) throw bad("a D-STAR network's link is a reflector and module (REF001 C)");
++	if (/^\d+$/.test(s)) {
++		const n = Number(s);
++		if (!net) {
++			if (s.length !== 5 || !(n >= 1 && n <= 99999)) throw bad("a room ID is five digits, 00001 to 99999");
++			return { number: n, text: "" };
++		}
++		const top = net.modes && !(net.modes & ~(MODES.p25 | MODES.nxdn)) ? 65535 : NUM_MAX;
++		if (!(n >= 1 && n <= top)) throw bad(`a number from 1 to ${top}`);
++		return { number: n, text: "" };
++	}
++	if (net) throw bad("a network's link target is a number");
++	if (!LINK_M17.test(s)) throw bad("digits, a D-STAR reflector (REF001 C) or an M17 reflector and module (M17-USA A)");
++	return { number: 0, text: s };
++}
+ 
+ // Python's int() as the loader applies it: a whole number, a float cut toward zero, a boolean, a numeric string
+ const intOf = (v, what) => {
+@@ -230,22 +259,29 @@ export function definitionsFrom(text) {
+ 	const repeaters = reps.map((r) => {
+ 		const what = `repeater ${JSON.stringify(r.channel)}`;
+ 		if (r.channel == null) throw new ImportError("a repeater needs a channel");
++		if (r.network == null) {	// a link target alone (a Fusion, M17 or D-STAR channel)
++			if (r.link == null || r.prefix != null || r.width != null || r.default != null) throw new ImportError(`${what}: a network, or a link alone`);
++			const link = linkOf(r.link, what, null);
++			return { channel: radioText(String(r.channel), 16), network: null, prefix: null, width: DEFAULT_WIDTH, default: link.number, linkText: link.text };
++		}
+ 		if (!names.includes(r.network)) throw new ImportError(`${what}: no network ${JSON.stringify(r.network)}`);
++		if (r.link != null && r.default != null) throw new ImportError(`${what}: a network's link is a number, in place of default`);
++		const link = r.link == null ? { number: 0, text: "" } : linkOf(r.link, what, networks[names.indexOf(r.network)]);
+ 		const prefix = r.prefix == null ? null : intOf(r.prefix, `${what} prefix`);
+ 		const width = r.width == null ? DEFAULT_WIDTH : intOf(r.width, `${what} width`);
+ 		if ((prefix != null && !(prefix >= 0 && prefix <= 9)) || !(width >= 1 && width <= 7))
+ 			throw new ImportError(`${what}: a prefix is one digit, a width 1 to 7`);
+-		const dflt = intOf(r.default ?? 0, `${what} default`);
++		const dflt = r.link != null ? link.number : intOf(r.default ?? 0, `${what} default`);
+ 		if (!(dflt >= 0 && dflt <= NUM_MAX)) throw new ImportError(`${what}: ${dflt} is not a talkgroup`);
+-		if (dflt && numberOut(prefix, width, dflt) == null) throw new ImportError(`${what}: ${dflt} can't be sent with this prefix`);
+ 		const net = networks[names.indexOf(r.network)];
++		if (dflt && net.kind !== 2 && numberOut(prefix, width, dflt) == null) throw new ImportError(`${what}: ${dflt} can't be sent with this prefix`);
+ 		for (const k of ["gateway", "disconnect", "status", "echo"])
+ 			if (net[k] && numberOut(prefix, width, net[k]) == null) throw new ImportError(`${what}: the network's ${k} number can't be sent with this prefix`);
+ 		// the loader finds the channel by its name as the radio stores it
+-		return { channel: radioText(String(r.channel), 16), network: r.network, prefix, width, default: dflt };
++		return { channel: radioText(String(r.channel), 16), network: r.network, prefix, width, default: dflt, linkText: "" };
+ 	});
+ 	// a repeater names its network by the name as written; the model holds the stored (folded) name
+-	for (const r of repeaters) r.network = networks[names.indexOf(r.network)].name;
++	for (const r of repeaters) if (r.network != null) r.network = networks[names.indexOf(r.network)].name;
+ 	return { networks, repeaters, lists: nets.filter((n) => n.list).length };
+ }
+ 
+diff --git a/static/js/codeplug/networks.js b/static/js/codeplug/networks.js
+index 9dc0791..e3410fc 100644
+--- a/static/js/codeplug/networks.js
++++ b/static/js/codeplug/networks.js
+@@ -7,14 +7,16 @@
+ //   connectPrivate, gateway, disconnect, disconnectPrivate, status, statusPrivate, echo, echoPrivate, moduleBase,
+ //   keyTime (tenths of a second, 0 = 1.5 s), favorites [], ownId, raw}
+ // A channel's binding (key 0xD400 + channel - 1), flat on the channel so undo copies it: netNetwork (a network, or a
+-//   number as read when the codeplug has no such definition), netPrefix (null or 0-9), netWidth (1-7), netDefault.
+-//   Read only when the record's name check is the channel's name's (2.3); any other binding is kept as found.
++//   number as read when the codeplug has no such definition), netPrefix (null or 0-9), netWidth (1-7), netDefault,
++//   netLink (the link target as typed, linkKind). Read only when the record's name check is the channel's name's (2.3);
++//   any other binding is kept as found. A record with no network (0xFF) carries a link target alone.
+ // The state record (0xD0F0) names networks by their name's check and is kept as found. Directories (talkgroup names)
+ // are in the radio's data flash, written by net_write.py; a definition's tag names its directory.
+ 
+ import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea, KV_ADDR, KV_SIZE, KV_HDR } from "./kv.js?v=0b03c0496e";
+ import { getName, putName } from "./fields.js?v=c16ffd9bbf";
+ import { nameCheck } from "./modebytes.js?v=c16ffd9bbf";
++import { moduleNumber, moduleText } from "./netdir.js";
+ 
+ export const NET_KEY = { state: 0xD0F0, def: 0xD100, bind: 0xD400 };
+ export const NET_MAX = 32;
+@@ -101,16 +103,20 @@ export function encodeDef(n) {
+ const sameDef = (a, b) => !!a && FIELDS.every((k) => a[k] === b[k]) && a.favorites.join() === b.favorites.join();
+ 
+ export function decodeBind(v) {
+-	// as net_cfg.c net_bind_get reads it: 4 octets at least; a prefix and width only where the record has them
++	// as net_cfg.c net_bind_read reads it: 4 octets at least; a prefix and width only where the record has them; the
++	// link text in the nine octets after the first layout's nine
+ 	if (!v || v.length < 4 || v[0] !== 1) return null;
+-	const b = new Uint8Array(Math.max(v.length, 9));
++	const b = new Uint8Array(Math.max(v.length, 9 + LINK_TEXT));
+ 	b.set(v);
++	const text = String.fromCharCode(...b.subarray(9, 9 + LINK_TEXT)).split(/[\0\xFF]/)[0];	// a 0x00 or 0xFF ends it
+ 	return { network: b[1], check: b[2] | (b[3] << 8), prefix: v.length > 4 && b[4] <= 9 ? b[4] : null,
+-		width: v.length > 5 && b[5] >= 1 && b[5] <= 7 ? b[5] : DEFAULT_WIDTH, default: u24(b, 6) };
++		width: v.length > 5 && b[5] >= 1 && b[5] <= 7 ? b[5] : DEFAULT_WIDTH, default: u24(b, 6), text };
+ }
+ 
+-export function encodeBind(slot, name, prefix, width, dflt) {
+-	const b = new Uint8Array(9);
++// slot 0xFF: no network (a link target alone); text: the link target as text, after the first nine octets
++export function encodeBind(slot, name, prefix, width, dflt, text = "") {
++	const b = new Uint8Array(text ? 9 + LINK_TEXT : 9);
++	for (let i = 0; i < text.length && i < LINK_TEXT; i++) b[9 + i] = text.charCodeAt(i) & 0xFF;
+ 	b[0] = 1;
+ 	b[1] = slot;
+ 	const c = nameCheck(name);
+@@ -124,6 +130,50 @@ export function encodeBind(slot, name, prefix, width, dflt) {
+ 
+ export const bound = (c) => c.netNetwork != null;
+ 
++// A channel's link target (dmr-networks.md 2.3, 2.4, the radio's Link to row): what holding 9 on the radio's Home links.
++// A DMR channel's is its netDefault (a direct network's default talkgroup, a dialed one's entry); on a channel of a
++// kind it is netLink: a Wires-X room ("00014"), a D-STAR reflector and module ("REF001 C"), an M17 reflector and
++// module ("M17-USA A"), a P25 or NXDN network's talk group. kind: null where the radio has no Link, and where the
++// channel is bound to a network that does not fit it (a DMR network on what is now a Fusion channel): its number is
++// that network's, no target, and the record is kept as found
++export const LINK_TEXT = 9;
++export function linkKind(c) {
++	const net = c.netNetwork;
++	const fitting = (md) => net != null && typeof net === "object" && fits(net, md);
++	if (c.kind === 6) return net == null ? "room" : null;
++	if (c.kind === 7) return net == null ? "m17" : null;
++	if (c.kind === 9) return net == null || fitting("dstar") ? "dstar" : null;
++	const md = netMode(c);
++	return (md === "p25" || md === "nxdn") && fitting(md) ? "tg" : null;
++}
++
++// What is typed as the record holds it ({number, text}), or {error: kind} when it is not one of its kind. The radio
++// editor's rules (dmr-networks.md 6, 10, Link to), the loader's too (net_write.py parse_link): ASCII only; a room five
++// digits, 00001 to 99999; a D-STAR reflector REF, DCS or XRF, three digits and a module letter, spaces passed over as
++// the radio passes them ("REF 001 C" is REF001 C); an M17 reflector M17-, three letters or digits, a space and the
++// module ("M17-USA A"); a P25 or NXDN talk group 1 to 65535
++export const LINK_DSTAR = /^(REF|DCS|XRF)(\d{3})([A-Z])$/;
++export const LINK_M17 = /^M17-[A-Z0-9]{3} [A-Z]$/;
++export const dstarForm = (s) => s.replaceAll(" ", "");
++export function parseLink(kind, value) {
++	const s = String(value ?? "").trim().toUpperCase();
++	if (!s || !kind) return { number: 0, text: "" };
++	if (!/^[\x20-\x7E]*$/.test(s)) return { error: kind };
++	if (kind === "m17") return LINK_M17.test(s) ? { number: 0, text: s } : { error: kind };
++	if (kind === "dstar") return LINK_DSTAR.test(dstarForm(s)) ? { number: moduleNumber(dstarForm(s)), text: "" } : { error: kind };
++	const n = /^\d+$/.test(s) ? Number(s) : 0;
++	if (kind === "room") return s.length === 5 && n >= 1 && n <= 99999 ? { number: n, text: "" } : { error: kind };
++	return n >= 1 && n <= 65535 ? { number: n, text: "" } : { error: kind };
++}
++
++// And back: a room's ID keeps its five digits
++export function linkText(kind, number, text) {
++	if (text) return text;
++	if (!number || !kind) return "";
++	if (kind === "dstar") return moduleText(number) || String(number);
++	return kind === "room" ? String(number).padStart(5, "0") : String(number);
++}
++
+ // Read the networks and the live bindings of an image's settings area into m (after its channels)
+ export function decodeNetworks(m, b) {
+ 	m.networks = [];
+@@ -136,14 +186,16 @@ export function decodeNetworks(m, b) {
+ 	}
+ 	m.networks.sort((a, b) => a.number - b.number);
+ 	for (const c of m.channels) {
+-		Object.assign(c, { netNetwork: null, netPrefix: null, netWidth: DEFAULT_WIDTH, netDefault: 0 });
++		Object.assign(c, { netNetwork: null, netPrefix: null, netWidth: DEFAULT_WIDTH, netDefault: 0, netLink: "" });
+ 		const v = getValue(entries, NET_KEY.bind + c.number - 1);
+ 		const x = decodeBind(v);
+ 		if (!x || x.check !== nameCheck(c.name)) continue;
+-		Object.assign(c, {
++		if (x.network !== 0xFF) Object.assign(c, {
+ 			netNetwork: m.networks.find((n) => n.number === x.network + 1) ?? x.network + 1,
+ 			netPrefix: x.prefix, netWidth: x.width, netDefault: x.default,
+ 		});
++		const lk = linkKind(c);
++		if (lk) Object.assign(c, { netDefault: 0, netLink: linkText(lk, x.default, x.text) });
+ 	}
+ }
+ 
+@@ -165,16 +217,17 @@ export function netEntries(m, entries, baseBound = new Set(), baseNumbers = new
+ 	for (const e of entries) if (isDef(e.key) && !numbers.has(e.key - NET_KEY.def + 1)) del(e.key);
+ 	const mine = new Set();
+ 	for (const c of m.channels) {
+-		if (!c.number || c.netNetwork == null) continue;
+-		const slot = (typeof c.netNetwork === "number" ? c.netNetwork : c.netNetwork.number) - 1;
+-		if (!(slot >= 0 && slot < NET_MAX)) continue;
++		if (!c.number) continue;
++		const lk = linkKind(c), parsed = parseLink(lk, c.netLink), link = parsed.error ? { number: 0, text: "" } : parsed;
++		const slot = c.netNetwork == null ? 0xFF : (typeof c.netNetwork === "number" ? c.netNetwork : c.netNetwork.number) - 1;
++		if (slot === 0xFF ? !link.number && !link.text : !(slot >= 0 && slot < NET_MAX)) continue;
+ 		const key = NET_KEY.bind + c.number - 1;
+-		const prefix = c.netPrefix ?? null, width = c.netWidth ?? DEFAULT_WIDTH, dflt = c.netDefault ?? 0;
+-		const want = encodeBind(slot, c.name, prefix, width, dflt);
++		const prefix = c.netPrefix ?? null, width = c.netWidth ?? DEFAULT_WIDTH, dflt = lk ? link.number : c.netDefault ?? 0;
++		const want = encodeBind(slot, c.name, prefix, width, dflt, link.text);
+ 		const have = decodeBind(getValue(out, key));
+ 		// a record that already says this (a longer, later layout's included) is kept as it is
+ 		if (!have || have.network !== slot || have.check !== nameCheck(c.name) || have.prefix !== prefix
+-			|| have.width !== width || have.default !== dflt) set(key, want);
++			|| have.width !== width || have.default !== dflt || have.text !== link.text) set(key, want);
+ 		mine.add(key);
+ 	}
+ 	for (const key of baseBound) if (!mine.has(key)) del(key);
+@@ -279,6 +332,8 @@ export function validateNetworks(m, err, warn, mode) {
+ 		if (n.tag) tags.set(n.tag, n);
+ 	}
+ 	for (const c of m.channels) {
++		const lk = linkKind(c);	// a link target that is none of its kind's is not written
++		if (lk && parseLink(lk, c.netLink).error) err("channels", c, "netLink", `net_link_${lk}`);
+ 		if (c.netNetwork == null) continue;
+ 		if (typeof c.netNetwork === "number") {
+ 			warn("channels", c, "netNetwork", "net_missing", { number: c.netNetwork });
+diff --git a/static/js/editor/networksview.js b/static/js/editor/networksview.js
+index f0b81ff..1240492 100644
+--- a/static/js/editor/networksview.js
++++ b/static/js/editor/networksview.js
+@@ -4,7 +4,8 @@
+ // form, a channel's Network, Prefix, Width, Default TG and Sends, and the imports of a definitions file and of a
+ // Pi-Star DMRGateway file.
+ 
+-import { KINDS, MODES, FAV_MAX, NAME_MAX, NUM_MAX, ID_MAX, DEFAULT_WIDTH, OWN_ID_MAX, newNetwork, fits, netMode, numberOut, sends, tagValid } from "../codeplug/networks.js";
++import { KINDS, MODES, FAV_MAX, NAME_MAX, NUM_MAX, ID_MAX, DEFAULT_WIDTH, OWN_ID_MAX, newNetwork, fits, netMode, numberOut, sends, tagValid,
++	linkKind, linkText, parseLink } from "../codeplug/networks.js";
+ import { definitionsFrom, fromDmrGateway, ImportError } from "../codeplug/netimport.js";
+ import { NXDN_ID_TAG } from "../codeplug/netdir.js";
+ import { directoryColumn } from "./dirsview.js";
+@@ -159,6 +160,13 @@ const defaultParse = (t) => (r, k, v) => {
+ 
+ const dmrBound = (r) => r.netNetwork != null && netMode(r) === "dmr";
+ 
++// A link target typed: the radio's own form ("00014", "REF001 C", "M17-USA A"), upper case; empty is none
++const linkParse = (t) => (r, k, v) => {
++	const lk = linkKind(r), got = parseLink(lk, v);
++	if (got.error) return t(`editor.problem.net_link_${got.error}`);
++	r[k] = lk ? linkText(lk, got.number, got.text) : "";
++};
++
+ // The channel table's network columns
+ export function channelNetworkColumns(m, t) {
+ 	const off = (r) => !dmrBound(r);
+@@ -177,13 +185,15 @@ export function channelNetworkColumns(m, t) {
+ 			format: (v, r) => (off(r) ? "" : v ? String(v) : t("editor.net.contact")), editValue: (v) => (v ? String(v) : "") },
+ 		{ key: "netSends", label: t("editor.net.col.sends"), type: "text", get: (r) => sendsText(r, t), readOnly: true,
+ 			format: (v, r) => (off(r) ? "" : v) },
++		{ key: "netLink", label: t("editor.net.col.link"), type: "text", get: (r) => r.netLink ?? "",
++			set: (r, v) => linkParse(t)(r, "netLink", v), readOnly: (r) => !linkKind(r), format: (v, r) => (linkKind(r) ? v : "") },
+ 	];
+ }
+ 
+ // The channel form's Network group
+ export function channelNetworkFields(m, t) {
+ 	// on every channel of a mode a network can serve (DMR, conventional P25 and NXDN, D-STAR), networks or not
+-	const shown = (r) => netMode(r) != null || r.netNetwork != null;
++	const shown = (r) => netMode(r) != null || r.netNetwork != null || linkKind(r) != null;
+ 	const dmr = (r) => netMode(r) === "dmr";
+ 	const dstar = (r) => netMode(r) === "dstar";
+ 	return [
+@@ -197,8 +207,11 @@ export function channelNetworkFields(m, t) {
+ 		{ key: "netWidth", label: t("editor.net.col.width"), type: "select", options: () => [1, 2, 3, 4, 5, 6, 7].map((n) => [n, String(n)]),
+ 			get: (r) => r.netWidth ?? DEFAULT_WIDTH, set: (r, v) => { if (dmrBound(r) && r.netPrefix != null) r.netWidth = v; }, show: dmr,
+ 			disabled: (r) => !dmrBound(r) || r.netPrefix == null, help: t("editor.net.width_help") },
+-		{ key: "netDefault", label: t("editor.net.col.default"), type: "text", parse: defaultParse(t), format: (v) => (v ? String(v) : ""),
++		{ key: "netDefault", label: (r) => t(dmrBound(r) && r.netNetwork.dialed ? "editor.net.col.link" : "editor.net.col.default"),
++			type: "text", parse: defaultParse(t), format: (v) => (v ? String(v) : ""),
+ 			show: dmr, disabled: (r) => !dmrBound(r), help: t("editor.net.default_help") },
++		{ key: "netLink", label: t("editor.net.col.link"), type: "text", parse: linkParse(t), show: (r) => linkKind(r) != null,
++			help: t("editor.net.link_help") },
+ 		{ key: "netSends", type: "note", text: (value, r) => {
+ 			if (!dmrBound(r)) return "";
+ 			const typed = String(value("netDefault") ?? "").trim();
+@@ -256,7 +269,10 @@ export function importDefinitions(api) {
+ 				for (const r of defs.repeaters) {
+ 					const cs = byName.get(r.channel) ?? [];
+ 					if (cs.length !== 1) continue;
+-					Object.assign(cs[0], { netNetwork: m.networks.find((n) => n.name === r.network), netPrefix: r.prefix, netWidth: r.width, netDefault: r.default });
++					Object.assign(cs[0], { netNetwork: r.network == null ? null : m.networks.find((n) => n.name === r.network),
++						netPrefix: r.prefix, netWidth: r.width, netDefault: r.default, netLink: "" });
++					const lk = linkKind(cs[0]);	// a link target: the default's place, or the channel's Link to
++					if (lk) Object.assign(cs[0], { netDefault: 0, netLink: linkText(lk, r.default, r.linkText) });
+ 				}
+ 			});
+ 			api.show("networks");
+diff --git a/tests/link-target.test.mjs b/tests/link-target.test.mjs
+new file mode 100644
+index 0000000..dce9e21
+--- /dev/null
++++ b/tests/link-target.test.mjs
+@@ -0,0 +1,151 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The RadioFoundry Authors
++// A channel's link target (DM32-nxdn-p25 docs/spec/dmr-networks.md 2.3, the radio's Link to row): what holding 9 on
++// the radio's Home links. The number in the binding's default talkgroup place, an M17 reflector as text after the
++// record's first nine octets, with or without a network (0xFF): the bytes tools/net_write.py writes.
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { empty, decode, encode, newChannel, validate } from "../static/js/codeplug/model.js";
++import { setKind } from "../static/js/codeplug/channelmodes.js";
++import { decodeArea, getValue } from "../static/js/codeplug/kv.js";
++import { NET_KEY, decodeBind, encodeBind, linkKind, parseLink, linkText, newNetwork } from "../static/js/codeplug/networks.js";
++import { definitionsFrom } from "../static/js/codeplug/netimport.js";
++
++const toHex = (b) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
++// Made with net_write.py's encode_bind: "QX1YSF rpt" with room 00014 and no network, "QX1M17 rpt" with M17-USA A
++const BIND_ROOM = "01ff" + toHex(encodeBind(0, "QX1YSF rpt", null, 6, 0)).slice(4, 8) + "ff000e0000";
++const BIND_M17 = "01ff" + toHex(encodeBind(0, "QX1M17 rpt", null, 6, 0)).slice(4, 8) + "ff00000000" + toHex(new TextEncoder().encode("M17-USA A"));
++
++function codeplug() {
++	const m = empty();
++	const add = (name, kind) => {
++		const c = newChannel({ name, mode: "dmr" });
++		if (kind) setKind(m, c, kind, "dmr");
++		m.channels.push(c);
++		return c;
++	};
++	m.networks.push(newNetwork({ name: "Reflectors", kind: 1, modes: 2, disconnect: 9999 }));
++	add("QX1YSF rpt", 6).netLink = "00014";
++	add("QX1M17 rpt", 7).netLink = "M17-USA A";
++	add("QX1DV rpt", 9).netLink = "REF001 C";
++	Object.assign(add("QX1P25 rpt", 2), { netNetwork: m.networks[0], netLink: "10200" });
++	add("Plain", 0);
++	return m;
++}
++
++test("the kinds and their forms", () => {
++	assert.deepEqual(parseLink("room", "00014"), { number: 14, text: "" });
++	assert.deepEqual(parseLink("room", "14"), { error: "room" });
++	assert.deepEqual(parseLink("dstar", "ref001c"), { number: 100103, text: "" });
++	assert.deepEqual(parseLink("m17", "m17-usa a"), { number: 0, text: "M17-USA A" });
++	assert.deepEqual(parseLink("m17", "M17-USA"), { error: "m17" });
++	assert.deepEqual(parseLink("tg", "65536"), { error: "tg" });
++	assert.deepEqual(parseLink("tg", ""), { number: 0, text: "" });
++	assert.equal(linkText("room", 14, ""), "00014");
++	assert.equal(linkText("dstar", 100103, ""), "REF001 C");
++	const m = codeplug();
++	assert.deepEqual(m.channels.map(linkKind), ["room", "m17", "dstar", "tg", null]);
++	m.channels[3].netNetwork = null;
++	assert.equal(linkKind(m.channels[3]), null, "a P25 channel's link is its network's");
++});
++
++test("written as the loader writes them, with no network, and read back", () => {
++	const img = encode(codeplug());
++	const entries = decodeArea(img.bytes).entries;
++	assert.equal(toHex(getValue(entries, NET_KEY.bind + 0)), BIND_ROOM);
++	assert.equal(toHex(getValue(entries, NET_KEY.bind + 1)), BIND_M17);
++	const dv = decodeBind(getValue(entries, NET_KEY.bind + 2));
++	assert.deepEqual([dv.network, dv.default, dv.text], [0xFF, 100103, ""]);
++	const p25 = decodeBind(getValue(entries, NET_KEY.bind + 3));
++	assert.deepEqual([p25.network, p25.default], [0, 10200]);
++	assert.equal(getValue(entries, NET_KEY.bind + 4), null);
++	const back = decode(img);
++	assert.deepEqual(back.channels.map((c) => c.netLink), ["00014", "M17-USA A", "REF001 C", "10200", ""]);
++	assert.equal(back.channels[0].netNetwork, null);
++	assert.deepEqual(encode(back).bytes, img.bytes, "unedited: byte for byte");
++	assert.deepEqual(validate(back).filter((p) => p.level === "error"), []);
++	// cleared: the record goes
++	back.channels[1].netLink = "";
++	assert.equal(getValue(decodeArea(encode(back).bytes).entries, NET_KEY.bind + 1), null);
++});
++
++test("a target that is none of its kind's is an error, and not written", () => {
++	const m = codeplug();
++	m.channels[0].netLink = "14";
++	assert.ok(validate(m).some((p) => p.level === "error" && p.field === "netLink"));
++	assert.equal(getValue(decodeArea(encode(m).bytes).entries, NET_KEY.bind + 0), null);
++});
++
++test("a definitions file's link: alone, or a network's number", () => {
++	const d = definitionsFrom(`[[network]]
++name = "Reflectors"
++kind = "reflectors"
++
++[[repeater]]
++channel = "QX1YSF rpt"
++link = "00014"
++
++[[repeater]]
++channel = "QX1M17 rpt"
++link = "M17-USA A"
++
++[[repeater]]
++channel = "QX1P25 rpt"
++network = "Reflectors"
++link = 10200
++`);
++	assert.deepEqual(d.repeaters.map((r) => [r.network, r.default, r.linkText]),
++		[[null, 14, ""], [null, 0, "M17-USA A"], ["Reflectors", 10200, ""]]);
++	assert.throws(() => definitionsFrom(`[[repeater]]\nchannel = "X"\n`));
++	assert.throws(() => definitionsFrom(`[[repeater]]\nchannel = "X"\nlink = "00014"\nprefix = 4\n`));
++});
++
++// The radio editor's rules, the loader's and these agree (dmr-networks.md 6, 10): ASCII only; a room five digits up to
++// 99999; a D-STAR reflector REF, DCS or XRF, three digits and a module; an M17 reflector nine characters ending in the
++// module; a P25 or NXDN talk group up to 65535
++test("the same rules as the radio's Link to row and the loader", () => {
++	for (const [kind, bad] of [["room", "100103"], ["room", "00000"], ["room", "0014"], ["m17", "M17-\u00dcSA A"], ["m17", "M17-USA  "],
++		["dstar", "ABC001 C"], ["dstar", "REF0001C"], ["dstar", "REF1000 C"], ["m17", "M17-USAA A"], ["m17", "ABCDEFG H"],
++		["m17", "M17-US  A"], ["tg", "0"]])
++		assert.deepEqual(parseLink(kind, bad), { error: kind }, `${kind} ${bad}`);
++	assert.deepEqual(parseLink("room", "99999"), { number: 99999, text: "" });
++	assert.deepEqual(parseLink("dstar", "XRF012 A"), { number: 301201, text: "" });
++	assert.deepEqual(parseLink("dstar", "REF 001 C"), { number: 100103, text: "" }, "spaces passed over, as the radio");
++	assert.deepEqual(parseLink("dstar", "REF001  C"), { number: 100103, text: "" });
++	assert.deepEqual(parseLink("tg", "65535"), { number: 65535, text: "" });
++	const net = (s) => `[[network]]\nname = "BM"\n\n[[network]]\nname = "P25"\nkind = "reflectors"\nmodes = ["p25", "nxdn"]\n\n` +
++		`[[network]]\nname = "DV"\nkind = "modules"\n\n[[repeater]]\nchannel = "X"\n${s}\n`;
++	for (const bad of ['link = 14', 'link = "14"', 'link = "100103"', 'link = "M17-USA"', 'link = "REF001"', 'link = "REF1000 C"', 'link = "ABCDEFG H"',
++		'network = "BM"\nlink = "REF001 C"', 'network = "BM"\nlink = "M17-USA A"', 'network = "P25"\nlink = 65536',
++		'network = "DV"\nlink = 3100', 'network = "BM"\nlink = 16777216'])
++		assert.throws(() => definitionsFrom(net(bad)), undefined, bad);
++	assert.deepEqual(definitionsFrom(net('network = "DV"\nlink = "REF001 C"')).repeaters[0].default, 100103);
++	assert.deepEqual([definitionsFrom(net('link = "REF 001 C"')).repeaters[0].default, definitionsFrom(net('link = "REF 001 C"')).repeaters[0].linkText], [100103, ""]);
++	assert.deepEqual(definitionsFrom(net('network = "BM"\nlink = "4001"')).repeaters[0].default, 4001);
++	assert.deepEqual(definitionsFrom(net('network = "P25"\nlink = 65535')).repeaters[0].default, 65535);
++});
++
++// A binding to a network that does not fit the channel (a DMR network on what is now a Fusion channel) has no link
++// target (2.4): its number is that network's. The editor shows none and writes the record back as it found it
++test("a binding to a network that does not fit is no target, and kept as found", () => {
++	const m = codeplug();
++	m.networks.push(newNetwork({ name: "BM", kind: 0, modes: 1 }));
++	Object.assign(m.channels[0], { netNetwork: m.networks[1], netLink: "", netDefault: 3100 });
++	assert.equal(linkKind(m.channels[0]), null);
++	Object.assign(m.channels[1], { netNetwork: m.networks[1], netLink: "", netDefault: 0 });
++	assert.equal(linkKind(m.channels[1]), null);
++	const img = encode(m);
++	const was = getValue(decodeArea(img.bytes).entries, NET_KEY.bind + 0);
++	assert.deepEqual([decodeBind(was).network, decodeBind(was).default], [1, 3100]);
++	const back = decode(img);
++	assert.deepEqual([back.channels[0].netLink, back.channels[0].netDefault], ["", 3100]);
++	assert.deepEqual(encode(back).bytes, img.bytes, "kept byte for byte");
++});
++
++test("the text ends at a 0x00 or a 0xFF", () => {
++	const v = encodeBind(0xFF, "QX1M17 rpt", null, 6, 0, "M17-A");
++	v.fill(0xFF, 14);
++	assert.equal(decodeBind(v).text, "M17-A");
++	v.fill(0xFF, 9);
++	assert.equal(decodeBind(v).text, "");
++});
+diff --git a/tests/networks.test.mjs b/tests/networks.test.mjs
+index a8efa80..2bacde8 100644
+--- a/tests/networks.test.mjs
++++ b/tests/networks.test.mjs
+@@ -36,7 +36,7 @@ test("definitions read and write as the loader's bytes", () => {
+ });
+ 
+ test("bindings read and write as the loader's bytes", () => {
+-	assert.deepEqual(decodeBind(hex(BIND_TGIF)), { network: 1, check: 0xC7D0, prefix: 5, width: 6, default: 91 });
++	assert.deepEqual(decodeBind(hex(BIND_TGIF)), { network: 1, check: 0xC7D0, prefix: 5, width: 6, default: 91, text: "" });
+ 	assert.equal(toHex(encodeBind(1, "Hotspot TGIF", 5, 6, 91)), BIND_TGIF);
+ 	assert.equal(toHex(encodeBind(0, "QX1ABC BM", null, 7, 0)), BIND_BM);
+ });
+@@ -259,7 +259,7 @@ test("a definitions file gives the loader's networks and repeaters", () => {
+ 	assert.equal(toHex(encodeDef(bm)), toHex(encodeDef(decodeDef(encodeDef(bm)))));
+ 	assert.deepEqual([bm.tag, bm.disconnect, bm.status, bm.statusPrivate, bm.favorites, bm.modes, bm.keyTime], ["BM", 4000, 5000, true, [91, 3100, 31665], 1, 20]);
+ 	assert.deepEqual([d.networks[1].dialed, d.networks[1].gateway, d.networks[1].kind, d.networks[1].slotLocked], [true, 9, 1, true]);
+-	assert.deepEqual(d.repeaters[1], { channel: "QX1ABC TGIF", network: "BrandMeister", prefix: 5, width: 6, default: 91 });
++	assert.deepEqual(d.repeaters[1], { channel: "QX1ABC TGIF", network: "BrandMeister", prefix: 5, width: 6, default: 91, linkText: "" });
+ 	assert.deepEqual(parseToml('a = "x\\ty"\nb = -3\nc = 0x1F\n[t]\nd = true'), { a: "x\ty", b: -3, c: 31, t: { d: true } });
+ });
+ 
+@@ -297,7 +297,7 @@ test("short records read as the firmware reads them (net_cfg.c)", () => {
+ 	assert.equal(decodeDef(hex(TGIF).slice(0, 17)), null);	// under 18 octets: no record
+ 	assert.equal(decodeDef(hex(TGIF).slice(0, 18)).name, "TGIF");
+ 	const four = hex(BIND_TGIF).slice(0, 4);
+-	assert.deepEqual(decodeBind(four), { network: 1, check: 0xC7D0, prefix: null, width: 6, default: 0 });
++	assert.deepEqual(decodeBind(four), { network: 1, check: 0xC7D0, prefix: null, width: 6, default: 0, text: "" });
+ 	assert.equal(decodeBind(hex(BIND_TGIF).slice(0, 5)).prefix, 5);
+ 	assert.equal(decodeBind(hex(BIND_TGIF).slice(0, 3)), null);
+ });

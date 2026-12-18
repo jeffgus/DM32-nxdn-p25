@@ -1,0 +1,996 @@
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index 84ad158..1059a94 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -2047,7 +2047,7 @@ msgctxt "M17_ROW_UNLINK"
+ msgid "Unlink"
+ msgstr "Desenlazar"
+ 
+-#: core/ui/ui_m17.c
++#: core/ui/ui_m17.c core/ui/ui_menus.c
+ msgctxt "M17_WHY_REFLECTOR_NAME"
+ msgid "Name and module: M17-USA A"
+ msgstr "Nombre y módulo: M17-USA A"
+@@ -2807,6 +2807,16 @@ msgctxt "CHAN_EMPTY_NO_CHANNELS"
+ msgid "No channels"
+ msgstr "Sin canales"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_VALUE_NET_CONTACT"
++msgid "The contact"
++msgstr "El contacto"
++
++#: core/ui/ui_menus.c core/ui/ui_net.c
++msgctxt "NET_WHY_MODULE"
++msgid "Reflector and module: REF001 C"
++msgstr "Reflector y módulo: REF001 C"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TITLE_NEW"
+ msgid "New Channel"
+@@ -3027,16 +3037,16 @@ msgctxt "CHAN_LABEL_TALKER_ALIAS"
+ msgid "Talker alias"
+ msgstr "Alias"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_LINK_TO"
++msgid "Link to"
++msgstr "Enlazar a"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_DATA_TYPE"
+ msgid "Data type"
+ msgstr "Tipo de datos"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "CHAN_VALUE_NET_CONTACT"
+-msgid "The contact"
+-msgstr "El contacto"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_VALUE_NET_TOO_LONG"
+ msgid "Too long"
+@@ -3157,6 +3167,16 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+ msgid "DCS codes use digits 0-7"
+ msgstr "Códigos DCS: dígitos 0-7"
+ 
++#: core/ui/ui_menus.c core/ui/ui_wiresx.c
++msgctxt "WX_WHY_ID_FIVE"
++msgid "A room ID has 5 digits"
++msgstr "El ID de sala tiene 5 cifras"
++
++#: core/ui/ui_menus.c core/ui/ui_net.c
++msgctxt "NET_WHY_NUMBER"
++msgid "Not a number of this network"
++msgstr "No es un número de esta red"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_NET_TG_LONG"
+ msgid "Too long for the hotspot prefix"
+@@ -6172,11 +6192,6 @@ msgctxt "CPLUG_TITLE_OLD"
+ msgid "Old codeplug"
+ msgstr "Codeplug anterior"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_WHY_NUMBER"
+-msgid "Not a number of this network"
+-msgstr "No es un número de esta red"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_HOME_NOT_LINKED"
+ msgid "Not linked"
+@@ -6317,11 +6332,6 @@ msgctxt "NET_ROW_LINK_BY_NAME"
+ msgid "Link by name"
+ msgstr "Enlazar por nombre"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_WHY_MODULE"
+-msgid "Reflector and module: REF001 C"
+-msgstr "Reflector y módulo: REF001 C"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_TYPE_NUMBER"
+ msgid "Type the number, then OK"
+@@ -7797,11 +7807,6 @@ msgctxt "WX_STATE_NOT_CONNECTED"
+ msgid "not connected"
+ msgstr "sin conexión"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_WHY_ID_FIVE"
+-msgid "A room ID has 5 digits"
+-msgstr "El ID de sala tiene 5 cifras"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ALL_ROOMS"
+ msgid "All rooms"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index d200cf3..3f19af2 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -2047,7 +2047,7 @@ msgctxt "M17_ROW_UNLINK"
+ msgid "Unlink"
+ msgstr "Délier"
+ 
+-#: core/ui/ui_m17.c
++#: core/ui/ui_m17.c core/ui/ui_menus.c
+ msgctxt "M17_WHY_REFLECTOR_NAME"
+ msgid "Name and module: M17-USA A"
+ msgstr "Nom et module : M17-USA A"
+@@ -2807,6 +2807,16 @@ msgctxt "CHAN_EMPTY_NO_CHANNELS"
+ msgid "No channels"
+ msgstr "Aucun canal"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_VALUE_NET_CONTACT"
++msgid "The contact"
++msgstr "Le contact"
++
++#: core/ui/ui_menus.c core/ui/ui_net.c
++msgctxt "NET_WHY_MODULE"
++msgid "Reflector and module: REF001 C"
++msgstr "Réflecteur et module : REF001 C"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TITLE_NEW"
+ msgid "New Channel"
+@@ -3027,16 +3037,16 @@ msgctxt "CHAN_LABEL_TALKER_ALIAS"
+ msgid "Talker alias"
+ msgstr "Alias interloc."
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_LINK_TO"
++msgid "Link to"
++msgstr "Lier à"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_DATA_TYPE"
+ msgid "Data type"
+ msgstr "Type de données"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "CHAN_VALUE_NET_CONTACT"
+-msgid "The contact"
+-msgstr "Le contact"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_VALUE_NET_TOO_LONG"
+ msgid "Too long"
+@@ -3157,6 +3167,16 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+ msgid "DCS codes use digits 0-7"
+ msgstr "Codes DCS: 0 à 7"
+ 
++#: core/ui/ui_menus.c core/ui/ui_wiresx.c
++msgctxt "WX_WHY_ID_FIVE"
++msgid "A room ID has 5 digits"
++msgstr "Un ID de salon a 5 chiffres"
++
++#: core/ui/ui_menus.c core/ui/ui_net.c
++msgctxt "NET_WHY_NUMBER"
++msgid "Not a number of this network"
++msgstr "Pas un numéro de ce réseau"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_NET_TG_LONG"
+ msgid "Too long for the hotspot prefix"
+@@ -6172,11 +6192,6 @@ msgctxt "CPLUG_TITLE_OLD"
+ msgid "Old codeplug"
+ msgstr "Ancien codeplug"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_WHY_NUMBER"
+-msgid "Not a number of this network"
+-msgstr "Pas un numéro de ce réseau"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_HOME_NOT_LINKED"
+ msgid "Not linked"
+@@ -6317,11 +6332,6 @@ msgctxt "NET_ROW_LINK_BY_NAME"
+ msgid "Link by name"
+ msgstr "Lier par nom"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_WHY_MODULE"
+-msgid "Reflector and module: REF001 C"
+-msgstr "Réflecteur et module : REF001 C"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_TYPE_NUMBER"
+ msgid "Type the number, then OK"
+@@ -7797,11 +7807,6 @@ msgctxt "WX_STATE_NOT_CONNECTED"
+ msgid "not connected"
+ msgstr "non connecté"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_WHY_ID_FIVE"
+-msgid "A room ID has 5 digits"
+-msgstr "Un ID de salon a 5 chiffres"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ALL_ROOMS"
+ msgid "All rooms"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index 240c17d..8b0cf45 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -2047,7 +2047,7 @@ msgctxt "M17_ROW_UNLINK"
+ msgid "Unlink"
+ msgstr "Scollega"
+ 
+-#: core/ui/ui_m17.c
++#: core/ui/ui_m17.c core/ui/ui_menus.c
+ msgctxt "M17_WHY_REFLECTOR_NAME"
+ msgid "Name and module: M17-USA A"
+ msgstr "Nome e modulo: M17-USA A"
+@@ -2807,6 +2807,16 @@ msgctxt "CHAN_EMPTY_NO_CHANNELS"
+ msgid "No channels"
+ msgstr "Nessun canale"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_VALUE_NET_CONTACT"
++msgid "The contact"
++msgstr "Il contatto"
++
++#: core/ui/ui_menus.c core/ui/ui_net.c
++msgctxt "NET_WHY_MODULE"
++msgid "Reflector and module: REF001 C"
++msgstr "Riflettore e modulo: REF001 C"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TITLE_NEW"
+ msgid "New Channel"
+@@ -3027,16 +3037,16 @@ msgctxt "CHAN_LABEL_TALKER_ALIAS"
+ msgid "Talker alias"
+ msgstr "Alias parlante"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_LINK_TO"
++msgid "Link to"
++msgstr "Collega a"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_DATA_TYPE"
+ msgid "Data type"
+ msgstr "Tipo di dati"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "CHAN_VALUE_NET_CONTACT"
+-msgid "The contact"
+-msgstr "Il contatto"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_VALUE_NET_TOO_LONG"
+ msgid "Too long"
+@@ -3157,6 +3167,16 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+ msgid "DCS codes use digits 0-7"
+ msgstr "Codici DCS: cifre 0-7"
+ 
++#: core/ui/ui_menus.c core/ui/ui_wiresx.c
++msgctxt "WX_WHY_ID_FIVE"
++msgid "A room ID has 5 digits"
++msgstr "L'ID di una room ha 5 cifre"
++
++#: core/ui/ui_menus.c core/ui/ui_net.c
++msgctxt "NET_WHY_NUMBER"
++msgid "Not a number of this network"
++msgstr "Non è un numero di questa rete"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_NET_TG_LONG"
+ msgid "Too long for the hotspot prefix"
+@@ -6172,11 +6192,6 @@ msgctxt "CPLUG_TITLE_OLD"
+ msgid "Old codeplug"
+ msgstr "Codeplug precedente"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_WHY_NUMBER"
+-msgid "Not a number of this network"
+-msgstr "Non è un numero di questa rete"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_HOME_NOT_LINKED"
+ msgid "Not linked"
+@@ -6317,11 +6332,6 @@ msgctxt "NET_ROW_LINK_BY_NAME"
+ msgid "Link by name"
+ msgstr "Collega per nome"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_WHY_MODULE"
+-msgid "Reflector and module: REF001 C"
+-msgstr "Riflettore e modulo: REF001 C"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_TYPE_NUMBER"
+ msgid "Type the number, then OK"
+@@ -7797,11 +7807,6 @@ msgctxt "WX_STATE_NOT_CONNECTED"
+ msgid "not connected"
+ msgstr "non connesso"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_WHY_ID_FIVE"
+-msgid "A room ID has 5 digits"
+-msgstr "L'ID di una room ha 5 cifre"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ALL_ROOMS"
+ msgid "All rooms"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index 480fd4f..e0742c4 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -2049,7 +2049,7 @@ msgctxt "M17_ROW_UNLINK"
+ msgid "Unlink"
+ msgstr "断开"
+ 
+-#: core/ui/ui_m17.c
++#: core/ui/ui_m17.c core/ui/ui_menus.c
+ msgctxt "M17_WHY_REFLECTOR_NAME"
+ msgid "Name and module: M17-USA A"
+ msgstr "格式：M17-USA A"
+@@ -2809,6 +2809,16 @@ msgctxt "CHAN_EMPTY_NO_CHANNELS"
+ msgid "No channels"
+ msgstr "无信道"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_VALUE_NET_CONTACT"
++msgid "The contact"
++msgstr "联系人"
++
++#: core/ui/ui_menus.c core/ui/ui_net.c
++msgctxt "NET_WHY_MODULE"
++msgid "Reflector and module: REF001 C"
++msgstr "格式：REF001 C"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TITLE_NEW"
+ msgid "New Channel"
+@@ -3029,16 +3039,16 @@ msgctxt "CHAN_LABEL_TALKER_ALIAS"
+ msgid "Talker alias"
+ msgstr "主叫别名"
+ 
++#: core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_LINK_TO"
++msgid "Link to"
++msgstr "连接到"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_DATA_TYPE"
+ msgid "Data type"
+ msgstr "数据类型"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "CHAN_VALUE_NET_CONTACT"
+-msgid "The contact"
+-msgstr "联系人"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_VALUE_NET_TOO_LONG"
+ msgid "Too long"
+@@ -3159,6 +3169,16 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+ msgid "DCS codes use digits 0-7"
+ msgstr "DCS 码仅用 0-7"
+ 
++#: core/ui/ui_menus.c core/ui/ui_wiresx.c
++msgctxt "WX_WHY_ID_FIVE"
++msgid "A room ID has 5 digits"
++msgstr "群组 ID 为 5 位数字"
++
++#: core/ui/ui_menus.c core/ui/ui_net.c
++msgctxt "NET_WHY_NUMBER"
++msgid "Not a number of this network"
++msgstr "不是此网络的号码"
++
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_TOAST_NET_TG_LONG"
+ msgid "Too long for the hotspot prefix"
+@@ -6174,11 +6194,6 @@ msgctxt "CPLUG_TITLE_OLD"
+ msgid "Old codeplug"
+ msgstr "旧电台频率"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_WHY_NUMBER"
+-msgid "Not a number of this network"
+-msgstr "不是此网络的号码"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_HOME_NOT_LINKED"
+ msgid "Not linked"
+@@ -6319,11 +6334,6 @@ msgctxt "NET_ROW_LINK_BY_NAME"
+ msgid "Link by name"
+ msgstr "按名称连接"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_WHY_MODULE"
+-msgid "Reflector and module: REF001 C"
+-msgstr "格式：REF001 C"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_TYPE_NUMBER"
+ msgid "Type the number, then OK"
+@@ -7799,11 +7809,6 @@ msgctxt "WX_STATE_NOT_CONNECTED"
+ msgid "not connected"
+ msgstr "未连接"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_WHY_ID_FIVE"
+-msgid "A room ID has 5 digits"
+-msgstr "群组 ID 为 5 位数字"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ALL_ROOMS"
+ msgid "All rooms"
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 3083af4..6734df5 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -3101,7 +3101,7 @@ static contact_t ced_contact;		// a contact read for a row (static: the UI task'
+ // The Network row (docs/spec/dmr-networks.md 10): the network a DMR, P25, NXDN or D-STAR channel is on, one of those
+ // the codeplug defines. It is no part of the channel's record: a binding beside it, written when the channel is saved
+ #if CONFIG_DMR_NETWORKS && CONFIG_CHANNEL_EDIT
+-#define CED_NO_BIND	{ UI_NET_NO_NET, UI_NET_NO_NET, 6, 0 }
++#define CED_NO_BIND	{ UI_NET_NO_NET, UI_NET_NO_NET, 6, 0, "" }
+ static ui_net_bind_t ced_nb = CED_NO_BIND, ced_nb_orig = CED_NO_BIND;
+ 
+ // A plain DMR channel: the one kind a binding's prefix and default talkgroup are for
+@@ -3117,14 +3117,11 @@ static bool ced_net_fits(const ui_net_def_t *d)
+ {
+ 	uint8_t mode = ced_is_dstar(&ced_ch) ? UI_NET_MODE_DSTAR : ced_net_dmr() ? UI_NET_MODE_DMR :
+ 		       ced_is_p25(&ced_ch) ? UI_NET_MODE_P25 : ced_is_nxdn(&ced_ch) ? UI_NET_MODE_NXDN : 0;
+-	if (d->dialed && (mode == UI_NET_MODE_P25 || mode == UI_NET_MODE_NXDN))
+-		return false;	// those are always direct
+ #if CONFIG_NXDN
+ 	if (mode == UI_NET_MODE_NXDN && ced_air.nxdn.trunk)
+ 		return false;	// a Type-C trunked channel: a site's control channel, no hotspot behind it
+ #endif
+-	return mode != 0 && d->kind != 3 && (d->kind == 2) == (mode == UI_NET_MODE_DSTAR) &&	// (3: the D-STAR call list,
+-	       (d->modes == 0 || (d->modes & mode) != 0);						// every D-STAR channel's)
++	return ui_net_mode_fits(mode, d);
+ }
+ 
+ // Whether network n is there and fits
+@@ -3182,13 +3179,78 @@ static uint8_t ced_net_next(uint8_t n)
+ 	return UI_NET_NO_NET;
+ }
+ 
++// The Link to row (dmr-networks.md 10): the target Home's 9 held links, kept in the binding with or without a
++// network. What it is depends on the channel: a direct DMR network's is its default talkgroup (the row keeps that
++// name), a dialed one's an entry, a P25 or NXDN network's a talk group, D-STAR's a reflector and module, a Wires-X
++// room on YSF, a reflector and module on M17. A channel without a Link screen has none
++enum { CED_LK_NONE, CED_LK_DEFAULT, CED_LK_NUMBER, CED_LK_TG, CED_LK_DSTAR, CED_LK_ROOM, CED_LK_M17 };
++static uint8_t ced_lk;			// the kind the target in ced_nb is
++static char ced_link_text[10];		// a D-STAR or M17 target being typed
++
++static uint8_t ced_link_kind(void)
++{
++	ui_net_def_t d;
++	if (ced_is_dstar(&ced_ch))
++		return CED_LK_DSTAR;
++	if (CONFIG_YSF_WIRESX && ced_is_ysf(&ced_ch))
++		return CED_LK_ROOM;
++	if (ced_is_m17(&ced_ch))
++		return CED_LK_M17;
++	if (ced_nb.net == UI_NET_NO_NET)
++		return CED_LK_NONE;
++	if (ced_net_dmr())
++		return ui_svc_net_def(ced_nb.net, &d) && d.dialed ? CED_LK_NUMBER : CED_LK_DEFAULT;
++	return ced_is_p25(&ced_ch) || ced_is_nxdn(&ced_ch) ? CED_LK_TG : CED_LK_NONE;
++}
++
++// The row's value: the target, "None" without one (a direct network's default: the contact)
++static void ced_link_value(sbuf_t *b)
++{
++	char m[9];
++	if (ced_lk == CED_LK_M17 ? ced_nb.link[0] == '\0' : ced_nb.def_tg == 0)
++		sb_str(b, ced_lk == CED_LK_DEFAULT ? TR(CHAN_VALUE_NET_CONTACT, "The contact") : TR(VALUE_NONE, "None"));
++	else if (ced_lk == CED_LK_M17)
++		sb_str(b, ced_nb.link);
++	else if (ced_lk == CED_LK_DSTAR && ui_net_module_text(ced_nb.def_tg, m))
++		sb_str(b, m);
++	else
++		sb_u32(b, ced_nb.def_tg, ced_lk == CED_LK_ROOM ? 5 : 1);	// a room's ID keeps its leading zeros
++}
++
++// A D-STAR or M17 target typed: "REF001 C", "M17-USA A"; nothing typed is none
++static void ced_link_kept(void)
++{
++	size_t n = strlen(ced_link_text);
++	if (ced_lk == CED_LK_M17) {
++		if (n != 0 && (n != 9 || ced_link_text[8] == ' ')) {
++			ui_toast(TR(M17_WHY_REFLECTOR_NAME, "Name and module: M17-USA A"));
++			return;
++		}
++		memcpy(ced_nb.link, ced_link_text, sizeof ced_nb.link);
++	} else {
++		uint32_t v = n != 0 ? ui_net_module_number(ced_link_text) : 0;
++		if (n != 0 && v == 0) {
++			ui_toast(TR(NET_WHY_MODULE, "Reflector and module: REF001 C"));
++			return;
++		}
++		ced_nb.def_tg = v;
++	}
++	ui_dirty();
++}
++
+ static void ced_net_read(uint16_t num, const char *name)
+ {
+ 	ui_svc_net_of(num, name, &ced_nb);	// channel 0 is on none
+-	// A binding the loader made to a network that is not one for this channel is not the editor's to judge: the
+-	// row says None, and saving leaves the record alone unless a network is picked
++	// A binding the loader made to a network that is not one for this channel (or a channel whose mode changed
++	// since) is not the editor's to judge: its number is that network's, no link target here (dmr-networks.md 2.4).
++	// The rows say None, and saving leaves the record exactly as found unless a network is picked or a Link to set
+ 	if (ced_nb.net != UI_NET_NO_NET && !ced_net_ok(ced_nb.net))
+ 		ced_nb = (ui_net_bind_t)CED_NO_BIND;
++	ced_lk = ced_link_kind();
++	if (ced_lk == CED_LK_NONE) {
++		ced_nb.def_tg = 0;
++		ced_nb.link[0] = '\0';
++	}
+ 	ced_nb_orig = ced_nb;
+ }
+ #endif
+@@ -3303,10 +3365,11 @@ static bool ced_changed(uint8_t r)
+ #if CONFIG_DMR_NETWORKS
+ 		// The rows under it are a DMR channel's: on another they are not shown, so they never count as a change. The
+ 		// width is shown with a prefix only, and the line of what is sent is no setting
+-		return r == CE_NET ? ced_nb.net != ced_nb_orig.net : !ced_net_dmr() || r == CE_NET_SENDS ? false :
++		return r == CE_NET ? ced_nb.net != ced_nb_orig.net :
++		       r == CE_NET_TG ? ced_nb.def_tg != ced_nb_orig.def_tg || strcmp(ced_nb.link, ced_nb_orig.link) != 0 :
++		       !ced_net_dmr() || r == CE_NET_SENDS ? false :
+ 		       r == CE_NET_PREFIX ? ced_nb.prefix != ced_nb_orig.prefix :
+-		       r == CE_NET_WIDTH ? ced_nb.prefix <= 9 && ced_nb.width != ced_nb_orig.width :
+-		       ced_nb.def_tg != ced_nb_orig.def_tg;
++		       ced_nb.prefix <= 9 && ced_nb.width != ced_nb_orig.width;
+ #else
+ 		return false;
+ #endif
+@@ -3728,22 +3791,29 @@ static void ced_build(void)
+ 	// A network the mode stepped to has no use for goes with the step; the row is there when there is one to pick
+ 	if (ced_nb.net != UI_NET_NO_NET && !ced_net_ok(ced_nb.net))
+ 		ced_nb.net = UI_NET_NO_NET;
+-	if (ced_nb.net == UI_NET_NO_NET || !ced_net_dmr()) {	// and what a hotspot or a default is to it
++	if (ced_nb.net == UI_NET_NO_NET || !ced_net_dmr()) {	// and what a hotspot is to it
+ 		ced_nb.prefix = UI_NET_NO_NET;
+ 		ced_nb.width = 6;
++	}
++	uint8_t lk = ced_link_kind();
++	if (lk != ced_lk) {	// a link target (a default talkgroup) is one mode's and one network's: it goes with the step
+ 		ced_nb.def_tg = 0;
++		ced_nb.link[0] = '\0';
++		ced_lk = lk;
+ 	}
+ 	bool net_row = !into && (ced_nb.net != UI_NET_NO_NET || ced_net_next(UI_NET_NO_NET) != UI_NET_NO_NET);
+ 	bool net_dmr_rows = net_row && ced_nb.net != UI_NET_NO_NET && ced_net_dmr();
++	bool link_row = !into && lk != CED_LK_NONE;
+ 	ui_net_def_t nd;	// a dialed network's PTT goes to its gateway: no default talkgroup is sent
+ 	bool net_sends = net_dmr_rows && ui_svc_net_def(ced_nb.net, &nd) && !nd.dialed;
+ 	bool net_width = net_dmr_rows && ced_nb.prefix <= 9;
+ #else
+-	bool net_row = false, net_dmr_rows = false, net_sends = false, net_width = false;
++	bool net_row = false, net_dmr_rows = false, net_sends = false, net_width = false, link_row = false;
+ #endif
+ 	for (uint8_t r = 0; r < CE_COUNT; r++) {
+ 		if (r >= CE_NET && r <= CE_NET_SENDS) {
+-			if (r == CE_NET ? net_row : r == CE_NET_WIDTH ? net_width : r == CE_NET_SENDS ? net_sends : net_dmr_rows)
++			if (r == CE_NET ? net_row : r == CE_NET_WIDTH ? net_width : r == CE_NET_SENDS ? net_sends :
++			    r == CE_NET_TG ? link_row : net_dmr_rows)
+ 				ced_rows[ced_n++] = r;
+ 			continue;
+ 		}
+@@ -4073,6 +4143,9 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+ 		CONFIG_P25_ALIAS && r == CE_ALIAS1 && ced_is_p25(ch) ? TR(CHAN_LABEL_TALKER_ALIAS, "Talker alias") :
+ 		r == CE_CODE && ced_is_nxdn(ch) ? "RAN" : r == CE_CODE && ced_is_ysf(ch) ? "DG-ID" :
+ 		r == CE_CODE && ced_is_m17(ch) ? "CAN" :
++#if CONFIG_DMR_NETWORKS && CONFIG_CHANNEL_EDIT
++		r == CE_NET_TG && ced_lk != CED_LK_DEFAULT ? TR(CHAN_LABEL_LINK_TO, "Link to") :
++#endif
+ 		r == CE_RATE && ced_is_ysf(ch) ? TR(CHAN_LABEL_DATA_TYPE, "Data type") : tr(labels[r]));
+ #if CONFIG_ZONE_SHARE
+ 	if (r == CE_SHARE && !(feats() & UI_FEAT_ZONE_SHARE))
+@@ -4128,10 +4201,7 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+ 		sb_u32(&b, ced_nb.width, 1);
+ 		break;
+ 	case CE_NET_TG:
+-		if (ced_nb.def_tg != 0)
+-			sb_u32(&b, ced_nb.def_tg, 1);
+-		else
+-			sb_str(&b, TR(CHAN_VALUE_NET_CONTACT, "The contact"));
++		ced_link_value(&b);
+ 		break;
+ 	case CE_NET_SENDS: {	// read only: what PTT calls with the default talkgroup
+ 		uint32_t id;
+@@ -4533,7 +4603,8 @@ static void ced_save(bool as_new)
+ 	// binding only if it is already there. One it can't take (the binding saved before is not written yet) leaves the
+ 	// rows marked as changed, so Back asks and the next save writes it, and the toast says so
+ 	bool net_lost = false, net_taken = false;
+-	if (ced_nb.net != UI_NET_NO_NET || ced_nb_orig.net != UI_NET_NO_NET) {
++	if (ced_nb.net != UI_NET_NO_NET || ced_nb_orig.net != UI_NET_NO_NET || ced_nb.def_tg != 0 ||
++	    ced_nb_orig.def_tg != 0 || ced_nb.link[0] != '\0' || ced_nb_orig.link[0] != '\0') {
+ 		net_taken = ui_svc_net_bind(num, ced_ch.name, &ced_nb);
+ 		net_lost = !net_taken;
+ 	}
+@@ -4859,6 +4930,14 @@ static void ced_commit(void)
+ 	}
+ #if CONFIG_DMR_NETWORKS
+ 	case CE_NET_TG:
++		if (ced_lk == CED_LK_ROOM && ced_len != 0 && ced_len != 5 && ced_val != 0) {
++			ui_toast(TR(WX_WHY_ID_FIVE, "A room ID has 5 digits"));	// (0 is none)
++			return;
++		}
++		if (ced_lk == CED_LK_TG && ced_val > 65535) {
++			ui_toast(TR(NET_WHY_NUMBER, "Not a number of this network"));
++			return;
++		}
+ 		if (ced_len > 0 && !ced_net_tg_fits((uint32_t)ced_val)) {
+ 			ui_toast(TR(CHAN_TOAST_NET_TG_LONG, "Too long for the hotspot prefix"));
+ 			return;
+@@ -5203,7 +5282,8 @@ static void chinfo_select(uint16_t i, bool hold)
+ 		if (ced_nb.net != was) {	// a prefix, its width and a default are one network's
+ 			ced_nb.prefix = UI_NET_NO_NET;
+ 			ced_nb.width = 6;
+-			ced_nb.def_tg = 0;
++			if (ced_lk != CED_LK_DSTAR)	// (a D-STAR reflector is linked by name, list or not)
++				ced_nb.def_tg = 0;
+ 		}
+ 		break;
+ 	}
+@@ -5248,11 +5328,26 @@ static void chinfo_select(uint16_t i, bool hold)
+ 		ui_toast(TR(CHAN_TOAST_KEY_HINT, "Up/Dn loaded keys  * new key"));
+ #endif
+ 		break;
++#endif
++#if CONFIG_DMR_NETWORKS
++	case CE_NET_TG:
++		if (ced_lk == CED_LK_DSTAR || ced_lk == CED_LK_M17) {	// a reflector and module, as text
++			if (ced_lk == CED_LK_M17)
++				str_copy(ced_link_text, sizeof ced_link_text, ced_nb.link[0] != '\0' ? ced_nb.link : "M17-");
++			else if (!ui_net_module_text(ced_nb.def_tg, ced_link_text))
++				str_copy(ced_link_text, sizeof ced_link_text, "REF");
++			ui_menu_text_open(ced_link_text, ced_lk == CED_LK_M17 ? 9 : 8, ced_link_kept);
++			break;
++		}
++		ced_edit = r;	// digits, as the rows below
++		ced_len = 0;
++		ced_val = 0;
++		ced_digits[0] = 0;
++		break;
+ #endif
+ 	case CE_RX:
+ 	case CE_TX:
+ 	case CE_ID:
+-	case CE_NET_TG:
+ 	case CE_ANI_ID:
+ 		ced_edit = r;
+ 		ced_len = 0;
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index 772f7cb..bb785bc 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -257,6 +257,13 @@ bool ui_m17_tick(uint32_t now);			// what became of a command; true: redraw
+ extern const ui_scr_def_t ui_net_link_screen, ui_net_dir_screen, ui_net_find_screen;
+ void ui_net_reset(void);			// at ui_app_init
+ void ui_net_link_open(void);			// the Link screen, or a toast on a classic channel
++// A D-STAR reflector and module as a directory number (type x 100000 + reflector x 100 + module, A = 1) and back:
++// "REF001 C" is 100103; text: "REF001C" or "ref001 c", 0 when it is none; out: false when the number is none
++bool ui_net_module_text(uint32_t number, char out[9]);
++uint32_t ui_net_module_number(const char *text);
++// Whether a definition is one for a channel of mode (UI_NET_MODE_*, 0: Fusion, M17, any other: none is):
++// dmr-networks.md 10 Fits. The channel editor's Network row and hold 9 both ask it
++bool ui_net_mode_fits(uint8_t mode, const ui_net_def_t *d);
+ bool ui_net_link_on(const radio_view_t *v);	// tile 9 is Link: a network channel, or any D-STAR channel
+ bool ui_net_air_on(const radio_view_t *v);	// a P25 or NXDN channel on a network
+ const char *ui_net_air_name(const radio_view_t *v);	// ... its talk group's name for Home, "" without one
+diff --git a/core/ui/ui_net.c b/core/ui/ui_net.c
+index fdee6c8..95647ca 100644
+--- a/core/ui/ui_net.c
++++ b/core/ui/ui_net.c
+@@ -96,7 +96,7 @@ static bool dstar_mode(const radio_view_t *v)
+ }
+ 
+ // A directory number of a D-STAR channel as its reflector and module, "REF001 C"; false when it is not one
+-static bool module_text(uint32_t number, char out[9])
++bool ui_net_module_text(uint32_t number, char out[9])
+ {
+ 	static const char types[3][4] = { "REF", "DCS", "XRF" };
+ 	uint32_t type = number / 100000u, refl = number / 100u % 1000u, mod = number % 100u;
+@@ -113,9 +113,16 @@ static bool module_text(uint32_t number, char out[9])
+ 	return true;
+ }
+ 
+-#if NET_TEXT
+-// What is typed for one, "REF001C" or "ref001 c", as its number (0: not one)
+-static uint32_t module_number(const char *text)
++bool ui_net_mode_fits(uint8_t mode, const ui_net_def_t *d)
++{
++	if (d->dialed && (mode == UI_NET_MODE_P25 || mode == UI_NET_MODE_NXDN))
++		return false;	// those are always direct
++	return mode != 0 && d->kind != 3 && (d->kind == 2) == (mode == UI_NET_MODE_DSTAR) &&	// (3: the D-STAR call list,
++	       (d->modes == 0 || (d->modes & mode) != 0);						// every D-STAR channel's)
++}
++
++// What is typed for one, "REF001C" or "ref001 c", as its number (0: not one). Spaces are passed over
++uint32_t ui_net_module_number(const char *text)
+ {
+ 	char s[8];
+ 	unsigned n = 0;
+@@ -138,7 +145,6 @@ static uint32_t module_number(const char *text)
+ 	}
+ 	return type * 100000u + refl * 100u + (uint32_t)(s[6] - 'A') + 1u;
+ }
+-#endif
+ 
+ static bool refresh(void)
+ {
+@@ -228,7 +234,7 @@ static bool dstar_call(uint32_t number, uint8_t what)
+ 	char ur[8], module[9], heard[21];
+ 	memset(ur, ' ', sizeof ur);
+ 	if (what == 0) {
+-		if (!module_text(number, module))
++		if (!ui_net_module_text(number, module))
+ 			return false;
+ 		memcpy(ur, module, 6);
+ 		ur[6] = module[7];
+@@ -545,7 +551,7 @@ static void entry_item(ui_item_t *it, uint32_t number, const char *name, bool fa
+ 	}
+ #endif
+ 	if (nt.dstar)
+-		(void)module_text(number, module);
++		(void)ui_net_module_text(number, module);
+ 	if (name[0] != '\0') {
+ 		str_copy(it->label, sizeof it->label, name);
+ 	} else if (nt.dstar) {
+@@ -817,7 +823,7 @@ static void link_item(uint16_t i, ui_item_t *it)
+ // A reflector and module typed on a D-STAR channel: the gateway is asked to link to it
+ static void dial_kept(void)
+ {
+-	uint32_t number = module_number(nt.dial);
++	uint32_t number = ui_net_module_number(nt.dial);
+ 	if (nt.dial[0] == '\0')
+ 		return;		// nothing typed: nothing sent
+ 	if (number == 0)
+diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
+index b4c2af0..7b305ae 100644
+--- a/docs/user/07-channels-zones-vfo.md
++++ b/docs/user/07-channels-zones-vfo.md
+@@ -375,7 +375,18 @@ silent.
+   one on a network is on it too; a copy made with **Copy here** is on none. Host tested only.
+ - A DMR channel on a network has two more rows. **Hotspot prefix** is the digit a hotspot puts before that
+   network's numbers: **OK** steps None, 0 to 9. **Default TG** is the talkgroup the channel starts on: **OK**, type
+-  the network's number, **OK**; 0 means the channel's contact. Picking another network clears both.
++  the network's number, **OK**; 0 means the channel's contact. Picking another network clears both. On a network
++  you dial (a reflector's modules), the row is **Link to**: the entry the channel links.
++- **Link to** keeps what the channel's Link connects to, one target a channel: a P25 or NXDN talk group (on a
++  network), a D-STAR reflector and module (`REF001 C`), a Wires-X room's five digits (`00014`, leading zeros kept)
++  or an M17 reflector and module (`M17-USA A`). D-STAR, YSF and M17 channels have the row with or without a
++  network. **OK** opens it: digits for a number, text entry for a reflector; empty or 0 is none. Save the channel to
++  keep it. Choosing the channel sends nothing. A channel loaded onto a network that is not for its mode (a DMR network
++  on what is now a YSF channel) shows None in both rows, and saving the channel leaves that alone until you pick a
++  network or set a **Link to**. **Network** set to None takes the network off; on a DMR, P25 or NXDN channel the
++  **Link to** goes with it, while a D-STAR reflector stays. A **Default TG** saved earlier on a network you dial now
++  shows as its **Link to**: set it to None if you do not want it. **Save as new channel** and a new channel made
++  from this one keep the **Link to**; **Copy here** does not.
+ - **OK** on Mode steps to NXDN, then YSF, then FM, then DMR, then back to P25 with its settings as they were, so a slip costs nothing.
+   Saving the channel as FM or DMR removes its P25 settings: the radio asks first ("Save as FM?"), and "No, keep editing" is the
+   default. **Save as new channel** leaves the P25 channel as it is.
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 9c8e26f..b9cd115 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -59,6 +59,8 @@
+ //   allmodes            the radio runs every mode of the build: the channel editor offers them all (p25, nxdn and
+ //                       dstar turn one on)
+ //   netdefs             the codeplug defines the simulated networks (the channel editor's Network row); net: does too
++//   nettarget:<target>  the channel on view's saved link target (Link to): digits, REF001_C (D-STAR), or text
++//                       (M17-USA_A); check nettext= (its text) and netdef= (its number)
+ //   net:bm|sx|fd|off|refuse|ok   the channel on view is a repeater on a network (CONFIG_DMR_NETWORKS): bm BrandMeister
+ //                       (direct, default talkgroup 3100), sx SystemX through a hotspot with prefix 4 (dialed), fd
+ //                       FreeDMR Dial-a-TG (dialed, the slot locked); off a classic channel again; refuse / ok whether
+@@ -1660,7 +1662,8 @@ enum { NET_SIM_NONE, NET_SIM_BM, NET_SIM_SX, NET_SIM_FD,
+ static uint8_t net_sim_of[1025];	// by channel number
+ static uint8_t net_sim_pre[1025];	// the binding's prefix, NET_NONE none
+ static uint8_t net_sim_wid[1025];	// the digits after it
+-static uint32_t net_sim_def[1025];	// and its default talkgroup
++static uint32_t net_sim_def[1025];	// and its default talkgroup (the link target as a number)
++static char net_sim_text[1025][10];	// its link target as text (M17)
+ static bool net_sim_refuse;
+ static bool net_sim_anymode;		// the definitions name no modes (netanymode)
+ static bool net_sim_defs;		// the codeplug defines the networks: any net: token, or netdefs
+@@ -1895,11 +1898,16 @@ void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b)
+ 	b->net = b->prefix = UI_NET_NO_NET;
+ 	b->width = 6;
+ 	b->def_tg = 0;
++	b->link[0] = '\0';
++	ui_net_def_t d;
++	if (ch >= 1 && ch <= 1024 && (net_sim_of[ch] == NET_SIM_NONE || ui_svc_net_def((uint8_t)(net_sim_of[ch] - 1u), &d))) {
++		b->def_tg = net_sim_def[ch];	// a link target with no network or one defined (a network gone: none)
++		memcpy(b->link, net_sim_text[ch], sizeof b->link);
++	}
+ 	if (ch >= 1 && ch <= 1024 && net_sim_of[ch] != NET_SIM_NONE) {
+ 		b->net = (uint8_t)(net_sim_of[ch] - 1u);
+ 		b->prefix = net_sim_pre[ch];
+ 		b->width = net_sim_wid[ch];
+-		b->def_tg = net_sim_def[ch];
+ 	}
+ }
+ bool ui_svc_net_def(uint8_t n, ui_net_def_t *d)
+@@ -1941,6 +1949,7 @@ void ui_svc_net_poll(void)
+ 	if (b->width >= 1 && b->width <= 7)
+ 		net_sim_wid[ch] = b->width;
+ 	net_sim_def[ch] = b->def_tg;
++	memcpy(net_sim_text[ch], b->link, sizeof net_sim_text[ch]);
+ 	sim_rec.net_binds++;
+ 	if (!view.vfo && ch == view.channel_number) {
+ 		default_target();
+@@ -4050,6 +4059,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+ 	memset(net_sim_pre, NET_NONE, sizeof net_sim_pre);
+ 	memset(net_sim_wid, 6, sizeof net_sim_wid);
+ 	memset(net_sim_def, 0, sizeof net_sim_def);
++	memset(net_sim_text, 0, sizeof net_sim_text);
+ 	memset(net_sim_tg, 0, sizeof net_sim_tg);
+ 	memset(net_sim_link, 0, sizeof net_sim_link);
+ 	net_sim_refuse = net_sim_keep = net_sim_defs = net_sim_anymode = net_sim_bindfail = net_sim_vfo_kept = false;
+@@ -4462,11 +4472,24 @@ static bool check(const char *kv, char *err, size_t len)
+ 	else if (strcmp(key, "netprefix") == 0) snprintf(got, sizeof got, "%u", view.vfo ? 0u : net_sim_pre[view.channel_number]);	// 255 none
+ 	else if (strcmp(key, "netwidth") == 0) snprintf(got, sizeof got, "%u", view.vfo ? 0u : net_sim_wid[view.channel_number]);
+ 	else if (strcmp(key, "netdef") == 0) snprintf(got, sizeof got, "%u", view.vfo ? 0u : (unsigned)net_sim_def[view.channel_number]);
++	else if (strcmp(key, "nettext") == 0) {	// the link target's text, its spaces as _
++		snprintf(got, sizeof got, "%s", view.vfo ? "" : net_sim_text[view.channel_number]);
++		for (char *q = got; *q; q++)
++			if (*q == ' ')
++				*q = '_';
++	}
+ 	else if (strcmp(key, "netof") == 0) snprintf(got, sizeof got, "%u", view.vfo ? 0u : net_sim_of[view.channel_number]);	// 0 none, 1 BrandMeister ...
+ 	else if (strcmp(key, "netat") == 0) {	// netat=<channel>,<network as netof>: a channel other than the one on view
+ 		unsigned n = (unsigned)strtoul(want, NULL, 10);
+ 		snprintf(got, sizeof got, "%u,%u", n, n >= 1 && n <= 1024 ? net_sim_of[n] : 0u);
+ 	}
++	else if (strcmp(key, "netdefat") == 0 || strcmp(key, "nettextat") == 0) {	// <channel>,<its link target>
++		unsigned n = (unsigned)strtoul(want, NULL, 10);
++		if (key[3] == 'd')
++			snprintf(got, sizeof got, "%u,%u", n, n >= 1 && n <= 1024 ? net_sim_def[n] : 0u);
++		else
++			snprintf(got, sizeof got, "%u,%s", n, n >= 1 && n <= 1024 ? net_sim_text[n] : "");
++	}
+ 	else if (strcmp(key, "netcalls") == 0) snprintf(got, sizeof got, "%u", sim_rec.net_calls);
+ 	else if (strcmp(key, "dsur") == 0) {	// the D-STAR command sent last, its spaces as dots
+ 		snprintf(got, sizeof got, "%s", ds_sim_ur);
+@@ -5605,6 +5628,20 @@ static bool run_token(char *t, char *err, size_t len)
+ 		net_sim_calls_on = true;
+ 		return true;
+ 	}
++	if (strcmp(t, "nettarget") == 0 && arg != NULL) {	// the channel on view's link target (Link to): digits, a
++		if (view.vfo)					// D-STAR reflector ("REF001_C"), else text ("M17-USA_A")
++			return false;
++		char text[10];
++		snprintf(text, sizeof text, "%s", arg);
++		for (char *q = text; *q; q++)
++			if (*q == '_')
++				*q = ' ';
++		uint32_t number = (uint32_t)strtoul(text, NULL, 10), module = ui_net_module_number(text);
++		net_sim_def[view.channel_number] = number != 0 ? number : module;
++		snprintf(net_sim_text[view.channel_number], sizeof net_sim_text[0], "%s",
++			 number != 0 || module != 0 ? "" : text);
++		return true;
++	}
+ 	if (strcmp(t, "netdefs") == 0) {	// the codeplug defines the networks, no channel is on one yet
+ 		net_sim_defs = true;
+ 		return true;
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index dcac272..fcaf797 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -218,7 +218,7 @@ static const flow_t flows[] = {
+ 	{ "Net editor: the network goes with the mode", "net:bm", "ok 5 ok down down ok long:ok", "netof=0 netbinds=1", 8, true },
+ 	{ "Net editor: a new channel from one on a network is on it", "net:bm", "ok 5 up up up ok long:ok", "toast=Saved_as_channel_41 netbinds=1", 7, true },
+ 	{ "Net editor: a default longer than the prefix's width is refused", "net:sx", "ok 5 ok down down down down down down ok 1 2 3 4 5 6 7 ok",
+-	  "focus=Default_TG toast=Too_long_for_the_hotspot_prefix", 18, false },
++	  "focus=Link_to toast=Too_long_for_the_hotspot_prefix", 18, false },
+ 	{ "Net editor: six digits fit", "net:sx", "ok 5 ok down down down down down down ok 1 2 3 4 5 6 ok long:ok", "netdef=123456 netprefix=4", 18, true },
+ 	{ "Net editor: a prefix stepped onto a long default clears it", "net:bm", "ok 5 ok down down down down down ok 1 2 3 4 5 6 7 ok up ok down down",
+ 	  "focus=Default_TG shows=The_contact", 21, false },
+@@ -230,7 +230,7 @@ static const flow_t flows[] = {
+ 	  "netwidth=7 netprefix=4 netbinds=1", 10, true },
+ 	{ "Net editor: 1 follows 7", "net:sx", "ok 5 ok down down down down down ok ok long:ok", "netwidth=1 netbinds=1", 11, true },
+ 	{ "Net editor: a width kept with the prefix gone", "net:sx", "ok 5 ok down down down down down ok up ok ok ok ok ok ok down",
+-	  "focus=Default_TG hides=Width netwidth=6", 17, false },
++	  "focus=Link_to hides=Width netwidth=6", 17, false },
+ 	{ "Net editor: another network starts 6 wide", "net:sx", "ok 5 ok down down down down down ok up up ok down ok down",
+ 	  "focus=Width shows=6", 15, false },
+ 	{ "Net editor: the width goes with the mode", "net:sx", "ok 5 ok down down down down down ok up up up ok long:ok",
+@@ -268,6 +268,58 @@ static const flow_t flows[] = {
+ 	{ "Net editor: D-STAR is offered its own kind only", "dstar dlmode:dstar netdefs", "ok 5 up up up ok down down down ok",
+ 	  "focus=Network shows=D-STAR_nets hides=BrandMeister", 10, false },
+ 	{ "Net editor: and None after it", "dstar dlmode:dstar netdefs", "ok 5 up up up ok down down down ok ok", "focus=Network shows=None", 11, false },
++#endif
++	// Link to (dmr-networks.md 10): the target Home's 9 held links, in the binding with or without a network. A dialed
++	// network's entry, a P25 or NXDN network's talk group, D-STAR's reflector, a Wires-X room, an M17 reflector
++	{ "Link to: a dialed network's entry", "net:sx nettarget:4001", "ok 5 ok down down down down down down",
++	  "focus=Link_to shows=4001", 9, false },
++	{ "Link to: a direct network's is its default talkgroup", "net:bm", "ok 5 ok down down down down down",
++	  "focus=Default_TG hides=Link_to", 8, false },
++	{ "Link to: none on a classic DMR channel", "netdefs", "ok 5 ok down down down", "hides=Link_to", 6, false },
++	{ "Link to: 0 is none", "net:sx nettarget:4001", "ok 5 ok down down down down down down ok 0 ok long:ok",
++	  "netdef=0 netof=2 netbinds=1", 14, true },
++#if CONFIG_P25
++	{ "Link to: a P25 network's talk group", "p25 chkind:3,p25 netdefs", "ok 5 ok down down down ok down ok 1 0 2 0 0 ok long:ok",
++	  "netdef=10200 netof=4 netbinds=1", 17, true },
++	{ "Link to: a talk group past 65535 is refused", "p25 chkind:3,p25 netdefs", "ok 5 ok down down down ok down ok 6 5 5 3 6 ok",
++	  "focus=Link_to toast=Not_a_number_of_this_network", 15, false },
++	{ "Link to: none without a network on P25", "p25 chkind:3,p25 netdefs", "ok 5 ok down down down", "focus=Network hides=Link_to", 6, false },
++#endif
++#if CONFIG_DSTAR
++	{ "Link to: a D-STAR reflector, with no network", "dstar chkind:3,dstar nettarget:REF001_C", "ok 5 ok down down down",
++	  "focus=Link_to shows=REF001_C", 6, false },
++	{ "Link to: a D-STAR reflector typed is checked", "dstar chkind:3,dstar", "ok 5 ok down down down ok ok",
++	  "toast=Reflector_and_module:_REF001_C", 8, false },
++	{ "Link to: kept as it was typed", "dstar chkind:3,dstar nettarget:REF001_C", "ok 5 ok down down down ok ok long:ok",
++	  "toast=No_changes_to_save netdef=100103", 9, true },
++	{ "Link to: a D-STAR channel on a network keeps its reflector on a save", "dstar chkind:3,dstar dlmode:dstar net:ds nettarget:REF001_C",
++	  "ok 5 ok down down down down", "focus=Link_to shows=REF001_C shows=D-STAR_nets", 7, false },
++	{ "Link to: a D-STAR reflector stays when a reflector list is picked", "dstar chkind:3,dstar netdefs nettarget:REF001_C",
++	  "ok 5 ok down down down ok down", "focus=Link_to shows=REF001_C shows=D-STAR_nets", 8, false },
++#endif
++#if CONFIG_YSF_WIRESX
++	{ "Link to: a Fusion channel's room", "chkind:3,ysf", "ok 5 ok down down down", "focus=Link_to shows=None", 6, false },
++	{ "Link to: a room typed, saved with no network", "chkind:3,ysf", "ok 5 ok down down down ok 0 0 0 1 4 ok long:ok",
++	  "netdef=14 netof=0 netbinds=1", 14, true },
++	// A binding to a network that does not fit the channel (the loader's, or a mode changed since: a DMR network on what
++	// is now a Fusion or M17 channel) has no link target (dmr-networks.md 2.4): its number is the network's. The rows
++	// say None, and a save of something else leaves the record exactly as it was (BM, its default 3100)
++	{ "Link to: a DMR network's default is no room", "net:bm chkind:3,ysf", "ok 5 ok down down down",
++	  "focus=Link_to shows=None hides=03100", 6, false },
++	{ "Link to: and saving RX only leaves that binding as it was", "net:bm chkind:3,ysf",
++	  "ok 5 ok down down down down down down down down down down ok long:ok",
++	  "toast=Saved_channel_3 netof=1 netdef=3100 netbinds=0", 15, true },
++	{ "Link to: a room set there replaces it", "net:bm chkind:3,ysf", "ok 5 ok down down down ok 0 0 0 1 4 ok long:ok",
++	  "netof=0 netdef=14 netbinds=1", 14, true },
++	{ "Link to: a room keeps its leading zeros", "chkind:3,ysf nettarget:14", "ok 5 ok down down down", "focus=Link_to shows=00014", 6, false },
++	{ "Link to: a room has five digits", "chkind:3,ysf", "ok 5 ok down down down ok 1 4 ok", "toast=A_room_ID_has_5_digits", 10, false },
++	{ "Link to: the room goes with the mode", "chkind:3,ysf nettarget:14", "ok 5 ok down down ok", "focus=Mode hides=Link_to", 6, false },
++#endif
++#if CONFIG_M17
++	{ "Link to: an M17 reflector", "chkind:3,m17 nettarget:M17-USA_A", "ok 5 ok down down down", "focus=Link_to shows=M17-USA_A", 6, false },
++	{ "Link to: a DMR network's default is no M17 reflector", "net:bm chkind:3,m17", "ok 5 ok down down down",
++	  "focus=Link_to shows=None", 6, false },
++	{ "Link to: an M17 reflector needs its module", "chkind:3,m17", "ok 5 ok down down down ok ok", "toast=Name_and_module:_M17-USA_A", 8, false },
+ #endif
+ 	// One storage job at a time, as on the radio (jobslot): the channel's write is posted first and the binding waits
+ 	// for it (issue 1: it was refused every time, and Back asked to discard). Saved, Back leaves without asking, and
+@@ -288,6 +340,18 @@ static const flow_t flows[] = {
+ 	// binding was handed over first, so the failure finds it and drops it (it was written for a channel that wasn't)
+ 	{ "Net slot: a channel write that fails at once takes its binding too", "jobslot netdefs cpfail:now",
+ 	  "ok 5 ok down down down ok long:ok wait:300", "netof=0 netbinds=0", 8, false },
++	// A link target is the binding's: Save as new channel and a new channel from current carry it as they carry the
++	// network (dmr-networks.md 10); Copy here never copies a binding, nor its target
++#if CONFIG_YSF_WIRESX
++	{ "Net slot: Save as new channel keeps the link target", "jobslot chkind:3,ysf nettarget:14", "ok 5 ok up ok back",
++	  "screen=channels netbinds=1 netdefat=41,14 netdef=14", 6, true },
++	{ "Net slot: Copy here takes no link target", "jobslot dlmode:ysf nettarget:14", "ok 4 ctx ctx 3 long:ok wait:300",
++	  "netdefat=41,0 netbinds=0 netdef=14", 6, true },
++#endif
++#if CONFIG_M17
++	{ "Net slot: and so does a new channel from current", "jobslot dlmode:m17 nettarget:M17-AAAAA", "ok 5 up up up ok long:ok back",
++	  "screen=channels netbinds=1 nettextat=41,M17-AAAAA", 8, true },
++#endif
+ 	// Copy here never copies a binding (its Network row is not shown), whether the source is the channel in use or not
+ 	{ "Net slot: Copy here of the channel in use is on no network", "jobslot net:bm", "ok 4 ctx ctx 3 long:ok wait:300",
+ 	  "netat=41,0 netbinds=0 netof=1", 6, true },
+@@ -1274,13 +1338,13 @@ static const flow_t flows[] = {
+ 	  "focus=Mode shows=D-STAR hides=Color_code hides=RX_CTCSS", 1, false },
+ 	{ "D-STAR can save a stored channel", "dstar ok 5 ok down down ok", "long:ok",
+ 	  "writes=1 toast=Saved_channel_3 shows=D-STAR", 1, true },
+-	{ "D-STAR channel editor offers hotspot routing", "dstar ok 5 ok down down ok", "down down down",
+-	  "focus=RPT2 shows=URCALL shows=RPT1 shows=CQCQCQ shows=DIRECT", 3, false },
+-	{ "D-STAR channel editor refuses only one repeater field", "dstar ok 5 ok down down ok down down",
++	{ "D-STAR channel editor offers hotspot routing", "dstar ok 5 ok down down ok", "down down down down",
++	  "focus=RPT2 shows=URCALL shows=RPT1 shows=CQCQCQ shows=DIRECT", 4, false },
++	{ "D-STAR channel editor refuses only one repeater field", "dstar ok 5 ok down down ok down down down",
+ 	  "ok 2 long:1 3 0 2 2 ok long:ok", "writes=0 toast=Check_URCALL,_RPT1_and_RPT2", 9, true },
+-	{ "D-STAR channel editor saves and reloads hotspot routing", "dstar ok 5 ok down down ok down",
+-	  "ok 3 3 ok down ok 2 long:1 3 0 2 2 ok down ok 2 long:1 3 0 4 ok long:ok back ok down down down down down",
+-	  "writes=1 focus=RPT2 shows=A1D", 30, true },
++	{ "D-STAR channel editor saves and reloads hotspot routing", "dstar ok 5 ok down down ok down down",
++	  "ok 3 3 ok down ok 2 long:1 3 0 2 2 ok down ok 2 long:1 3 0 4 ok long:ok back ok down down down down down down",
++	  "writes=1 focus=RPT2 shows=A1D", 31, true },
+ #endif
+ 	// The Mode row steps FM, AM (where the radio receives it), DMR, P25, NXDN 4800, NXDN 9600. A DMR channel (3) goes on
+ 	// to P25 and NXDN; each keeps its own rows; saved, it is the stored channel in that mode

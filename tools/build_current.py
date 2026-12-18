@@ -609,6 +609,20 @@ def apply_branch_series(tree, dstar=True):
 	# A refused PTT (NO TX: a DMR repeater that did not answer, RX only, the TX timeout) on the Bubble cards, not the
 	# Classic Home (tester report, 2026-12-17)
 	run('git', 'apply', '--binary', PATCH_DIR / 'bubble-tx-denied.patch', cwd=tree)
+	# A channel's link target, one per channel in every mode, in its binding (key 0xD400+, with or without a network):
+	# a dialed entry, a P25/NXDN talk group, a D-STAR reflector and module, a Wires-X room, an M17 reflector (text);
+	# net_cfg.c, the storage job and net_write.py's `link` (owner, 2026-12-17)
+	run('git', 'apply', '--binary', PATCH_DIR / 'link-target-record.patch', cwd=tree)
+	# The channel editor's Link to row that sets it
+	run('git', 'apply', '--binary', PATCH_DIR / 'link-target-editor.patch', cwd=tree)
+	# Hold 9 on Home links the channel's link target as its Link would (no target: a toast; trunked: a speed dial)
+	run('git', 'apply', '--binary', PATCH_DIR / 'link-hold-9.patch', cwd=tree)
+	# "Asked" in every mode: a Wires-X connect or disconnect is confirmed only by a reply naming that room (or none);
+	# any other leaves it asked, shown so on Link and the tile; the radio never keys again by itself
+	run('git', 'apply', '--binary', PATCH_DIR / 'link-asked.patch', cwd=tree)
+	# Wires-X replies over a poor path: a Data FR frame kept with one good half, a status or link reply read from its
+	# first 60 bytes, and "Reply damaged" (not "No answer") for a reply that arrived and could not be read
+	run('git', 'apply', '--binary', PATCH_DIR / 'wiresx-rx-damaged.patch', cwd=tree)
 
 
 def main():

@@ -1,0 +1,668 @@
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index a03b19e..44d941a 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -3441,6 +3441,10 @@ static void net_cmd_start(radio_sm_t *sm, uint32_t id, bool private_call, uint32
+ 	if (!sm->net_on || sm->view.vfo || sm->view.ch.mode != RADIO_MODE_DMR || !sm->dmr_running || id == 0 || sm->ptt || sm->net_cmd_keyed || sm->net_cmd_ending || sm->hotspot || sm->standby) {
+ 		return;
+ 	}
++#if CONFIG_SCAN
++	if (scan_on(&sm->scan) && sm->scan.kind != SCAN_DUAL)
++		return;	// scanning: as air_net_cmd_start (PTT would stop the scan and key the start channel)
++#endif
+ 	if (sm->view.state != RS_IDLE || sm->view.dmr.state != RDMR_IDLE) {
+ 		net_deny(sm, TXDENY_BUSY, now_ms);
+ 		return;
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index 1059a94..6bb2088 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -367,6 +367,11 @@ msgctxt "SCAN_MENU_STOP"
+ msgid "Stop scan"
+ msgstr "Detener escaneo"
+ 
++#: core/ui/ui_app.c core/ui/ui_rpt.c
++msgctxt "RPT_WHY_SCAN"
++msgid "Stop scanning first"
++msgstr "Detenga el escaneo primero"
++
+ #: core/ui/ui_app.c
+ msgctxt "SCAN_TOAST_PICK_ZONES"
+ msgid "Select zones in Zone scan list"
+@@ -417,6 +422,11 @@ msgctxt "TALK_TOAST_DEFAULT"
+ msgid "Default: "
+ msgstr "Predet.: "
+ 
++#: core/ui/ui_app.c core/ui/ui_net.c
++msgctxt "NET_TOAST_NO_TARGET"
++msgid "No link target saved"
++msgstr "Ningún enlace guardado"
++
+ #: core/ui/ui_app.c core/ui/ui_rpt.c
+ msgctxt "RPT_TOAST_TRY_ENDED"
+ msgid "Back where you were"
+@@ -6607,11 +6617,6 @@ msgctxt "RPT_WHY_BUSY"
+ msgid "Not while transmitting"
+ msgstr "No mientras transmite"
+ 
+-#: core/ui/ui_rpt.c
+-msgctxt "RPT_WHY_SCAN"
+-msgid "Stop scanning first"
+-msgstr "Detenga el escaneo primero"
+-
+ #: core/ui/ui_rpt.c
+ msgctxt "RPT_TOAST_TRYING"
+ msgid "Trying: the knob or End try returns"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index 3f19af2..d65ab3c 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -367,6 +367,11 @@ msgctxt "SCAN_MENU_STOP"
+ msgid "Stop scan"
+ msgstr "Arrêter le balayage"
+ 
++#: core/ui/ui_app.c core/ui/ui_rpt.c
++msgctxt "RPT_WHY_SCAN"
++msgid "Stop scanning first"
++msgstr "Arrêtez d'abord le balayage"
++
+ #: core/ui/ui_app.c
+ msgctxt "SCAN_TOAST_PICK_ZONES"
+ msgid "Select zones in Zone scan list"
+@@ -417,6 +422,11 @@ msgctxt "TALK_TOAST_DEFAULT"
+ msgid "Default: "
+ msgstr "Par défaut : "
+ 
++#: core/ui/ui_app.c core/ui/ui_net.c
++msgctxt "NET_TOAST_NO_TARGET"
++msgid "No link target saved"
++msgstr "Aucune liaison enregistrée"
++
+ #: core/ui/ui_app.c core/ui/ui_rpt.c
+ msgctxt "RPT_TOAST_TRY_ENDED"
+ msgid "Back where you were"
+@@ -6607,11 +6617,6 @@ msgctxt "RPT_WHY_BUSY"
+ msgid "Not while transmitting"
+ msgstr "Pas pendant l'émission"
+ 
+-#: core/ui/ui_rpt.c
+-msgctxt "RPT_WHY_SCAN"
+-msgid "Stop scanning first"
+-msgstr "Arrêtez d'abord le balayage"
+-
+ #: core/ui/ui_rpt.c
+ msgctxt "RPT_TOAST_TRYING"
+ msgid "Trying: the knob or End try returns"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index 8b0cf45..02ed68e 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -367,6 +367,11 @@ msgctxt "SCAN_MENU_STOP"
+ msgid "Stop scan"
+ msgstr "Ferma scansione"
+ 
++#: core/ui/ui_app.c core/ui/ui_rpt.c
++msgctxt "RPT_WHY_SCAN"
++msgid "Stop scanning first"
++msgstr "Ferma prima la scansione"
++
+ #: core/ui/ui_app.c
+ msgctxt "SCAN_TOAST_PICK_ZONES"
+ msgid "Select zones in Zone scan list"
+@@ -417,6 +422,11 @@ msgctxt "TALK_TOAST_DEFAULT"
+ msgid "Default: "
+ msgstr "Predef.: "
+ 
++#: core/ui/ui_app.c core/ui/ui_net.c
++msgctxt "NET_TOAST_NO_TARGET"
++msgid "No link target saved"
++msgstr "Nessun collegamento salvato"
++
+ #: core/ui/ui_app.c core/ui/ui_rpt.c
+ msgctxt "RPT_TOAST_TRY_ENDED"
+ msgid "Back where you were"
+@@ -6607,11 +6617,6 @@ msgctxt "RPT_WHY_BUSY"
+ msgid "Not while transmitting"
+ msgstr "Non durante la trasmissione"
+ 
+-#: core/ui/ui_rpt.c
+-msgctxt "RPT_WHY_SCAN"
+-msgid "Stop scanning first"
+-msgstr "Ferma prima la scansione"
+-
+ #: core/ui/ui_rpt.c
+ msgctxt "RPT_TOAST_TRYING"
+ msgid "Trying: the knob or End try returns"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index e0742c4..bdb5a4a 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -369,6 +369,11 @@ msgctxt "SCAN_MENU_STOP"
+ msgid "Stop scan"
+ msgstr "停止扫描"
+ 
++#: core/ui/ui_app.c core/ui/ui_rpt.c
++msgctxt "RPT_WHY_SCAN"
++msgid "Stop scanning first"
++msgstr "请先停止扫描"
++
+ #: core/ui/ui_app.c
+ msgctxt "SCAN_TOAST_PICK_ZONES"
+ msgid "Select zones in Zone scan list"
+@@ -419,6 +424,11 @@ msgctxt "TALK_TOAST_DEFAULT"
+ msgid "Default: "
+ msgstr "默认： "
+ 
++#: core/ui/ui_app.c core/ui/ui_net.c
++msgctxt "NET_TOAST_NO_TARGET"
++msgid "No link target saved"
++msgstr "未保存连接目标"
++
+ #: core/ui/ui_app.c core/ui/ui_rpt.c
+ msgctxt "RPT_TOAST_TRY_ENDED"
+ msgid "Back where you were"
+@@ -6609,11 +6619,6 @@ msgctxt "RPT_WHY_BUSY"
+ msgid "Not while transmitting"
+ msgstr "发射时不可用"
+ 
+-#: core/ui/ui_rpt.c
+-msgctxt "RPT_WHY_SCAN"
+-msgid "Stop scanning first"
+-msgstr "请先停止扫描"
+-
+ #: core/ui/ui_rpt.c
+ msgctxt "RPT_TOAST_TRYING"
+ msgid "Trying: the knob or End try returns"
+diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
+index 54a2aea..8bc0a56 100644
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -1415,6 +1415,14 @@ bool ui_hub_key(const input_event_t *ev)
+ 	}
+ }
+ 
++bool ui_scan_refuses(void)
++{
++	if (!ui_st.scanning)
++		return false;
++	ui_toast(TR(RPT_WHY_SCAN, "Stop scanning first"));
++	return true;
++}
++
+ void ui_scan_toggle(void)
+ {
+ 	bool on = !ui_st.scanning;
+@@ -1509,6 +1517,42 @@ static bool talk_step(int dir)
+ }
+ #endif
+ 
++#if CONFIG_DMR_NETWORKS
++// Hold 9 on Home: the channel's link target (its Link to, dmr-networks.md 2.4), linked as Link links it. false: the
++// channel has no Link (trunked), and 9 is a speed dial as any digit
++static bool link_saved(const radio_view_t *v)
++{
++	static ui_net_bind_t b;	// (static: the UI task's stack is short)
++
++	if (ui_scan_refuses())
++		return true;	// (the channel on view changes under it)
++	ui_svc_net_of(v->channel_number, v->ch.name, &b);
++	if (!ui_net_bind_fits(v, &b)) {
++		b.def_tg = 0;	// a network that is not this channel's: its number is no target here (2.4)
++		b.link[0] = '\0';
++	}
++#if CONFIG_YSF_WIRESX
++	if (v->ch.mode == RADIO_MODE_YSF) {
++		if (b.def_tg == 0)
++			ui_toast(TR(NET_TOAST_NO_TARGET, "No link target saved"));
++		else
++			ui_wiresx_link_saved(b.def_tg);
++		return true;
++	}
++#endif
++#if CONFIG_M17
++	if (v->ch.mode == RADIO_MODE_M17) {
++		if (b.link[0] == '\0')
++			ui_toast(TR(NET_TOAST_NO_TARGET, "No link target saved"));
++		else
++			ui_m17_link_saved(b.link);
++		return true;
++	}
++#endif
++	return ui_net_link_saved(b.def_tg);
++}
++#endif
++
+ bool ui_home_key(const input_event_t *ev)
+ {
+ #if CONFIG_DUAL_WATCH
+@@ -1556,6 +1600,10 @@ bool ui_home_key(const input_event_t *ev)
+ 	if (d >= 0 && ev->gesture == GESTURE_LONG && !view->vfo) {
+ 		static char msg[48];
+ 		sbuf_t b;
++#if CONFIG_DMR_NETWORKS
++		if (d == 9 && link_saved(view))
++			return true;
++#endif
+ 		sb_init(&b, msg, sizeof msg);
+ 		sb_str(&b, TR(DIAL_TOAST_SPEED_DIAL, "Speed dial "));
+ 		sb_u32(&b, (uint32_t)d, 1);
+diff --git a/core/ui/ui_m17.c b/core/ui/ui_m17.c
+index 4a97796..c37263a 100644
+--- a/core/ui/ui_m17.c
++++ b/core/ui/ui_m17.c
+@@ -38,6 +38,8 @@ static void command(const char *dest)
+ 		ui_toast(TR(M17_TOAST_STILL_SENDING, "Still sending"));
+ 		return;
+ 	}
++	if (ui_scan_refuses())
++		return;
+ 	if (!ui_svc_m17_command(dest)) {
+ 		ui_toast(TR(M17_WHY_M17_ONLY, "On an M17 channel only"));
+ 		return;
+@@ -138,6 +140,21 @@ static void link_kept(void)
+ }
+ #endif
+ 
++#if CONFIG_DMR_NETWORKS && M17_TEXT
++// Link reflector's entry starts on the channel's own reflector, its Link to (dmr-networks.md 2.4): OK alone links it
++static void saved_refl(void)
++{
++	static ui_net_bind_t b;	// (static: the UI task's stack is short)
++	const radio_view_t *v = ui_view();
++
++	if (v->vfo)
++		return;
++	ui_svc_net_of(v->channel_number, v->ch.name, &b);
++	if (ui_net_bind_fits(v, &b) && b.link[0] != '\0')
++		str_copy(gw.refl, sizeof gw.refl, b.link);
++}
++#endif
++
+ static void gw_select(uint16_t i, bool hold)
+ {
+ 	(void)hold;
+@@ -151,6 +168,9 @@ static void gw_select(uint16_t i, bool hold)
+ 		} else if (gw.busy) {
+ 			ui_toast(TR(M17_TOAST_STILL_SENDING, "Still sending"));
+ 		} else {
++#if CONFIG_DMR_NETWORKS
++			saved_refl();
++#endif
+ 			if (gw.refl[0] == '\0')
+ 				str_copy(gw.refl, sizeof gw.refl, "M17-");
+ 			ui_menu_text_open(gw.refl, M17_CALLSIGN_LEN, link_kept);
+@@ -183,11 +203,33 @@ const ui_scr_def_t ui_m17_screen = {
+ 	.count = gw_count, .item = gw_item, .select = gw_select, .body = gw_body,
+ };
+ 
++// Hold 9 on Home (ui_app.c): the channel's reflector (its Link to), sent as Link reflector sends it
++void ui_m17_link_saved(const char *refl)
++{
++	bool was = gw.busy;
++	size_t n = strlen(refl);
++
++	if (n != M17_CALLSIGN_LEN || refl[n - 1] == ' ') {	// Link reflector's own rule (link_kept)
++		ui_toast(TR(M17_WHY_REFLECTOR_NAME, "Name and module: M17-USA A"));
++		return;
++	}
++	str_copy(gw.refl, sizeof gw.refl, refl);	// (Link reflector shows it)
++	command(gw.refl);
++	if (!was && gw.busy)
++		ui_push(SCR_M17, 0);
++}
++
+ void ui_m17_open(void)
+ {
+-	if (ui_view()->ch.mode != RADIO_MODE_M17)
++	if (ui_view()->ch.mode != RADIO_MODE_M17) {
+ 		ui_toast(TR(M17_WHY_M17_ONLY, "On an M17 channel only"));
+-	else
+-		ui_push(SCR_M17, 0);
++		return;
++	}
++	// Link reflector's row is this channel's own reflector (its Link to), never the last channel's
++	gw.refl[0] = '\0';
++#if CONFIG_DMR_NETWORKS && M17_TEXT
++	saved_refl();
++#endif
++	ui_push(SCR_M17, 0);
+ }
+ #endif
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index bb785bc..597c596 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -223,6 +223,9 @@ void ui_apply_setting(uint8_t id, int32_t v);
+ // Scan on / off (quick 7, Tools 1, long SK2), with a toast that says what scans: the zone, or the band in the VFO
+ bool ui_hub_key(const input_event_t *ev);
+ void ui_scan_toggle(void);
++// A link, unlink or status command, or a node request, while scanning (dual watch is none): "Stop scanning first",
++// true. The radio refuses one too (radio_sm.c): the channel on view moves under it
++bool ui_scan_refuses(void);
+ void ui_scan_actions(void);
+ // Actions for the last caller (CONTEXT on Home), or a toast when there is none
+ void ui_open_caller_actions(void);
+@@ -250,6 +253,7 @@ bool ui_dual_vfo_key(bool enter_only);		// select the pane's VFO, or toggle it (
+ // M17's destination and gateway commands (ui_m17.c, docs/spec/m17.md 8)
+ void ui_m17_reset(void);			// at ui_app_init
+ void ui_m17_open(void);				// the screen, or a toast when this is no M17 channel
++void ui_m17_link_saved(const char *refl);	// hold 9 on Home: link the channel's reflector, as Link reflector
+ bool ui_m17_tick(uint32_t now);			// what became of a command; true: redraw
+ #endif
+ #if CONFIG_DMR_NETWORKS
+@@ -264,6 +268,8 @@ uint32_t ui_net_module_number(const char *text);
+ // Whether a definition is one for a channel of mode (UI_NET_MODE_*, 0: Fusion, M17, any other: none is):
+ // dmr-networks.md 10 Fits. The channel editor's Network row and hold 9 both ask it
+ bool ui_net_mode_fits(uint8_t mode, const ui_net_def_t *d);
++bool ui_net_bind_fits(const radio_view_t *v, const ui_net_bind_t *b);	// its network is none or one for v
++bool ui_net_link_saved(uint32_t number);	// hold 9 on Home: link the channel's target; false on a trunked channel
+ bool ui_net_link_on(const radio_view_t *v);	// tile 9 is Link: a network channel, or any D-STAR channel
+ bool ui_net_air_on(const radio_view_t *v);	// a P25 or NXDN channel on a network
+ const char *ui_net_air_name(const radio_view_t *v);	// ... its talk group's name for Home, "" without one
+@@ -284,6 +290,7 @@ void ui_rpt_reset(void);			// at ui_app_init
+ void ui_wiresx_reset(void);			// at ui_app_init
+ void ui_wiresx_open(void);			// the Link screen of a YSF channel, or a toast when this is no YSF channel
+ void ui_wiresx_tile_text(sbuf_t *b);		// the room the node said it is in, or "Node"
++void ui_wiresx_link_saved(uint32_t room);	// hold 9 on Home: connect the node to the channel's room
+ bool ui_wiresx_tick(uint32_t now);		// the answer to a request, or none in time; true: redraw
+ #endif
+ 
+diff --git a/core/ui/ui_net.c b/core/ui/ui_net.c
+index 95647ca..fa2ab48 100644
+--- a/core/ui/ui_net.c
++++ b/core/ui/ui_net.c
+@@ -262,6 +262,8 @@ static void call(uint32_t number, uint8_t what)
+ 		ui_toast(TR(M17_TOAST_STILL_SENDING, "Still sending"));
+ 		return;
+ 	}
++	if (ui_scan_refuses())
++		return;
+ 	if (!refresh() || !(nt.dstar ? dstar_call(number, what) : nt.air ? ui_svc_net_air_call(what) :
+ 			    ui_svc_net_call(number, what))) {
+ 		ui_toast(what == 0 ? TR(NET_WHY_NUMBER, "Not a number of this network") : why_not());
+@@ -927,6 +929,38 @@ const ui_scr_def_t ui_net_link_screen = {
+ 	.enter = link_enter,
+ };
+ 
++// Whether a binding's network is one for the channel on view (dmr-networks.md 2.4, the editor's test): none is; a
++// Fusion or M17 channel has no network
++bool ui_net_bind_fits(const radio_view_t *v, const ui_net_bind_t *b)
++{
++	static ui_net_def_t d;	// (static: the UI task's stack is short)
++	uint8_t mode = dstar_mode(v) ? UI_NET_MODE_DSTAR : v->ch.mode == RADIO_MODE_DMR ? UI_NET_MODE_DMR :
++		       v->ch.mode == RADIO_MODE_P25 ? UI_NET_MODE_P25 : v->ch.mode == RADIO_MODE_NXDN ? UI_NET_MODE_NXDN : 0;
++	return b->net == UI_NET_NO_NET || (ui_svc_net_def(b->net, &d) && ui_net_mode_fits(mode, &d));
++}
++
++// Hold 9 on Home (ui_app.c): the channel's link target (its Link to, dmr-networks.md 2.4) as Link takes it. A dialed
++// network's entry and a D-STAR reflector are called (Link shows how it went); a direct network's talkgroup and a P25 or
++// NXDN talk group become the talk target, nothing sent. false: a trunked channel, which has no Link
++bool ui_net_link_saved(uint32_t number)
++{
++	const radio_view_t *v = ui_view();
++	bool was = nt.busy;
++
++	if ((v->ch.mode == RADIO_MODE_DMR && v->ch.kind == CODEPLUG_KIND_DMR_TRUNK) || (air_mode(v) && !air_conv(v)))
++		return false;
++	nt.calls = false;
++	if (number == 0 || !refresh())	// (a number left on a channel on no network is none)
++		ui_toast(TR(NET_TOAST_NO_TARGET, "No link target saved"));
++	else if (nt.info.dialed)	// (every D-STAR channel's is)
++		call(number, 0);
++	else
++		pick(number);
++	if (!was && nt.busy)
++		ui_push(SCR_NET_LINK, 0);
++	return true;
++}
++
+ void ui_net_link_open(void)
+ {
+ 	if (!refresh())
+diff --git a/core/ui/ui_wiresx.c b/core/ui/ui_wiresx.c
+index cbf71ca..2e050a8 100644
+--- a/core/ui/ui_wiresx.c
++++ b/core/ui/ui_wiresx.c
+@@ -55,6 +55,8 @@ static bool ask(uint8_t kind, uint16_t start, const char *text)
+ 		ui_toast(TR(WX_TOAST_STILL_ASKING, "Still asking the node"));
+ 		return false;
+ 	}
++	if (ui_scan_refuses())
++		return false;
+ 	if (!ui_svc_wx_request(kind, start, text)) {
+ 		ui_toast(TR(WX_WHY_YSF_ONLY, "Wires-X: on a YSF channel only"));
+ 		return false;
+@@ -315,6 +317,22 @@ const ui_scr_def_t ui_wiresx_screen = {
+ 	.count = node_count, .item = node_item, .select = node_select, .title = node_title, .body = node_body,
+ };
+ 
++// Hold 9 on Home (ui_app.c): the channel's room (its Link to), asked for as Dial a number asks; Link shows the answer
++void ui_wiresx_link_saved(uint32_t room)
++{
++	char id[YSF_WX_ID_LEN + 1];
++	sbuf_t b;
++
++	if (room > 99999u) {	// five digits, as Dial a number's (never cut to fit)
++		ui_toast(TR(WX_WHY_ID_FIVE, "A room ID has 5 digits"));
++		return;
++	}
++	sb_init(&b, id, sizeof id);
++	sb_u32(&b, room, YSF_WX_ID_LEN);
++	if (ask(RADIO_YSF_WX_CONNECT, 0, id))
++		ui_push(SCR_WIRESX, 0);
++}
++
+ void ui_wiresx_open(void)
+ {
+ 	if (ui_view()->ch.mode != RADIO_MODE_YSF)
+diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
+index a4b3176..8af8b40 100644
+--- a/docs/spec/dmr-networks.md
++++ b/docs/spec/dmr-networks.md
+@@ -152,6 +152,19 @@ saved", and the editor leaves the record exactly as found on a save unless a net
+ | M17 | Reflector and module, nine characters (`M17-USA A`), network or not | Octets 9-17 |
+ | Classic DMR, FM, trunked, a DMR, P25 or NXDN channel on no network | None | |
+ 
++Holding 9 on Home links it (`ui_app.c` `link_saved`), on a stored channel only, as the channel's Link would. A
++dialed network's entry and a D-STAR reflector are called as Link's Directory calls them, and Link opens to say how it
++went. A direct network's talkgroup and a P25 or NXDN talk group become the talk target, as the directory's OK makes
++them: nothing is sent. A Wires-X room is asked for as Dial a number asks, and an M17 reflector sent as Link reflector
++sends it; their Link screen opens. M17's Link reflector entry starts on the channel's reflector too. The refusals are Link's own (not on a network, not a number of the network, still
++sending, can't send now; while scanning, "Stop scanning first", and nothing is sent). An M17 reflector that is not
++nine characters ending in the module is refused as Link reflector refuses it ("Name and module: M17-USA A"), a room
++above 99999 as Dial a number refuses it ("A room ID has 5 digits"). With none saved the toast says "No link target
++saved"; so does a number left in the record of a channel that has no target (a classic DMR, P25 or FM channel on no
++network). On a trunked channel (DMR Tier
++III, P25 trunked, NXDN Type-C) 9 stays a speed dial like any digit ("Speed dial 9 unavailable"); in the VFO a held
++digit is typed. Choosing, tuning and scanning a channel send nothing.
++
+ ## 3. A command call
+ 
+ A voice call of AMBE silence to the command's number, group or private as the definition says, on the channel's
+@@ -159,7 +172,7 @@ timeslot, for the key time. The radio keys it without PTT and ends it by itself.
+ 
+ | | |
+ |---|---|
+-| Refused | Not idle, a call up, receive only, no DMR ID: as PTT would be, with the same reason on the screen. No PTT is held to let go of, so the refusal ends by itself after 1.5 s (`NET_DENY_SHOW_MS`) |
++| Refused | Not idle, a call up, receive only, no DMR ID: as PTT would be, with the same reason on the screen. No PTT is held to let go of, so the refusal ends by itself after 1.5 s (`NET_DENY_SHOW_MS`). During a scan other than dual watch it is not sent at all, as P25's, NXDN's and D-STAR's are not (section 9): PTT would stop the scan and key the start channel. Link says "Stop scanning first" and asks nothing |
+ | Ignored | Not on a DMR channel on a network, the DMR stack running (another mode, the VFO): nothing is keyed and nothing shown. A request queued before a change of channel lands so. In dual watch the request is for the selected channel: the radio returns to it first, so a call asked while the receiver is on the other channel still goes out |
+ | Target | A one-call target. The talk target is the normal one again when the call is off the air |
+ | PTT during it | Talks when it is over, if still held |
+diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
+index 7b305ae..6d94e99 100644
+--- a/docs/user/07-channels-zones-vfo.md
++++ b/docs/user/07-channels-zones-vfo.md
+@@ -387,6 +387,11 @@ silent.
+   **Link to** goes with it, while a D-STAR reflector stays. A **Default TG** saved earlier on a network you dial now
+   shows as its **Link to**: set it to None if you do not want it. **Save as new channel** and a new channel made
+   from this one keep the **Link to**; **Copy here** does not.
++- **Hold 9** on the main screen links the channel's **Link to**, as Link would: a reflector or room is asked for
++  (the radio transmits the command briefly, and Link opens to show the answer), a talk group or talkgroup becomes
++  the one PTT uses, with nothing sent. With nothing saved the radio says "No link target saved". It takes what
++  Link takes and refuses what Link refuses: while scanning it says "Stop scanning first" and sends nothing. On a
++  trunked channel, 9 does nothing new.
+ - **OK** on Mode steps to NXDN, then YSF, then FM, then DMR, then back to P25 with its settings as they were, so a slip costs nothing.
+   Saving the channel as FM or DMR removes its P25 settings: the radio asks first ("Save as FM?"), and "No, keep editing" is the
+   default. **Save as new channel** leaves the P25 channel as it is.
+@@ -504,6 +509,8 @@ the same rows as Link on a DMR network. Host tested only: it has not been tried
+ - **Search by name** asks for the rooms whose name has the text you type. **Who is there** asks the node about the
+   rooms you kept and lists the ones it knows with the stations in each.
+ - **Dial a number** takes a room's 5-digit ID (**#** switches the text entry to digits).
++- **Hold 9** on the main screen connects the node to the channel's own room, its **Link to** in the channel's
++  settings (see [P25 channels](#p25-channels)).
+ - **Disconnect** takes the node out of its room.
+ - **Parrot (echo test)** connects the node to its parrot room, 00001 (a hotspot's YSFGateway has one): press PTT,
+   talk, and it plays you back. Connect your usual room again afterwards.
+@@ -543,7 +550,8 @@ half with the command as the destination, without PTT. Your channel's destinatio
+ - **Status** asks the gateway what it is linked to.
+ - **Directory** is there when the channel is on a network (set with the loader): reflectors and their modules by
+   name. **OK** asks the gateway to link to the entry.
+-- **Link by name** takes a reflector and module typed as `REF001C`, `DCS006B` or `XRF012A`.
++- **Link by name** takes a reflector and module typed as `REF001C`, `DCS006B` or `XRF012A`. **Hold 9** on the main
++  screen links the channel's own, its **Link to** in the channel's settings.
+ - **Disconnect** unlinks the gateway.
+ - **Parrot (echo test)** turns on the gateway's echo: every PTT goes to it (destination `       E`), and it plays
+   you back. Its value says On; select it again to turn it off. Changing channel or entering the VFO turns it off too;
+@@ -675,7 +683,7 @@ Host tested only: not tried against a hotspot yet.
+ - **Parrot (echo test)** sets the destination to ECHO: press PTT and talk, and a gateway plays it back. Set **Call
+   everyone** afterwards.
+ - **Link reflector** takes a reflector's name and module, nine characters ("M17-USA A"), and tells the gateway to
+-  link to it. **Gateway info** has it say what it is linked to. **Unlink** takes it off its reflector.
++  link to it. **Hold 9** on the main screen sends the channel's own, its **Link to** in the channel's settings, and **Link reflector** starts on it, so **OK** alone links it. **Gateway info** has it say what it is linked to. **Unlink** takes it off its reflector.
+ - Link, Gateway info and Unlink transmit for a third of a second by themselves, without PTT. They don't change the
+   destination. The screen says "Sent" when the command went out; the gateway answers by voice, if it is set up to.
+ - A destination or CAN set here holds until you leave the channel. Save the channel to keep it.
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index f00118c..8f5f89f 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -4383,6 +4383,22 @@ static void test_dmr_networks(void)
+ 		net_goto(3);
+ 		run(1500);
+ 	}
++	// A zone scan (not dual watch): a command call is refused as the other modes' are, nothing keyed and the scan
++	// going on (PTT would stop it and key the start channel with the scanned channel's number)
++	{
++		req(RREQ_SCAN, RSCAN_ZONE);
++		run(200);
++		CHECK(scan_on(&sm.scan) && sm.scan.kind != SCAN_DUAL);
++		int t0 = hw.tx_calls;
++		radio_req_t r = { RREQ_DMR_NET_CMD, 4000, 1000 };
++		radio_sm_request(&sm, &r, now);
++		run(400);
++		CHECK(hw.tx_calls == t0 && sm.view.state != RS_TX && !sm.ptt && !sm.net_cmd_keyed && scan_on(&sm.scan));
++		req(RREQ_SCAN, RSCAN_CANCEL);
++		run(200);
++		net_goto(3);
++		run(1500);
++	}
+ #endif
+ 
+ 	// A binding whose channel was renamed is stale: a classic channel again
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index fcaf797..ddeb542 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -187,6 +187,18 @@ static const flow_t flows[] = {
+ 	  "screen=home shows=Not_linked netcall=1,0 netlink=2", 7, true },
+ 	{ "Net: a call refused changes nothing", "net:sx net:refuse", "quick 9 2 ok wait:600",
+ 	  "screen=net-link shows=Can't_send netcalls=1 netlink=0 nettg=0", 4, false },
++	// While scanning (dual watch is none) every Link command is refused with "Stop scanning first", as hold 9's: the
++	// channel on view moves under it, and the radio refuses it too (radio_sm.c)
++	{ "Net: a status while scanning is refused", "net:sx ok 6 1 1", "quick 9 1", "toast=Stop_scanning_first netcalls=0 tx=0", 3, false },
++#if CONFIG_P25
++	{ "Air net: a disconnect while scanning is refused", "dlmode:p25 net:air ok 6 1 1", "quick 9 3", "toast=Stop_scanning_first netcalls=0", 3, false },
++#endif
++#if CONFIG_YSF_WIRESX
++	{ "Wires-X: a status while scanning is refused", "dlmode:ysf ok 6 1 1", "quick 9 1", "toast=Stop_scanning_first wxsent=0", 3, false },
++#endif
++#if CONFIG_M17
++	{ "M17: unlink while scanning is refused", "dlmode:m17 ok 6 1 1", "quick 8 6", "toast=Stop_scanning_first m17sent=0", 3, false },
++#endif
+ 	{ "Net: a second call while one is out", "net:sx", "quick 9 1 1", "shows=Still netcalls=1", 4, false },
+ 	{ "Net: the slot is fixed where the network says", "net:fd", "quick 2", "screen=quick shows=Slot_fixed", 2, false },
+ 	{ "Net: the slot changes elsewhere", "net:bm", "quick 2", "screen=quick hides=Slot_fixed", 2, false },
+@@ -320,6 +332,72 @@ static const flow_t flows[] = {
+ 	{ "Link to: a DMR network's default is no M17 reflector", "net:bm chkind:3,m17", "ok 5 ok down down down",
+ 	  "focus=Link_to shows=None", 6, false },
+ 	{ "Link to: an M17 reflector needs its module", "chkind:3,m17", "ok 5 ok down down down ok ok", "toast=Name_and_module:_M17-USA_A", 8, false },
++#endif
++	// Hold 9 on Home links the channel's Link to, as Link would (dmr-networks.md 2.4): the same command and refusals,
++	// the talk target only on a direct network and P25/NXDN. Nothing saved: a toast. Trunked: the speed dial toast
++	{ "Hold 9: a dialed network's entry is called", "net:sx nettarget:4001", "long:9",
++	  "screen=net-link netcalls=1 netcall=0,4001 shows=Sending", 1, false },
++	{ "Hold 9: a direct network's default talkgroup, nothing sent", "net:bm nettarget:91", "long:9",
++	  "screen=home nettg=91 netcalls=0 tx=0", 1, false },
++	{ "Hold 9: nothing saved says so", "", "long:9", "screen=home toast=No_link_target_saved netcalls=0 tx=0", 1, false },
++	{ "Hold 9: another digit is still a speed dial", "net:sx nettarget:4001", "long:8",
++	  "screen=home toast=Speed_dial_8_unavailable netcalls=0", 1, false },
++	{ "Hold 9: refused as Link refuses", "net:sx net:refuse nettarget:4001", "long:9 wait:600",
++	  "screen=net-link shows=Can't_send netcalls=1 netlink=0 tx=0", 1, false },
++	{ "Hold 9: a dialed network's entry is asked for, as Link's", "net:sx nettarget:4001", "long:9 wait:1500 back",
++	  "screen=home nettg=4001 netlink=1", 2, true },
++#if CONFIG_P25
++	{ "Hold 9: a P25 talk group, nothing sent", "dlmode:p25 net:air nettarget:10200", "long:9",
++	  "screen=home airtalk=10200 netcalls=0 tx=0", 1, false },
++	{ "Hold 9: a trunked channel's 9 is a speed dial", "p25 chkind:3,p25 up down net:air p25t:2 nettarget:10200", "long:9",
++	  "toast=Speed_dial_9_unavailable netcalls=0", 1, false },
++#endif
++#if CONFIG_DSTAR
++	{ "Hold 9: a D-STAR reflector is linked", "dstar dlmode:dstar nettarget:REF001_C", "long:9",
++	  "screen=net-link netcalls=1 dsur=REF001CL", 1, false },
++#endif
++#if CONFIG_YSF_WIRESX
++	{ "Hold 9: a Wires-X room is connected", "dlmode:ysf nettarget:14", "long:9", "screen=wiresx wxsent=1 shows=00014", 1, false },
++	{ "Hold 9: no room saved", "dlmode:ysf", "long:9", "screen=home wxsent=0 toast=No_link_target_saved", 1, false },
++	{ "Hold 9: the node refused as Link's", "dlmode:ysf wxnode:refuse nettarget:14", "long:9",
++	  "screen=wiresx wxsent=0 shows=Can't_send", 1, false },
++#endif
++#if CONFIG_M17
++	{ "Hold 9: an M17 reflector is linked", "dlmode:m17 nettarget:M17-AAAAA", "long:9",
++	  "screen=m17-gateway m17sent=1 m17cmd=M17-AAAAA shows=Sent.", 1, false },
++	{ "Hold 9: no M17 reflector saved", "dlmode:m17", "long:9", "screen=home m17sent=0 toast=No_link_target_saved", 1, false },
++#endif
++	// Link's own rules and refusals: not while scanning (the channel on view moves under it); a number left on a
++	// channel with no target, or a binding to a network not for the channel (2.4), is none
++	{ "Hold 9: not while scanning", "net:sx nettarget:4001 ok 6 1 1", "long:9",
++	  "toast=Stop_scanning_first netcalls=0 tx=0", 1, false },
++	{ "Hold 9: a number left on a classic DMR channel is none", "nettarget:3100", "long:9",
++	  "screen=home toast=No_link_target_saved netcalls=0", 1, false },
++	{ "Hold 9: and on an FM channel", "dlmode:fm nettarget:14", "long:9",
++	  "screen=home toast=No_link_target_saved netcalls=0", 1, false },
++#if CONFIG_P25
++	{ "Hold 9: a P25 channel on a DMR network has none", "net:bm dlmode:p25", "long:9",
++	  "screen=home toast=No_link_target_saved netcalls=0", 1, false },
++	{ "Hold 9: a P25 number left with no network is none", "dlmode:p25 nettarget:10200", "long:9",
++	  "screen=home toast=No_link_target_saved netcalls=0", 1, false },
++#endif
++#if CONFIG_DSTAR
++	{ "Hold 9: a D-STAR reflector on a channel with a network", "dstar dlmode:dstar net:ds nettarget:REF001_C", "long:9",
++	  "screen=net-link netcalls=1 dsur=REF001CL", 1, false },
++#endif
++#if CONFIG_YSF_WIRESX
++	{ "Hold 9: a DMR network's default is no room", "net:bm dlmode:ysf", "long:9",
++	  "screen=home wxsent=0 toast=No_link_target_saved", 1, false },
++	{ "Hold 9: a room past 99999 is refused, never cut", "dlmode:ysf nettarget:100103", "long:9",
++	  "screen=home wxsent=0 toast=A_room_ID_has_5_digits", 1, false },
++	{ "Hold 9: no room asked while scanning", "dlmode:ysf nettarget:14 ok 6 1 1", "long:9",
++	  "wxsent=0 toast=Stop_scanning_first", 1, false },
++#endif
++#if CONFIG_M17
++	{ "Hold 9: a DMR network's binding is no M17 reflector", "net:bm dlmode:m17", "long:9",
++	  "screen=home m17sent=0 toast=No_link_target_saved", 1, false },
++	{ "Hold 9: an M17 reflector without its module is refused as Link's", "dlmode:m17 nettarget:M17-USA", "long:9",
++	  "screen=home m17sent=0 toast=Name_and_module:_M17-USA_A", 1, false },
+ #endif
+ 	// One storage job at a time, as on the radio (jobslot): the channel's write is posted first and the binding waits
+ 	// for it (issue 1: it was refused every time, and Back asked to discard). Saved, Back leaves without asking, and
+@@ -490,6 +568,10 @@ static const flow_t flows[] = {
+ 	  "screen=m17-gateway m17sent=0 toast=Name_and_module:_M17-USA_A", 2, false },
+ 	{ "M17: Link sends the reflector typed", "dlmode:m17 quick 8", "4 2 wait:1100 2 wait:1100 2 wait:1100 2 wait:1100 2 wait:1100 ok",
+ 	  "screen=m17-gateway m17sent=1 m17cmd=M17-AAAAA m17dest=ALL shows=Sent.", 7, false },
++#if CONFIG_DMR_NETWORKS
++	{ "M17: Link starts on the channel's own reflector", "dlmode:m17 nettarget:M17-AAAAB quick 8", "4 ok",
++	  "screen=m17-gateway m17sent=1 m17cmd=M17-AAAAB", 2, false },
++#endif
+ 	{ "M17: the radio can't send", "dlmode:m17 m17cmd:refuse quick 8", "5", "screen=m17-gateway m17sent=0 shows=Can't_send_now", 1, false },
+ 	{ "M17: a command that never finishes", "dlmode:m17 m17cmd:lost quick 8", "5 wait:3500", "screen=m17-gateway m17sent=0 shows=Can't_send_now", 1, false },
+ 	{ "M17: one command at a time", "dlmode:m17 m17cmd:lost quick 8", "5 6", "screen=m17-gateway toast=Still_sending", 2, false },
