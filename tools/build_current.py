@@ -739,6 +739,7 @@ def main():
 	run('git', 'apply', '-C1', '--directory=site', ROOT / 'integration/cps/dpmr446.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'night-shift-green.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'ui-bubble-channels.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'ui-bubble-tx-denied.patch', cwd=tree)
 	# WIRES-X acquisition and reply handling on YSF channels and the VFO
 	run('git', 'apply', '--binary', PATCH_DIR / 'ysf-wiresx-reply.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'ysf-wiresx-soft-rx.patch', cwd=tree)
@@ -808,6 +809,7 @@ def main():
 	# Pack the final generated UI assets, without dropping languages or visual styles.
 	run('python3', ROOT / 'tools/pack_ui_assets.py', tree, cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'lossless-ui-decode.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'display-settings-persistence.patch', cwd=tree)
 	# The version is this repository's commit, the time its commit time: the patched tree is never committed
 	version = out('git', 'rev-parse', '--short=8', 'HEAD', cwd=ROOT)
 	git_time = out('git', 'log', '-1', '--format=%ct', 'HEAD', cwd=ROOT)

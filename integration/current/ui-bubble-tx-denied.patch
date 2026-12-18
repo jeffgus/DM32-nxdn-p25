@@ -1,0 +1,79 @@
+diff --git a/core/ui/custom_ui.inc b/core/ui/custom_ui.inc
+--- a/core/ui/custom_ui.inc
++++ b/core/ui/custom_ui.inc
+@@ -613,5 +613,39 @@
+ // ---- Home -----------------------------------------------------------------------------------------------------
+ 
++// Keep the denial reason and remedy from the stock renderer; only the presentation changes.
++static __attribute__((noinline)) bool cu_tx_denied(const radio_view_t *v, const ui_state_t *s)
++{
++	if (v->state != RS_TX_DENIED || v->ch.mode != RADIO_MODE_DMR ||
++	    v->hotspot || gfx_width() < 200 || gfx_height() < 300)
++		return false;
++	cu_pal();
++	int w = gfx_width(), cx = w / 2, left = CU_STRIP_X_PAD;
++	int width = w - 2 * left, inner = width - 20;
++	int top = CU_BODY_Y, bottom = gfx_height() - CU_BAR_H - CU_STRIP_Y - CU_GAP;
++	int warning = top + 68;
++	char reason[96];
++	sbuf_t b;
++	gfx_clear(CU_BG);
++	cu_strip(v, s, v->state, NULL);
++	cu_bubble(left, top, width, 64, 10, CU_BOX);
++	sb_init(&b, reason, sizeof reason);
++	sb_freq(&b, v->ch.tx_hz);
++	cu_text(ui_layout.small, cx, top + 16, v->vfo ? "VFO" : v->ch.name,
++		CU_TAN, CU_CENTER, inner);
++	cu_text_px(30, cx, top + 42, reason, CU_TAN, CU_CENTER, inner);
++	cu_bubble(left, warning, width, bottom - warning, 10, CU_BOX);
++	int cy = warning + (bottom - warning) / 2;
++	cu_bubble(cx - 16, cy - 56, 32, 32, 16, CU_AMBER);
++	cu_text_px(25, cx, cy - 40, "!", CU_ONCOL, CU_CENTER, 28);
++	cu_text_px(25, cx, cy, TR(ACTIVITY_STATE_CANT_TRANSMIT, "Can't transmit"),
++		CU_WARN, CU_CENTER, inner);
++	cu_text(ui_layout.small, cx, cy + 32, deny_reason(v, reason, sizeof reason),
++		CU_TAN, CU_CENTER, inner);
++	cu_bottom(s, deny_action(v), true);
++	ui_draw_banner(s);
++	return true;
++}
++
+ #if CONFIG_DUAL_WATCH
+ static void cu_dual_pane(const ui_state_t *s, int i, int y, int ph)
+ {
+@@ -675,3 +709,5 @@
+ static __attribute__((noinline)) bool cu_home_dual(const radio_view_t *v, const ui_state_t *s)
+ {
++	if (cu_tx_denied(v, s))
++		return true;
+ 	if (s->home_compact_dual || s->large_text || s->entry || s->scanning ||
+@@ -980,3 +1016,5 @@
+ static __attribute__((noinline)) bool cu_home(const radio_view_t *v, const ui_state_t *s)
+ {
++	if (cu_tx_denied(v, s))
++		return true;
+ 	cu_pal();
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -3265,3 +3265,20 @@
++			// Render denied DMR views directly, independent of the simulated modem.
++			static const unsigned denied[] = { TXDENY_BUSY, TXDENY_NO_REPEATER, TXDENY_REJECTED };
++			for (unsigned d = 0; d < sizeof denied / sizeof denied[0]; d++) {
++				radio_view_t view = *sim_view();
++				ui_state_t state = { 0 };
++				view.ch.mode = RADIO_MODE_DMR;
++				view.state = RS_TX_DENIED;
++				view.tx_deny = denied[d];
++				view.hotspot = false;
++				state.battery_pct = 100;
++				ui_draw_home(&view, &state);
++				if (gfx_get_pixel(16, 44) != seen[index] ||
++				    gfx_get_pixel(0, 38) == seen[index]) {
++					printf("FAIL Bubble denied reason %u [%s] style %u\n", denied[d], sizes[g], style);
++					fails++;
++				}
++			}
+ 		}
+ 		if (seen[0] == seen[1] || seen[0] == seen[sizeof styles / sizeof styles[0] - 1]) {
+ 			printf("FAIL Bubble palettes resolved to the same fill on %s\n", sizes[g]);
