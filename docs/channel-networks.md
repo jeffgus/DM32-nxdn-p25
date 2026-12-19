@@ -315,7 +315,7 @@ the one mode with a real remote query.
 |---|---|
 | Request | The radio keys itself for about 0.6 s and sends one Wires-X message in Data FR frames: status (DX), a page of rooms (ALL), a search by name, connect to a room ID, or disconnect |
 | Reply | The node answers about a second later with a message the radio reassembles and parses: its call sign, its state (refused, busy, not connected, connected), the room's ID and name, the member count; or a page of 20 rooms with names and member counts |
-| Wait | Up to 8 s. No reply is reported as "No answer from the node"; a reply too damaged to read as "Reply damaged". A status or connect reply is read from its first 60 bytes, so a lost end costs nothing |
+| Wait | Up to 8 s. No reply is reported as "No answer from the node"; a reply too damaged to read as "Reply damaged"; a whole reply in a form the radio does not know as "Unknown reply format". A status or connect reply is read from its first 60 bytes, so a lost end costs nothing |
 | Confirmed | A connect only by a reply naming the room asked for (or the node's refusal), a disconnect only by "linked to none". Any other reply leaves it "asked": "Not confirmed: 00014 (asked), ROOM-5", with where the node said it is. The radio never transmits again by itself to ask |
 
 | Link row | Does |
