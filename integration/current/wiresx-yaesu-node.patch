@@ -1,0 +1,222 @@
+diff --git a/core/ysf/ysf_wiresx.c b/core/ysf/ysf_wiresx.c
+index 3f526ea..f00d5a2 100644
+--- a/core/ysf/ysf_wiresx.c
++++ b/core/ysf/ysf_wiresx.c
+@@ -14,15 +14,17 @@
+ 
+ enum { WX_END = 0x03 };
+ 
+-// Command bytes 1..3 (requests) and 1..4 (replies)
++// Command bytes 1..3
+ static const uint8_t REQ_DX[3] = { 0x5D, 0x71, 0x5F };
+ static const uint8_t REQ_CONN[3] = { 0x5D, 0x23, 0x5F };
+ static const uint8_t REQ_DISC[3] = { 0x5D, 0x2A, 0x5F };
+ static const uint8_t REQ_ALL[3] = { 0x5D, 0x66, 0x5F };
+ static const uint8_t REQ_CAT[3] = { 0x5D, 0x67, 0x5F };
+-static const uint8_t RESP_DX[4] = { 0x5D, 0x51, 0x5F, 0x26 };
+-static const uint8_t RESP_LINK[4] = { 0x5D, 0x41, 0x5F, 0x26 };
+-static const uint8_t RESP_ALL[4] = { 0x5D, 0x46, 0x5F, 0x26 };
++// A reply's byte 4 is the sender's model code, not part of its command: YSFGateway sends 0x26, a Yaesu node
++// its radio's (0x29 seen, ysf.md 9.1)
++static const uint8_t RESP_DX[3] = { 0x5D, 0x51, 0x5F };
++static const uint8_t RESP_LINK[3] = { 0x5D, 0x41, 0x5F };
++static const uint8_t RESP_ALL[3] = { 0x5D, 0x46, 0x5F };
+ 
+ // ── Requests ──
+ static void req_start(uint8_t *out, uint8_t seq, const uint8_t cmd[3], uint8_t radio, unsigned fill)
+@@ -313,7 +315,7 @@ static void trim(char *s, unsigned n)
+ 
+ bool ysf_wx_rx_early(const ysf_wx_rx *r)
+ {
+-	return r->head_n >= 60 && (!memcmp(r->head + 1, RESP_DX, 4) || !memcmp(r->head + 1, RESP_LINK, 4));
++	return r->head_n >= 60 && (!memcmp(r->head + 1, RESP_DX, 3) || !memcmp(r->head + 1, RESP_LINK, 3));
+ }
+ 
+ bool ysf_wx_rx_damaged(const ysf_wx_rx *r)
+@@ -330,7 +332,7 @@ bool ysf_wx_rx_reply(ysf_wx_rx *r, ysf_wx_reply *out)
+ 	out->checked = r->sum_ok && !r->hole;
+ 	if (r->head_n < 29)
+ 		return false;
+-	if (!memcmp(h + 1, RESP_DX, 4) || !memcmp(h + 1, RESP_LINK, 4)) {
++	if (!memcmp(h + 1, RESP_DX, 3) || !memcmp(h + 1, RESP_LINK, 3)) {
+ 		if (r->head_n < 60)
+ 			return false;
+ 		out->kind = h[2] == RESP_DX[1] ? YSF_WX_DX : YSF_WX_LINK;
+@@ -338,6 +340,9 @@ bool ysf_wx_rx_reply(ysf_wx_rx *r, ysf_wx_reply *out)
+ 		copy_trim(out->node_call, h + 10, 10);
+ 		copy_trim(out->node_name, h + 20, 14);
+ 		out->state = (char)h[35];
++		// In a room: YSFGateway says '3', a Yaesu node '5' with the room's id behind it
++		if (out->state == '5' && dec(h + 36, 5, &(uint16_t){ 0 }))
++			out->state = YSF_WX_STATE_LINKED;
+ 		if (out->state == YSF_WX_STATE_LINKED) {
+ 			copy_trim(out->room.id, h + 36, 5);
+ 			copy_trim(out->room.name, h + 41, 16);
+@@ -345,7 +350,7 @@ bool ysf_wx_rx_reply(ysf_wx_rx *r, ysf_wx_reply *out)
+ 		}
+ 		return true;
+ 	}
+-	if (memcmp(h + 1, RESP_ALL, 4))
++	if (memcmp(h + 1, RESP_ALL, 3))
+ 		return false;
+ 	copy_trim(out->node_id, h + 7, 5);
+ 	copy_trim(out->node_call, h + 12, 10);
+diff --git a/docs/feature-matrix.md b/docs/feature-matrix.md
+index da3c406..df5b9a6 100644
+--- a/docs/feature-matrix.md
++++ b/docs/feature-matrix.md
+@@ -335,7 +335,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
+ | P25 Phase 1 conventional: the air interface (framer, soft modem, shared FEC), the engine, the P25 channel mode and the full-rate voice decoder on the MBE core | `P25` | 43,300* | 24,640* | Needs a board with an air interface provider (`board.air`); without one (MD-380) nothing runs ([air-interface.md](spec/air-interface.md)). Receive and transmit checked on air against the SDR bench on the DM-32UV and the DM-1701, receive, zone scan and dual watch on the MD-9600; the VFO's mode tile, the debug link or a stored P25 channel sets it ([p25.md](spec/p25.md)). RAM: 6,640 B on the DM-1701, 424 B on the MD-380 |
+ | NXDN conventional voice, 4800 and 9600 bit/s: the frame codec, receive, the call layer, the engine and the NXDN mode in the radio core | `NXDN` | 27,300* | — | Needs `DMR` (its voice goes through the DMR vocoder path) and a board with an air interface provider (`board.air`); where the provider only receives a rate, PTT is refused at that rate. The VFO's mode tile, the debug link or a stored NXDN channel sets it ([nxdn.md](spec/nxdn.md) 6, [nxdn-codeplug.md](spec/nxdn-codeplug.md)). On the DM-1701 and the DM-32UV transmit is checked off air at both rates and receive with a bench transmitter, speech frames through the vocoder included (DM-1701); the sound at the speaker is untested ([modem-hrc6000.md](spec/modem-hrc6000.md) 10.6). RAM: 2,184 B on the DM-1701; with `P25` also on it shares P25's engine memory (9,464 B flash, 256 B RAM on top of P25) |
+ | YSF conventional voice and data, Wide and Narrow deviation: the frame layer, the engine and the YSF channel mode in the radio core | `YSF` | — | — | Needs `DMR` (its voice goes through the DMR vocoder path) and a board with an air interface provider (`board.air`). The VFO's mode tile, the debug link or a stored YSF channel sets it ([ysf.md](spec/ysf.md), [ysf-codeplug.md](spec/ysf-codeplug.md)). Host tested only: no air validation yet (no real YSF transmission received or sent on the radio), and VW full-rate voice is not written |
+-| Wires-X node control on a YSF channel: the node's status, its rooms a page at a time, search, connect and disconnect, as short Data FR transmissions the radio keys itself; the Link screen of a YSF channel (Quick 9, the Link key, and Tools) with the rooms kept by name | `YSF_WIRESX` | — | — | Needs `YSF` and a board whose provider transmits it. Search and Connect by ID need the text entry (`CHANNEL_EDIT`). The messages follow YSFGateway's ([ysf.md](spec/ysf.md) 9). Host tested only, against a simulated node: nothing sent to a hotspot or a repeater yet |
++| Wires-X node control on a YSF channel: the node's status, its rooms a page at a time, search, connect and disconnect, as short Data FR transmissions the radio keys itself; the Link screen of a YSF channel (Quick 9, the Link key, and Tools) with the rooms kept by name | `YSF_WIRESX` | — | — | Needs `YSF` and a board whose provider transmits it. Search and Connect by ID need the text entry (`CHANNEL_EDIT`). The messages follow YSFGateway's ([ysf.md](spec/ysf.md) 9). Host tested against a simulated node; a Yaesu repeater's node recorded answering it (status, rooms, a refused connect) |
+ | M17 stream mode voice: the frames, the engine, the M17 channel mode in the radio core, Codec 2 at 3200 bit/s | `M17` | — | — | Needs an air-framed mode (`P25`, `NXDN` or `YSF`) and a board with an air interface provider. Off by default: Codec 2 needs about 31 KB of RAM and 20 KB of stack (the codec window lends them on the HR_C7000 radios), and real time of its floating point on a core without an FPU is not measured ([m17.md](spec/m17.md)). Host tested only |
+ | M17 receive through the high-fidelity Codec 2 decoder instead of the fixed-point spectral synthesis | `M17_HIFI_DEC` | — | — | Needs `M17`; on by default with it. About 18.8 KB more flash and 11 KB more of the codec arena on the HR_C7000 platform; close to the floating-point reference decoder's output, about twice the decode time ([m17.md](spec/m17.md) 6.1) |
+ | Basic privacy (Motorola / Anytone BP) | `DMR_PRIVACY` | 1,936 | 1,992 |  |
+diff --git a/docs/spec/ysf.md b/docs/spec/ysf.md
+index 5d452dc..54a92e9 100644
+--- a/docs/spec/ysf.md
++++ b/docs/spec/ysf.md
+@@ -237,8 +237,8 @@ web editor's `mode_ysf.js` is still to be written against that format.
+ repeater, or a hotspot running YSFGateway behind MMDVMHost) for its status
+ and its rooms, connects it to a room and disconnects it. The messages are
+ YSFGateway's (`WiresX.cpp`, G4KLX): Yaesu documents the Data FR frame and
+-nothing above it. Host tested against a simulated node only. Not tried
+-against a hotspot, a Yaesu radio or an HRI-200 node.
++nothing above it. Host tested against a simulated node. A Yaesu repeater's
++node was recorded answering this radio (section 9.6).
+ 
+ ### 9.1 A message on the air
+ 
+@@ -276,13 +276,20 @@ transmit DG-ID.
+ 
+ | Reply (node to radio) | Command | Bytes | Fields |
+ |---|---|---|---|
+-| DX | `5D 51 5F 26` | 129 | node id 5..9, call sign 10..19, name 20..33, state 35, room id 36..40, room name 41..56, members 57..59 |
+-| CONNECT, DISCONNECT | `5D 41 5F 26` | 91 | the same |
+-| Rooms (ALL, SEARCH) | `5D 46 5F 26` | 1031 | `21` (ALL) or `02` (SEARCH) at 5, node id 7..11, call sign 12..21, rooms in all 25..27, then twenty 50-byte records from 29: a type character, id 5, name 16, members 3 |
+-| SEARCH, nothing found | `5D 46 5F 26` | 31 | `01` at 5 |
+-
+-State: `0` refused, `1` busy, `2` not connected, `3` connected. The node
+-answers about 1 s after the request, with DG-ID 0.
++| DX | `5D 51 5F` | 129 | node id 5..9, call sign 10..19, name 20..33, state 35, room id 36..40, room name 41..56, members 57..59 |
++| CONNECT, DISCONNECT | `5D 41 5F` | 91 | the same |
++| Rooms (ALL, SEARCH) | `5D 46 5F` | 1031 | `21` (ALL) or `02` (SEARCH) at 5, node id 7..11, call sign 12..21, rooms in all 25..27, then twenty 50-byte records from 29: a type character, id 5, name 16, members 3 |
++| SEARCH, nothing found | `5D 46 5F` | 31 | `01` at 5 |
++
++Byte 4 of a reply is not read. It is the sender's model code, as in a
++request: YSFGateway sends `0x26`, the one Yaesu node recorded `0x29`.
++State: `0` refused, `1` busy, `2` not connected, `3` connected
++(YSFGateway). The Yaesu node said `5` when it was in a room; the radio takes
++`3`, or `5` followed by a 5-digit room id, as connected. No other state was
++seen. A Yaesu
++node held on one room answers a CONNECT with `1` (busy), reports `2` for a
++moment, then its room again. The node answers about 1 s after the request,
++with DG-ID 0.
+ 
+ Two things in YSFGateway that the radio allows for:
+ 
+@@ -448,10 +455,13 @@ One category, not a Yaesu radio's five.
+ 
+ ### 9.6 Not written, not checked
+ 
+-- On the air: nothing has been sent to or received from a node.
+-- Yaesu's own nodes: whether an HRI-200 accepts a space as the model code,
+-  or wants the radio id in CSD3; what it wants in bytes 5-9 of a CATEGORY
+-  request.
++- On the air, one Yaesu repeater's node (recorded 2026-12-18): it answered
++  this radio's DX, ALL and CONNECT, sent as a group call with a space as the
++  model code and no radio id in CSD3, as it answered a Yaesu radio's
++  radio-ID call with model code `0x28`. Its replies are laid out as above;
++  the terminator's CSD2 fails its CRC on every one of them. Not seen: a
++  CONNECT the node carried out, a DISCONNECT, a SEARCH, a CATEGORY.
++- What a Yaesu node wants in bytes 5-9 of a CATEGORY request.
+ - News, messages and pictures.
+ - A debug link operation and a HIL test.
+ - Chinese text for the screens (the glyph table needs the new characters).
+diff --git a/tests/host/ysfWiresxTest.c b/tests/host/ysfWiresxTest.c
+index 2751c89..5aaff37 100644
+--- a/tests/host/ysfWiresxTest.c
++++ b/tests/host/ysfWiresxTest.c
+@@ -405,6 +405,72 @@ static void test_names(void)
+ 	CHECK(name[0] == 0 && rec[0] == 1);
+ }
+ 
++/* Replies as a Yaesu node sends them (laid out as a repeater's node answered a radio on the air, call signs and
++ * names changed): byte 4 is 0x29, not YSFGateway's 0x26; byte 34 is '0'; in a room the state is '5' */
++static void test_rx_yaesu_node(void)
++{
++	static ysf_wx_rx rx;
++	static uint8_t d[1100];
++	ysf_wx_reply rep;
++	unsigned len;
++
++	// Status (DX): in room 43120
++	memset(d, 0, sizeof d);
++	memset(d, ' ', 127);
++	d[0] = 0xDA;
++	memcpy(d + 1, "\x5D\x51\x5F\x29", 4);
++	memcpy(d + 5, "72955" "Q1NODE-8  " "Hill Town     " "05", 31);
++	memcpy(d + 36, "43120" "Q1RPT/LINK      " "005", 24);
++	d[127] = 0x03;
++	d[128] = sum_of(d, 128);
++	ysf_wx_rx_reset(&rx);
++	CHECK(node_send(&rx, d, 129, true, 0xFF, 0xFF, true) == 1);
++	CHECK(ysf_wx_rx_reply(&rx, &rep) && rep.kind == YSF_WX_DX && rep.checked);
++	CHECK(rep.state == YSF_WX_STATE_LINKED && !strcmp(rep.room.id, "43120") && !strcmp(rep.room.name, "Q1RPT/LINK") &&
++	      rep.room.members == 5);
++	CHECK(!strcmp(rep.node_id, "72955") && !strcmp(rep.node_call, "Q1NODE-8") && !strcmp(rep.node_name, "Hill Town"));
++	// Its first 60 bytes are enough
++	ysf_wx_rx_reset(&rx);
++	node_send(&rx, d, 60, true, 0xFF, 0xFF, false);
++	CHECK(ysf_wx_rx_early(&rx));
++
++	// A connect the node refuses (it keeps its room): BUSY, no room
++	memset(d, 0, sizeof d);
++	memset(d, ' ', 89);
++	d[0] = 0xDF;
++	memcpy(d + 1, "\x5D\x41\x5F\x29", 4);
++	memcpy(d + 5, "72955" "Q1NODE-8  " "Hill Town     " "01", 31);
++	memcpy(d + 57, "000", 3);
++	d[89] = 0x03;
++	d[90] = sum_of(d, 90);
++	CHECK(node_send(&rx, d, 91, true, 0xFF, 0xFF, true) == 1);
++	CHECK(ysf_wx_rx_reply(&rx, &rep) && rep.kind == YSF_WX_LINK && rep.checked && rep.state == YSF_WX_STATE_BUSY &&
++	      rep.room.id[0] == 0);
++	// Between rooms ('2'): not linked, however the room field reads
++	d[35] = '2';
++	d[90] = sum_of(d, 90);
++	CHECK(node_send(&rx, d, 91, true, 0xFF, 0xFF, true) == 1);
++	CHECK(ysf_wx_rx_reply(&rx, &rep) && rep.state == YSF_WX_STATE_IDLE);
++	// A '5' without a room id is not taken for linked
++	d[35] = '5';
++	d[90] = sum_of(d, 90);
++	CHECK(node_send(&rx, d, 91, true, 0xFF, 0xFF, true) == 1);
++	CHECK(ysf_wx_rx_reply(&rx, &rep) && rep.state == '5' && rep.room.id[0] == 0);
++	// A state never seen ('4') is not taken for linked, even with a room id
++	d[35] = '4';
++	memcpy(d + 36, "43120", 5);
++	d[90] = sum_of(d, 90);
++	CHECK(node_send(&rx, d, 91, true, 0xFF, 0xFF, true) == 1);
++	CHECK(ysf_wx_rx_reply(&rx, &rep) && rep.state == '4' && rep.room.id[0] == 0);
++
++	// A full list page: four blocks
++	len = make_list(d, 20, 999);
++	d[4] = 0x29;
++	d[len - 1] = sum_of(d, len - 1);
++	CHECK(node_send(&rx, d, len, true, 0xFF, 0xFF, true) == 1);
++	CHECK(ysf_wx_rx_reply(&rx, &rep) && rep.kind == YSF_WX_LIST && rep.checked && rep.count == 20 && rep.total == 999);
++}
++
+ int main(void)
+ {
+ 	test_names();
+@@ -412,6 +478,7 @@ int main(void)
+ 	test_category();
+ 	test_tx_frames();
+ 	test_rx();
++	test_rx_yaesu_node();
+ 	printf("ysfWiresxTest: %u checks, %u failures (rx state %zu bytes)\n", checks, failures, sizeof(ysf_wx_rx));
+ 	return failures ? 1 : 0;
+ }

@@ -623,6 +623,9 @@ def apply_branch_series(tree, dstar=True):
 	# Wires-X replies over a poor path: a Data FR frame kept with one good half, a status or link reply read from its
 	# first 60 bytes, and "Reply damaged" (not "No answer") for a reply that arrived and could not be read
 	run('git', 'apply', '--binary', PATCH_DIR / 'wiresx-rx-damaged.patch', cwd=tree)
+	# WIRES-X: a Yaesu node's replies (byte 4 0x29, not YSFGateway's 0x26; '5' when in a room), as recorded on a
+	# repeater
+	run('git', 'apply', '--binary', PATCH_DIR / 'wiresx-yaesu-node.patch', cwd=tree)
 
 
 def main():

@@ -20,7 +20,7 @@ flashed, nothing sent on the air.
 | Agreement with YSFGateway's own `CWiresX` | Test written (`tests/ysf/test_ysf_wiresx_gw.cc`), **not yet run** |
 | Firmware image for the radio | **Not built here.** `python3 tools/build_current.py` needs the C-SKY toolchain; its `stack-check` step has not seen the new code |
 | On air against a hotspot | Not done. YSF TX/RX itself is not air-validated yet (`docs/ysf-c4fm.md`) |
-| Against a real Yaesu HRI-200 node | Unknown. Every public description is reverse engineered |
+| Against a real Yaesu node | Recorded 2026-12-18 on one repeater: it answers this radio's status, list and connect. Its replies carry `0x29` in byte 4 (YSFGateway `0x26`) and state `5` in a room (YSFGateway `3`); the radio read neither until the fix of that date |
 
 ## Using it
 
@@ -93,10 +93,10 @@ Node to radio, about 1 s after the request:
 
 | Reply | Command | Length | Carries |
 |---|---|---|---|
-| DX | `5D 51 5F 26` | 129 bytes, 7 frames | node id, callsign, name; state; room id, name, member count; frequency |
-| CONNECT / DISCONNECT | `5D 41 5F 26` | 91 bytes, 6 frames | the same fields; state `3` linked, `2` idle, `0` refused |
-| ALL / SEARCH | `5D 46 5F 26` | 1031 bytes, about 37 frames, 3.7 s | 29 bytes of head (rooms in all), then twenty 50-byte records: id, name, members, description |
-| SEARCH, nothing found | `5D 46 5F 26` + `01` | 31 bytes | |
+| DX | `5D 51 5F` + model code | 129 bytes, 7 frames | node id, callsign, name; state; room id, name, member count; frequency |
+| CONNECT / DISCONNECT | `5D 41 5F` + model code | 91 bytes, 6 frames | the same fields; state `3` linked (a Yaesu node: `5`), `2` idle, `1` busy, `0` refused |
+| ALL / SEARCH | `5D 46 5F` + model code | 1031 bytes, about 37 frames, 3.7 s | 29 bytes of head (rooms in all), then twenty 50-byte records: id, name, members, description |
+| SEARCH, nothing found | `5D 46 5F` + model code + `01` | 31 bytes | |
 
 The node pages the list twenty rooms at a time; the radio asks for the next
 page with ALL and a new start number.
@@ -166,7 +166,7 @@ the engine. The DM-32UV default image has about 11 KB free.
 | First frame lost | MMDVMHost ignores a Data FR transmission whose header it did not decode | The 200 ms lead-in `ysf_tx_prepare` already queues; measure on a hotspot; possibly send the header twice |
 | Image does not build or fit | Not compiled for the C-SKY target here. The stack check has not seen the new indirect call (an edge is declared in `tools/stack_check_edges.txt`) | `python3 tools/build_current.py` with the toolchain |
 | A UI crawl on a real radio transmits | The rows transmit when selected. Opening the screens does not | Keep HIL crawls off the Wires-X rows without `--allow-rf` |
-| Real Yaesu nodes | Layouts are from YSFGateway, not Yaesu. An HRI-200 may want a real model code, the radio id in CSD3, or other fields | A capture of a Yaesu radio's DX and CONNECT on the air (an SDR and the existing demodulator would do) |
+| Real Yaesu nodes | Layouts are from YSFGateway. One Yaesu repeater's node took a space as the model code and no radio id; it differed in byte 4 and the linked state (handled) | Not seen yet: a connect a node carries out, disconnect, search |
 | Reflector with Wires-X passthrough | YSFGateway can forward commands to the reflector instead of answering | Works the same from the radio's side; untested |
 | List lost to one bad frame | 37 frames, no retransmission in the protocol | Handled: partial pages are shown; ask again |
 
@@ -219,4 +219,4 @@ Not run:
 2. Run the YSFGateway oracle.
 3. On air against a Pi-Star / WPSD hotspot: Status first (the shortest
    round trip), then Rooms.
-4. A capture of a Yaesu radio against a real node, if HRI-200 nodes matter.
+4. Done 2026-12-18: a Yaesu radio and this radio against a repeater's node, recorded (see the table above).
