@@ -36,7 +36,10 @@ nothing on this page applies to it.
 
 1. **Binding.** Read the record at `0xD400 + channel - 1`. It must be layout 1, and its stored name check must
    equal the check of the channel's present name. A binding left by a channel that was since renamed by another
-   tool, or replaced, does not match and is ignored.
+   tool, or replaced, does not match and is ignored. The radio's editor and the web editor write it again under a
+   new name; firmware from before link targets reads a binding with no network as none, leaves it alone, and a rename
+   there leaves it behind: the target of a Fusion, M17 or D-STAR channel without a network is orphaned, and renaming
+   the channel back finds it again.
 2. **Definition.** Read definition *n* named by the binding. It must exist.
 3. **Directory.** Take the definition's 8-character tag and find its row in the directory file's table. A
    definition with a blank tag, or a tag the file lacks, has no directory: numbers still work, names do not.
@@ -55,27 +58,42 @@ The channel's settings (**OK**, **5**, **OK** on the channel in use) gained thes
 | Network | On a plain DMR, P25, NXDN or D-STAR channel, when the radio holds a definition that fits or the channel is already bound. Not in a listen band, not on Copy here | Steps to the next definition that fits, by its number; None after the last | The binding's definition number |
 | Hotspot prefix | On a DMR channel with a network picked | Steps None, 0 to 9, None | The binding's prefix |
 | Width | The same, while the prefix is not None | Steps the digits after the prefix: 1 to 7, then 1. A new prefix starts at 6, or at the width the binding already has | The binding's width |
-| Default TG | On a DMR channel with a network picked | Opens it; digits type a talkgroup in the network's own numbering; OK keeps it. 0 means the channel's contact | The binding's default talkgroup |
+| Default TG | On a DMR channel with a direct network picked | Opens it; digits type a talkgroup in the network's own numbering; OK keeps it. 0 means the channel's contact | The binding's default talkgroup |
+| Link to | On a DMR channel with a dialed network, a P25 or NXDN channel with a network, and every D-STAR, Fusion and M17 channel, network or not | Opens it: digits for the dialed entry, the talk group (1 to 65535) or the Wires-X room (five digits, shown as 00014); text entry for a D-STAR reflector and module (REF001 C) or an M17 one (M17-USA A). Empty or 0 is none | The binding's default talkgroup (a number), or its text (M17); a binding with no network when the channel has none (spec 2.4) |
 | Sends | The same, on a direct network (a dialed network's PTT goes to its gateway talkgroup) | Nothing: it shows what PTT sends for the default talkgroup, such as 5003100 for 3100 with prefix 5 and width 6, or 3100 with no prefix. With 0 it is the contact's talkgroup. "Too long" when the talkgroup has more digits than the width, or the result is above 16776415, the largest DMR ID (it can't be sent; the radio then uses the contact) | Not stored |
 
 Rules the editor follows:
 
 | Rule | Detail |
 |---|---|
-| What fits | A D-STAR channel: only definitions of the kind "reflectors with modules". DMR, P25, NXDN: every other kind. A definition that names its modes is offered to those modes only; one that names none is offered to every mode its kind allows |
+| What fits | A D-STAR channel: only definitions of the kind "reflectors with modules". DMR, P25, NXDN: every other kind. A definition that names its modes is offered to those modes only; one that names none is offered to every mode its kind allows. Fusion and M17 take none. Holding 9 uses the same test |
+| A binding that does not fit | One the loader made without looking at the mode, or one left by a mode changed since (a DMR network on what is now a Fusion channel), or one whose network is gone: Network and Link to say None, its number is no link target (holding 9 says "No link target saved"), and a save leaves the record exactly as found unless you pick a network or set a Link to |
 | Mode stepped | A network that no longer fits is dropped with the step. The prefix, its width (back to 6) and the default talkgroup go with it, and whenever the channel is no longer DMR |
 | Another network picked | The prefix returns to None, the width to 6 and the default talkgroup to the contact. They belonged to the other network |
 | Prefix stepped | A default talkgroup the new prefix can't send becomes the contact |
 | Width stepped | The default talkgroup is kept; Sends says "Too long" if it no longer fits |
-| Save | The binding is written after the channel, whenever the channel is or was bound. It is written again under a new name and for Save as new channel, because it is found by the name's check |
-| None | The binding record is removed |
-| New channel from current | Starts on the network of the channel in use, with its prefix and default talkgroup |
+| Save | The binding is written after the channel, whenever the channel is or was bound or has or had a link target. It is written again under a new name and for Save as new channel (network and link target, as the other fields), because it is found by the name's check |
+| None | Clears the network only. On a DMR, P25 or NXDN channel the Link to row belongs to the network and goes with it, its target too; on a D-STAR channel the reflector stays. Link to set to None clears the target. The record is removed when neither a network nor a target is left |
+| New channel from current | Starts on the network of the channel in use, with its prefix, default talkgroup and link target |
+| Copy here | Never bound and never given a link target: the Network and Link to rows are not shown |
+| Upgrading | A Default TG saved earlier on a network you dial (which the radio never used) now shows as that channel's Link to entry, and holding 9 links it. Set Link to None if you do not want it |
 | Channel deleted | Its binding is removed with it |
 | Width | Set to None, the prefix hides the Width row and the width is kept with the binding. A new binding has 6 |
 | Not editable on the radio | Definitions and directories. They come from `net_write.py` |
 
-FM, Fusion and M17 channels have no Network row. Fusion and M17 need none (sections 6 and 7). FM is a to-do
-(section 9).
+FM, Fusion and M17 channels have no Network row. Fusion and M17 need none (sections 6 and 7), but have Link to. FM
+is a to-do (section 9).
+
+Holding 9 on Home links the channel's Link to, by the path and with the refusals of its Link screen: a dialed entry,
+a D-STAR reflector, a Wires-X room and an M17 reflector are asked for (Link opens and says how it went); a direct
+network's talkgroup and a P25 or NXDN talk group become the talk target, nothing sent. Nothing saved: "No link
+target saved", as for a number left on a channel that has no target (a classic DMR, P25 or FM channel on no
+network). While scanning it says "Stop scanning first" and sends nothing, as every Link command does in every mode
+(dual watch is no scan here); the radio itself refuses a DMR command call while scanning too. M17's Link reflector
+entry starts on the channel's reflector, so OK alone links it. An M17 reflector that is not nine
+characters ending in the module, or a room above 99999, is refused as Link refuses it, never cut to fit. On a
+trunked channel 9 stays a speed dial, and in the VFO a held digit is typed. Choosing, tuning and scanning a channel
+never transmit.
 
 ## 4. The network files
 
@@ -109,6 +127,10 @@ network = "BrandMeister"        # the hotspot's first network: no prefix, every 
 default = 91                    # optional: the talkgroup the channel starts on
 
 [[repeater]]
+channel = "QX1YSF rpt"          # a Fusion channel: no network, a link target alone
+link = "00014"                  # the Wires-X room its Link to row holds (M17: "M17-USA A", D-STAR: "REF001 C")
+
+[[repeater]]
 channel = "Hotspot TGIF"        # a second channel on the same hotspot frequency
 network = "TGIF"
 prefix = 5                      # optional: this hotspot's digit for the network (TGIF 31665 goes out as 5031665)
@@ -132,6 +154,7 @@ same frequency, bound to that network with that network's prefix.
 | `columns`, `strip_prefix` | Which column of the list holds the name (`name`), a second line (`line`) and each talkgroup's timeslot (`slot`: 1, 2, `TS1`, `TS2`, or empty for the channel's), as in `columns = { name = 1, slot = 2 }` for a `number;name;slot` list; a digit to take off the front of the list's numbers. The timeslot is for systems that tie each talkgroup to one slot (Western States DMR); the loader stores it, the radio's use of it is still to come |
 | `key_time`, `own_id` | A command's key time in seconds; this radio's ID on the network |
 | `[[repeater]]` | Writes a binding, the same record the editor's rows write. It also takes `width`, the digits after the prefix |
+| `link` | The channel's Link to (section 3), held to the radio's own rules, ASCII only. Without a network, the record alone: a Wires-X room as five digits in quotes (`"00014"`, 00001 to 99999; a bare TOML integer is an error, its leading zeros would be lost), a D-STAR reflector and module (`"REF001 C"`: REF, DCS or XRF, three digits, a letter; spaces are passed over as the radio passes them, so `"REF 001 C"` is REF001 C) or an M17 one: `M17-`, three letters or digits, a space and the module (`"M17-USA A"`). With a network, in place of `default` (both is an error): a number, a TOML integer or digits in quotes, at most 65535 on a network whose `modes` are only P25 and NXDN; a reflector and module on a network of kind `modules`. Text with a network is an error. The web editor's import checks the same |
 
 The lists in `docs/data/` are in the form the loader reads: `dmr/brandmeister-talkgroups.txt` (with `columns` as
 above), `dmr/TGList_TGIF.txt`, `p25-nxdn/p25-reflectors.txt` and `nxdn-reflectors.txt`, and for D-STAR `dstar/ref-modules.tsv`,
@@ -193,7 +216,7 @@ The codeplug editor each release of this branch packages (`dm32-codeplug-editor.
 | Where | What |
 |---|---|
 | **Networks** tab | One row per definition (32 at most): name, directory tag, kind, direct or dialed, gateway talkgroup, disconnect, status and echo numbers, modes, favorites, slot lock, listen only. The pencil opens the rest: private command calls, key time, module base, own ID |
-| **Channels** tab | On every DMR, P25, NXDN and D-STAR channel, networks defined or not ("None (no networks yet)" until the Networks tab has one): a Network column (D-STAR: Reflector list) on All and the mode's tab, and on DMR Prefix, Width, Default TG and Sends, columns and rows of the channel's form (greyed until a network is picked; Width until a prefix is set), with the radio's rules (section 3): only networks that fit the channel's mode are offered, picking another network clears the prefix and default, a default the prefix can't send is refused ("Too long for the hotspot prefix"), Sends shows the ID it goes out as |
+| **Channels** tab | On every DMR, P25, NXDN and D-STAR channel, networks defined or not ("None (no networks yet)" until the Networks tab has one): a Network column (D-STAR: Reflector list) on All and the mode's tab, and on DMR Prefix, Width, Default TG and Sends, columns and rows of the channel's form (greyed until a network is picked; Width until a prefix is set), with the radio's rules (section 3): only networks that fit the channel's mode are offered, picking another network clears the prefix and default, a default the prefix can't send is refused ("Too long for the hotspot prefix"), Sends shows the ID it goes out as. A Link to column and row on the channels that have one (section 3), checked as the radio checks it (`integration/cps/link-target.patch`) |
 | **Import networks file** | Your TOML definitions file, checked as the loader checks it. A network with the name of one already in the codeplug replaces it; `[[repeater]]` tables bind the channel of that name. The `list` files are not read |
 | **Import Pi-Star DMRGateway** | A copy of `/etc/dmrgateway`, read by the rules of 4.1. For each enabled network you pick the codeplug's network and the channels that reach it through this hotspot; they get its prefix and width. Passwords are not read |
 | Problems tab | Errors (they block a save or write): a dialed network without a gateway talkgroup, a bad directory tag, two networks of one name, a full settings area. Warnings (the radio stores these and decides at the call, 1.4): a channel on a network that doesn't fit its mode, a prefix that can't send the default talkgroup or one of the network's numbers |
@@ -292,7 +315,8 @@ the one mode with a real remote query.
 |---|---|
 | Request | The radio keys itself for about 0.6 s and sends one Wires-X message in Data FR frames: status (DX), a page of rooms (ALL), a search by name, connect to a room ID, or disconnect |
 | Reply | The node answers about a second later with a message the radio reassembles and parses: its call sign, its state (refused, busy, not connected, connected), the room's ID and name, the member count; or a page of 20 rooms with names and member counts |
-| Wait | Up to 8 s. No reply is reported as "No answer from the node" |
+| Wait | Up to 8 s. No reply is reported as "No answer from the node"; a reply too damaged to read as "Reply damaged"; a whole reply in a form the radio does not know as "Unknown reply format". A status or connect reply is read from its first 60 bytes, so a lost end costs nothing |
+| Confirmed | A connect only by a reply naming the room asked for (or the node's refusal), a disconnect only by "linked to none". Any other reply leaves it "asked": "Not confirmed: 00014 (asked), ROOM-5", with where the node said it is. The radio never transmits again by itself to ask |
 
 | Link row | Does |
 |---|---|
@@ -302,7 +326,17 @@ the one mode with a real remote query.
 | Disconnect | Takes the node out of its room |
 
 Favorites are kept on the radio with the names the node supplied (keyed record `0xD0F1`). The room shown on the
-Quick tile is the node's own last report. It is forgotten on a channel change and not refreshed by itself.
+Quick tile is the room a connect asked for until the node confirms or reports otherwise, then the node's own last
+report. A reply that names another room is taken for the tile at once, while the radio goes on listening for the
+confirmation. Until then the tile marks the room asked `00014?` (a dialed DMR network's entry `4001?`) and the main
+screen's talk line says "00014 (asked)", then the room the node reports (the 240x320 main screens too). It is
+forgotten on a channel change, with a request still waiting there, and not refreshed by itself. "Asked" means the
+same in every mode: sent, not confirmed; Wires-X is the only mode that can confirm. D-STAR and M17 mark a reflector
+linked the same way on the tile and the main screen (`001C?`, `USA A?`; "REF001 C (asked)"); a D-STAR gateway's text
+replaces it when it arrives and names that reflector and module ("REF001 C" or "REF001C"), while M17's stays asked
+(its gateway answers by voice only). Another channel, mode or the VFO forgets it. In dual watch a stop on the other
+channel is a change of channel too, so it forgets the mark (a radio that hears the other channel on a receiver of its
+own keeps it).
 
 ## 7. M17
 

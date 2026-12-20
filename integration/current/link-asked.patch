@@ -1,0 +1,1932 @@
+diff --git a/core/radio/radio_ysf.c b/core/radio/radio_ysf.c
+index 4f5658d..b4e6e39 100644
+--- a/core/radio/radio_ysf.c
++++ b/core/radio/radio_ysf.c
+@@ -74,6 +74,10 @@ static uint8_t wx_len, wx_seq;
+ static bool wx_staged;		// wx_msg waits for the key (radio task)
+ static bool wx_burst;		// the transmission in the engine is wx_msg
+ static bool wx_sent;		// ... and it went on the air
++static uint8_t wx_kind;		// what was asked (RADIO_YSF_WX_*)
++static char wx_room[YSF_WX_ID_LEN];	// ... a connect's room
++static ysf_wx_reply wx_said;		// the node's own word heard while waiting, not confirming (radio_ysf_wx_said)
++static volatile uint8_t wx_said_n;	// one more before and after each write: odd while it is written
+ 
+ static void wx_set(uint8_t st) { __atomic_store_n(&wx_state, st, __ATOMIC_RELEASE); }
+ 
+@@ -102,6 +106,18 @@ bool radio_ysf_wx_reply(ysf_wx_reply *out)
+ 	return radio_ysf_wx_state() == RADIO_YSF_WX_REPLY && ysf_wx_rx_reply(&wx_rx, out);
+ }
+ 
++bool radio_ysf_wx_said(ysf_wx_reply *out, uint8_t *n)
++{
++	uint8_t before = __atomic_load_n(&wx_said_n, __ATOMIC_ACQUIRE);
++
++	if (before == 0 || (before & 1u) != 0)
++		return false;
++	*out = wx_said;
++	__atomic_thread_fence(__ATOMIC_ACQUIRE);
++	*n = before;
++	return __atomic_load_n(&wx_said_n, __ATOMIC_ACQUIRE) == before;	// (else written meanwhile: the next tick)
++}
++
+ bool radio_ysf_wx_staged(void) { return wx_staged; }
+ 
+ void radio_ysf_wx_drop(void)
+@@ -133,6 +149,7 @@ bool radio_ysf_wx_stage(const radio_ysf_wx_req_t *r)
+ 			return false;
+ 		}
+ 		memcpy(id, r->text, YSF_WX_ID_LEN);
++		memcpy(wx_room, id, YSF_WX_ID_LEN);
+ 		wx_len = (uint8_t)ysf_wx_req_connect(wx_seq, YSF_WX_RADIO_DEFAULT, id, wx_msg);
+ 		break;
+ 	}
+@@ -149,6 +166,7 @@ bool radio_ysf_wx_stage(const radio_ysf_wx_req_t *r)
+ 		return false;
+ 	}
+ 	wx_seq = wx_msg[0];	// (the builder may move it on by one: ysf_wiresx.c)
++	wx_kind = r->kind;
+ 	wx_staged = true;
+ 	wx_set(RADIO_YSF_WX_SENDING);
+ 	return true;
+@@ -167,20 +185,51 @@ static bool wx_frame(void *ctx, unsigned frame_no, uint8_t frame[YSF_FRAME_BYTES
+ 	return ysf_wx_tx_frame(&st, wx_msg, wx_len, frame_no, frame);
+ }
+ 
++// Whether a reply answers what was asked (ysf.md 9): a connect's is the node linked to that room, or its refusal (a
++// LINK reply, FAILED or BUSY); a disconnect's the node linked to none. Any reply answers another request
++static bool wx_answers(const ysf_wx_reply *r)
++{
++	bool status = r->kind == YSF_WX_DX || r->kind == YSF_WX_LINK;
++	bool linked = status && r->state == YSF_WX_STATE_LINKED;
++
++	if (wx_kind == RADIO_YSF_WX_CONNECT)
++		return (linked && memcmp(r->room.id, wx_room, YSF_WX_ID_LEN) == 0) ||
++		       (r->kind == YSF_WX_LINK && (r->state == YSF_WX_STATE_FAILED || r->state == YSF_WX_STATE_BUSY));
++	if (wx_kind == RADIO_YSF_WX_DISCONNECT)
++		return status && !linked;
++	return true;
++}
++
+ // Every Data FR frame heard (provider's task). A message that is no answer (our own request repeated by a duplex
+-// node, another radio's request) is dropped and the wait goes on
++// node, another radio's request) is dropped and the wait goes on; one that does not confirm a connect or disconnect
++// too, marked OTHER. Nothing is ever sent again from here
+ static void wx_heard(const ysf_fich *f, const uint8_t dch[20], const uint8_t dch2[20], bool dch_ok, void *ctx)
+ {
+ 	ysf_wx_reply rep;
++	uint8_t st = radio_ysf_wx_state();
+ 
+ 	(void)dch_ok;
+ 	(void)ctx;
+-	if (radio_ysf_wx_state() != RADIO_YSF_WX_WAITING || !ysf_wx_rx_frame(&wx_rx, f, dch, dch2))
++	if ((st != RADIO_YSF_WX_WAITING && st != RADIO_YSF_WX_OTHER) || !ysf_wx_rx_frame(&wx_rx, f, dch, dch2))
+ 		return;
+-	if (ysf_wx_rx_reply(&wx_rx, &rep))
+-		wx_set(RADIO_YSF_WX_REPLY);	// wx_rx is the asker's from here
+-	else
++	if (!ysf_wx_rx_reply(&wx_rx, &rep)) {
+ 		ysf_wx_rx_reset(&wx_rx);
++	} else if (!wx_answers(&rep)) {
++		if (rep.kind == YSF_WX_DX || rep.kind == YSF_WX_LINK) {
++			// Where the node says it is: the asker's tile and status take it, the wait goes on (ysf.md 9.4)
++			// (one writer, this task: a load and a store, the target having no byte-wide read-modify-write)
++			uint8_t n = __atomic_load_n(&wx_said_n, __ATOMIC_RELAXED);
++			__atomic_store_n(&wx_said_n, (uint8_t)(n + 1u), __ATOMIC_RELAXED);
++			__atomic_thread_fence(__ATOMIC_RELEASE);
++			wx_said = rep;
++			wx_said.rooms = NULL;
++			__atomic_store_n(&wx_said_n, (uint8_t)(n + 2u) != 0u ? (uint8_t)(n + 2u) : 2u, __ATOMIC_RELEASE);	// (0: none yet)
++		}
++		ysf_wx_rx_reset(&wx_rx);
++		wx_set(RADIO_YSF_WX_OTHER);
++	} else {
++		wx_set(RADIO_YSF_WX_REPLY);	// wx_rx is the asker's from here
++	}
+ }
+ 
+ // The transmission in the engine ended and is cleared (radio task)
+@@ -718,7 +767,7 @@ void radio_ysf_end(void)
+ 	wx_staged = wx_burst = wx_sent = false;
+ 	if (radio_ysf_wx_state() == RADIO_YSF_WX_SENDING)
+ 		wx_set(RADIO_YSF_WX_REFUSED);
+-	else if (radio_ysf_wx_state() == RADIO_YSF_WX_WAITING)
++	else if (radio_ysf_wx_state() == RADIO_YSF_WX_WAITING || radio_ysf_wx_state() == RADIO_YSF_WX_OTHER)
+ 		wx_set(RADIO_YSF_WX_IDLE);
+ #endif
+ 	__atomic_store_n(&tx_ambe_ready, false, __ATOMIC_RELEASE);
+diff --git a/core/radio/radio_ysf.h b/core/radio/radio_ysf.h
+index 431809c..a442859 100644
+--- a/core/radio/radio_ysf.h
++++ b/core/radio/radio_ysf.h
+@@ -127,12 +127,18 @@ enum { RADIO_YSF_WX_IDLE,	// nothing asked
+        RADIO_YSF_WX_SENDING,	// a request waits for the radio task, or is on the air
+        RADIO_YSF_WX_WAITING,	// sent: listening for the answer (the asker decides how long: radio_ysf_wx_cancel)
+        RADIO_YSF_WX_REPLY,	// answered: radio_ysf_wx_reply
+-       RADIO_YSF_WX_REFUSED };	// not sent: not a YSF channel that transmits, the channel in use, PTT held
++       RADIO_YSF_WX_REFUSED,	// not sent: not a YSF channel that transmits, the channel in use, PTT held
++       RADIO_YSF_WX_OTHER };	// as WAITING, and a reply was heard that does not confirm a connect or disconnect
++				// (the node in another room, still linked): the request stays asked, never sent again
+ // Any task. asked: a request is on its way to the radio task (radio_req_ysf_wx); false: one is already under way
+ bool radio_ysf_wx_asked(void);
+ uint8_t radio_ysf_wx_state(void);
+ // The answer, while the state is REPLY. Its rooms stay valid until the next request. The asker's task only
+ bool radio_ysf_wx_reply(ysf_wx_reply *out);
++// The node's own word on where it is, heard while waiting (OTHER: a status or link reply that did not confirm what
++// was asked); n counts them, so the asker sees a new one. False while one is being written, or before the first.
++// The asker's task only
++bool radio_ysf_wx_said(ysf_wx_reply *out, uint8_t *n);
+ // Stop waiting (no answer came), or forget the answer or the refusal. Nothing happens while a request is staged or
+ // on the air
+ void radio_ysf_wx_cancel(void);
+diff --git a/core/ui/custom_ui.inc b/core/ui/custom_ui.inc
+index 0f1cc0e..0d5bbbb 100644
+--- a/core/ui/custom_ui.inc
++++ b/core/ui/custom_ui.inc
+@@ -823,6 +823,13 @@ static void cu_heard(const radio_view_t *v, const ui_state_t *s, int y, int rows
+ // Use the same channel fields as standard Home for scanning, temporary changes,
+ // trunk following and large text. Save the shared layout in the existing page
+ // buffer so the next screen uses its own colors and the UI stack stays small.
++// The warning color on a Bubble card: amber, darker on the light and green cards
++static color_t cu_warn(void)
++{
++	return ui_style == UI_STYLE_BUBBLE_TAN || ui_style == UI_STYLE_BUBBLE_SKY || ui_style == UI_STYLE_BUBBLE_LIGHT_PINK ||
++	       ui_style == UI_STYLE_BUBBLE_GREEN ? RGB565(72, 34, 0) : CU_AMBER;
++}
++
+ static __attribute__((noinline)) void cu_channel_details(const radio_view_t *v, const ui_state_t *s)
+ {
+ 	ui_layout_t *L = &ui_layout;
+@@ -848,7 +855,7 @@ static __attribute__((noinline)) void cu_channel_details(const radio_view_t *v,
+ 	ui_col.fg = ui_col.chnum = CU_TAN;
+ 	ui_col.dim = light || ui_style == UI_STYLE_BUBBLE_GREEN ? CU_TAN : CU_DIM;
+ 	ui_col.rx = CU_RXC;
+-	ui_col.warn = light || ui_style == UI_STYLE_BUBBLE_GREEN ? RGB565(72, 34, 0) : CU_AMBER;
++	ui_col.warn = cu_warn();
+ 	if (s->home_text_color && s->home_text_color < UI_ACCENT_COUNT) {
+ 		color_t c = acc[s->home_text_color];
+ 		// Darken the accent on light cards. Green needs a darker shade still.
+@@ -970,7 +977,7 @@ static __attribute__((noinline)) bool cu_home(const radio_view_t *v, const ui_st
+ 	cu_home_buf_t *frame = &cu_buf.page.home;
+ 	frame->call[0] = frame->rest[0] = frame->loc[0] = 0;
+ 	sbuf_t b;
+-	bool rx = false;
++	bool rx = false, asked = false;	// asked: l1 is an entry or reflector asked for, in the warning color
+ 	frame->l1[0] = frame->l2[0] = 0;
+ 
+ 	// What this mode puts on the two lines under the name, and who is calling
+@@ -980,6 +987,11 @@ static __attribute__((noinline)) bool cu_home(const radio_view_t *v, const ui_st
+ 		sb_init(&b, frame->l1, sizeof frame->l1);
+ 		if (rx)
+ 			sb_target(&b, v->dmr.call.dst, !v->dmr.call.group, v->dmr.call.dst_name);
++#if CONFIG_DMR_NETWORKS
++		// A dialed network: what the node was asked for, "4001 (asked)", as the other Homes (draw_talk_dmr)
++		else if (!v->dmr.reply_active && !v->dmr.one_shot && !v->dmr.target_manual && ui_net_home_text(v, &b))
++			asked = v->dmr.net_link != NET_LINK_DISCONNECTED && v->dmr.net_tg != 0;
++#endif
+ 		else
+ 			sb_target(&b, v->dmr.target_id, v->dmr.target_private, v->dmr.target_name);
+ 		sb_init(&b, frame->l2, sizeof frame->l2);
+@@ -1010,7 +1022,7 @@ static __attribute__((noinline)) bool cu_home(const radio_view_t *v, const ui_st
+ 		rx = classic_air_caller(v, frame->buf, sizeof frame->buf);
+ 		if (rx)
+ 			cu_upper(frame->call, sizeof frame->call, frame->buf);
+-		classic_air_fields(v, rx, false, frame->l1, sizeof frame->l1, frame->l2, sizeof frame->l2);
++		asked = classic_air_fields(v, rx, false, frame->l1, sizeof frame->l1, frame->l2, sizeof frame->l2);
+ 	}
+ #endif
+ 	if (analog) {
+@@ -1090,7 +1102,7 @@ static __attribute__((noinline)) bool cu_home(const radio_view_t *v, const ui_st
+ 		cu_meter(cx - CU_METER_W / 2, sq_y, cu_rssi_segments(v->rssi_dbm, true), CU_RXC, CU_DIM);
+ 	} else {
+ 		cu_text_px(40, cx, my + 48, frame->up, rx ? CU_RXC : CU_TAN, CU_CENTER, inner);
+-		cu_text(L->small, cx, my + 88, frame->l1, CU_TAN, CU_CENTER, inner);
++		cu_text(L->small, cx, my + 88, frame->l1, asked ? cu_warn() : CU_TAN, CU_CENTER, inner);
+ 		cu_text(L->small, cx, my + 118, frame->buf, CU_TAN, CU_CENTER, inner);
+ 		cu_meter(cx - CU_METER_W / 2, sq_y,
+ 			 receiving ? cu_rssi_segments(v->rssi_dbm, true) : 0, CU_RXC, CU_DIM);
+@@ -1114,9 +1126,17 @@ static __attribute__((noinline)) bool cu_home(const radio_view_t *v, const ui_st
+ 		cu_text(ui_layout.small, center, CU_BODY_Y + 92, frame->buf, CU_TAN, CU_CENTER, width - 20);
+ #if CONFIG_DMR
+ 	if (v->ch.mode == RADIO_MODE_DMR) {
++		bool asked = false;
+ 		sb_init(&line, frame->buf, sizeof frame->buf);
++#if CONFIG_DMR_NETWORKS
++		// A dialed network: what the node was asked for, "4001 (asked)", as the other Homes (draw_talk_dmr)
++		if (!v->dmr.reply_active && !v->dmr.one_shot && !v->dmr.target_manual && ui_net_home_text(v, &line))
++			asked = v->dmr.net_link != NET_LINK_DISCONNECTED && v->dmr.net_tg != 0;
++		else
++#endif
+ 		sb_target(&line, v->dmr.target_id, v->dmr.target_private, v->dmr.target_name);
+-		cu_text(ui_layout.small, center, CU_BODY_Y + 122, frame->buf, CU_TAN, CU_CENTER, width - 20);
++		cu_text(ui_layout.small, center, CU_BODY_Y + 122, frame->buf, asked ? cu_warn() : CU_TAN, CU_CENTER,
++			width - 20);
+ 	}
+ #endif
+ #endif
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index 6bb2088..be687b3 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -367,6 +367,11 @@ msgctxt "SCAN_MENU_STOP"
+ msgid "Stop scan"
+ msgstr "Detener escaneo"
+ 
++#: core/ui/ui_app.c core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_HOME_MARK_ASKED"
++msgid " (asked)"
++msgstr " (pedido)"
++
+ #: core/ui/ui_app.c core/ui/ui_rpt.c
+ msgctxt "RPT_WHY_SCAN"
+ msgid "Stop scanning first"
+@@ -2014,8 +2019,8 @@ msgstr "Enviando..."
+ 
+ #: core/ui/ui_m17.c
+ msgctxt "M17_SAY_SENT"
+-msgid "Sent. The gateway answers by voice."
+-msgstr "Enviado. El gateway responde por voz."
++msgid "Asked. The gateway answers by voice."
++msgstr "Pedido. El gateway responde por voz."
+ 
+ #: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "WX_SAY_CANT_SEND"
+@@ -6217,11 +6222,6 @@ msgctxt "NET_HOME_MARK_ELSEWHERE"
+ msgid " (asked elsewhere)"
+ msgstr " (pedido en otro)"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_HOME_MARK_ASKED"
+-msgid " (asked)"
+-msgstr " (pedido)"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_TALKGROUP_SET"
+ msgid "Talkgroup set"
+@@ -6294,8 +6294,8 @@ msgstr "Pasarela: "
+ 
+ #: core/ui/ui_net.c
+ msgctxt "NET_SAY_SENT"
+-msgid "Sent. The node answers by voice."
+-msgstr "Enviado. El nodo responde por voz."
++msgid "Asked. The node answers by voice."
++msgstr "Pedido. El nodo responde por voz."
+ 
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_DIALED"
+@@ -7602,7 +7602,7 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
+ msgid "6.25k"
+ msgstr "6.25k"
+ 
+-#: core/ui/ui_screens.c core/ui/ui_wiresx.c
++#: core/ui/ui_screens.c
+ msgctxt "QUICK_VALUE_NODE"
+ msgid "Node"
+ msgstr "Nodo"
+@@ -7797,6 +7797,16 @@ msgctxt "WX_SAY_NODE_REFUSED_TEXT"
+ msgid "The node couldn't connect"
+ msgstr "El nodo no pudo conectar"
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NOT_CONFIRMED"
++msgid "Not confirmed"
++msgstr "Sin confirmar"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_STATE_NOT_CONNECTED"
++msgid "not connected"
++msgstr "sin conexión"
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_BODY_NOT_ASKED"
+ msgid "Status asks the node. Each row transmits briefly."
+@@ -7807,11 +7817,6 @@ msgctxt "WX_STATE_BUSY"
+ msgid "busy"
+ msgstr "ocupado"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_STATE_NOT_CONNECTED"
+-msgid "not connected"
+-msgstr "sin conexión"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ALL_ROOMS"
+ msgid "All rooms"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index d65ab3c..8838cdc 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -367,6 +367,11 @@ msgctxt "SCAN_MENU_STOP"
+ msgid "Stop scan"
+ msgstr "Arrêter le balayage"
+ 
++#: core/ui/ui_app.c core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_HOME_MARK_ASKED"
++msgid " (asked)"
++msgstr " (demandé)"
++
+ #: core/ui/ui_app.c core/ui/ui_rpt.c
+ msgctxt "RPT_WHY_SCAN"
+ msgid "Stop scanning first"
+@@ -2014,8 +2019,8 @@ msgstr "Envoi..."
+ 
+ #: core/ui/ui_m17.c
+ msgctxt "M17_SAY_SENT"
+-msgid "Sent. The gateway answers by voice."
+-msgstr "Envoyé. La passerelle répond par la voix."
++msgid "Asked. The gateway answers by voice."
++msgstr "Demandé. La passerelle répond par la voix."
+ 
+ #: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "WX_SAY_CANT_SEND"
+@@ -6217,11 +6222,6 @@ msgctxt "NET_HOME_MARK_ELSEWHERE"
+ msgid " (asked elsewhere)"
+ msgstr " (demandé ailleurs)"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_HOME_MARK_ASKED"
+-msgid " (asked)"
+-msgstr " (demandé)"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_TALKGROUP_SET"
+ msgid "Talkgroup set"
+@@ -6294,8 +6294,8 @@ msgstr "Passerelle : "
+ 
+ #: core/ui/ui_net.c
+ msgctxt "NET_SAY_SENT"
+-msgid "Sent. The node answers by voice."
+-msgstr "Envoyé. Le noeud répond par la voix."
++msgid "Asked. The node answers by voice."
++msgstr "Demandé. Le noeud répond par la voix."
+ 
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_DIALED"
+@@ -7602,7 +7602,7 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
+ msgid "6.25k"
+ msgstr "6.25k"
+ 
+-#: core/ui/ui_screens.c core/ui/ui_wiresx.c
++#: core/ui/ui_screens.c
+ msgctxt "QUICK_VALUE_NODE"
+ msgid "Node"
+ msgstr "Noeud"
+@@ -7797,6 +7797,16 @@ msgctxt "WX_SAY_NODE_REFUSED_TEXT"
+ msgid "The node couldn't connect"
+ msgstr "Le noeud n'a pas pu se connecter"
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NOT_CONFIRMED"
++msgid "Not confirmed"
++msgstr "Non confirmé"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_STATE_NOT_CONNECTED"
++msgid "not connected"
++msgstr "non connecté"
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_BODY_NOT_ASKED"
+ msgid "Status asks the node. Each row transmits briefly."
+@@ -7807,11 +7817,6 @@ msgctxt "WX_STATE_BUSY"
+ msgid "busy"
+ msgstr "occupé"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_STATE_NOT_CONNECTED"
+-msgid "not connected"
+-msgstr "non connecté"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ALL_ROOMS"
+ msgid "All rooms"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index 02ed68e..b27234c 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -367,6 +367,11 @@ msgctxt "SCAN_MENU_STOP"
+ msgid "Stop scan"
+ msgstr "Ferma scansione"
+ 
++#: core/ui/ui_app.c core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_HOME_MARK_ASKED"
++msgid " (asked)"
++msgstr " (richiesto)"
++
+ #: core/ui/ui_app.c core/ui/ui_rpt.c
+ msgctxt "RPT_WHY_SCAN"
+ msgid "Stop scanning first"
+@@ -2014,8 +2019,8 @@ msgstr "Invio..."
+ 
+ #: core/ui/ui_m17.c
+ msgctxt "M17_SAY_SENT"
+-msgid "Sent. The gateway answers by voice."
+-msgstr "Inviato. Il gateway risponde a voce."
++msgid "Asked. The gateway answers by voice."
++msgstr "Richiesto. Il gateway risponde a voce."
+ 
+ #: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "WX_SAY_CANT_SEND"
+@@ -6217,11 +6222,6 @@ msgctxt "NET_HOME_MARK_ELSEWHERE"
+ msgid " (asked elsewhere)"
+ msgstr " (richiesto altrove)"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_HOME_MARK_ASKED"
+-msgid " (asked)"
+-msgstr " (richiesto)"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_TALKGROUP_SET"
+ msgid "Talkgroup set"
+@@ -6294,8 +6294,8 @@ msgstr "Gateway: "
+ 
+ #: core/ui/ui_net.c
+ msgctxt "NET_SAY_SENT"
+-msgid "Sent. The node answers by voice."
+-msgstr "Inviato. Il nodo risponde a voce."
++msgid "Asked. The node answers by voice."
++msgstr "Richiesto. Il nodo risponde a voce."
+ 
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_DIALED"
+@@ -7602,7 +7602,7 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
+ msgid "6.25k"
+ msgstr "6.25k"
+ 
+-#: core/ui/ui_screens.c core/ui/ui_wiresx.c
++#: core/ui/ui_screens.c
+ msgctxt "QUICK_VALUE_NODE"
+ msgid "Node"
+ msgstr "Nodo"
+@@ -7797,6 +7797,16 @@ msgctxt "WX_SAY_NODE_REFUSED_TEXT"
+ msgid "The node couldn't connect"
+ msgstr "Il nodo non ha potuto connettersi"
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NOT_CONFIRMED"
++msgid "Not confirmed"
++msgstr "Non confermato"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_STATE_NOT_CONNECTED"
++msgid "not connected"
++msgstr "non connesso"
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_BODY_NOT_ASKED"
+ msgid "Status asks the node. Each row transmits briefly."
+@@ -7807,11 +7817,6 @@ msgctxt "WX_STATE_BUSY"
+ msgid "busy"
+ msgstr "occupato"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_STATE_NOT_CONNECTED"
+-msgid "not connected"
+-msgstr "non connesso"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ALL_ROOMS"
+ msgid "All rooms"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index bdb5a4a..9de8c71 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -369,6 +369,11 @@ msgctxt "SCAN_MENU_STOP"
+ msgid "Stop scan"
+ msgstr "停止扫描"
+ 
++#: core/ui/ui_app.c core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_HOME_MARK_ASKED"
++msgid " (asked)"
++msgstr " （已请求）"
++
+ #: core/ui/ui_app.c core/ui/ui_rpt.c
+ msgctxt "RPT_WHY_SCAN"
+ msgid "Stop scanning first"
+@@ -2016,8 +2021,8 @@ msgstr "发送中..."
+ 
+ #: core/ui/ui_m17.c
+ msgctxt "M17_SAY_SENT"
+-msgid "Sent. The gateway answers by voice."
+-msgstr "已发送。网关用语音回答。"
++msgid "Asked. The gateway answers by voice."
++msgstr "已请求。网关用语音回答。"
+ 
+ #: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "WX_SAY_CANT_SEND"
+@@ -6219,11 +6224,6 @@ msgctxt "NET_HOME_MARK_ELSEWHERE"
+ msgid " (asked elsewhere)"
+ msgstr " （别处请求）"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_HOME_MARK_ASKED"
+-msgid " (asked)"
+-msgstr " （已请求）"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_TALKGROUP_SET"
+ msgid "Talkgroup set"
+@@ -6296,8 +6296,8 @@ msgstr "网关： "
+ 
+ #: core/ui/ui_net.c
+ msgctxt "NET_SAY_SENT"
+-msgid "Sent. The node answers by voice."
+-msgstr "已发送。站点用语音回答。"
++msgid "Asked. The node answers by voice."
++msgstr "已请求。站点用语音回答。"
+ 
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_DIALED"
+@@ -7604,7 +7604,7 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
+ msgid "6.25k"
+ msgstr "6.25k"
+ 
+-#: core/ui/ui_screens.c core/ui/ui_wiresx.c
++#: core/ui/ui_screens.c
+ msgctxt "QUICK_VALUE_NODE"
+ msgid "Node"
+ msgstr "站点"
+@@ -7799,6 +7799,16 @@ msgctxt "WX_SAY_NODE_REFUSED_TEXT"
+ msgid "The node couldn't connect"
+ msgstr "站点无法连接"
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_SAY_NOT_CONFIRMED"
++msgid "Not confirmed"
++msgstr "未确认"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_STATE_NOT_CONNECTED"
++msgid "not connected"
++msgstr "未连接"
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_BODY_NOT_ASKED"
+ msgid "Status asks the node. Each row transmits briefly."
+@@ -7809,11 +7819,6 @@ msgctxt "WX_STATE_BUSY"
+ msgid "busy"
+ msgstr "忙"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_STATE_NOT_CONNECTED"
+-msgid "not connected"
+-msgstr "未连接"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ALL_ROOMS"
+ msgid "All rooms"
+diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
+index 8bc0a56..d57252a 100644
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -1415,6 +1415,114 @@ bool ui_hub_key(const input_event_t *ev)
+ 	}
+ }
+ 
++#if CONFIG_YSF_WIRESX || CONFIG_DSTAR || CONFIG_M17
++static struct {
++	char refl[10];				// the reflector asked ("REF001 C", "M17-USA A")
++	char tile[10];				// ... in the tile's 7 cells: "001C", "USA A"
++	char said[21];				// a D-STAR gateway's answer that names it
++	uint16_t ch;
++	uint8_t mode, kind;			// kind: 0 none, 1 asked, 2 answered
++} link_said;
++
++void ui_link_asked_set(const char *refl)
++{
++	const radio_view_t *v = ui_view();
++	char *t = link_said.tile;
++
++	str_copy(link_said.refl, sizeof link_said.refl, refl);
++	// The tile's few cells (7 at most with the mark): M17's own name and module ("USA A"), D-STAR's number and module
++	// ("001C"; Home has the whole name)
++	if (strncmp(refl, "M17-", 4) == 0)
++		refl += 4;
++	else if (v->ch.mode == RADIO_MODE_DSTAR && strlen(refl) > 3)
++		refl += 3;
++	for (; *refl != '\0'; refl++)
++		if (*refl != ' ' || v->ch.mode != RADIO_MODE_DSTAR)
++			*t++ = *refl;
++	*t = '\0';
++	link_said.ch = v->channel_number;
++	link_said.mode = v->ch.mode;
++	link_said.kind = v->vfo || link_said.refl[0] == '\0' ? 0 : 1;
++}
++
++static bool alnum(char c)
++{
++	return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
++}
++
++void ui_link_answer(const char *text)
++{
++	char name[7];
++	const char *p = text;
++
++	if (link_said.kind == 0 || strlen(link_said.refl) != 8)
++		return;
++	str_copy(name, sizeof name, link_said.refl);	// "REF001", its module link_said.refl[7]
++	// The reflector and the module asked, a word of their own: "REF001 C" or "REF001C"
++	while ((p = strstr(p, name)) != NULL) {
++		const char *m = p + 6;
++		bool alone = p == text || !alnum(p[-1]);
++		p++;
++		if (*m == ' ')
++			m++;
++		if (alone && *m == link_said.refl[7] && !alnum(m[1])) {
++			str_copy(link_said.said, sizeof link_said.said, text);
++			link_said.kind = 2;
++			return;
++		}
++	}
++}
++
++// Every tick: another channel, the VFO or another mode is another node, and forgets what this one was asked
++static bool link_follow(const radio_view_t *v)
++{
++	if (link_said.kind == 0 || (!v->vfo && v->channel_number == link_said.ch && v->ch.mode == link_said.mode))
++		return false;
++	link_said.kind = 0;
++	return true;
++}
++
++void ui_link_mark(sbuf_t *b, const char *text, bool asked, bool tile)
++{
++	if (!asked || tile) {
++		sb_str(b, text);
++		if (asked)
++			sb_chr(b, '?');	// as a dialed DMR network's entry on the tile
++		return;
++	}
++	sb_str(b, TEXT_ALT_OPEN);
++	sb_str(b, text);
++	sb_str(b, TR(NET_HOME_MARK_ASKED, " (asked)"));
++	sb_str(b, TEXT_ALT_NEXT);
++	sb_str(b, text);
++	sb_str(b, " ?");
++	sb_str(b, TEXT_ALT_CLOSE);
++}
++
++uint8_t ui_link_text(const radio_view_t *v, sbuf_t *b, bool tile)
++{
++	if (v->vfo)
++		return 0;
++#if CONFIG_YSF_WIRESX
++	if (v->ch.mode == RADIO_MODE_YSF)
++		return ui_wiresx_link_text(b, tile);
++#endif
++	if (link_said.kind == 0 || v->channel_number != link_said.ch || v->ch.mode != link_said.mode)
++		return 0;	// (link_follow forgets it at the next tick)
++	if (!tile && link_said.kind == 2) {
++		// the gateway's words, shorter the reflector they name ("LINKED TO REF001 C", "REF001 C")
++		sb_str(b, TEXT_ALT_OPEN);
++		sb_str(b, link_said.said);
++		sb_str(b, TEXT_ALT_NEXT);
++		sb_str(b, link_said.refl);
++		sb_str(b, TEXT_ALT_CLOSE);
++	} else {
++		ui_link_mark(b, tile ? link_said.tile : link_said.refl, link_said.kind == 1, tile);
++	}
++	return link_said.kind;
++}
++#endif
++
+ bool ui_scan_refuses(void)
+ {
+ 	if (!ui_st.scanning)
+@@ -3969,6 +4077,10 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
+ 	if (ui_dual_tick(v, now_ms))
+ 		dirty = true;
+ #endif
++#if CONFIG_YSF_WIRESX || CONFIG_DSTAR || CONFIG_M17
++	if (link_follow(v))
++		dirty = true;
++#endif
+ #if CONFIG_M17
+ 	if (ui_m17_tick(now_ms))
+ 		dirty = true;
+diff --git a/core/ui/ui_m17.c b/core/ui/ui_m17.c
+index c37263a..f78c156 100644
+--- a/core/ui/ui_m17.c
++++ b/core/ui/ui_m17.c
+@@ -21,6 +21,7 @@ enum { GW_SAY_NONE, GW_SAY_SENDING, GW_SAY_SENT, GW_SAY_REFUSED };
+ 
+ static struct {
+ 	bool busy;		// a command is under way
++	uint8_t what;		// ... 1: a link to gw.refl, 2: unlink
+ 	uint8_t say;		// GW_SAY_*
+ 	uint32_t asked_ms, now;
+ 	char dest[M17_CALLSIGN_LEN + 1];	// a destination being typed
+@@ -45,6 +46,7 @@ static void command(const char *dest)
+ 		return;
+ 	}
+ 	gw.busy = true;
++	gw.what = dest == gw.refl ? 1 : strcmp(dest, "UNLINK") == 0 ? 2 : 0;
+ 	gw.say = GW_SAY_SENDING;
+ 	gw.asked_ms = gw.now;
+ 	ui_dirty();
+@@ -58,6 +60,9 @@ bool ui_m17_tick(uint32_t now)
+ 	switch (ui_svc_m17_cmd_state()) {
+ 	case RADIO_M17_CMD_SENT:
+ 		gw.say = GW_SAY_SENT;
++		// What the gateway was asked, on Home and tile 9: it answers by voice only, so it stays asked
++		if (gw.what != 0)
++			ui_link_asked_set(gw.what == 1 ? gw.refl : "");
+ 		break;
+ 	case RADIO_M17_CMD_REFUSED:
+ 		gw.say = GW_SAY_REFUSED;
+@@ -81,7 +86,7 @@ static const char *gw_body(void)
+ {
+ 	switch (gw.say) {
+ 	case GW_SAY_SENDING: return TR(M17_SAY_SENDING, "Sending...");
+-	case GW_SAY_SENT: return TR(M17_SAY_SENT, "Sent. The gateway answers by voice.");
++	case GW_SAY_SENT: return TR(M17_SAY_SENT, "Asked. The gateway answers by voice.");
+ 	case GW_SAY_REFUSED: return TR(WX_SAY_CANT_SEND, "Can't send now: channel in use, or no transmit here");
+ 	default: return TR(M17_BODY_HELP, "Link, Info and Unlink transmit briefly.");
+ 	}
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index 597c596..8f18754 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -226,6 +226,19 @@ void ui_scan_toggle(void);
+ // A link, unlink or status command, or a node request, while scanning (dual watch is none): "Stop scanning first",
+ // true. The radio refuses one too (radio_sm.c): the channel on view moves under it
+ bool ui_scan_refuses(void);
++#if CONFIG_YSF_WIRESX || CONFIG_DSTAR || CONFIG_M17
++// What a Wires-X, D-STAR or M17 node was last asked to link to on this channel, or what it said (dmr-networks.md 7):
++// Home's talk line and tile 9 show it. Writes "00014 (asked)" for Home, with the shorter "00014 ?" as a text
++// alternate, "00014?" for the tile (a reflector in its own few characters there, "REF001C?", "USA A?"), or the node's
++// own word. 0: nothing, 1: asked, never confirmed, 2: the node's word. Forgotten when the channel, the VFO or the mode
++// changes (at the next tick)
++uint8_t ui_link_text(const radio_view_t *v, sbuf_t *b, bool tile);
++void ui_link_mark(sbuf_t *b, const char *text, bool asked, bool tile);
++// D-STAR and M17 (ui_net.c, ui_m17.c): the reflector a link went out for ("": forget it)
++void ui_link_asked_set(const char *refl);
++// A D-STAR gateway's text after it: taken as the answer only when it names the reflector asked ("LINKED TO REF001 C")
++void ui_link_answer(const char *text);
++#endif
+ void ui_scan_actions(void);
+ // Actions for the last caller (CONTEXT on Home), or a toast when there is none
+ void ui_open_caller_actions(void);
+@@ -289,7 +302,7 @@ void ui_rpt_reset(void);			// at ui_app_init
+ // Wires-X (ui_wiresx.c, docs/spec/ysf.md 9)
+ void ui_wiresx_reset(void);			// at ui_app_init
+ void ui_wiresx_open(void);			// the Link screen of a YSF channel, or a toast when this is no YSF channel
+-void ui_wiresx_tile_text(sbuf_t *b);		// the room the node said it is in, or "Node"
++uint8_t ui_wiresx_link_text(sbuf_t *b, bool tile);	// ui_link_text's for a YSF channel
+ void ui_wiresx_link_saved(uint32_t room);	// hold 9 on Home: connect the node to the channel's room
+ bool ui_wiresx_tick(uint32_t now);		// the answer to a request, or none in time; true: redraw
+ #endif
+diff --git a/core/ui/ui_net.c b/core/ui/ui_net.c
+index fa2ab48..23ae227 100644
+--- a/core/ui/ui_net.c
++++ b/core/ui/ui_net.c
+@@ -326,6 +326,9 @@ bool ui_net_tick(uint32_t now)
+ 		uint8_t serial = ui_svc_dstar_text(heard);
+ 		if (serial != nt.ds_serial && heard[0] != '\0') {
+ 			str_copy(nt.ds_reply, sizeof nt.ds_reply, heard);
++#if CONFIG_DSTAR
++			ui_link_answer(heard);	// its word in place of the reflector asked, when it names it
++#endif
+ 			nt.ds_until = 0;
+ 			redraw = true;
+ 		} else if ((int32_t)(now - nt.ds_until) >= 0) {
+@@ -348,9 +351,16 @@ bool ui_net_tick(uint32_t now)
+ 			memset(nt.calls_off, 0, sizeof nt.calls_off);
+ 		}
+ #endif
+-		if (dstar_mode(v))
++		if (dstar_mode(v)) {
+ 			nt.ds_until = (now + NET_ANSWER_MS) | 1u;	// the gateway says what became of it
+-		else if (air_mode(v))
++#if CONFIG_DSTAR
++			char module[9];
++			if (nt.what == 0 && ui_net_module_text(nt.number, module))
++				ui_link_asked_set(module);	// "REF001 C (asked)" until the gateway answers
++			else if (nt.what == UI_NET_DISCONNECT)
++				ui_link_asked_set("");
++#endif
++		} else if (air_mode(v))
+ 			;	// (a direct network: nothing to mark)
+ 		else if (nt.what == 0)
+ 			ui_svc_net_asked(nt.number, NET_LINK_ASKED);
+@@ -782,7 +792,7 @@ static const char *link_body(void)
+ 	}
+ 	switch (nt.say) {
+ 	case SAY_SENDING: return TR(M17_SAY_SENDING, "Sending...");
+-	case SAY_SENT: return TR(NET_SAY_SENT, "Sent. The node answers by voice.");
++	case SAY_SENT: return TR(NET_SAY_SENT, "Asked. The node answers by voice.");
+ 	case SAY_REFUSED: return TR(WX_SAY_CANT_SEND, "Can't send now: channel in use, or no transmit here");
+ 	default:
+ 		return nt.info.dialed ? TR(NET_BODY_DIALED, "The radio calls the node itself. PTT only talks.") :
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index 47851a9..63af0b8 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -2059,6 +2059,9 @@ static void draw_talk(const radio_view_t *v, bool label_first)
+ 	sb_init(&b, buf, sizeof buf);
+ 	color_t c = ui_col.fg;
+ 	bool show_rx = false;
++#if CONFIG_YSF_WIRESX || CONFIG_DSTAR || CONFIG_M17
++	uint8_t link;
++#endif
+ 	if (v->ch.mode == RADIO_MODE_DMR) {
+ 		sb_str(&b, TR(WHY_DMR_NOT_IN_BUILD, "DMR: not in this build"));
+ 		c = ui_col.warn;
+@@ -2143,10 +2146,20 @@ static void draw_talk(const radio_view_t *v, bool label_first)
+ 		sb_nxdn_talk(&b, v);
+ 		sb_air_name(&b, v);
+ #endif
++#if CONFIG_YSF_WIRESX || CONFIG_DSTAR || CONFIG_M17
++#if CONFIG_DSTAR
++	} else if (!(v->ch.mode == RADIO_MODE_DSTAR && v->dstar_to[0]) && (link = ui_link_text(v, &b, false)) != 0) {
++#else
++	} else if ((link = ui_link_text(v, &b, false)) != 0) {
++#endif
++		// A reflector or room asked for and not confirmed, marked as a dialed DMR network's entry, or where the
++		// node said it is (ui_link_text). A D-STAR station called for now is what PTT calls: it shows
++		if (link == 1)
++			c = ui_col.warn;
++#endif
+ #if CONFIG_YSF
+ 	} else if (v->ch.mode == RADIO_MODE_YSF) {
+-		// The destination call sign PTT calls
+-		sb_str(&b, v->ysf.talk);
++		sb_str(&b, v->ysf.talk);	// the destination call sign PTT calls
+ #endif
+ #if CONFIG_DSTAR
+ 	} else if (v->ch.mode == RADIO_MODE_DSTAR && (v->dstar_to[0] || (factory_ui_enabled() && v->dstar.destination[0]))) {
+@@ -2816,9 +2829,6 @@ bool ui_name_is_id(const char *name, uint32_t id, bool private_call)
+ // Home's line on a dialed network: what the node was last asked for (ui_net.c). False: not such a channel
+ bool ui_net_home_text(const radio_view_t *v, sbuf_t *b);
+ #endif
+-#if CONFIG_YSF_WIRESX
+-void ui_wiresx_tile_text(sbuf_t *b);	// ui_wiresx.c
+-#endif
+ #if CONFIG_DMR_NETWORKS
+ 
+ // On a repeater on a network, a talkgroup as the network numbers it: the hotspot's prefix taken off
+@@ -4395,11 +4405,24 @@ static void draw_ysf_portrait(const radio_view_t *v, const ui_state_t *s)
+ 	}
+ 	y = digital_freq(v, y, tx);
+ 	sb_init(&b, buf, sizeof buf);
+-	sb_str(&b, rx ? (v->ysf.src[0] ? v->ysf.src : "Receiving") : v->ysf.talk);
+-	sb_str(&b, " DG-ID ");
+-	sb_u32(&b, rx ? v->ysf.dgid : v->ysf.tx_dgid, 2);
+-	y = call_line(L->medium, y, buf, rx ? ui_col.rx : ui_col.fg);
++	// A room asked for, "00014 (asked)", or where the node said it is, in place of PTT's destination (ui_link_text)
++	uint8_t link = 0;
++#if CONFIG_YSF_WIRESX
++	if (!rx && !tx)
++		link = ui_wiresx_link_text(&b, false);
++#endif
++	if (link == 0) {
++		sb_str(&b, rx ? (v->ysf.src[0] ? v->ysf.src : "Receiving") : v->ysf.talk);
++		sb_str(&b, " DG-ID ");
++		sb_u32(&b, rx ? v->ysf.dgid : v->ysf.tx_dgid, 2);
++	}
++	y = call_line(L->medium, y, buf, rx ? ui_col.rx : link == 1 ? ui_col.warn : ui_col.fg);
+ 	sb_init(&b, buf, sizeof buf);
++	if (link != 0) {	// (the DG-ID on the line below then)
++		sb_str(&b, "DG-ID ");
++		sb_u32(&b, v->ysf.tx_dgid, 2);
++		sb_chr(&b, ' ');
++	}
+ 	uint8_t dt = rx ? v->ysf.dt : v->ysf.tx_dt;
+ 	sb_str(&b, dt == YSF_DT_VD_MODE1 ? "V/D-1" : dt == YSF_DT_VD_MODE2 ? "DN" :
+ 		dt == YSF_DT_DATA_FR ? "Data" : "VW");
+@@ -4776,10 +4799,18 @@ void ui_classic_recent_update(const radio_view_t *v, uint32_t now)
+ }
+ 
+ // Display actual received destination and air parameters, otherwise the configured TX target.
+-static void classic_air_fields(const radio_view_t *v, bool rx, bool tx, char *target, size_t tn, char *detail, size_t dn)
++// True: the target is a reflector or room asked for, not confirmed (the warning color)
++static bool classic_air_fields(const radio_view_t *v, bool rx, bool tx, char *target, size_t tn, char *detail, size_t dn)
+ {
+     sbuf_t b, d;
++    uint8_t link = 0;
+     sb_init(&b, target, tn); sb_init(&d, detail, dn);
++#if CONFIG_YSF_WIRESX || CONFIG_DSTAR || CONFIG_M17
++    // Idle: a reflector or room asked for, "REF001 C (asked)" (shorter "REF001 C ?"), or where the node said it is, in
++    // place of PTT's destination (ui_link_text); the mode's own target is then written nowhere
++    if (!rx && !tx && (link = ui_link_text(v, &b, false)) != 0)
++        sb_init(&b, target + strlen(target), 1);
++#endif
+     switch (v->ch.mode) {
+ #if CONFIG_P25
+     case RADIO_MODE_P25:
+@@ -4821,6 +4852,7 @@ static void classic_air_fields(const radio_view_t *v, bool rx, bool tx, char *ta
+ #endif
+     default: break;
+     }
++    return link == 1;
+ }
+ 
+ static int factory_home_meter(const radio_view_t *v, const font_t *sm, int y, bool receiving)
+@@ -4872,7 +4904,7 @@ static bool classic_air_portrait(const radio_view_t *v, const ui_state_t *s)
+     char buf[64], caller[CODEPLUG_NAME_LEN + 12], target[48], detail[48];
+     sbuf_t b;
+     bool rx = classic_air_caller(v, caller, sizeof caller);
+-    classic_air_fields(v, rx, tx, target, sizeof target, detail, sizeof detail);
++    bool asked = classic_air_fields(v, rx, tx, target, sizeof target, detail, sizeof detail);
+     bool analog = v->ch.mode == RADIO_MODE_FM;
+     if (analog) {
+         sb_init(&b, detail, sizeof detail);
+@@ -4893,6 +4925,11 @@ static bool classic_air_portrait(const radio_view_t *v, const ui_state_t *s)
+         if (rx) { sb_init(&b, caller, sizeof caller); sb_caller(&b, &v->dmr.call); }
+         sb_init(&b, target, sizeof target);
+         if (rx) sb_target(&b, v->dmr.call.dst, !v->dmr.call.group, v->dmr.call.dst_name);
++#if CONFIG_DMR_NETWORKS
++        // a dialed network: what the node was asked for, "4001 (asked)", as the other Homes (draw_talk_dmr)
++        else if (!v->dmr.reply_active && !v->dmr.one_shot && !v->dmr.target_manual && ui_net_home_text(v, &b))
++            asked = v->dmr.net_link != NET_LINK_DISCONNECTED && v->dmr.net_tg != 0;
++#endif
+         else sb_target(&b, v->dmr.target_id, v->dmr.target_private, v->dmr.target_name);
+         sb_init(&b, detail, sizeof detail);
+         sb_str(&b, "CC "); sb_u32(&b, rx ? v->dmr.rx_cc : v->dmr.cc, 1);
+@@ -4937,7 +4974,13 @@ static bool classic_air_portrait(const radio_view_t *v, const ui_state_t *s)
+     sb_init(&b, buf, sizeof buf);
+     if (!analog) sb_str(&b, "To ");
+     sb_str(&b, target[0] ? target : "--");
+-    factory_scroll(md, 0, y, w, buf, ui_col.fg, s->now_ms, 9, factory_centered());
++    if (strchr(buf, TEXT_ALT_OPEN[0]) != NULL) {
++        // a text with shorter forms (a reflector asked, ui_link_text): the longest that fits, not scrolled ("detail"
++        // is drawn, free again)
++        gfx_text_fit(md, buf, w, detail, sizeof detail);
++        str_copy(buf, sizeof buf, detail);
++    }
++    factory_scroll(md, 0, y, w, buf, asked ? ui_col.warn : ui_col.fg, s->now_ms, 9, factory_centered());
+     y += md->h + 2;
+     if (denied) {
+         y = call_line(md, y, TR(ACTIVITY_STATE_CANT_TRANSMIT, "Can't transmit"), ui_col.warn);
+@@ -6999,15 +7042,14 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+ 		return false;
+ #endif
+ 	case QT_LINK:
+-#if CONFIG_YSF_WIRESX
+-		if (v->ch.mode == RADIO_MODE_YSF) {
+-			ui_wiresx_tile_text(&b);	// the room the node said it is in
+-			return true;
+-		}
++#if CONFIG_YSF_WIRESX || CONFIG_DSTAR || CONFIG_M17
++		if (ui_link_text(v, &b, true))
++			return true;	// a reflector or room asked for, "REF001 C?", or the node's word
+ #endif
+ #if CONFIG_DMR_NETWORKS
+ 		if ((v->dmr.net & RDMR_NET_DIALED) && v->dmr.net_link == NET_LINK_ASKED && v->dmr.net_tg != 0) {
+ 			sb_u32(&b, v->dmr.net_tg, 1);
++			sb_chr(&b, '?');	// asked for, never confirmed: Home's talk line says "(asked)"
+ 			return true;
+ 		}
+ #endif
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index 1b05c6b..b5abc9d 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -216,10 +216,12 @@ void ui_svc_net_set_keep(bool keep);
+ // Wires-X node control on the YSF channel in use (docs/spec/ysf.md 9, radio_ysf.h). request: kind RADIO_YSF_WX_*, start
+ // the first room of a list page, text a search text or a room id; the radio keys itself for about half a second.
+ // False: not a YSF channel, hotspot mode, or a request is already under way. state: RADIO_YSF_WX_*. reply: the
+-// node's answer while the state is REPLY; its rooms stay valid until the next request. cancel: stop waiting
++// node's answer while the state is REPLY; its rooms stay valid until the next request. said: where the node said it
++// is while the state is OTHER, n counting such reports (radio_ysf_wx_said). cancel: stop waiting
+ bool ui_svc_wx_request(uint8_t kind, uint16_t start, const char *text);
+ uint8_t ui_svc_wx_state(void);
+ bool ui_svc_wx_reply(ysf_wx_reply *out);
++bool ui_svc_wx_said(ysf_wx_reply *out, uint8_t *n);
+ void ui_svc_wx_cancel(void);
+ // The favorite rooms, kept in the codeplug's keyed area (key 0xD0F2): the ids in the order they were added, the count
+ // returned. toggle: id in when it was not there (*in true), out when it was; false when it is no room id or the
+diff --git a/core/ui/ui_svc_radio.c b/core/ui/ui_svc_radio.c
+index 75788ae..62f9eb9 100644
+--- a/core/ui/ui_svc_radio.c
++++ b/core/ui/ui_svc_radio.c
+@@ -531,6 +531,7 @@ void ui_svc_wx_fav_set_name(uint32_t id, const char *name)
+ 
+ uint8_t ui_svc_wx_state(void) { return radio_ysf_wx_state(); }
+ bool ui_svc_wx_reply(ysf_wx_reply *out) { return radio_ysf_wx_reply(out); }
++bool ui_svc_wx_said(ysf_wx_reply *out, uint8_t *n) { return radio_ysf_wx_said(out, n); }
+ void ui_svc_wx_cancel(void) { radio_ysf_wx_cancel(); }
+ #endif
+ 
+diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
+index f5acc3b..d662751 100644
+--- a/core/ui/ui_svc_stub.c
++++ b/core/ui/ui_svc_stub.c
+@@ -89,6 +89,7 @@ WEAK void ui_svc_m17_cmd_cancel(void) { }
+ WEAK bool ui_svc_wx_request(uint8_t kind, uint16_t start, const char *text) { (void)kind; (void)start; (void)text; return false; }
+ WEAK uint8_t ui_svc_wx_state(void) { return RADIO_YSF_WX_IDLE; }
+ WEAK bool ui_svc_wx_reply(ysf_wx_reply *out) { (void)out; return false; }
++WEAK bool ui_svc_wx_said(ysf_wx_reply *out, uint8_t *n) { (void)out; (void)n; return false; }
+ WEAK void ui_svc_wx_cancel(void) { }
+ WEAK uint8_t ui_svc_wx_favs(uint32_t ids[YSF_WX_FAVS]) { (void)ids; return 0; }
+ WEAK bool ui_svc_wx_fav_toggle(uint32_t id, bool *in) { (void)id; (void)in; return false; }
+diff --git a/core/ui/ui_wiresx.c b/core/ui/ui_wiresx.c
+index 2e050a8..43e3168 100644
+--- a/core/ui/ui_wiresx.c
++++ b/core/ui/ui_wiresx.c
+@@ -19,13 +19,17 @@
+ // The text entry screen exists (ui_menus.c): Search and Connect by ID need it
+ #define WX_TEXT		(CONFIG_CHANNEL_LIST && CONFIG_CHANNEL_EDIT)
+ 
+-enum { WX_SAY_NONE, WX_SAY_NO_ANSWER, WX_SAY_REFUSED, WX_SAY_NOT_FOUND, WX_SAY_NODE_REFUSED };
++enum { WX_SAY_NONE, WX_SAY_NO_ANSWER, WX_SAY_REFUSED, WX_SAY_NOT_FOUND, WX_SAY_NODE_REFUSED, WX_SAY_ASKED };
+ 
+ static struct {
+ 	bool busy;		// a request is under way
+ 	uint8_t asked;		// RADIO_YSF_WX_*
+ 	uint32_t asked_ms, now;
+ 	uint8_t say;		// WX_SAY_*: how the last request ended, when not with an answer
++	bool other;		// a reply came that does not confirm the connect or disconnect asked (RADIO_YSF_WX_OTHER)
++	char want[YSF_WX_ID_LEN + 1];	// the room a connect asked for, until the node says where it is ("asked")
++	bool heard;		// the node said where it is since (OTHER): its word, not the room asked, on the tile
++	uint8_t said_n;		// the last of those reports taken (ui_svc_wx_said)
+ 	bool node;		// the node has told us about itself
+ 	char call[YSF_CALLSIGN_LEN + 1];
+ 	char state;		// YSF_WX_STATE_*
+@@ -65,6 +69,9 @@ static bool ask(uint8_t kind, uint16_t start, const char *text)
+ 	wx.asked = kind;
+ 	wx.asked_ms = wx.now;
+ 	wx.say = WX_SAY_NONE;
++	wx.other = wx.heard = false;
++	if (kind == RADIO_YSF_WX_CONNECT || kind == RADIO_YSF_WX_DISCONNECT)
++		str_copy(wx.want, sizeof wx.want, kind == RADIO_YSF_WX_CONNECT ? text : "");
+ 	wx.rooms = NULL;	// the radio takes the page back for the answer
+ 	wx.count = 0;
+ 	wx.partial = false;
+@@ -91,15 +98,22 @@ static bool room_id(const ysf_wx_room *r, uint32_t *id)
+ 	return true;
+ }
+ 
++// The node's own word on itself and where it is (a status or link reply)
++static void node_said(const ysf_wx_reply *r)
++{
++	wx.node = true;
++	str_copy(wx.call, sizeof wx.call, r->node_call);
++	wx.state = r->state;
++	wx.room = r->room;
++}
++
+ static void answered(const ysf_wx_reply *r)
+ {
+ 	switch (r->kind) {
+ 	case YSF_WX_DX:
+ 	case YSF_WX_LINK:
+-		wx.node = true;
+-		str_copy(wx.call, sizeof wx.call, r->node_call);
+-		wx.state = r->state;
+-		wx.room = r->room;
++		wx.want[0] = '\0';	// the node's own word from here
++		node_said(r);
+ 		if (r->kind == YSF_WX_LINK && r->state == YSF_WX_STATE_FAILED)
+ 			wx.say = WX_SAY_NODE_REFUSED;
+ 		break;
+@@ -133,13 +147,18 @@ bool ui_wiresx_tick(uint32_t now)
+ 
+ 	wx.now = now;
+ 	if (ch != wx.at_ch || v->ch.rx_hz != wx.at_hz) {
+-		// Another channel: what the last node said about itself says nothing about this one
+-		bool known = wx.node;
++		// Another channel: what the last node said about itself says nothing about this one, nor does a request
++		// asked there (the radio stopped listening when it left: radio_ysf_end), nor how the last one ended
++		bool known = wx.node || wx.busy || wx.say != WX_SAY_NONE;
+ 		wx.at_ch = ch;
+ 		wx.at_hz = v->ch.rx_hz;
+ 		wx.node = false;
+-		if (!wx.busy)
+-			return known;
++		wx.want[0] = '\0';
++		if (wx.busy)
++			ui_svc_wx_cancel();
++		wx.busy = false;
++		wx.say = WX_SAY_NONE;
++		return known;
+ 	}
+ 	if (!wx.busy)
+ 		return false;
+@@ -151,12 +170,28 @@ bool ui_wiresx_tick(uint32_t now)
+ 	case RADIO_YSF_WX_REFUSED:
+ 		ui_svc_wx_cancel();
+ 		wx.say = WX_SAY_REFUSED;
++		if (wx.asked == RADIO_YSF_WX_CONNECT)
++			wx.want[0] = '\0';	// nothing went out
+ 		break;
+ 	default:
++		if (ui_svc_wx_state() == RADIO_YSF_WX_OTHER) {
++			uint8_t n;
++			wx.other = true;
++			if (ui_svc_wx_said(&r, &n) && n != wx.said_n) {
++				// Where the node says it is, though not what was asked: the tile and the status take it, the
++				// wait for the confirmation goes on, and nothing is sent again
++				wx.said_n = n;
++				wx.heard = true;
++				node_said(&r);
++				ui_dirty();
++			}
++		}
+ 		if (now - wx.asked_ms < WX_ANSWER_MS)
+ 			return false;
+ 		ui_svc_wx_cancel();
+-		wx.say = WX_SAY_NO_ANSWER;
++		// A connect or disconnect the node did not confirm stays asked; it is never sent again by itself
++		wx.say = wx.asked == RADIO_YSF_WX_CONNECT || wx.asked == RADIO_YSF_WX_DISCONNECT ? WX_SAY_ASKED :
++			 WX_SAY_NO_ANSWER;
+ 		break;
+ 	}
+ 	wx.busy = false;
+@@ -166,6 +201,9 @@ bool ui_wiresx_tick(uint32_t now)
+ // What became of the last request, when it is not on the screen as an answer (NULL: nothing to say)
+ static const char *said(void)
+ {
++	static char text[96];
++	sbuf_t b;
++
+ 	if (wx.busy)
+ 		return wx.asked == RADIO_YSF_WX_CONNECT ? TR(WX_SAY_CONNECTING, "Connecting...") :
+ 		       wx.asked == RADIO_YSF_WX_DISCONNECT ? TR(WX_SAY_DISCONNECTING, "Disconnecting...") :
+@@ -175,6 +213,19 @@ static const char *said(void)
+ 	case WX_SAY_REFUSED: return TR(WX_SAY_CANT_SEND, "Can't send now: channel in use, or no transmit here");
+ 	case WX_SAY_NOT_FOUND: return TR(WX_SAY_NO_ROOM_FOUND, "No room found");
+ 	case WX_SAY_NODE_REFUSED: return TR(WX_SAY_NODE_REFUSED_TEXT, "The node couldn't connect");
++	case WX_SAY_ASKED:	// "No answer from the node: 00014 (asked)", "Not confirmed: Disconnect (asked)"
++		sb_init(&b, text, sizeof text);
++		sb_str(&b, wx.other ? TR(WX_SAY_NOT_CONFIRMED, "Not confirmed") :
++			TR(WX_SAY_NO_ANSWER_TEXT, "No answer from the node"));
++		sb_str(&b, ": ");
++		sb_str(&b, wx.asked == RADIO_YSF_WX_CONNECT ? wx.want : TR(NET_ROW_DISCONNECT, "Disconnect"));
++		sb_str(&b, TR(NET_HOME_MARK_ASKED, " (asked)"));
++		if (wx.heard) {	// and where the node said it is: "Not confirmed: 00014 (asked), ROOM-5"
++			sb_str(&b, ", ");
++			sb_str(&b, wx.state != YSF_WX_STATE_LINKED ? TR(WX_STATE_NOT_CONNECTED, "not connected") :
++				wx.room.name[0] != '\0' ? wx.room.name : wx.room.id);
++		}
++		return text;
+ 	default: return NULL;
+ 	}
+ }
+@@ -220,16 +271,25 @@ static const char *node_body(void)
+ 	return text;
+ }
+ 
+-// The Quick tile and Home's link line: the room the node said it is in. Unlike a DMR network's, this is the node's
+-// own word, so it is shown without a mark; it is forgotten when the channel changes
+-void ui_wiresx_tile_text(sbuf_t *b)
++// The room a connect asked for, until the node says where it is (confirming it, or not: OTHER)
++static bool asked_only(void)
+ {
+-	if (linked() && wx.room.name[0] != '\0')
+-		sb_str(b, wx.room.name);
+-	else if (linked())
+-		sb_str(b, wx.room.id);
+-	else
+-		sb_str(b, TR(QUICK_VALUE_NODE, "Node"));
++	return wx.want[0] != '\0' && !wx.heard;
++}
++
++// Tile 9 and Home's talk line (ui_link_text): the room a connect asked for until the node says where it is, marked as a
++// dialed DMR network's asked entry, then the room the node said it is in, its own word. Forgotten when the channel
++// changes
++uint8_t ui_wiresx_link_text(sbuf_t *b, bool tile)
++{
++	if (asked_only()) {
++		ui_link_mark(b, wx.want, true, tile);
++		return 1;
++	}
++	if (!linked())
++		return 0;
++	sb_str(b, wx.room.name[0] != '\0' ? wx.room.name : wx.room.id);
++	return 2;
+ }
+ 
+ static void node_item(uint16_t i, ui_item_t *it)
+diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
+index 8af8b40..8213372 100644
+--- a/docs/spec/dmr-networks.md
++++ b/docs/spec/dmr-networks.md
+@@ -299,10 +299,12 @@ module n (A = 1), one to `Base` unlinks, and PTT talks on `TG` on `Slot`:
+ 
+ | Where | Classic channel | Direct network | Dialed network |
+ |---|---|---|---|
+-| Home's talk line | The talk target | The talkgroup, by the network's number and name | What the node was asked for, marked "asked"; "Not linked"; "No link asked" |
++| Home's talk line | The talk target | The talkgroup, by the network's number and name | What the node was asked for, marked "asked" in the warning color; "Not linked"; "No link asked". The same on every Home layout, Factory's and Bubble's cards included |
+ | Quick 2 | Timeslot | Timeslot, unless the network fixes it | The same |
+ | Quick 8, the talk target key | The picker | The directory | The picker |
+ | Quick 9 | Bright | Link | Link |
++| The Link tile's value | | | The entry asked for, marked `4001?` (a Wires-X room asked: `00014?`, ysf.md 9.4; a D-STAR reflector its number and module, `001C?`, an M17 one its name and module, `USA A?`: what fits the tile's 7 cells, Home has the whole name; `001C` once a D-STAR gateway answers); "Node" |
++| Home's talk line, D-STAR and M17 | | | A stored channel: the reflector last linked from it, "REF001 C (asked)" (shorter "REF001 C ?") in the warning color, in place of PTT's destination. A D-STAR gateway's text in the answer window replaces it only when it names the reflector and the module asked, as a word of their own ("LINKED TO REF001 C" or "...REF001C..."); any other text heard then (a station's own, one naming the reflector alone, as "QX1DST ON REF001", or another module, "REF001 B") leaves it asked, though Link's body still shows it after "Gateway:". M17's gateway answers by voice only, so it stays asked. Unlink forgets it, and so does any change of channel, mode or to the VFO (at the next tick, whatever the screen). In dual watch the dual screen does not show it; a call heard on B's own receiver keeps it, while a stop on B is a change of channel and forgets it, coming back to A included. A D-STAR station called for now still shows (it is what PTT calls). On the 240x320 Homes the same on the destination line, shortened to fit, never cut |
+ 
+ The directory lists Search, the favorites, then every entry by number. OK picks; a long OK adds or removes a
+ favorite; digits are a number, the list goes to it and OK uses it whether it is listed or not. Link lists Status,
+diff --git a/docs/spec/ysf.md b/docs/spec/ysf.md
+index 25fb40c..44db1aa 100644
+--- a/docs/spec/ysf.md
++++ b/docs/spec/ysf.md
+@@ -338,14 +338,29 @@ channel mid-request switches the transmitter off (`air_stop`).
+ | IDLE | nothing asked |
+ | SENDING | waiting for the radio task, or on the air |
+ | WAITING | sent; Data FR frames go to the reassembly |
+-| REPLY | a reply arrived; `radio_ysf_wx_reply` reads it |
++| REPLY | a reply arrived that answers the request; `radio_ysf_wx_reply` reads it |
+ | REFUSED | not sent |
++| OTHER | as WAITING, and a reply was heard that does not confirm the connect or disconnect asked |
+ 
+-Frames are reassembled only while WAITING. A complete message that is not a
+-reply (the radio's own request repeated by a duplex node, another radio's
++Frames are reassembled only while WAITING or OTHER. A complete message that is
++not a reply (the radio's own request repeated by a duplex node, another radio's
+ request) is dropped and the wait goes on. How long to wait is the asker's
+ choice (`radio_ysf_wx_cancel`); the UI waits 8 s.
+ 
++Only a reply that confirms it answers a CONNECT or DISCONNECT (`wx_answers`):
++
++| Asked | Answered by | Any other reply |
++|---|---|---|
++| CONNECT to a room | a DX or LINK reply, linked, naming the same room id; a LINK reply that refuses (state FAILED or BUSY) | OTHER: still listening; a DX or LINK reply's word on where the node is kept for the asker (`radio_ysf_wx_said`) |
++| DISCONNECT | a DX or LINK reply, linked to none | the same |
++| DX, ALL, SEARCH, CATEGORY | any reply | |
++
++A request is never sent again by the radio: a connect or disconnect the node did
++not confirm stays asked (9.4). `radio_ysf_wx_said` copies the last such word
++(the node, its state and room) with a count, so the asker takes each new one
++once; it is written in the provider's task and read in the asker's, the count
++odd while it is written.
++
+ ### 9.4 Screens
+ 
+ Quick tile 9 (Link) on a YSF channel or in the VFO, the Link key function,
+@@ -358,8 +373,8 @@ nothing.
+ |---|---|---|
+ | 1 Status | DX | the body shows the node and its room |
+ | 2 Directory | nothing sent | `wiresx-directory`; the value is the number of rooms kept |
+-| 3 Dial a number | CONNECT, the 5 digits typed | the body shows the result |
+-| 4 Disconnect | DISCONNECT | the same |
++| 3 Dial a number | CONNECT, the 5 digits typed | the body shows the result; unconfirmed after 8 s, "No answer from the node: 00014 (asked)", or "Not confirmed: 00014 (asked), ROOM-5" when a reply did not confirm it, with where the node said it is |
++| 4 Disconnect | DISCONNECT | the same; unconfirmed, "...: Disconnect (asked)" |
+ | 5 Parrot (echo test) | CONNECT to room `00001` | the body shows the node's answer, as for Dial a number. The parrot room a hotspot's YSFGateway keeps (its configuration names it "YSF00001 - Parrot"): PTT and talk, it plays back. Linking another room ends it |
+ 
+ `wiresx-directory` is read without a transmission:
+@@ -376,12 +391,27 @@ sends CONNECT and goes back to Link. "Previous page" and "Next page" follow
+ the rooms, Next last. Search and Dial need the text entry screen
+ (`CONFIG_CHANNEL_EDIT`).
+ 
+-The Link tile shows the room the node last said it is in (a DX or CONNECT
+-answer), else "Node". This is the node's own word, so it carries no mark.
+-It is forgotten when the channel or its frequency changes; it is not
++The Link tile shows the room a connect asked for, marked `00014?`, from the
++request until the node says where it is, as a dialed DMR network's tile shows
++the entry asked for (`4001?`); then the room the node last said it is in (a DX
++or CONNECT answer, or a reply that did not confirm the connect: the node's own
++word is taken at once, while the radio goes on listening for the
++confirmation), else "Node". Home's talk line shows the room asked the same
++while it lasts, "00014 (asked)" (shorter, "00014 ?") in the warning color, as a
++dialed DMR network's line does; then the room the node said it is in, as the
++tile; PTT's destination otherwise. The 240x320 Homes show it on their
++destination line (the portrait one moves the DG-ID to the line below). A connect not
++sent (refused) leaves no room asked. Both are forgotten when the channel or
++its frequency changes, and so is a request still waiting there and how the
++last one ended: the new channel's Link says nothing of them. Neither is
+ refreshed by itself, so a link changed by someone else shows only after
+ Status.
+ 
++"Asked" is the word every mode uses for a command sent and not confirmed: a
++dialed DMR network's entry, a P25 or NXDN command, a D-STAR or M17 command
++("Asked. The node answers by voice."), and a Wires-X connect or disconnect
++without its confirmation. Only Wires-X can confirm one.
++
+ ### 9.5 Favorites
+ 
+ A Wires-X category is a list of rooms the radio keeps. The radio names them
+diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
+index 6d94e99..e25bbbc 100644
+--- a/docs/user/07-channels-zones-vfo.md
++++ b/docs/user/07-channels-zones-vfo.md
+@@ -519,6 +519,13 @@ the same rows as Link on a DMR network. Host tested only: it has not been tried
+ - A request is not sent while a call is coming in, PTT is held, the radio scans, or where PTT would be refused
+   (receive only, out of band, transmit inhibit). The screen says "Can't send now". A node that does not answer
+   shows "No answer from the node".
++- **Dial a number**, a room picked and **Disconnect** are confirmed only when the node says it is in that room, or
++  in none. Until then the Link tile shows the room asked for with a question mark (`00014?`, as a network you dial
++  shows its entry), the main screen "00014 (asked)", and after 8 seconds the screen says "No answer from the node:
++  00014 (asked)", or "Not confirmed: 00014 (asked), ROOM-5" when the node answered with something else (still in
++  another room, which the tile and the main screen then show). Once the node says where it is, the main screen shows
++  that room in place of the destination. The radio does not ask again by itself: use **Status**, or ask again.
++  Changing channel drops a request still waiting.
+ - "Part of the list was lost" means a frame of the list was not received: the rooms shown are right, some are
+   missing. Ask again.
+ 
+@@ -559,6 +566,10 @@ half with the command as the destination, without PTT. Your channel's destinatio
+ - The gateway answers by voice and with a short text. The screen shows that text after `Gateway:`, exactly as the
+   gateway sent it, for example `LINKED TO REF001 C`. If no text arrives the screen says the command was sent.
+ - The text is forgotten when you change channel. The radio does not ask again by itself.
++- After a link, the main screen and the Link tile show the reflector asked for, "REF001 C (asked)" and `001C?` (its
++  number and module), until the gateway's text naming that reflector and module arrives; then they show the text and
++  `001C`. Other text heard meanwhile, even one naming another module, does not count as the answer. **Disconnect**,
++  another channel or the VFO clears it; in dual watch, so does a stop on the other channel.
+ 
+ ### Calling a station or group on D-STAR (call routing)
+ 
+@@ -683,9 +694,14 @@ Host tested only: not tried against a hotspot yet.
+ - **Parrot (echo test)** sets the destination to ECHO: press PTT and talk, and a gateway plays it back. Set **Call
+   everyone** afterwards.
+ - **Link reflector** takes a reflector's name and module, nine characters ("M17-USA A"), and tells the gateway to
+-  link to it. **Hold 9** on the main screen sends the channel's own, its **Link to** in the channel's settings, and **Link reflector** starts on it, so **OK** alone links it. **Gateway info** has it say what it is linked to. **Unlink** takes it off its reflector.
++  link to it. **Hold 9** on the main screen sends the channel's own, its **Link to** in the channel's settings, and
++  **Link reflector** starts on it, so **OK** alone links it. **Gateway info** has it say what it is linked to.
++  **Unlink** takes it off its reflector.
++  After **Link reflector** the main screen and the Link tile show the reflector asked for, "M17-USA A (asked)" and
++  `USA A?`: the gateway answers only by voice, so it stays marked until **Unlink**, another channel or the VFO. The
++  **Link reflector** row shows the channel's own reflector.
+ - Link, Gateway info and Unlink transmit for a third of a second by themselves, without PTT. They don't change the
+-  destination. The screen says "Sent" when the command went out; the gateway answers by voice, if it is set up to.
++  destination. The screen says "Asked" when the command went out; the gateway answers by voice, if it is set up to.
+ - A destination or CAN set here holds until you leave the channel. Save the channel to keep it.
+ 
+ ### Leaving the VFO
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index b94a13f..337310b 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -975,6 +975,7 @@ check-classic-ui: uiFlowTestClassic check-bubble-ui
+ 	./uiFlowTestClassic --classic
+ 	./uiFlowTestClassic --factory-centered
+ 	./uiFlowTestClassic --scroll
++	./uiFlowTestClassic --link-home
+ 	./uiFlowTestBubbleCompact --factory-centered
+ 	./uiFlowTestBubbleCompact --scroll
+ 
+@@ -982,6 +983,8 @@ check-classic-ui: uiFlowTestClassic check-bubble-ui
+ check-bubble-ui: uiFlowTestBubble uiFlowTestBubbleCompact
+ 	./uiFlowTestBubble --bubbles
+ 	./uiFlowTestBubbleCompact --bubbles
++	./uiFlowTestBubble --link-home
++	./uiFlowTestBubbleCompact --link-home
+ 
+ uiFlowTest: uiFlowTest.c $(UIDEPS)
+ 	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_YSF_WIRESX=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index 8f5f89f..9b8803d 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -15496,6 +15496,81 @@ static void test_ysf_wiresx(void)
+ 	CHECK(rep.kind == YSF_WX_LIST && rep.count == 1 && rep.total == 1 && !strcmp(rep.rooms[0].id, "20021"));
+ 	radio_ysf_wx_cancel();
+ 	CHECK(ui_svc_wx_fav_toggle(20021, &in) && !in && ui_svc_wx_fav_toggle(45678, &in) && !in && ui_svc_wx_favs(favs) == 0);
++
++	// Only the room asked for confirms a connect, only "linked to none" a disconnect (ysf.md 9): any other reply
++	// leaves the request asked (OTHER), and the radio never keys again by itself to ask once more
++	{
++		int sent = hw.tx_calls;
++		q.kind = RADIO_YSF_WX_CONNECT;
++		strcpy(q.text, "20030");
++		CHECK(radio_req_ysf_wx(&q));
++		run(1200);
++		CHECK(yfar_wx_done == 5 && !memcmp(yfar_wx.head + 5, "20030", 5) && hw.tx_calls == sent + 1);
++		yfar_node_len = wx_node_status(yfar_node, false, YSF_WX_STATE_LINKED, "20021", "ROOM-21", 21);
++		CHECK(ysf_engine_tx_prepare_frames(&yfar, yfar_node_frame, NULL, wx_node_frames(yfar_node, yfar_node_len)) &&
++		      ysf_engine_tx_go(&yfar));
++		yfar_tx = true;
++		run(1500);
++		CHECK(!yfar_tx && radio_ysf_wx_state() == RADIO_YSF_WX_OTHER && !radio_ysf_wx_reply(&rep));
++		{	// where the node says it is, for the asker's tile and status, counted so a new one is seen
++			uint8_t n1 = 0, n2 = 0;
++			CHECK(radio_ysf_wx_said(&rep, &n1) && n1 != 0 && rep.state == YSF_WX_STATE_LINKED &&
++			      !strcmp(rep.room.id, "20021") && !strcmp(rep.room.name, "ROOM-21") && rep.rooms == NULL);
++			CHECK(radio_ysf_wx_said(&rep, &n2) && n2 == n1);
++			// Each report another count, past the byte's wrap: never 0, which means none yet
++			bool all = true;
++			for (int k = 0; k < 130; k++) {
++				CHECK(ysf_engine_tx_prepare_frames(&yfar, yfar_node_frame, NULL, wx_node_frames(yfar_node, yfar_node_len)) &&
++				      ysf_engine_tx_go(&yfar));
++				yfar_tx = true;
++				run(1500);
++				all = all && radio_ysf_wx_said(&rep, &n2) && n2 != 0 && n2 != n1 && (n2 & 1u) == 0;
++				n1 = n2;
++			}
++			CHECK(all && radio_ysf_wx_state() == RADIO_YSF_WX_OTHER);
++		}
++		run(10000);	// longer than any wait: nothing more is sent
++		CHECK(hw.tx_calls == sent + 1 && yfar_wx_done == 5 && radio_ysf_wx_state() == RADIO_YSF_WX_OTHER);
++		// The node's status naming the room, heard later, confirms it
++		yfar_node_len = wx_node_status(yfar_node, true, YSF_WX_STATE_LINKED, "20030", "ROOM-30", 30);
++		CHECK(ysf_engine_tx_prepare_frames(&yfar, yfar_node_frame, NULL, wx_node_frames(yfar_node, yfar_node_len)) &&
++		      ysf_engine_tx_go(&yfar));
++		yfar_tx = true;
++		run(1500);
++		CHECK(radio_ysf_wx_state() == RADIO_YSF_WX_REPLY && radio_ysf_wx_reply(&rep) && !strcmp(rep.room.id, "20030"));
++		radio_ysf_wx_cancel();
++		// A refusal answers a connect too
++		strcpy(q.text, "20040");
++		CHECK(radio_req_ysf_wx(&q));
++		run(1200);
++		yfar_node_len = wx_node_status(yfar_node, false, YSF_WX_STATE_FAILED, "", "", 0);
++		CHECK(ysf_engine_tx_prepare_frames(&yfar, yfar_node_frame, NULL, wx_node_frames(yfar_node, yfar_node_len)) &&
++		      ysf_engine_tx_go(&yfar));
++		yfar_tx = true;
++		run(1500);
++		CHECK(radio_ysf_wx_state() == RADIO_YSF_WX_REPLY && radio_ysf_wx_reply(&rep) && rep.state == YSF_WX_STATE_FAILED);
++		radio_ysf_wx_cancel();
++		// A disconnect: still linked is no answer, linked to none is
++		sent = hw.tx_calls;
++		q.kind = RADIO_YSF_WX_DISCONNECT;
++		CHECK(radio_req_ysf_wx(&q));
++		run(1200);
++		CHECK(yfar_wx_done == 7 && hw.tx_calls == sent + 1);
++		yfar_node_len = wx_node_status(yfar_node, false, YSF_WX_STATE_LINKED, "20030", "ROOM-30", 30);
++		CHECK(ysf_engine_tx_prepare_frames(&yfar, yfar_node_frame, NULL, wx_node_frames(yfar_node, yfar_node_len)) &&
++		      ysf_engine_tx_go(&yfar));
++		yfar_tx = true;
++		run(1500);
++		CHECK(radio_ysf_wx_state() == RADIO_YSF_WX_OTHER);
++		yfar_node_len = wx_node_status(yfar_node, false, YSF_WX_STATE_IDLE, "", "", 0);
++		CHECK(ysf_engine_tx_prepare_frames(&yfar, yfar_node_frame, NULL, wx_node_frames(yfar_node, yfar_node_len)) &&
++		      ysf_engine_tx_go(&yfar));
++		yfar_tx = true;
++		run(1500);
++		CHECK(radio_ysf_wx_state() == RADIO_YSF_WX_REPLY && radio_ysf_wx_reply(&rep) && rep.state == YSF_WX_STATE_IDLE &&
++		      hw.tx_calls == sent + 1);
++		radio_ysf_wx_cancel();
++	}
+ 	yfar_stop();
+ 	run(100);
+ 	radio_ysf_end();
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index b9cd115..e88ef08 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -75,6 +75,7 @@
+ //                       binding waiting for it is dropped, as ui_svc_storage.c's write_channel_job does; now: the job
+ //                       runs and fails before the call that posted it returns (the housekeeping task outranks the UI's)
+ //   wxnode:on|off|refuse  the Wires-X node answers at once, never answers, or the radio refuses to send (CONFIG_YSF_WIRESX)
++//   wxnode:other        ... answers a connect or disconnect without confirming it (another room, still linked)
+ //   usbnet:off|on|up    USB a serial port, a network adapter, or a network adapter the computer has brought up
+ //   timeout             the TX timeout cuts the transmission off while PTT is still held (shows the timeout deny)
+ //   pttlocked:on|off    turns Settings > Key lock > PTT when locked on or off
+@@ -894,9 +895,15 @@ static const channel_t *sim_edit(uint16_t number)
+ 	return NULL;
+ }
+ 
++// The mode a stored channel was set to (dlmode, ui_svc_mode: its mode + 1, 0: the codeplug's), as the radio keeps a
++// channel's mode: back on it, it is in that mode again
++static uint8_t sim_ch_mode[4096];
++
+ static int sim_write(uint16_t number, const channel_t *ch)
+ {
+ 	uint8_t i = 0;
++	if (number < sizeof sim_ch_mode)
++		sim_ch_mode[number] = 0;	// saved: the record's mode from here
+ 	while (i < n_edits && sim_edits[i].number != number)
+ 		i++;
+ 	if (i == SIM_EDITS)
+@@ -2312,6 +2319,8 @@ static void load_channel(void)
+ 	view.channel_number = z.channels[view.zone_pos];
+ 	codeplug_channel(view.channel_number, &ch_saved);
+ 	view.ch = ch_saved;
++	if (view.channel_number < sizeof sim_ch_mode && sim_ch_mode[view.channel_number] != 0)
++		view.ch.mode = (uint8_t)(sim_ch_mode[view.channel_number] - 1u);
+ 	// A stored P25 or NXDN channel runs in its mode and keeps its kind, as the radio core takes it (radio_p25_take,
+ 	// radio_nxdn_take) on a radio that runs the mode ("p25", "nxdn")
+ #if CONFIG_P25
+@@ -3286,8 +3295,9 @@ void ui_svc_m17_cmd_cancel(void) { m17_sim_state = RADIO_M17_CMD_IDLE; }
+ // A Wires-X node (ui_svc.h): 45 rooms "ROOM-n" with ids 20000 + n and n members, and it answers at once. wxnode:off
+ // leaves every request unanswered; wxnode:refuse has the radio refuse to send. Room id 99999 is one it can't connect
+ // to, and a search for NONE finds nothing
+-enum { WX_SIM_ON, WX_SIM_OFF, WX_SIM_REFUSE };
++enum { WX_SIM_ON, WX_SIM_OFF, WX_SIM_REFUSE, WX_SIM_OTHER };
+ static uint8_t wx_sim_mode, wx_sim_state;
++static uint8_t wx_sim_said_n;		// wxnode:other's reports of where the node is (ui_svc_wx_said)
+ static unsigned wx_sim_sent;
+ static ysf_wx_reply wx_sim_reply;
+ static ysf_wx_room wx_sim_rooms[YSF_WX_ROOMS];
+@@ -3361,6 +3371,13 @@ static void wx_sim_room(ysf_wx_room *r, unsigned n)
+ 	r->members = (uint16_t)n;
+ }
+ 
++// A room by its id (a connect's): the directory's rooms are 20001 on, ROOM-1 on; another, 00001, is ROOM-1 too
++static void wx_sim_room_id(ysf_wx_room *r, unsigned id)
++{
++	wx_sim_room(r, id > 20000u ? id - 20000u : id);
++	snprintf(r->id, sizeof r->id, "%05u", id);
++}
++
+ bool ui_svc_wx_request(uint8_t kind, uint16_t start, const char *text)
+ {
+ 	ysf_wx_reply *r = &wx_sim_reply;
+@@ -3375,6 +3392,11 @@ bool ui_svc_wx_request(uint8_t kind, uint16_t start, const char *text)
+ 		return true;
+ 	}
+ 	wx_sim_sent++;
++	if (wx_sim_mode == WX_SIM_OTHER && (kind == RADIO_YSF_WX_CONNECT || kind == RADIO_YSF_WX_DISCONNECT)) {
++		wx_sim_state = RADIO_YSF_WX_OTHER;	// (radio_ysf.c: heard, not confirmed, still listening)
++		wx_sim_said_n = (uint8_t)(wx_sim_said_n + 2u);
++		return true;
++	}
+ 	if (wx_sim_mode == WX_SIM_OFF) {
+ 		wx_sim_state = RADIO_YSF_WX_WAITING;
+ 		return true;
+@@ -3392,14 +3414,14 @@ bool ui_svc_wx_request(uint8_t kind, uint16_t start, const char *text)
+ 			wx_sim_linked = 0;
+ 			break;
+ 		}
+-		wx_sim_linked = (unsigned)atoi(text) - 20000u;
++		wx_sim_linked = (unsigned)atoi(text);	// (the room's id)
+ 		// fallthrough
+ 	case RADIO_YSF_WX_DX:
+ 		if (kind == RADIO_YSF_WX_DX)
+ 			r->kind = YSF_WX_DX;
+ 		r->state = wx_sim_linked ? YSF_WX_STATE_LINKED : YSF_WX_STATE_IDLE;
+ 		if (wx_sim_linked)
+-			wx_sim_room(&r->room, wx_sim_linked);
++			wx_sim_room_id(&r->room, wx_sim_linked);
+ 		break;
+ 	case RADIO_YSF_WX_DISCONNECT:
+ 		r->kind = YSF_WX_LINK;
+@@ -3444,6 +3466,21 @@ bool ui_svc_wx_reply(ysf_wx_reply *out)
+ 	return true;
+ }
+ 
++// wxnode:other: the node says it is in room 20005 (ROOM-5) and stays there, whatever was asked (radio_ysf.c)
++bool ui_svc_wx_said(ysf_wx_reply *out, uint8_t *n)
++{
++	if (wx_sim_said_n == 0)
++		return false;
++	memset(out, 0, sizeof *out);
++	out->kind = YSF_WX_LINK;
++	out->checked = true;
++	strcpy(out->node_call, "N0NODE-ND");
++	out->state = YSF_WX_STATE_LINKED;
++	wx_sim_room(&out->room, 5);
++	*n = wx_sim_said_n;
++	return true;
++}
++
+ void ui_svc_wx_cancel(void) { wx_sim_state = RADIO_YSF_WX_IDLE; }
+ #endif
+ 
+@@ -3479,6 +3516,8 @@ bool ui_svc_mode(uint8_t mode)
+ 		changed();
+ 	} else {
+ 		set_temp(0x80);
++		if (view.channel_number < sizeof sim_ch_mode)
++			sim_ch_mode[view.channel_number] = (uint8_t)(mode + 1u);
+ 	}
+ 	return true;
+ }
+@@ -4047,6 +4086,7 @@ static void advance(uint32_t ms)
+ 
+ void sim_reset(const sim_geom_t *g, sim_map_t map)
+ {
++	memset(sim_ch_mode, 0, sizeof sim_ch_mode);
+ 	sim_lat_e7 = 423601000;
+ 	sim_lon_e7 = -710589000;
+ 	sim_fix = true;
+@@ -4459,7 +4499,8 @@ static bool check(const char *kv, char *err, size_t len)
+ 								     view.ch.mode == RADIO_MODE_P25 ? "p25" :
+ 								     view.ch.mode == RADIO_MODE_NXDN ? "nxdn" :
+ 								     view.ch.mode == RADIO_MODE_DSTAR ? "dstar" :
+-								     view.ch.mode == RADIO_MODE_YSF ? "ysf" : "fm");
++								     view.ch.mode == RADIO_MODE_YSF ? "ysf" :
++								     view.ch.mode == RADIO_MODE_M17 ? "m17" : "fm");
+ 	else if (strcmp(key, "vfoaes") == 0) snprintf(got, sizeof got, "%ld", (long)ui_vfo_aes_id(&view));
+ 	else if (strcmp(key, "tx") == 0) snprintf(got, sizeof got, "%u", (unsigned)sim_rec.tx_count);
+ 	else if (strcmp(key, "txid") == 0) snprintf(got, sizeof got, "%u", (unsigned)sim_rec.tx_id);
+@@ -4658,6 +4699,14 @@ static bool check(const char *kv, char *err, size_t len)
+ 			if (strstr(live[i].s, want) != NULL)
+ 				snprintf(got, sizeof got, "shown in \"%s\"", live[i].s);
+ 	}
++	else if (strcmp(key, "asked") == 0) {	// a text marked asked (ui_link_mark): "(asked)", or its shorter " ?"
++		unsigned on = 0;
++		for (int i = 0; i < live_n; i++) {
++			size_t n = strlen(live[i].s);
++			on |= strstr(live[i].s, "(asked)") != NULL || (n >= 2 && strcmp(live[i].s + n - 2, " ?") == 0);
++		}
++		snprintf(got, sizeof got, "%u", on);
++	}
+ 	else if (strcmp(key, "volbar_at") == 0) snprintf(got, sizeof got, "%s", s.volbar_top ? "top" : "bottom");
+ 	else if (strcmp(key, "volbar") == 0) snprintf(got, sizeof got, "%d", s.volbar);	// the knob's bar, -1 = none
+ 	else if (strcmp(key, "pttblock") == 0) snprintf(got, sizeof got, "%u", ptt_blocked);
+@@ -5595,6 +5644,15 @@ static bool run_token(char *t, char *err, size_t len)
+ 	}
+ #endif
+ #if CONFIG_DMR_NETWORKS
++	if (strcmp(t, "dstext") == 0 && arg != NULL) {	// a D-STAR slow-data text heard ('_' a space): not the gateway's
++		snprintf(ds_sim_text, sizeof ds_sim_text, "%s", arg);
++		for (char *p = ds_sim_text; *p; p++)
++			if (*p == '_')
++				*p = ' ';
++		ds_sim_serial++;
++		changed();
++		return true;
++	}
+ 	if (strcmp(t, "dsgw") == 0 && arg != NULL) {	// the D-STAR gateway answers a command (on) or says nothing (off)
+ 		ds_sim_silent = strcmp(arg, "off") == 0;
+ 		return true;
+@@ -5686,7 +5744,8 @@ static bool run_token(char *t, char *err, size_t len)
+ #endif
+ #if CONFIG_YSF_WIRESX
+ 	if (strcmp(t, "wxnode") == 0 && arg != NULL) {	// the Wires-X node answers (on), is silent (off), or the radio can't send (refuse)
+-		wx_sim_mode = strcmp(arg, "off") == 0 ? WX_SIM_OFF : strcmp(arg, "refuse") == 0 ? WX_SIM_REFUSE : WX_SIM_ON;
++		wx_sim_mode = strcmp(arg, "off") == 0 ? WX_SIM_OFF : strcmp(arg, "refuse") == 0 ? WX_SIM_REFUSE :
++			      strcmp(arg, "other") == 0 ? WX_SIM_OTHER : WX_SIM_ON;
+ 		return true;
+ 	}
+ #endif
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index ddeb542..514502d 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -176,13 +176,13 @@ static const flow_t flows[] = {
+ 	{ "Net: Talk to on a dialed network is the picker", "net:sx", "quick 8", "screen=picker", 2, false },
+ 	{ "Net: connect, sending", "net:sx", "quick 9 2 ok", "screen=net-link shows=Sending netcalls=1 netcall=0,3100 netlink=0", 4, false },
+ 	{ "Net: connect, sent", "net:sx", "quick 9 2 ok wait:1500",
+-	  "screen=net-link shows=Sent. nettg=3100 netlink=1 tx=0", 4, true },
++	  "screen=net-link shows=Asked. nettg=3100 netlink=1 tx=0", 4, true },
+ 	{ "Net: Home says asked, PTT talks on the gateway", "net:sx", "quick 9 2 ok wait:1500 back back ptt",
+ 	  "screen=home shows=3100 talk=4000009 txid=4000009 tx=1", 7, true },
+ 	{ "Net: dial a number", "net:sx", "quick 9 3 2 3 5 0 ok wait:1500", "screen=net-link netcall=0,2350 nettg=2350 netlink=1", 9, true },
+ 	{ "Net: a number wider than the hotspot's prefix allows", "net:sx", "quick 9 3 1 2 3 4 5 6 7 ok",
+ 	  "shows=Not_a_number netcalls=0 netlink=0", 11, false },
+-	{ "Net: status", "net:sx", "quick 9 1 wait:1500", "shows=Sent. netcall=2,0 netlink=0", 3, false },
++	{ "Net: status", "net:sx", "quick 9 1 wait:1500", "shows=Asked. netcall=2,0 netlink=0", 3, false },
+ 	{ "Net: disconnect", "net:sx", "quick 9 2 ok wait:1500 4 wait:1500 back back",
+ 	  "screen=home shows=Not_linked netcall=1,0 netlink=2", 7, true },
+ 	{ "Net: a call refused changes nothing", "net:sx net:refuse", "quick 9 2 ok wait:600",
+@@ -346,6 +346,8 @@ static const flow_t flows[] = {
+ 	  "screen=net-link shows=Can't_send netcalls=1 netlink=0 tx=0", 1, false },
+ 	{ "Hold 9: a dialed network's entry is asked for, as Link's", "net:sx nettarget:4001", "long:9 wait:1500 back",
+ 	  "screen=home nettg=4001 netlink=1", 2, true },
++	{ "Hold 9: the entry asked is marked on the tile", "net:sx nettarget:4001", "long:9 wait:1500 back quick down down down down down down down down",
++	  "screen=quick shows=4001?", 11, true },
+ #if CONFIG_P25
+ 	{ "Hold 9: a P25 talk group, nothing sent", "dlmode:p25 net:air nettarget:10200", "long:9",
+ 	  "screen=home airtalk=10200 netcalls=0 tx=0", 1, false },
+@@ -364,7 +366,7 @@ static const flow_t flows[] = {
+ #endif
+ #if CONFIG_M17
+ 	{ "Hold 9: an M17 reflector is linked", "dlmode:m17 nettarget:M17-AAAAA", "long:9",
+-	  "screen=m17-gateway m17sent=1 m17cmd=M17-AAAAA shows=Sent.", 1, false },
++	  "screen=m17-gateway m17sent=1 m17cmd=M17-AAAAA shows=Asked.", 1, false },
+ 	{ "Hold 9: no M17 reflector saved", "dlmode:m17", "long:9", "screen=home m17sent=0 toast=No_link_target_saved", 1, false },
+ #endif
+ 	// Link's own rules and refusals: not while scanning (the channel on view moves under it); a number left on a
+@@ -461,12 +463,12 @@ static const flow_t flows[] = {
+ 	{ "Air net: a number typed is used", "dlmode:p25 net:air", "quick 8 1 0 2 0 0 ok", "screen=home airtalk=10200", 8, false },
+ 	{ "Air net: no talk group over 65535", "dlmode:p25 net:air", "quick 8 7 0 0 0 0 0 ok", "screen=home airtalk=7000", 9, false },
+ 	{ "Air net: Disconnect is a call the radio makes", "dlmode:p25 net:air quick 9", "3", "screen=net-link netcalls=1 netcall=1,9999 shows=Sending", 1, false },
+-	{ "Air net: and says it went out", "dlmode:p25 net:air quick 9", "3 wait:1500", "screen=net-link netcalls=1 shows=Sent.", 1, false },
++	{ "Air net: and says it went out", "dlmode:p25 net:air quick 9", "3 wait:1500", "screen=net-link netcalls=1 shows=Asked.", 1, false },
+ 	{ "Air net: the talk group is not changed by it", "dlmode:p25 net:air quick 8 ok quick 9", "3 wait:1500 back back", "screen=home airtalk=3100", 3, false },
+ 	{ "Air net: refused", "dlmode:p25 net:air net:refuse quick 9", "3 wait:400", "screen=net-link shows=Can't_send_now", 1, false },
+ 	{ "Air net: Echo is a talk group for now", "dlmode:p25 net:air", "quick 9 4", "screen=home airtalk=10 netcalls=0", 3, false },
+ #if CONFIG_NXDN
+-	{ "Air net: NXDN the same", "dlmode:nxdn net:air", "quick 9 3 wait:1500", "mode=nxdn screen=net-link netcalls=1 shows=Sent.", 3, false },
++	{ "Air net: NXDN the same", "dlmode:nxdn net:air", "quick 9 3 wait:1500", "mode=nxdn screen=net-link netcalls=1 shows=Asked.", 3, false },
+ 	{ "Air net: NXDN's directory", "dlmode:nxdn net:air", "quick 8 down ok", "screen=home airtalk=91", 4, false },
+ #endif
+ 	// A channel stored as P25 or NXDN keeps its kind in the radio's view (issue 2: Link and the directory were only for
+@@ -475,7 +477,7 @@ static const flow_t flows[] = {
+ 	  "mode=p25 screen=net-link focus=Directory shows=Reflectors", 2, false },
+ 	{ "Air net: and its tile 8 the directory", "p25 chkind:3,p25 up down net:air", "quick 8", "screen=net-directory focus=USA_Bridge", 2, false },
+ 	{ "Air net: and Disconnect a call", "p25 chkind:3,p25 up down net:air quick 9", "3 wait:1500",
+-	  "screen=net-link netcalls=1 netcall=1,9999 shows=Sent.", 1, false },
++	  "screen=net-link netcalls=1 netcall=1,9999 shows=Asked.", 1, false },
+ 	{ "Air net: and Echo the talk group for now", "p25 chkind:3,p25 up down net:air", "quick 9 4", "screen=home airtalk=10 netcalls=0", 3, false },
+ #if CONFIG_P25_TRUNK
+ 	{ "Air net: a trunked P25 channel has no Link", "p25 chkind:3,p25 up down net:air p25t:2", "quick", "screen=quick hides=Link", 1, false },
+@@ -485,7 +487,7 @@ static const flow_t flows[] = {
+ #endif
+ #if CONFIG_NXDN
+ 	{ "Air net: a stored NXDN channel the same", "nxdn chkind:3,nxdn up down net:air", "quick 9 3 wait:1500",
+-	  "mode=nxdn screen=net-link netcalls=1 netcall=1,9999 shows=Sent.", 3, false },
++	  "mode=nxdn screen=net-link netcalls=1 netcall=1,9999 shows=Asked.", 3, false },
+ 	{ "Air net: and its directory", "nxdn chkind:3,nxdn up down net:air", "quick 8 down ok", "screen=home airtalk=91", 4, false },
+ 	{ "Air net: and Echo", "nxdn chkind:3,nxdn up down net:air", "quick 9 4", "screen=home airtalk=10 netcalls=0", 3, false },
+ #endif
+@@ -562,12 +564,12 @@ static const flow_t flows[] = {
+ 	{ "M17: Call everyone", "dlmode:m17 quick 8 3", "2", "screen=m17-gateway m17dest=ALL m17sent=0", 1, false },
+ 	{ "M17: a typed destination, emptied, is ALL", "dlmode:m17 quick 8 3", "1 back back back back ok",
+ 	  "screen=m17-gateway m17dest=ALL", 6, false },
+-	{ "M17: Gateway info sends INFO", "dlmode:m17 quick 8", "5", "screen=m17-gateway m17sent=1 m17cmd=INFO m17dest=ALL shows=Sent.", 1, false },
+-	{ "M17: Unlink sends UNLINK", "dlmode:m17 quick 8", "6", "screen=m17-gateway m17sent=1 m17cmd=UNLINK shows=Sent.", 1, false },
++	{ "M17: Gateway info sends INFO", "dlmode:m17 quick 8", "5", "screen=m17-gateway m17sent=1 m17cmd=INFO m17dest=ALL shows=Asked.", 1, false },
++	{ "M17: Unlink sends UNLINK", "dlmode:m17 quick 8", "6", "screen=m17-gateway m17sent=1 m17cmd=UNLINK shows=Asked.", 1, false },
+ 	{ "M17: Link wants the name and the module", "dlmode:m17 quick 8", "4 ok",
+ 	  "screen=m17-gateway m17sent=0 toast=Name_and_module:_M17-USA_A", 2, false },
+ 	{ "M17: Link sends the reflector typed", "dlmode:m17 quick 8", "4 2 wait:1100 2 wait:1100 2 wait:1100 2 wait:1100 2 wait:1100 ok",
+-	  "screen=m17-gateway m17sent=1 m17cmd=M17-AAAAA m17dest=ALL shows=Sent.", 7, false },
++	  "screen=m17-gateway m17sent=1 m17cmd=M17-AAAAA m17dest=ALL shows=Asked.", 7, false },
+ #if CONFIG_DMR_NETWORKS
+ 	{ "M17: Link starts on the channel's own reflector", "dlmode:m17 nettarget:M17-AAAAB quick 8", "4 ok",
+ 	  "screen=m17-gateway m17sent=1 m17cmd=M17-AAAAB", 2, false },
+@@ -595,6 +597,32 @@ static const flow_t flows[] = {
+ 	{ "Wires-X: Disconnect", "dlmode:ysf quick 9 2 ok ok", "4", "screen=wiresx wxsent=3 shows=not_connected", 1, false },
+ 	{ "Wires-X: a silent node", "dlmode:ysf wxnode:off quick 9", "1 wait:9000", "screen=wiresx wxsent=1 shows=No_answer_from_the_node", 1, false },
+ 	{ "Wires-X: asking twice waits for the first", "dlmode:ysf wxnode:off quick 9", "1 1", "screen=wiresx wxsent=1 toast=Still_asking_the_node", 2, false },
++	// A connect or disconnect the node does not confirm stays asked, the room on the tile as a dialed DMR network's
++	// entry; the radio never asks again by itself (one request sent)
++	{ "Wires-X: a connect not answered stays asked", "dlmode:ysf wxnode:off quick 9", "5 wait:9000",
++	  "screen=wiresx wxsent=1 shows=No_answer_from_the_node: shows=00001 shows=(asked)", 1, false },
++	{ "Wires-X: ... and its room is on the tile", "dlmode:ysf wxnode:off quick 9 5 wait:9000", "back",
++	  "screen=quick shows=00001 hides=Node wxsent=1", 1, false },
++	{ "Wires-X: a reply that is not the room asked", "dlmode:ysf wxnode:other quick 9", "5 wait:9000",
++	  "screen=wiresx wxsent=1 shows=Not_confirmed: shows=00001 shows=(asked)", 1, false },
++	// The node's own word on where it is (OTHER) is taken for the tile and the status at once; the wait for the
++	// confirmation goes on and nothing is sent again (ysf.md 9.4)
++	{ "Wires-X: where the node says it is goes on the tile meanwhile", "dlmode:ysf wxnode:other quick 9 5 wait:500", "back",
++	  "screen=quick shows=ROOM-5 hides=00001 wxsent=1", 1, false },
++	{ "Wires-X: and into the status", "dlmode:ysf wxnode:other quick 9", "5 wait:9000",
++	  "screen=wiresx wxsent=1 shows=(asked), shows=ROOM-5", 1, false },
++	// Asked and not confirmed: the tile marks the room "?", Home's talk line "(asked)", as a dialed DMR network's
++	{ "Wires-X: the tile marks a room asked", "dlmode:ysf wxnode:off quick 9 5 wait:9000", "back",
++	  "screen=quick shows=00001? wxsent=1", 1, false },
++	// A request pending when the channel changes is dropped with its message: the new channel's Link says nothing
++	{ "Wires-X: a channel change drops a pending connect", "dlmode:ysf wxnode:off quick 9 5",
++	  "back back up dlmode:ysf wait:9000 quick 9", "screen=wiresx hides=(asked) hides=No_answer wxsent=1", 6, false },
++	{ "Wires-X: a disconnect not confirmed", "dlmode:ysf wxnode:other quick 9", "4 wait:9000",
++	  "screen=wiresx wxsent=1 shows=Not_confirmed: shows=Disconnect shows=(asked)", 1, false },
++	{ "Wires-X: a status is answered as before", "dlmode:ysf wxnode:other quick 9", "1",
++	  "screen=wiresx wxsent=1 shows=N0NODE-ND", 1, false },
++	{ "Wires-X: the node's word replaces the asked room", "dlmode:ysf wxnode:off quick 9 5 wait:9000 wxnode:on", "1",
++	  "screen=wiresx wxsent=2 shows=N0NODE-ND:_not_connected", 1, false },
+ 	{ "Wires-X: the radio can't send", "dlmode:ysf wxnode:refuse quick 9", "1", "screen=wiresx wxsent=0 shows=Can't_send_now", 1, false },
+ 	{ "Wires-X: OK held keeps a room", "dlmode:ysf quick 9 2 ok down down", "long:ok",
+ 	  "screen=wiresx-rooms wxsent=1 wxfavs=1 focus=ROOM-3 toast=Added_to_favorites", 1, false },
+@@ -1403,7 +1431,7 @@ static const flow_t flows[] = {
+ 	{ "D-STAR Link: Parrot off", "dstar dlmode:dstar quick 9 4 wait:3000 quick 9", "4", "screen=net-link shows=Off netcalls=0", 1, false },
+ 	{ "D-STAR Link: Status asks the gateway", "dstar dlmode:dstar quick 9", "1", "netcalls=1 dsur=.......I shows=Sending", 1, false },
+ 	{ "D-STAR Link: and shows its answer", "dstar dlmode:dstar quick 9", "1 wait:2500", "screen=net-link shows=Gateway:_NOT_LINKED", 1, false },
+-	{ "D-STAR Link: a gateway that says nothing", "dstar dlmode:dstar dsgw:off quick 9", "1 wait:2500", "screen=net-link shows=Sent. hides=Gateway", 1, false },
++	{ "D-STAR Link: a gateway that says nothing", "dstar dlmode:dstar dsgw:off quick 9", "1 wait:2500", "screen=net-link shows=Asked. hides=Gateway", 1, false },
+ 	{ "D-STAR Link: Unlink", "dstar dlmode:dstar quick 9", "3", "netcalls=1 dsur=.......U", 1, false },
+ 	{ "D-STAR Link: refused", "dstar dlmode:dstar net:refuse quick 9", "1 wait:400", "shows=Can't_send_now", 1, false },
+ 	{ "D-STAR Link: a directory where the channel is on a network", "dstar dlmode:dstar net:ds", "quick 9", "screen=net-link count=6 shows=D-STAR_nets", 2, false },
+@@ -2345,6 +2373,62 @@ static const flow_t flows_mono[] = {
+ 
+ // DM-1701 key map only: the top side key, long waits
+ static const flow_t flows_k[] = {
++#if CONFIG_YSF_WIRESX
++	// Home's talk line on a YSF channel: a room asked and not confirmed, "(asked)" as a dialed DMR network's entry;
++	// the room the node says it is in once it answers (ui_link_text; link_home_checks has the 240x320 Homes)
++	{ "Wires-X: Home's talk line marks a room asked", "dlmode:ysf wxnode:off quick 9 5 wait:9000", "back back",
++	  "screen=home shows=00001_(asked) wxsent=1", 2, false },
++	{ "Wires-X: and is the node's room once confirmed", "dlmode:ysf quick 9 5", "back back",
++	  "screen=home hides=(asked) hides=00001", 2, false },
++#endif
++	// D-STAR and M17 the same (dmr-networks.md 7): the reflector asked on Home and tile 9 until a D-STAR gateway
++	// answers, its words then; M17's gateway answers by voice only, so it stays asked. Another channel forgets it
++#if CONFIG_DSTAR
++	{ "D-STAR: Home marks the reflector asked", "dstar dlmode:dstar dsgw:off nettarget:REF001_C", "long:9 wait:2500 back",
++	  "screen=home shows=REF001_C_(asked)", 2, false },
++	{ "D-STAR: and tile 9", "dstar dlmode:dstar dsgw:off nettarget:REF001_C long:9 wait:2500 back", "quick",
++	  "screen=quick shows=001C? hides=Node", 1, false },
++	{ "D-STAR: the gateway's answer in its place", "dstar dlmode:dstar nettarget:REF001_C", "long:9 wait:4000 back",
++	  "screen=home shows=REF001 asked=0", 2, false },
++	{ "D-STAR: another channel forgets it", "dstar dlmode:dstar dsgw:off nettarget:REF001_C long:9 wait:2500 back",
++	  "up down", "screen=home hides=REF001_C", 2, false },
++	{ "D-STAR: the VFO forgets it", "dstar dlmode:dstar dsgw:off nettarget:REF001_C long:9 wait:2500 back",
++	  "vfokey wait:300 vfokey wait:300", "screen=home vfo=0 mode=dstar hides=REF001_C asked=0", 2, false },
++	{ "D-STAR: another mode forgets it", "dstar dlmode:dstar dsgw:off nettarget:REF001_C long:9 wait:2500 back",
++	  "dlmode:dmr wait:300 dlmode:dstar wait:300", "screen=home hides=REF001_C asked=0", 0, false },
++	// Only a text that names the reflector asked is the gateway's answer: another (a station's own) leaves it asked
++	{ "D-STAR: a text not naming it leaves it asked", "dstar dlmode:dstar dsgw:off nettarget:REF001_C",
++	  "long:9 wait:1500 dstext:QX1DST_HELLO wait:500 back", "screen=home shows=REF001_C asked=1", 2, false },
++	// ... and so does one naming the reflector without the module asked, or another module of it
++	{ "D-STAR: a station naming the reflector leaves it asked", "dstar dlmode:dstar dsgw:off nettarget:REF001_C",
++	  "long:9 wait:1500 dstext:QX1DST_ON_REF001 wait:500 back", "screen=home shows=REF001_C asked=1", 2, false },
++	{ "D-STAR: another module leaves it asked", "dstar dlmode:dstar dsgw:off nettarget:REF001_C",
++	  "long:9 wait:1500 dstext:LINKED_TO_REF001_B wait:500 back", "screen=home shows=REF001_C asked=1", 2, false },
++	{ "D-STAR: the reflector and module asked confirm it", "dstar dlmode:dstar dsgw:off nettarget:REF001_C",
++	  "long:9 wait:1500 dstext:LINKED_TO_REF001_C wait:500 back", "screen=home asked=0 shows=REF001", 2, false },
++	{ "D-STAR: written together too", "dstar dlmode:dstar dsgw:off nettarget:REF001_C",
++	  "long:9 wait:1500 dstext:LINKED_REF001C_OK wait:500 back", "screen=home asked=0 shows=REF001", 2, false },
++	// Dual watch: B heard on its own receiver leaves the mark (shown again once dual watch ends on A); a stop on B
++	// moves the channel, which forgets it as any channel change does
++	{ "D-STAR: dual watch, B in the background keeps it", "receivers:2 dstar dlmode:dstar dsgw:off nettarget:REF001_C",
++	  "long:9 wait:2500 back quick 7 rxb:3100001,91 wait:1000 rxbend wait:500 expect:pos=3 quick 7 wait:300",
++	  "screen=home dual=0 shows=REF001_C asked=1", 6, false },
++	{ "D-STAR: dual watch, a stop on B forgets it", "dstar dlmode:dstar dsgw:off nettarget:REF001_C",
++	  "long:9 wait:2500 back quick 7 tune:b wait:500 expect:pos=4 tune:a wait:500 quick 7 wait:300",
++	  "screen=home dual=0 pos=3 asked=0", 6, false },
++#endif
++#if CONFIG_M17
++	{ "M17: Home marks the reflector asked", "dlmode:m17 nettarget:M17-AAAAA", "long:9 wait:1500 back",
++	  "screen=home shows=M17-AAAAA_(asked)", 2, false },
++	{ "M17: and tile 9", "dlmode:m17 nettarget:M17-AAAAA long:9 wait:1500 back", "quick",
++	  "screen=quick shows=AA? hides=Node", 1, false },
++	{ "M17: still asked later", "dlmode:m17 nettarget:M17-AAAAA long:9 wait:1500 back", "wait:20000",
++	  "screen=home shows=M17-AAAAA_(asked)", 0, false },
++	{ "M17: Unlink forgets it", "dlmode:m17 nettarget:M17-AAAAA long:9 wait:1500", "6 wait:1500 back",
++	  "screen=home hides=M17-AAAAA", 2, false },
++	{ "M17: the VFO forgets it", "dlmode:m17 nettarget:M17-AAAAA long:9 wait:1500 back",
++	  "vfokey wait:300 vfokey wait:300", "screen=home vfo=0 mode=m17 hides=M17-AAAAA asked=0", 2, false },
++#endif
+ 	LONG_MESSAGE_FLOWS
+ 	// Dual watch on the side keys: SK2 is A/B pressed, Dual watch held; P1 / P2 (zones) and the knob act on the
+ 	// selected channel
+@@ -3110,6 +3194,87 @@ static void p25_name_checks(void)
+ }
+ #endif
+ 
++#if CONFIG_YSF_WIRESX || CONFIG_DSTAR || CONFIG_M17
++// The 240x320 Homes (dmr-networks.md 7): a room or reflector asked shows where PTT's destination is, marked as a dialed
++// DMR network's entry, "00001 (asked)" or its shorter "00001 ?", in RadioFoundry's portrait, Factory and Bubble; then
++// the node's word (LINK_HOME_SHOTS=DIR: their pictures)
++static void link_home_checks(void)
++{
++	static const char *const sizes[] = { "240x320", "240x320i10x5" };
++	static const unsigned styles[] = {
++		UI_STYLE_RADIOFOUNDRY,
++#if CONFIG_UI_KAWAII && CONFIG_UI_COLOR
++		UI_STYLE_FACTORY,
++#if CONFIG_UI_BUBBLES
++		UI_STYLE_BUBBLE_PINK,
++#endif
++#endif
++	};
++	// (the mark: "(asked)", or "?" where the line is too short for it)
++	static const struct { const char *name, *script; } steps[] = {
++#if CONFIG_DMR_NETWORKS
++		// a dialed DMR network's entry the same, Bubble's own Home card too; a direct network's talkgroup as before
++		{ "dmr-asked", "net:sx nettarget:4001 long:9 wait:1500 back expect:screen=home expect:shows=4001 "
++			       "expect:asked=1 expect:hides=TG_4000009" },
++		{ "dmr-none", "net:sx expect:screen=home expect:shows=No_link expect:asked=0" },
++		{ "dmr-direct", "net:bm expect:screen=home expect:shows=3100 expect:asked=0" },
++#endif
++#if CONFIG_YSF_WIRESX
++		{ "ysf-asked", "dlmode:ysf wxnode:off quick 9 5 wait:9000 back back expect:screen=home expect:shows=00001 "
++			       "expect:hides=ALL expect:asked=1" },
++		{ "ysf-room", "dlmode:ysf quick 9 5 wait:1500 back back expect:screen=home expect:shows=ROOM- expect:asked=0" },
++#endif
++#if CONFIG_DSTAR && CONFIG_DMR_NETWORKS
++		{ "dstar-asked", "dstar dlmode:dstar dsgw:off nettarget:REF001_C long:9 wait:2500 back "
++				 "expect:screen=home expect:shows=REF001_C expect:asked=1" },
++		{ "dstar-answer", "dstar dlmode:dstar nettarget:REF001_C long:9 wait:4000 back "
++				  "expect:screen=home expect:shows=REF001_C expect:asked=0" },
++		// tile 9 keeps the reflector's number and module, "001C?"; the gateway's answer naming it confirms it
++		{ "dstar-tile", "dstar dlmode:dstar dsgw:off nettarget:REF001_C long:9 wait:2500 back quick "
++				"expect:screen=quick expect:shows=001C?" },
++		{ "dstar-tile-answer", "dstar dlmode:dstar nettarget:REF001_C long:9 wait:4000 back quick "
++				       "expect:screen=quick expect:shows=001C expect:hides=001C?" },
++#endif
++#if CONFIG_M17 && CONFIG_DMR_NETWORKS
++		{ "m17-asked", "dlmode:m17 nettarget:M17-AAAAA long:9 wait:1500 back "
++			       "expect:screen=home expect:shows=M17-AAAAA expect:asked=1" },
++		{ "m17-tile", "dlmode:m17 nettarget:M17-AAAAA long:9 wait:1500 back quick "
++			      "expect:screen=quick expect:shows=AAAAA?" },
++		// Link reflector's row is this channel's own reflector, not the last channel's
++		{ "m17-row", "dlmode:m17 nettarget:M17-AAAAA quick 8 down down down expect:screen=m17-gateway expect:shows=M17-AAAAA" },
++		{ "m17-row-other", "dlmode:m17 nettarget:M17-AAAAA long:9 wait:1500 back up dlmode:m17 quick 8 down down down "
++				   "expect:screen=m17-gateway expect:hides=M17-AAAAA" },
++#endif
++	};
++	const char *shots = getenv("LINK_HOME_SHOTS");
++	char err[240] = "", cmd[320], prefix[24];
++	for (unsigned g = 0; g < sizeof sizes / sizeof sizes[0]; g++)
++		for (unsigned k = 0; k < sizeof styles / sizeof styles[0]; k++)
++			for (unsigned i = 0; i < sizeof steps / sizeof steps[0]; i++) {
++				if (styles[k] != UI_STYLE_RADIOFOUNDRY && strncmp(steps[i].name, "m17-row", 7) == 0)
++					continue;	// (a list row's value is no style's own; Bubble's narrow pill drops it)
++				sim_reset(sim_geom_find(sizes[g]), SIM_MAP_K);
++				ui_svc_setting_set(UI_SET_CLASSIC_STYLE, styles[k]);
++				ui_apply_setting(UI_SET_CLASSIC_STYLE, styles[k]);
++				snprintf(prefix, sizeof prefix, "link-%u-%u-", g, k);
++				sim_set_shot_dir(shots, prefix);
++				snprintf(cmd, sizeof cmd, "%s%s%s", steps[i].script, shots ? " shot:" : "", shots ? steps[i].name : "");
++				char issues[1][160];
++				if (!sim_run(cmd, err, sizeof err)) {
++					printf("FAIL link Home %s [%s] style %u: %s\n", steps[i].name, sizes[g], styles[k], err);
++					fails++;
++				} else if (strcmp(steps[i].name, "dmr-direct") != 0 && sim_layout_issues(issues, 1)) {
++					// nothing cut or off the screen (a direct network's talkgroup is the fork's own line: Factory
++					// scrolls it)
++					printf("FAIL link Home layout %s [%s] style %u: %s\n", steps[i].name, sizes[g], styles[k],
++					       issues[0]);
++					fails++;
++				}
++			}
++	sim_set_shot_dir(NULL, NULL);
++}
++#endif
++
+ // Tools > APRS > Stations heard, at every display class: a station with a position shows how far and which way it is
+ // from ours, beside the longest call there is, kept whole. No position of ours, or none of the station's: the row is
+ // the call and its age, as before.
+@@ -4437,6 +4602,9 @@ int main(int argc, char **argv)
+ #if CONFIG_UI_KAWAII && CONFIG_UI_COLOR && CONFIG_UI_BUBBLES
+     if (argc > 1 && !strcmp(argv[1], "--bubbles")) { bubble_checks(); return fails != 0; }
+ #endif
++#if CONFIG_YSF_WIRESX || CONFIG_DSTAR || CONFIG_M17
++    if (argc > 1 && !strcmp(argv[1], "--link-home")) { link_home_checks(); return fails != 0; }
++#endif
+ #if CONFIG_UI_COLOR
+     if (argc > 1 && !strcmp(argv[1], "--black-orange")) { black_orange_checks(); return fails != 0; }
+ #endif
+@@ -4554,6 +4722,9 @@ int main(int argc, char **argv)
+ 	p25_name_checks();
+ #endif
+ 	heard_checks();
++#if CONFIG_YSF_WIRESX || CONFIG_DSTAR || CONFIG_M17
++	link_home_checks();
++#endif
+ #if CONFIG_P25_TRUNK
+ 	{
+ 		char err[256];

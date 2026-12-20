@@ -125,6 +125,9 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         git("apply", str(ASSETS / "reflector-lists.patch"))
         # The status bar's battery as an icon, a percentage or both (key 0xD921, Settings > Display)
         git("apply", str(ASSETS / "battery-style.patch"))
+        # A channel's link target (Link to): what holding 9 on the radio's Home links, in its binding (key 0xD400+),
+        # a Fusion, M17 or D-STAR channel's with no network
+        git("apply", str(ASSETS / "link-target.patch"))
         # No donation links or outside counters in this branch's editor (the jeffgus site's choice; see its
         # tools/debrand.py): support.js becomes inert, the supporter list and visit counter go
         (tree / "static/js/support.js").write_text("// SPDX-License-Identifier: MIT\n// No donation link after a write.\n"
@@ -195,7 +198,7 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
                         str(tree / "tests/netdir.test.mjs"), str(tree / "tests/settings-keys.test.mjs"),
                         str(tree / "tests/channel-tabs.test.mjs"), str(tree / "tests/bundled-lists.test.mjs"),
                         str(tree / "tests/dstar-calls.test.mjs"), str(aprs_test), str(tree / "tests/rptlist.test.mjs"),
-                        str(tree / "tests/reflists.test.mjs")], check=True)
+                        str(tree / "tests/reflists.test.mjs"), str(tree / "tests/link-target.test.mjs")], check=True)
         privacy_tests = []
         for name in ("editor", "csv", "protected-backup"):
             test_path = tree / "tests" / f"privacy-{name}.test.mjs"
