@@ -19,9 +19,10 @@ is listed (DCS, then XRF, then REF). The same number and module under two system
 reflectors and both stay.
 
 A description starts with the reflector's country as an ISO code (`US · ...`); the editor can keep only some countries
-when a list is loaded. The radio's directory area holds 384 KB. On the radio, with the descriptions as second lines:
-D-STAR 220 KB (68 KB names only), P25 28 KB, NXDN 28 KB, an XLX reflector 8 KB; the four together with the file's
-header page 288 KB.
+when a list is loaded. The radio's directory area holds 384 KB. On the radio, with the descriptions as second lines, in
+the directory file's version 2 (a module's description the same as the one before is one byte;
+`docs/network-link-spec.md` 7.7): D-STAR 100 KB (220 KB in version 1, 68 KB names only), P25 24 KB, NXDN 24 KB, an
+XLX reflector 8 KB.
 
 M17 and YSF lists are not here: the radio has no directory for those modes yet.
 

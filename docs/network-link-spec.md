@@ -319,7 +319,7 @@ The area is 128 pages of 4,096 bytes. Offsets below are from the start of the ar
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 4 | ASCII `NDir` |
-| 4 | 1 | Version: 1. The radio rejects any other |
+| 4 | 1 | Version: 1, or 2 when a record uses `SAME` (7.4). The radio rejects any other |
 | 5 | 1 | Directories in the file, D, at most 32 |
 | 6 | 2 | Pages used, including this one |
 | 8 | 4 | CRC-32 of the table that follows |
@@ -364,6 +364,10 @@ A record never crosses a page. Records are sorted by number. A record is:
 2. S strings, each a length byte and then that many bytes of the radio's text: one byte a character, ASCII and
    Latin-1 0xA0 to 0xFF (`ui.md`). A name is at most 24 characters and a second line at most 40; the loader cuts
    longer text.
+3. Version 2: a second line's length byte may be `SAME` (0xFF), alone, for a line the same as the record before's in
+   the same page. A page's first record always writes its line out, so every page is still read on its own. The
+   loader writes version 2 only when it used `SAME`; a file without repeated lines stays version 1. Why and how
+   much: 7.7.
 
 Kind 2 (modules) adds fields after the strings in a later version; phase 1 does not write it.
 
@@ -389,6 +393,66 @@ As the database (`iddb-compact.md` 4.3): page 0 erased first, every other page w
 write cut short leaves no directory file, never a wrong one. The file is always written whole. For 350 KB that is
 about a minute: the cable carries 11.5 KB a second before the protocol's compression (text shrinks well), and 86
 sectors are erased at up to 0.4 s each.
+
+### 7.7 Saving space (2026-12-20)
+
+The area holds 384 KB: 512 KB less the repeater list's 128 KB at its top (`rpt_list.h`). The five lists the editor
+ships, all loaded, took 389,120 bytes, 95 of its 96 pages, leaving no room for the XLX lists or for FM networks' node
+lists (13.1).
+
+**Where the bytes went.** Measured on the shipped lists (`docs/data/reflectors`, `docs/data/dmr`):
+
+| List | Records | Names | Second lines | Different second lines | Lines the same as the record before's |
+|---|---|---|---|---|---|
+| D-STAR | 4,222 | 49,198 B | 133,677 B | 641 (21,515 B) | 3,246 |
+| P25 | 527 | 4,679 B | 12,802 B | 258 (8,165 B) | 88 |
+| NXDN | 479 | 4,717 B | 12,769 B | 265 (8,254 B) | 91 |
+
+A D-STAR reflector's modules each repeat their server's description, so most of that list was the same 40 characters
+again. The talkgroup lists (BrandMeister, TGIF) have names only and nothing repeated.
+
+**What was weighed.**
+
+| Method | Saves on the five lists | Cost on the radio |
+|---|---|---|
+| `SAME`: a repeated second line is one byte (built) | 131,072 B (32 pages), the file 258,048 B | No RAM beyond 2 bytes in the cursor; a lookup by name reads nothing more, a line asked for is one more small read; 132 bytes of flash (the LTO image 882,284 to 882,416 bytes) and no stack (the UI task still has 44 bytes spare) |
+| LZ4 per 4 KB page, with the decoder already in the firmware (`core/cps/cps_lz4.c`, MIT, used by the fast codeplug protocol) | Record pages to 42-47 % (greedy encoder with a 64 or a 4,096-entry hash, measured with an estimator written from the public block format) | A page must be decoded whole: a 4 KB buffer instead of today's 64-byte window. The link map shows about 21 KB unused between the stack and the codec window, not confirmed unused. The decoder adds no flash |
+| A name sharing its start with the name before | about 8 KB on D-STAR | A second cursor field and copying; not worth it |
+| Leaving out D-STAR's second lines | 220 KB to 68 KB | Loses the descriptions |
+
+`SAME` was built first: nearly all of LZ4's gain on these lists is the repeated descriptions, and it needs no buffer.
+LZ4 stays the next step if the area fills again, once the RAM is confirmed free.
+
+**Result.** Each directory's pages, including its index page, before and after (the whole file adds its header
+page):
+
+| Directory | Version 1 | Version 2 |
+|---|---|---|
+| BrandMeister | 32 KB | 32 KB |
+| TGIF | 68 KB | 68 KB |
+| D-STAR | 220 KB | 100 KB |
+| P25 | 28 KB | 24 KB |
+| NXDN | 28 KB | 24 KB |
+| The file | 389,120 B (95 pages) | 258,048 B (63 pages) |
+
+Every record of the version 2 file reads back the same through the firmware's reader (`netCfgTest FILE TAG`) as
+through the version 1 file: 10,402 records.
+
+**How it reads.** The radio walks a page from its first record (`net_dir.c` `next`), so it keeps the offset of the
+last line written out in the page (`net_dir_t.c_line`). A record with `SAME` reads its line from there, into the
+record buffer it already has (the UI task's stack has 44 bytes to spare), and only when the caller wants the line. A
+`SAME` with no line before it in the page is a damaged record, as a bad length is.
+
+**Who writes it.** `tools/net_write.py` (`encode_dirs`), and the web editor (`netdir.js` `encodeDirs`, patch
+`integration/cps/directories-same-line.patch`) with the same rule, so both make the same bytes; the editor's
+`reflists` fixtures are made by `net_write.py` and checked byte for byte. Both readers take versions 1 and 2. A
+radio with firmware older than this patch says it has no directory file for a version 2 file, as for any version it
+does not know; loading the lists again after updating the firmware fixes that.
+
+Tests: `netCfgTest` (`test_dir_same`: in order, backward, after a seek, by name, with the line not asked for, search,
+`SAME` first in a page refused; version 3 refused), `netWriteTest.py` (`same_line_check`: version 2 only with
+`SAME`, half the size, no `SAME` first in a page, the radio's reader agrees, a damaged file refused by both readers),
+and the editor's `netdir-same.test.mjs`.
 
 ## 8. Saved state
 
@@ -622,14 +686,71 @@ patches were made on the D-STAR tree and have not been fitted to the one without
 | Whether a hotspot prefixes private calls | Private calls to people are sent unprefixed until known |
 | Several networks on one entry | The binding reserves room; phase 1 uses one entry per network |
 | Reflector descriptions for D-STAR: module names for REF (308), DCS (3,213), XRF (3,023) and XLX or URF (3,163) are in `docs/data/dstar/`, from the operators' dashboards; about half of the addresses gave none; `xlx-reflectors.tsv` has a comment per reflector. Reuse terms unstated. P25 and NXDN reflector names from a hotspot's lists are in `docs/data/p25-nxdn/` (added at the owner's decision, 2026-11-26); they come from dvref.com, whose use policy is unread | Before lists are shipped |
-| **To do: FM channels on a network** (the owner, 2026-11-26). Analog repeaters and nodes are linked too, and are controlled by DTMF commands sent from the radio. The channel editor's Network row leaves FM out today. Research first, for EchoLink, AllStar and IRLP: how a node on a repeater is controlled (connect by node number, disconnect, status, the prefix a repeater puts on the commands), and what the three have in common. Nothing is designed: a definition has no DTMF command form yet, and a command would be DTMF the radio keys itself | A later phase; FM channels work as before |
+| **To do: FM channels on a network** (the owner, 2026-11-26). Analog repeaters and nodes are linked too, and are controlled by DTMF commands sent from the radio. The channel editor's Network row leaves FM out today. Research first, for EchoLink, AllStar and IRLP: how a node on a repeater is controlled (connect by node number, disconnect, status, the prefix a repeater puts on the commands), and what the three have in common. Research done 2026-12-18 (13.1), with a proposed field layout for the owner to review; nothing is built | A later phase; FM channels work as before |
 | Making "Call back" lasting on a network repeater | Noted by the owner as a possible later change |
 | **Scanning** | Out of scope, and it will need a rethink (the owner, 2026-11-25). Scan and dual watch work on channels. A network repeater is one channel with a changing talkgroup, so a scan list of channels no longer expresses "scan these talkgroups", and a zone of repeaters scans repeaters, each heard on its whole slot. Phase 1 leaves scan as it is: a network repeater is scanned as the DMR channel it is |
+
+### 13.1 FM networks by DTMF: research (2026-12-18)
+
+A proposal for the owner to review. Nothing here is built, and the field layout is not decided.
+
+**What the systems do.** From public user guides and node owners' help pages (sources below). No GPL code was read.
+
+| | Connect | Disconnect | Status | Notes |
+|---|---|---|---|---|
+| EchoLink | The node number, 4 to 6 digits | `#` drops the station connected last; `##` drops all | Often `08`. Sources disagree: some list `09` | Every code is set by the node's owner (Sysop Settings, DTMF tab). Many add a prefix (`A`, `99`) so that other DTMF on the repeater does not connect by mistake |
+| AllStar | `*3` + node number. `*2` + node connects listen only | `*1` + node number; `*71` drops all | `*70` this node's links; `*73` system-wide | The standard command list. A node only acts on the codes its `rpt.conf` maps, so a node can differ |
+| IRLP | The node or reflector number, 4 digits. Some nodes want a prefix (`*`) | `73` drops all | No common code | Some guides say to key up and wait about half a second before the digits. Some nodes drop the link after minutes with no activity |
+
+**What follows for the fields.**
+
+| Finding | Consequence |
+|---|---|
+| No code is fixed: each node's owner sets them, and repeaters may put their own access code first | Each command is a free DTMF string in the definition. The built-in defaults are only suggestions; the right codes come from the repeater's help page |
+| The node number goes in different places: alone (EchoLink, IRLP), after a prefix (`*3`, `99`), and in AllStar's disconnect (`*1` + node) | Connect and disconnect are templates with a place for the number. Status and disconnect-all are plain strings |
+| Some commands have no number at all (`#`, `73`, `*70`) | A template without the number place is sent as written |
+| IRLP guides say to wait about half a second after key-up before the first digit | A delay before the first digit |
+| Repeater controllers differ in how fast they decode | A digit length and gap; the radio's own DTMF settings are the default |
+
+**Proposed fields** (one set per FM network definition, written by the loader's definitions file as DMR ones are):
+
+| Field | Example: EchoLink | Example: AllStar | Example: IRLP | Rule |
+|---|---|---|---|---|
+| Connect | `N` or `99N` | `*3N` | `N` | Required. Digits `0-9 * # A-D`; `N` is where the number goes |
+| Disconnect | `#` | `*1N` | `73` | Optional. `N` is the number last connected; with none known, the command is not offered |
+| Disconnect all | `##` | `*71` | | Optional |
+| Status | `08` | `*70` | | Optional. The answer is the node's voice: the radio only sends |
+| Echo test | the node number of an echo test server | | | Optional, a number used as Connect; for Parrot (echo test) on Link |
+| Number length | 4 to 6 | 4 to 6 (to check) | 4 | Shortest and longest number accepted when dialed |
+| Delay before the first digit | 0.5 s | 0.5 s | 0.5 s | Tenths of a second; 0 = the default |
+| Digit length and gap | | | | Milliseconds; 0 = the radio's DTMF settings |
+
+The sent string must fit the radio's DTMF limit: the stored DTMF memories (`codeplug_dtmf`) hold 16 digits as one
+4-bit code each (0-9, A-D, `*`, `#`), and a template would be stored the same way, with one spare code for `N`. A
+directory of EchoLink or AllStar nodes would use the definition's existing directory tag and number list, as
+talkgroups do.
+
+**Open for the owner.**
+
+- Whether a repeater channel carries several FM networks (many repeaters run EchoLink and AllStar together, each
+  with its own prefix). The binding reserves room for more than one entry (section 13).
+- Whether the radio should show what it sent (for example "Sent *3 2000") as it does a DMR command's number.
+- Whether the definitions file ships EchoLink, AllStar and IRLP examples with the common codes above.
+- How the record is laid out: a new layout version of the definition record (5.2), or a second record per
+  definition in the development key range.
+
+Sources (read 2026-12-18): EchoLink's DTMF functions and Sysop Settings help (`echolink.org/help_ex/`); an EchoLink
+node control page (`wikiwiki.jp/dcn/EchoLink/Control`); AllStarLink Standard Commands
+(`allstarlink.github.io/basics/standardcommands`) and its community forum; IRLP node pages
+(`casperarc.net/wiki/index.php/IRLP_DTMF`, `qsl.net/k0rpt/how_to_s.html`) and an IRLP explainer
+(`qsl.net/w7rdr/documents/IRLP_explain.pdf`).
 
 ## Log
 
 | Date | Change |
 |---|---|
+| 2026-12-20 | Directory file version 2: a repeated second line is one byte (`SAME`, 7.4); the shipped lists from 389,120 to 258,048 bytes; findings and the methods weighed (7.7) |
+| 2026-12-18 | FM networks by DTMF: research on EchoLink, AllStar and IRLP control and a proposed field layout (13.1), for the owner to review |
 | 2026-11-28 | [channel-networks.md](channel-networks.md) written, and a verifier agent (`.claude/agents/network-logic-verifier.md`) that checks the logic against the documents with probes of its own. Its first run found six faults, fixed in `network-fixes.patch` with the tests that were missing (channel-networks.md 8.1). Default image: 821,020 bytes of flash, 202,320 of RAM |
 | 2026-11-28 | The Network row's open items: rows for a hotspot's prefix and the default talkgroup on a DMR channel; a definition names its modes (octet 31 bits 4-7, `modes` in the loader's file) and is offered to those only; a deleted channel's binding goes with it; the unused-function warning with channel editing off fixed in `link-dstar.patch`; the catalogs synced and translated in a new last patch, `i18n-catalogs.patch` (Chinese in part: its glyph table lacks characters, and the font to rebuild it is not here). With all of it the default image is 820,796 bytes of flash and 202,320 of RAM: 1,516 and 56 over the image without the rows. A clean `build_current.py` reproduces the tree; host tested only |
 | 2026-11-26 | The channel editor's Network row (`channel-network.patch`, in-tree spec section 10): a channel is put on a network on the radio, 868 bytes of flash and 24 of RAM. The UI simulator in a window with the real lists (`tools/ui_live.py`, `sim-live.patch`). To do noted: FM channels on analog networks (section 13) |

@@ -1,0 +1,422 @@
+diff --git a/core/codeplug/net_dir.c b/core/codeplug/net_dir.c
+index e024120..77e7016 100644
+--- a/core/codeplug/net_dir.c
++++ b/core/codeplug/net_dir.c
+@@ -64,7 +64,8 @@ bool net_dir_init(void)
+ {
+ 	uint8_t h[HEADER];
+ 	memset(&hdr, 0, sizeof(hdr));
+-	if (!rd(0, h, sizeof(h)) || memcmp(h, "NDir", 4) != 0 || h[4] != 1u || h[5] > NET_DIR_MAX) {
++	// Version 2 adds NET_DIR_SAME (docs/spec/dmr-networks.md 4); a file without it stays version 1
++	if (!rd(0, h, sizeof(h)) || memcmp(h, "NDir", 4) != 0 || h[4] < 1u || h[4] > 2u || h[5] > NET_DIR_MAX) {
+ 		return false;
+ 	}
+ 	uint16_t pages = (uint16_t)le(&h[6], 2);
+@@ -170,7 +171,25 @@ static bool next(net_dir_t *d, uint16_t page, uint32_t *number, char *name, size
+ 		}
+ 	}
+ 	v = d->c_rec == 0u ? v : d->c_num + v;
++	uint16_t at_line = d->c_line;
+ 	for (uint8_t s = 0; s < d->strings; s++) {
++		if (s == 1u && p < n && b[p] == NET_DIR_SAME) {
++			// The line of the record before, written out earlier in this page: read it from there when wanted,
++			// into b (the line is the record's last string, so nothing more is needed from it)
++			p++;
++			if (at_line == 0u) {
++				return false;
++			}
++			if (line != NULL && line_len != 0u) {
++				uint32_t k = NET_DIR_PAGE - at_line;
++				k = k < 1u + NET_DIR_LINE_MAX ? k : 1u + NET_DIR_LINE_MAX;
++				if (!rd((uint32_t)page * NET_DIR_PAGE + at_line, b, k) || 1u + b[0] > k) {
++					return false;
++				}
++				copy_text(line, line_len, &b[1], b[0]);
++			}
++			continue;
++		}
+ 		if (p >= n || p + 1u + b[p] > n || b[p] > (s == 0u ? NET_DIR_NAME_MAX : NET_DIR_LINE_MAX)) {
+ 			return false;
+ 		}
+@@ -178,6 +197,7 @@ static bool next(net_dir_t *d, uint16_t page, uint32_t *number, char *name, size
+ 			copy_text(name, len, &b[p + 1u], b[p]);
+ 		} else {
+ 			copy_text(line, line_len, &b[p + 1u], b[p]);
++			at_line = (uint16_t)(d->c_off + p);
+ 		}
+ 		p += 1u + b[p];
+ 	}
+@@ -186,6 +206,7 @@ static bool next(net_dir_t *d, uint16_t page, uint32_t *number, char *name, size
+ 	}
+ 	*number = v;
+ 	d->c_num = v;
++	d->c_line = at_line;
+ 	d->c_rec++;
+ 	d->c_off = (uint16_t)(d->c_off + p);
+ 	return true;
+@@ -204,6 +225,7 @@ static bool enter(net_dir_t *d, uint16_t pi, uint32_t first, uint16_t *page)
+ 	d->c_rec = 0;
+ 	d->c_off = 2;
+ 	d->c_num = 0;
++	d->c_line = 0;
+ 	d->c_first = first;
+ 	d->c_count = count;
+ 	return true;
+@@ -288,7 +310,7 @@ uint16_t net_dir_seek(net_dir_t *d, uint32_t number)
+ 		return d->records;
+ 	}
+ 	while (d->c_rec < d->c_count) {
+-		uint16_t rec = d->c_rec, off = d->c_off;
++		uint16_t rec = d->c_rec, off = d->c_off, at_line = d->c_line;
+ 		uint32_t before = d->c_num;
+ 		if (!next(d, page, &v, NULL, 0, NULL, 0)) {
+ 			d->c_count = 0;
+@@ -298,6 +320,7 @@ uint16_t net_dir_seek(net_dir_t *d, uint32_t number)
+ 			d->c_rec = rec;		// leave the cursor on it
+ 			d->c_off = off;
+ 			d->c_num = before;
++			d->c_line = at_line;
+ 			return (uint16_t)(first + rec);
+ 		}
+ 	}
+diff --git a/core/codeplug/net_dir.h b/core/codeplug/net_dir.h
+index e9deb23..a884f65 100644
+--- a/core/codeplug/net_dir.h
++++ b/core/codeplug/net_dir.h
+@@ -17,6 +17,7 @@
+ #define NET_DIR_NAME_MAX	24		// characters of a name
+ #define NET_DIR_LINE_MAX	40		// characters of a second line
+ #define NET_DIR_MAX		32		// directories in a file
++#define NET_DIR_SAME		0xFFu		// a second line's length byte: the same line as the record before (version 2)
+ 
+ #if CONFIG_DMR_NETWORKS
+ // One directory of the file, as net_dir_open leaves it
+@@ -33,6 +34,7 @@ typedef struct {
+ 	uint16_t c_off;		// its offset in the page
+ 	uint32_t c_num;		// the number of the record before it
+ 	uint32_t c_first;	// the ordinal of the page's first record
++	uint16_t c_line;	// the offset of the last second line written out in this page (its length byte), 0 = none
+ 	uint16_t c_count;	// records in the page, 0 = the cursor is not set
+ } net_dir_t;
+ 
+diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
+index 8213372..c134869 100644
+--- a/docs/spec/dmr-networks.md
++++ b/docs/spec/dmr-networks.md
+@@ -186,7 +186,7 @@ database's room ends there. Pages are 4096 bytes; offsets are from the start of
+ | Offset | Size | Header (page 0) |
+ |---|---|---|
+ | 0 | 4 | `NDir` |
+-| 4 | 1 | Version: 1 |
++| 4 | 1 | Version: 1, or 2 when a record uses `SAME` (below); the radio reads both and refuses any other |
+ | 5 | 1 | Directories, at most 32 |
+ | 6 | 2 | Pages used |
+ | 8 | 4 | CRC-32 of the table |
+@@ -210,6 +210,18 @@ record page is its record count (2), then records back to back, the rest 0xFF. A
+ 1. The number as LEB128: whole for the first record of a page, the difference from the one before for the rest.
+ 2. Each string: a length byte, then that many bytes of the radio's text (one byte a character, `ui.md`). A name is
+    at most 24 characters, a second line 40.
++3. Version 2: a second line's length byte may be `SAME` (0xFF), alone, for a line the same as the record before's in
++   the same page. The record before has written out the line or has `SAME` itself, so the line is the last one written
++   out in the page. A page's first record never has `SAME` (each page is read on its own); a reader finding one there
++   refuses the record. The loader writes `SAME` for every non-empty line equal to the one before (an empty line is
++   one byte either way) and writes version 2 only when it used one, so a file without repeated lines stays readable
++   by a radio that knows only version 1.
++
++The radio walks a page from its first record, so it keeps the offset of the last line written out (2 bytes in its
++cursor) and reads that line only when it is asked for one: no copy in RAM, and no read at all for a lookup by name.
++`SAME` exists for the reflector lists, where every module of a server repeats the server's description: the five
++lists the editor ships (BrandMeister, TGIF, D-STAR, P25, NXDN) take 389,120 bytes as version 1 and 258,048 as
++version 2.
+ 
+ A talkgroup's timeslot, where its network ties each talkgroup to one (a C-Bridge system such as Western States DMR:
+ TS1 wide area, TS2 local and regional), is the first byte of its entry's line: 0x01 TS1, 0x02 TS2, then the line's
+diff --git a/tests/host/netCfgTest.c b/tests/host/netCfgTest.c
+index 2bf84e1..97e9cb3 100644
+--- a/tests/host/netCfgTest.c
++++ b/tests/host/netCfgTest.c
+@@ -64,6 +64,7 @@ static uint32_t crc32(const uint8_t *p, uint32_t n)
+ // --- A file from the specification ---
+ static uint8_t file[NET_DIR_SIZE];
+ static uint16_t file_pages;
++static bool use_same;		// add_dir writes a line the same as the record before's as NET_DIR_SAME (version 2)
+ 
+ typedef struct { uint32_t num; char name[32]; char line[48]; } rec_t;
+ 
+@@ -88,6 +89,7 @@ static void add_dir(uint8_t d, const char *tag, uint8_t kind, uint8_t strings, c
+ 	unsigned off = 0;
+ 	uint16_t in_page = 0;
+ 	uint32_t prev = 0;
++	const char *prev_line = NULL;
+ 	for (uint16_t i = 0; i < n; i++) {
+ 		uint8_t b[128];
+ 		unsigned len = 0;
+@@ -96,7 +98,10 @@ static void add_dir(uint8_t d, const char *tag, uint8_t kind, uint8_t strings, c
+ 			b[len] = (uint8_t)strlen(r[i].name);
+ 			memcpy(&b[len + 1], r[i].name, b[len]);
+ 			len += 1u + b[len];
+-			if (strings == 2u) {
++			if (strings == 2u && use_same && pg != NULL && pass == 0 && r[i].line[0] != '\0' &&
++			    prev_line != NULL && strcmp(r[i].line, prev_line) == 0) {
++				b[len++] = NET_DIR_SAME;
++			} else if (strings == 2u) {
+ 				b[len] = (uint8_t)strlen(r[i].line);
+ 				memcpy(&b[len + 1], r[i].line, b[len]);
+ 				len += 1u + b[len];
+@@ -122,6 +127,7 @@ static void add_dir(uint8_t d, const char *tag, uint8_t kind, uint8_t strings, c
+ 		off += len;
+ 		in_page++;
+ 		prev = r[i].num;
++		prev_line = r[i].line;
+ 	}
+ 	if (pg != NULL) {
+ 		put16(pg, in_page);
+@@ -147,7 +153,7 @@ static void begin_file(void)
+ static void end_file(uint8_t dirs)
+ {
+ 	memcpy(file, "NDir", 4);
+-	file[4] = 1;
++	file[4] = use_same ? 2 : 1;
+ 	file[5] = dirs;
+ 	put16(&file[6], file_pages);
+ 	put32(&file[8], crc32(&file[16], 24u * dirs));
+@@ -251,7 +257,7 @@ static void test_dir(void)
+ 	burn(NET_DIR_PAGE);
+ 	CHECK(!net_dir_init());
+ 	file[16 + 10] ^= 1u;
+-	file[4] = 2;
++	file[4] = 3;		// (2 is the version with NET_DIR_SAME)
+ 	burn(NET_DIR_PAGE);
+ 	CHECK(!net_dir_init());
+ 	file[4] = 1;
+@@ -266,6 +272,74 @@ static void test_dir(void)
+ 	sim_flash_free();
+ }
+ 
++// Version 2: a second line the same as the record before's is the one byte NET_DIR_SAME, read from the line written
++// out earlier in its page, in order, by number, from a cursor left anywhere and by search
++#define N_MOD	(60 * 26)
++static rec_t mods[N_MOD];
++
++static void test_dir_same(void)
++{
++	char name[NET_DIR_NAME_MAX + 1], line[NET_DIR_LINE_MAX + 1];
++	uint32_t num;
++	net_dir_t d;
++	fresh();
++	for (uint16_t i = 0; i < N_MOD; i++) {	// 60 reflectors of 26 modules; every 7th reflector has no line
++		uint16_t r = i / 26u;
++		mods[i].num = 100000u + r * 100u + i % 26u + 1u;
++		snprintf(mods[i].name, sizeof(mods[i].name), "Q%03u %c", (unsigned)r, 'A' + i % 26);
++		if (r % 7u != 0u) {
++			snprintf(mods[i].line, sizeof(mods[i].line), "Q%03u a server of forty characters wide.", (unsigned)r);
++		} else {
++			mods[i].line[0] = '\0';
++		}
++	}
++	begin_file();
++	use_same = true;
++	add_dir(0, "QREF", 2, 2, mods, N_MOD, 3686);
++	end_file(1);
++	use_same = false;
++	CHECK(file[4] == 2u);
++	burn((uint32_t)file_pages * NET_DIR_PAGE);
++	CHECK(net_dir_init() && net_dir_open(T("QREF"), &d) && d.strings == 2u && d.records == N_MOD);
++	CHECK(file_pages < 2u + N_MOD * 52u / 3686u);	// smaller than with every line written out
++	bool all = true;
++	for (uint16_t i = 0; i < N_MOD; i++) {	// in order, the cursor going forward
++		all &= net_dir_at(&d, i, &num, name, sizeof(name), line, sizeof(line)) && num == mods[i].num &&
++		       strcmp(name, mods[i].name) == 0 && strcmp(line, mods[i].line) == 0;
++	}
++	CHECK(all);
++	all = true;
++	for (uint16_t i = N_MOD; i-- > 0;) {	// backward: each page walked again from its start
++		all &= net_dir_at(&d, i, &num, name, sizeof(name), line, sizeof(line)) && strcmp(line, mods[i].line) == 0;
++	}
++	CHECK(all);
++	// A seek leaves the cursor on a record whose line is SAME; reading it then still finds the line
++	CHECK(net_dir_seek(&d, mods[777].num) == 777 && net_dir_at(&d, 777, &num, name, sizeof(name), line, sizeof(line)) &&
++	      strcmp(line, mods[777].line) == 0);
++	CHECK(net_dir_name(&d, mods[1500].num, name, sizeof(name)) && strcmp(name, mods[1500].name) == 0);
++	CHECK(net_dir_at(&d, 1501, &num, name, sizeof(name), NULL, 0) && num == mods[1501].num);
++	CHECK(net_dir_at(&d, 1502, &num, name, sizeof(name), line, sizeof(line)) && strcmp(line, mods[1502].line) == 0);
++	uint16_t at = 0;
++	int r;
++	while ((r = net_dir_find(&d, "Q059 Z", &at)) == 0) {
++	}
++	CHECK(r == 1 && at == N_MOD - 1u);
++	// SAME as a page's first record's line: nothing before it in the page, the record is not read
++	uint16_t page = (uint16_t)(file[(uint32_t)file[16 + 12] * NET_DIR_PAGE + 4u] |
++				   file[(uint32_t)file[16 + 12] * NET_DIR_PAGE + 5u] << 8);
++	uint8_t *p = &file[(uint32_t)page * NET_DIR_PAGE + 2u];
++	while (*p & 0x80u) {
++		p++;
++	}
++	p++;
++	p += 1u + *p;
++	CHECK(*p != NET_DIR_SAME);
++	*p = NET_DIR_SAME;
++	burn((uint32_t)file_pages * NET_DIR_PAGE);
++	CHECK(net_dir_init() && net_dir_open(T("QREF"), &d) && !net_dir_at(&d, 0, &num, name, sizeof(name), line, sizeof(line)));
++	sim_flash_free();
++}
++
+ // The DMR ID database's room ends where the directories' area starts
+ static void test_iddb_room(void)
+ {
+@@ -676,6 +750,7 @@ int main(int argc, char **argv)
+ 		return dump(argv[1], argv[2]);
+ 	}
+ 	test_dir();
++	test_dir_same();
+ 	test_iddb_room();
+ 	test_cfg();
+ 	test_ui_service();
+diff --git a/tests/host/netWriteTest.py b/tests/host/netWriteTest.py
+index 293a026..8dcb195 100644
+--- a/tests/host/netWriteTest.py
++++ b/tests/host/netWriteTest.py
+@@ -511,6 +511,50 @@ def slot_column_check(d):
+             check(why in str(e), f"refused: {e}")
+ 
+ 
++def same_line_check(d):
++    """A second line the same as the record before's is the one byte SAME (version 2); the radio reads it back"""
++    recs = []
++    for r in range(200):                        # 200 reflectors of 26 modules, one description each: pages full of SAME
++        desc = f"Q{r:03d} server description, forty chars"[:40].encode()
++        recs += [(r * 100 + m, f"Q{r:03d} {chr(65 + m)}".encode(), desc if m != 3 else b"") for m in range(26)]
++    data = nw.encode_dirs([(b"QREF    ", 2, 2, recs)], built=1795000000)
++    plain = nw.encode_dirs([(b"QREF    ", 2, 2, [(n, a, b[:39] + bytes([48 + n % 10])) for n, a, b in recs])], built=1)
++    check(data[4] == 2 and plain[4] == 1, f"version 2 only with SAME: {data[4]} {plain[4]}")
++    check(len(data) * 2 < len(plain), f"smaller: {len(data)} against {len(plain)}")
++    got = nw.decode_dirs(data)
++    check(got[b"QREF    "][2] == recs, "decoded as written")
++    # Each page's first record writes its line out: no SAME without a line before it in the page
++    for e in range(struct.unpack_from("<H", data, 16 + 14)[0]):
++        _first, page, _count = struct.unpack_from("<IHH", data, nw.PAGE + e * 8)
++        p = page * nw.PAGE + 2
++        while data[p] & 0x80:
++            p += 1
++        p += 1
++        p += 1 + data[p]
++        check(data[p] != nw.SAME, f"page {page}: the first record's line written out")
++    path = os.path.join(d, "same.bin")
++    with open(path, "wb") as f:
++        f.write(data)
++    rc, head, rows = dump(path, "QREF")
++    check(rc == 0 and len(rows) == len(recs) and
++          all(rows[i] == (str(n), a.decode(), b.decode()) for i, (n, a, b) in enumerate(recs)),
++          f"the radio reads every record and line: {head} {rows[:3]}")
++    # A SAME with nothing before it in the page is refused
++    bad = bytearray(data)
++    _first, page, _count = struct.unpack_from("<IHH", data, nw.PAGE)
++    p = page * nw.PAGE + 2
++    while bad[p] & 0x80:
++        p += 1
++    p += 1
++    p += 1 + bad[p]
++    bad[p] = nw.SAME
++    check(nw.decode_dirs(bytes(bad)) is None, "the reader here refuses it")
++    with open(path, "wb") as f:
++        f.write(bad)
++    rc, head, rows = dump(path, "QREF")
++    check(rc != 0 and rows == [("bad 0",)], f"and the radio's: {head} {rows[:1]}")
++
++
+ def link_check(d):
+     """A [[repeater]]'s link (dmr-networks.md 2.3): the target Home's 9 held links, a number in the default's place, a
+     D-STAR reflector as its directory number, text after the record's first nine bytes; with or without a network"""
+@@ -698,6 +742,7 @@ def main():
+         dstar_calls_check(d)
+         slot_column_check(d)
+         link_check(d)
++        same_line_check(d)
+     # A list saved with a byte order mark keeps its first entry
+     with tempfile.TemporaryDirectory() as d:
+         bom = os.path.join(d, "bom.txt")
+diff --git a/tools/net_write.py b/tools/net_write.py
+index 3f943b1..6fae1a6 100644
+--- a/tools/net_write.py
++++ b/tools/net_write.py
+@@ -48,6 +48,7 @@ LINE_MAX = 40
+ PAGE_FILL = 3686                # a record page is closed at 90 %, as the ID database's
+ ROW = 24
+ INDEX_ENTRY = 8
++SAME = 0xFF                     # a second line's length byte: the line of the record before, in its page (version 2)
+ KEY_DEF = 0xD100
+ DEF_MAX = 32
+ KEY_BIND = 0xD400
+@@ -344,6 +345,7 @@ def encode_dirs(dirs, built=None):
+         raise DefsError(f"{len(dirs)} directories: at most {DIR_MAX}")
+     pages = [None]                  # page 0: the header, made last
+     rows = b""
++    same = False                    # NET_DIR_SAME used: the file is version 2
+     for tag, kind, strings, recs in dirs:
+         index_page = len(pages)
+         pages.append(None)
+@@ -358,17 +360,28 @@ def encode_dirs(dirs, built=None):
+                 pages.append(bytes(cur).ljust(PAGE, b"\xff"))
+             cur, count = bytearray(2), 0
+ 
++        prev_line = None
++
++        def tail_of(name, line, repeat):
++            # A second line the same as the record before's, in the same page, is the one byte SAME
++            if strings != 2:
++                return bytes([len(name)]) + name
++            return bytes([len(name)]) + name + (bytes([SAME]) if repeat else bytes([len(line)]) + line)
++
+         for num, name, line in recs:
+-            tail = bytes([len(name)]) + name + (bytes([len(line)]) + line if strings == 2 else b"")
+-            body = leb(num - prev if count else num) + tail
++            repeat = bool(count and line and line == prev_line)
++            body = leb(num - prev if count else num) + tail_of(name, line, repeat)
+             if count and len(cur) + len(body) > PAGE_FILL:
+                 close()
+-                body = leb(num) + tail
++                repeat = False
++                body = leb(num) + tail_of(name, line, False)
+             if not count:
+                 first = num
++            same |= repeat
+             cur += body
+             count += 1
+             prev = num
++            prev_line = line
+         close()
+         if len(index) > PAGE:
+             raise DefsError(f"directory {tag.decode().strip()}: too many pages for one index page")
+@@ -379,7 +392,7 @@ def encode_dirs(dirs, built=None):
+     if len(pages) * PAGE > DIR_FILE_MAX:
+         raise DefsError(f"the directories take {len(pages) * PAGE} bytes: the file's area is {DIR_FILE_MAX}")
+     built = int(time.time()) if built is None else built
+-    head = b"NDir" + bytes([1, len(dirs)]) + struct.pack("<HII", len(pages), zlib.crc32(rows) & 0xFFFFFFFF, built)
++    head = b"NDir" + bytes([2 if same else 1, len(dirs)]) + struct.pack("<HII", len(pages), zlib.crc32(rows) & 0xFFFFFFFF, built)
+     pages[0] = (head + rows).ljust(PAGE, b"\xff")
+     return b"".join(pages)
+ 
+@@ -387,7 +400,7 @@ def encode_dirs(dirs, built=None):
+ def decode_dirs(data):
+     """{tag: (kind, strings, [(number, name, line)])} of a directory file, None when it is not one. The reader the
+     firmware's is checked against"""
+-    if len(data) < PAGE or data[:4] != b"NDir" or data[4] != 1 or data[5] > DIR_MAX:
++    if len(data) < PAGE or data[:4] != b"NDir" or data[4] not in (1, 2) or data[5] > DIR_MAX:
+         return None
+     n, npages, crc, _built = data[5], *struct.unpack_from("<HII", data, 6)
+     if zlib.crc32(data[16:16 + ROW * n]) & 0xFFFFFFFF != crc or npages * PAGE > len(data):
+@@ -412,7 +425,13 @@ def decode_dirs(data):
+                         break
+                 num = v if k == 0 else num + v
+                 texts = []
+-                for _ in range(strings):
++                for s in range(strings):
++                    if s == 1 and data[p] == SAME:
++                        if k == 0:
++                            return None     # nothing before it in the page
++                        texts.append(recs[-1][2])
++                        p += 1
++                        continue
+                     texts.append(bytes(data[p + 1:p + 1 + data[p]]))
+                     p += 1 + data[p]
+                 recs.append((num, texts[0], texts[1] if strings == 2 else b""))

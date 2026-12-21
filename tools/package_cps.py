@@ -128,6 +128,10 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         # A channel's link target (Link to): what holding 9 on the radio's Home links, in its binding (key 0xD400+),
         # a Fusion, M17 or D-STAR channel's with no network
         git("apply", str(ASSETS / "link-target.patch"))
+        # Directory files version 2: a second line the same as the record before's is one byte, as net_write.py
+        # writes it (the reflector lists' modules no longer repeat their server's description)
+        git("apply", str(ASSETS / "directories-same-line.patch"))
+        subprocess.run(["node", "--test", str(tree / "tests/netdir-same.test.mjs")], check=True)
         # No donation links or outside counters in this branch's editor (the jeffgus site's choice; see its
         # tools/debrand.py): support.js becomes inert, the supporter list and visit counter go
         (tree / "static/js/support.js").write_text("// SPDX-License-Identifier: MIT\n// No donation link after a write.\n"

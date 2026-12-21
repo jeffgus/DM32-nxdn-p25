@@ -1,0 +1,176 @@
+diff --git a/static/js/codeplug/netdir.js b/static/js/codeplug/netdir.js
+index 98ef90c..1016192 100644
+--- a/static/js/codeplug/netdir.js
++++ b/static/js/codeplug/netdir.js
+@@ -22,6 +22,7 @@ export const LINE_MAX = 40;
+ const PAGE_FILL = 3686;				// a record page is closed at 90 %, as the ID database's
+ const ROW = 24;
+ const INDEX_ENTRY = 8;
++export const SAME = 0xFF;			// a second line's length byte: the line of the record before, in its page (version 2)
+ export const KINDS = { talkgroups: 0, reflectors: 1, modules: 2, calls: 3 };
+ 
+ // --- The D-STAR call list (net_write.py read_calls; dmr-networks.md 9.4) ---
+@@ -426,7 +427,7 @@ export function dirPages(d) {
+ function encodePages(d, first = 1) {
+ 	const pages = [null];
+ 	const index = [];
+-	let cur = [0, 0], count = 0, prev = 0, start = 0;
++	let cur = [0, 0], count = 0, prev = 0, start = 0, prevLine = null, same = false;
+ 	const close = () => {
+ 		if (count) {
+ 			cur[0] = count & 0xFF;
+@@ -437,22 +438,29 @@ function encodePages(d, first = 1) {
+ 		cur = [0, 0];
+ 		count = 0;
+ 	};
++	// A second line the same as the record before's, in the same page, is the one byte SAME (net_write.py's rule)
++	const tailOf = (name, line, repeat) => [name.length, ...name,
++		...(d.strings !== 2 ? [] : repeat ? [SAME] : [line.length, ...line])];
+ 	for (const [num, name, line] of d.records) {
+-		const tail = [name.length, ...name, ...(d.strings === 2 ? [line.length, ...line] : [])];
+-		let body = [...leb(count ? num - prev : num), ...tail];
++		let repeat = Boolean(count && line.length && prevLine && sameBytes(line, prevLine));
++		let body = [...leb(count ? num - prev : num), ...tailOf(name, line, repeat)];
+ 		if (count && cur.length + body.length > PAGE_FILL) {
+ 			close();
+-			body = [...leb(num), ...tail];
++			repeat = false;
++			body = [...leb(num), ...tailOf(name, line, false)];
+ 		}
+ 		if (!count) start = num;
++		same ||= repeat;
+ 		cur.push(...body);
+ 		count++;
+ 		prev = num;
++		prevLine = line;
+ 	}
+ 	close();
+ 	if (index.length > PAGE) throw new DirError("dir_index_full", { tag: d.tag });
+ 	pages[0] = filledPage(index);
+ 	pages.entries = index.length / INDEX_ENTRY;
++	pages.same = same;
+ 	return pages;
+ }
+ 
+@@ -461,17 +469,19 @@ export function encodeDirs(dirs, built) {
+ 	if (dirs.length > DIR_MAX) throw new DirError("dir_too_many", { n: dirs.length, max: DIR_MAX });
+ 	const pages = [null];
+ 	const rows = [];
++	let same = false;			// SAME used: the file is version 2
+ 	for (const d of dirs) {
+ 		const tag = tagBytes(d.tag);
+ 		const indexPage = pages.length;
+ 		const own = encodePages(d, indexPage);
+ 		pages.push(...own);
+ 		const entries = own.entries;
++		same ||= own.same;
+ 		rows.push(...tag, d.kind, d.strings, ...le16(d.records.length), ...le16(indexPage), ...le16(entries),
+ 			...le16(entries ? indexPage + 1 : 0), 0, 0, 0, 0, 0, 0);
+ 	}
+ 	if (pages.length * PAGE > DIR_FILE_MAX) throw new DirError("dir_too_big", { bytes: pages.length * PAGE, max: DIR_FILE_MAX });
+-	const head = [0x4E, 0x44, 0x69, 0x72, 1, dirs.length, ...le16(pages.length), ...le32(crc32(Uint8Array.from(rows))), ...le32(built >>> 0)];
++	const head = [0x4E, 0x44, 0x69, 0x72, same ? 2 : 1, dirs.length, ...le16(pages.length), ...le32(crc32(Uint8Array.from(rows))), ...le32(built >>> 0)];
+ 	pages[0] = filledPage([...head, ...rows]);
+ 	const out = new Uint8Array(pages.length * PAGE);
+ 	pages.forEach((p, i) => out.set(p, i * PAGE));
+@@ -480,7 +490,7 @@ export function encodeDirs(dirs, built) {
+ 
+ // The header of a file, or null when data holds none: {count, pages, crc, built}
+ export function readDirHeader(data) {
+-	if (!data || data.length < 16 || data[0] !== 0x4E || data[1] !== 0x44 || data[2] !== 0x69 || data[3] !== 0x72 || data[4] !== 1 || data[5] > DIR_MAX) return null;
++	if (!data || data.length < 16 || data[0] !== 0x4E || data[1] !== 0x44 || data[2] !== 0x69 || data[3] !== 0x72 || (data[4] !== 1 && data[4] !== 2) || data[5] > DIR_MAX) return null;
+ 	const pages = data[6] | (data[7] << 8);
+ 	if (!pages || pages * PAGE > DIR_SIZE) return null;
+ 	return { count: data[5], pages, crc: (data[8] | (data[9] << 8) | (data[10] << 16) | (data[11] << 24)) >>> 0,
+@@ -516,6 +526,12 @@ export function decodeDirs(data) {
+ 					const texts = [];
+ 					for (let s = 0; s < strings; s++) {
+ 						const n = data[p];
++						if (s === 1 && n === SAME) {
++							if (k === 0) return null;	// nothing before it in the page
++							texts.push(records[records.length - 1][2]);
++							p++;
++							continue;
++						}
+ 						texts.push(data.slice(p + 1, p + 1 + n));
+ 						p += 1 + n;
+ 					}
+diff --git a/tests/fixtures/reflists/expected.json b/tests/fixtures/reflists/expected.json
+index 39c9abb..0e27403 100644
+--- a/tests/fixtures/reflists/expected.json
++++ b/tests/fixtures/reflists/expected.json
+@@ -786,7 +786,7 @@
+    }
+   }
+  },
+- "file": "eNrt3cFr22YYx3HJdtTYaVkOZRsM2gd2WA/tsBPC2G6y5aYtwbXjhIayyxvpzSImS+aV3JDdCt12ak+l51577GX7T3YatGWnXgphPbWF9pWd0sNYDhsMZr4fnfy8j4yQfBE/PXIviI1bqzu/fPPt66dX1+JguOVvikilUndcu1WcmZ2Nna/XmiJupeZUbb12XO+vrG12L5d1z1mwde+43tsJeuVC2X/K1heP628BAAAAAMB/zvu5vMevc18OAAAAAMAcqzs/3fOW1nWqjUpkO9eO+9GNzCTRQRzp8rPJz20P5VfZnKSyeyiDlu/7spcZ0be0OcxS/fCu1xhITxdyw+6yHHRt8+DShkojSeL0+90zw7EKdSSjLJokerk7MdlY2540kzCLdLQYdIbN5qr4lfX20e+1T31J1UjLnjKSZOl32kixr1IpLlzr2718iXQemnhcxFn6lyZ7XMXhg8euN5BAFapyrf/jHwuNm29MHO7Lb3nxceeK/Y518+aJFjXJ7XEOCxUVrtv+mxV+IAAAAACAueC+cuyz/DXyfwAAAAAA5ljNuf2yuujLYJrefzaN+geXyjQ/V6NxosXovUSHRWZsSH7ScnWpK91wP5MtnRcnNZ5a3pg2btiHA+Sr1WareVI3VwgAAAAAgH+vYd/J59mNMwEAAAAAwPzynIbXV8ZkRX2awmubzFcrrVXn/vnTvYm+lUk3H6sjdaFbrm6n6v38fRj/mdoB/lSO5FBGz3Jbl3CizIsvve20HPx3Hj1y67NQ3/5JwOezjL/Vbre/yD/E+xdFJYkc6CTMRvp9+9ZB9knHL9snz3d1eFHCff2DDFY6nQ4XDAAAAACAf+Cszf8Xmf8HAAAAAODtfM//n62sNM+sb04n8K/oJFG5u9BPVJw616utZtO587q6NHs7gPR2gl5jFuSvBkHA2QMAAAAA4P/hHWdmMP0=",
++ "file": "eNrt3c9r22Ycx3FJdtTYWVkOpS0Mti/ssB7aYieE0d5ky01WgmfHCQ2jlyfSk0ZMlswjuSG9Dfbj1J1Kz7vmuMv2n+w02MZOuwzCdloL2SM7ZYfddiideb900ldfGSH7Ij7PV+6HifHqDee7uw9f/PzRRhKOdoMdEfG8huPazXPm9rf372y0RFyv7tRsvX5RH6xt7PTuVXXfWbJ1/6Le3w/71YGq/5KtL1/UzwEAAAAAwGvnf1U94zd4LgcAAAAAYIE1nC+/9lc2daaNSmWv0I779oPcpPFxEutq3xTv7o3ke9mZZnJwIsN2EARymBvRj7U5yTP9zVO/OZS+LuWBPWU17Nnm4a1tlcWSJtmnB5dHExXpWMZ5PE31am9q8om2PVkuUR7reDnsjlqtdQm8zc7Zj/XrgWRqrOVQGUnz7JE2Uh6pTMob9wf2rEBiXUQmmZRJnv2ryV5XefL8W9cfSqhK5d0ffPHrUvOTlyaJjuSHorza3bKfsWle/qRFTQt7naNSxaXrdvglAAAAAAAWmfuXY9fy18n/AQAAAABYYHXnsz9ry4EMZ+n9O7Oof3irSvMLNZ6kWow+THVU5qYKyWsrPelFR7ns6qI8v7S6PdvbtjG/fLjeare4nwAAAAAAvIma9p18vt24EwAAAAAALC7fafoDZUxeNmbZv7Z5fs1rrzvP3nurP9WPc+kVE3WmbvSqo3uZejV/HyV/ZHaAP5MzOZHxL4WtSzRV5vfb/l5WDf47p6duY76UwP5JwPvzlQXtTqfzQfHPooKbotJUjnUa5WP9qn33OL/WDar26W8HOrop0ZF+IsO1brfLFwYAAAAAwH9wxeb/y8z/AwAAAABwvtjz/1e8tdblzZ3Z3P+WTlNVuEuDVCWZ83Gt3Wo5n7+orczfDiD9/bDfnAf562EYcvcAAAAAAPh/+BublXVG",
+  "file_noline": "eNrt1zFKA1EUheF5iQ6ZiNha3so6IFnA6IDYBOIoAbtn3k0yMJmRN09cgVppaWXhFqzdh5WFoBuwFzTBNaRQ/u9U57a3OoOs8Ma0o4+H5523w36R5cfpkYi0TBKZRVrRr28AAAAAAPBnxTfLjZ+w7wEAAAAA+MeS6Pou3jjQSr0t5aRRszWqfekuC6fL6pvH27g7lIEGGS1uZ5v5uR2rk3ntLkp1nWw/7/V2Jf18XdtOpbJzlYn1UtbVVL2Ema0k3D+ZeCiZDfbqfb17+uWL8UxemmDMHh8AAAAAAGD1fgAiSFbz",
+  "defs": {
+   "dstar": "0101442d53544152207265666c6563746f720000000044535441522020200280000000000000000000000000000000000000",
+diff --git a/tests/netdir-same.test.mjs b/tests/netdir-same.test.mjs
+new file mode 100644
+index 0000000..030abe7
+--- /dev/null
++++ b/tests/netdir-same.test.mjs
+@@ -0,0 +1,60 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The RadioFoundry Authors
++// Version 2 of the directory file: a second line the same as the record before's is the one byte SAME
++// (DM32-nxdn-p25 docs/spec/dmr-networks.md 4), written and read as tools/net_write.py does
++import test from "node:test";
++import assert from "node:assert/strict";
++import { encodeDirs, decodeDirs, SAME, PAGE } from "../static/js/codeplug/netdir.js";
++
++const bytes = (s) => Uint8Array.from([...s].map((c) => c.charCodeAt(0)));
++
++function modules(n, line) {
++	const records = [];
++	for (let r = 0; r < n; r++) {
++		for (let m = 0; m < 26; m++) {
++			records.push([r * 100 + m, bytes(`Q${String(r).padStart(3, "0")} ${String.fromCharCode(65 + m)}`), line(r, m)]);
++		}
++	}
++	return { tag: "QREF", kind: 2, strings: 2, records };
++}
++
++test("a repeated second line is SAME, the file version 2, and it reads back whole", () => {
++	const d = modules(120, (r, m) => (m === 3 ? new Uint8Array(0) : bytes(`Q${r} a server description, forty chars`)));
++	const data = encodeDirs([d], 1795000000);
++	assert.equal(data[4], 2);
++	const back = decodeDirs(data);
++	assert.equal(back.list[0].records.length, d.records.length);
++	back.list[0].records.forEach(([n, a, b], i) => {
++		assert.equal(n, d.records[i][0]);
++		assert.deepEqual([...a], [...d.records[i][1]]);
++		assert.deepEqual([...b], [...d.records[i][2]]);
++	});
++	// Every record page's first record writes its line out
++	const ipage = data[16 + 12] | (data[16 + 13] << 8), entries = data[16 + 14] | (data[16 + 15] << 8);
++	assert.ok(entries > 1);
++	for (let e = 0; e < entries; e++) {
++		const page = data[ipage * PAGE + e * 8 + 4] | (data[ipage * PAGE + e * 8 + 5] << 8);
++		let p = page * PAGE + 2;
++		while (data[p] & 0x80) p++;
++		p++;
++		p += 1 + data[p];
++		assert.notEqual(data[p], SAME, `page ${page}`);
++	}
++	// Smaller than the same lines each written out
++	const plain = encodeDirs([modules(120, (r, m) => bytes(`Q${r} a server description, ${String(m).padStart(2, "0")} chars`))], 1);
++	assert.equal(plain[4], 1);
++	assert.ok(data.length * 2 < plain.length, `${data.length} against ${plain.length}`);
++});
++
++test("SAME on a page's first record is refused", () => {
++	const data = encodeDirs([modules(2, (r) => bytes(`Q${r} line`))], 1);
++	const ipage = data[16 + 12] | (data[16 + 13] << 8);
++	const page = data[ipage * PAGE + 4] | (data[ipage * PAGE + 5] << 8);
++	let p = page * PAGE + 2;
++	while (data[p] & 0x80) p++;
++	p++;
++	p += 1 + data[p];
++	const bad = Uint8Array.from(data);
++	bad[p] = SAME;
++	assert.equal(decodeDirs(bad), null);
++});

@@ -232,7 +232,9 @@ click, adding the network when the codeplug has none with that tag; each directo
 (the same list files and rules as `net_write.py`) and "Remove". The ID databases tab's "Download from RadioID" fetches radioid.net's
 `nxdn.csv` as the NXDN ID list (directly, else through a public relay site as the DMR ID download does), or imports
 one you downloaded. Reading the radio reads its directory file; Write to Radio writes the pages that
-changed, header page last. A codeplug file doesn't carry the directories (they would make it about 8 MB); the
+changed, header page last. A second line the same as the entry before's (a reflector's modules repeat its description) is
+stored as one byte, which more than halves the D-STAR list; a radio whose firmware is older than that change shows no
+directory for such a file, so update the firmware before loading the lists. A codeplug file doesn't carry the directories (they would make it about 8 MB); the
 browser's draft does. After New or Open file the radio's directories are unknown and a write leaves them alone,
 unless you import or remove a list, which then replaces the radio's whole set (the page warns).
 
