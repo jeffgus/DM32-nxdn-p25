@@ -228,6 +228,52 @@ Adding the other modes of a multi-mode repeater is the same step again, from its
 
 None of its own. "Send in calls" and the other location settings stay where they are.
 
+### 8.6 Scan the nearby list (designed and built 2026-12-21: `repeater-scan.patch`)
+
+Lists go out of date: repeaters move, change tones or modes, or go off the air. Someone travelling gets onto a live
+repeater fastest by hearing it first. **Scan nearby (RX only)** on the nearby list listens to the repeaters near the
+radio, finds out what each one really sends, and keeps what was heard so it can be tried or kept with the right
+settings. The firmware's own spec is `docs/spec/repeater-list.md` 4.1 in the tree; this section keeps the design's
+reasons and where the build differs from the first plan.
+
+**Built on Frequency Scan, not on the channel scan.** The first plan was a new kind in `core/radio/scan.c`. Reading
+the code showed that the Frequency Scan sweep (`CONFIG_MONITOR_SCAN`, the monitor session) already does what a stop
+needs: a carrier first, then the decoders of every mode the build has (FM included) until one matches, a hold while
+the signal lasts, auto-resume, the measured values in the view (colour code, NAC, RAN, DG-ID, CAN, NXDN rate), and a
+receive-only interlock. It already had a list sweep, but of 16 frequencies (`MC_LIST_MAX`, inside `mc_cfg`, which is
+copied on the radio task's stack). The patch adds a 64-entry table beside it instead (`radio_monitor_stops`, 257
+octets), used when `mc_cfg.stops` is set, so `mc_cfg` grows by 4 octets, not 192.
+
+**The stops.** The repeaters the nearby list shows (its radius and mode filter), nearest first, at most 64; left
+out: listed off the air (owner, 2026-12-21), outside the receive bands, past the radius shown; one stop per output
+frequency. The cap of 64 (owner: fine) comes from RAM: the stops (512 octets in the UI) and the radio's table.
+
+**Listening at a stop.** Every mode of the build is probed, whatever the list says, so a repeater that changed modes
+is found. The plan's "listed modes first" was dropped: the sweep's probe order is fixed and a narrower probe would
+miss a changed mode.
+
+**What is measured** and used in place of the list's on a Heard row's screen (Try and Add): the mode, DMR colour
+code, P25 NAC, M17 CAN, NXDN RAN and rate, YSF DG-ID. Not measured, unlike the plan: the FM tone (the sweep's tone
+reading belongs to Frequency Copy, which needs the receiver to itself) and the D-STAR repeater call (the view has the
+caller's, not RPT1). Both stay as listed; the input frequency too (no transmitting).
+
+**The Heard list.** One row per frequency and mode, the most recent first, 16 at most (the oldest goes), with the
+last signal strength. **Kept only while the radio is on** (owner, 2026-12-21), across scans; keeping it across a
+power cycle (the settings journal) is a possible later change. With a GPS fix a quarter of the radius from where the
+stops were taken, the sweep starts again on fresh stops (not while it holds a signal), and the Heard list stays.
+
+**Actions.** A Heard row opens the repeater's screen with the measured values. **Add to channels** (8.4) stores the
+mode heard; a repeater heard in two modes is two rows, so one channel per mode heard (owner, 2026-12-21), named with
+the mode. Add doesn't end the scan. **Try** (8.3) ends it first. **PTT** sends nothing while the sweep has the
+receiver: the sweep's interlock, kept, so the plan's "PTT ends the scan as a Try" was dropped; to talk, use Try.
+
+**Cost (DM-32UV, LTO release build):** 2,556 octets of flash (image 882,416 to 884,972; 16,148 left), about 1.35 KB of
+RAM (the UI's 1,080, the radio's table 257, `mc_cfg` 4 a copy), no stack (UI still 44 octets free, radio 416).
+
+**Tests.** `radioCoreTestMonitor` `test_monitor_stops` (the table and the sweep's order); `uiRptScanTest` (the stops,
+the Heard list, measured values in the screen, Add and Try, a move, no transmission, no row on a search or without a
+fix). Not yet on a radio.
+
 ## 9. As built
 
 - **Flash:** the top 128 KB of the network directories' 512 KB area; the directory file keeps the 384 KB below it.
@@ -246,5 +292,7 @@ None of its own. "Send in calls" and the other location settings stay where they
 ## 10. Still open
 
 - **A zone picker** for Add to channels, and binding the new channel to a network definition in the same step.
-- **The timeslot and talk group** to try a DMR repeater on, and the Monitor Scan of the nearby list.
+- **The timeslot and talk group** to try a DMR repeater on.
+- **The scan of the nearby list** (8.6): built; not yet tried on a radio. Later choices: keep the Heard list across a
+  power cycle; measure the FM tone and the D-STAR repeater call.
 - **Version 2 candidates:** YSF DG-ID, NXDN RAN, and the D-STAR gateway when it is not the repeater's call with G.

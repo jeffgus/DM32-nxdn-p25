@@ -629,6 +629,9 @@ def apply_branch_series(tree, dstar=True):
 	# Network directories, version 2: a second line the same as the record before's is one byte (SAME, 0xFF), so a
 	# reflector list's modules don't each repeat their server's description (the shipped lists: 389 KB to 258 KB)
 	run('git', 'apply', '--binary', PATCH_DIR / 'net-dir-same-line.patch', cwd=tree)
+	# Tools > Repeaters > Scan nearby: the Frequency Scan sweep over the nearby repeaters' outputs (up to 64), with a
+	# Heard list whose measured values Try and Add use
+	run('git', 'apply', '--binary', PATCH_DIR / 'repeater-scan.patch', cwd=tree)
 
 
 def main():
