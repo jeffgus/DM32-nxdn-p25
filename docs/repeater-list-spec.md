@@ -257,6 +257,19 @@ code, P25 NAC, M17 CAN, NXDN RAN and rate, YSF DG-ID. Not measured, unlike the p
 reading belongs to Frequency Copy, which needs the receiver to itself) and the D-STAR repeater call (the view has the
 caller's, not RPT1). Both stay as listed; the input frequency too (no transmitting).
 
+**When a stop holds (fixed 2026-12-21, tester report).** The first build held "on FM on every channel", and a higher
+squelch changed nothing. It used the Frequency Scan's own tests, which know nothing of the radio's squelch: a stop
+whose strength reading was at least -105 dBm was probed, and if no mode matched it was held as an unidentified signal
+on the FM profile (the last probe), speaker open; it resumed only once the strength fell below -105 dBm. FM matched on
+a fixed noise line (the default level's). On a receiver whose strength reads above -105 dBm on an empty channel
+(gotchas 17.4, -89 to -93 dBm seen on one radio) every stop was held for good. Now (`radio_monitor_stops_cfg`,
+`monitor_stop_present`): an unidentified signal is never a stop (`MC_SKIP_UNKNOWN`); FM matches where the radio's
+squelch opens (`carrier_heard`, the level of the channel or VFO the scan started from), as an FM channel or the zone
+scan does; a held FM stop resumes 1.5 s after that squelch would close and its speaker follows it; a held digital stop
+resumes 1.5 s after its decoder stops hearing it. The strength reading only picks the stops worth probing: on a
+receiver that reads high every stop is still probed for every mode (a few seconds a stop), so a sweep is slower there.
+A threshold above a measured floor, as the zone scan's `scan_floor`, would fix that; not done.
+
 **The Heard list.** One row per frequency and mode, the most recent first, 16 at most (the oldest goes), with the
 last signal strength. **Kept only while the radio is on** (owner, 2026-12-21), across scans; keeping it across a
 power cycle (the settings journal) is a possible later change. With a GPS fix a quarter of the radius from where the
@@ -268,9 +281,12 @@ the mode. Add doesn't end the scan. **Try** (8.3) ends it first. **PTT** sends n
 receiver: the sweep's interlock, kept, so the plan's "PTT ends the scan as a Try" was dropped; to talk, use Try.
 
 **Cost (DM-32UV, LTO release build):** 2,556 octets of flash (image 882,416 to 884,972; 16,148 left), about 1.35 KB of
-RAM (the UI's 1,080, the radio's table 257, `mc_cfg` 4 a copy), no stack (UI still 44 octets free, radio 416).
+RAM (the UI's 1,080, the radio's table 257, `mc_cfg` 4 a copy), no stack (UI still 44 octets free, radio 416). The
+squelch fix: 236 octets more (885,212; 15,908 left), stacks unchanged.
 
-**Tests.** `radioCoreTestMonitor` `test_monitor_stops` (the table and the sweep's order); `uiRptScanTest` (the stops,
+**Tests.** `radioCoreTestMonitor` `test_monitor_stops` (the table and the sweep's order), `test_monitor_stops_squelch`
+(no hold on a strength reading alone, FM at the default squelch level and not at level 9, the hold's end on FM and DMR
+with the strength reading still high; its checks fail on the first build); `uiRptScanTest` (the stops,
 the Heard list, measured values in the screen, Add and Try, a move, no transmission, no row on a search or without a
 fix). Not yet on a radio.
 

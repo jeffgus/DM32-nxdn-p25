@@ -27,7 +27,7 @@ index 04d6149..3b69e83 100644
  #endif
  // The monitor key released after its hold function ran (keyassign.h): FM closes the squelch, DMR doesn't toggle
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index 44d941a..a0de167 100644
+index 44d941a..3c63b12 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
 @@ -11154,9 +11154,53 @@ static uint32_t monitor_first(const struct mc_cfg *cfg, uint32_t from)
@@ -84,11 +84,64 @@ index 44d941a..a0de167 100644
  	uint32_t following = 0;
  	if (old >= cfg->lo && old <= cfg->hi && cfg->step <= cfg->hi - old)
  		following = monitor_first(cfg, old + cfg->step);
+@@ -11897,8 +11941,10 @@ static uint8_t monitor_evidence(radio_sm_t *sm, const radio_status_t *st, uint32
+ 		break;
+ #endif
+ 	case MC_FM:
+-		// Sustained RF and a quiet discriminator indicate an analog candidate.
+-		if (st->rssi_dbm < 0 && st->rssi_dbm >= sm->monitor_session.scan.cfg.threshold &&
++		// Sustained RF and a quiet discriminator indicate an analog candidate. The repeater sweep: where the
++		// radio's squelch opens, as on an FM channel
++		if (sm->monitor_session.scan.cfg.stops ? carrier_heard(sm, st->noise) :
++		    st->rssi_dbm < 0 && st->rssi_dbm >= sm->monitor_session.scan.cfg.threshold &&
+ 		    (st->carrier || st->noise < RADIO_SQL_OPEN_L1 - 12)) {
+ 			if (sm->monitor_fm_polls < 8u)
+ 				sm->monitor_fm_polls++;
+@@ -11965,6 +12011,16 @@ static void monitor_copy_tick(radio_sm_t *sm, uint32_t now_ms)
+ 	monitor_view_update(sm);
+ }
+ 
++// A held stop of the repeater sweep still on the air (repeater-list.md 4.1): FM while the radio's squelch stays open
++// (the noise reading with the squelch's hysteresis), a digital mode while its decoder hears it. Never the strength
++// reading, which can sit above any fixed level with no signal (gotchas 17.4)
++static bool monitor_stop_present(radio_sm_t *sm, const radio_status_t *st, uint32_t now_ms)
++{
++	if (sm->monitor_session.scan.mode == MC_FM)
++		return carrier_heard(sm, st->noise > RADIO_SQL_HYST_DB ? st->noise - RADIO_SQL_HYST_DB : 0);
++	return sm->monitor_probe < MONITOR_PROBES && monitor_evidence(sm, st, now_ms) != MC_UNKNOWN;
++}
++
+ static void monitor_tick(radio_sm_t *sm, uint32_t now_ms)
+ {
+ 	struct mc_session *session = &sm->monitor_session;
+@@ -12025,9 +12081,10 @@ static void monitor_tick(radio_sm_t *sm, uint32_t now_ms)
+ #endif
+ 			ended = now_ms - sm->auto_evidence_ms >= 3200u;
+ 		}
++		bool present = scan->cfg.stops ? monitor_stop_present(sm, &st, now_ms) :
++			       (st.rssi_dbm < 0 && st.rssi_dbm >= scan->cfg.threshold) ||
++			       (scan->cfg.auto_digital && auto_carrier(&st));
+ 		if (scan->cfg.auto_resume) {
+-			bool present = (st.rssi_dbm < 0 && st.rssi_dbm >= scan->cfg.threshold) ||
+-				       (scan->cfg.auto_digital && auto_carrier(&st));
+ 			if (present)
+ 				sm->monitor_hold_clear_ms = 0;
+ 			else if (!sm->monitor_hold_clear_ms)
+@@ -12050,7 +12107,8 @@ static void monitor_tick(radio_sm_t *sm, uint32_t now_ms)
+ 			return;
+ 		}
+ 		if (sm->view.ch.mode == RADIO_MODE_FM)
+-			monitor_audio(sm, scan->mode != MC_CW && st.rssi_dbm < 0 && st.rssi_dbm >= scan->cfg.threshold);
++			monitor_audio(sm, scan->mode != MC_CW && (scan->cfg.stops ? present :
++				      st.rssi_dbm < 0 && st.rssi_dbm >= scan->cfg.threshold));
+ 		if (now_ms - sm->monitor_clock >= 100u && scan->mode != MC_UNKNOWN && scan->mode != MC_FM &&
+ 		    scan->mode != MC_CW) {
+ 			sm->monitor_clock = now_ms;
 diff --git a/core/radio/radio_sm.h b/core/radio/radio_sm.h
-index 4f06a45..4fa4a50 100644
+index 4f06a45..0898805 100644
 --- a/core/radio/radio_sm.h
 +++ b/core/radio/radio_sm.h
-@@ -823,6 +823,12 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms);
+@@ -823,6 +823,21 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms);
  void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms);
  #if CONFIG_MONITOR_SCAN
  bool radio_sm_monitor_start(radio_sm_t *sm, const struct mc_cfg *cfg, uint32_t now_ms);
@@ -98,14 +151,23 @@ index 4f06a45..4fa4a50 100644
 +// Fill radio_monitor_stops from hz(i), i < count: zeros, frequencies off the 10 Hz raster and repeats left out; *lo and
 +// *hi get the lowest and the highest. Returns how many were kept
 +uint8_t radio_monitor_stops_set(uint32_t (*hz)(uint8_t i), uint8_t count, uint32_t *lo, uint32_t *hi);
++// The repeater list's sweep: every mode probed, auto-resume (lo and hi from radio_monitor_stops_set). A stop holds only
++// on a mode identified, FM where the radio's squelch opens (monitor_evidence, monitor_stop_present): never on an
++// unidentified signal, never on the strength reading alone, which can sit above -105 dBm on an empty channel
++// (gotchas 17.4). The strength only decides which stops are probed
++static inline struct mc_cfg radio_monitor_stops_cfg(void)
++{
++	return (struct mc_cfg){ .lo = UINT32_MAX, .step = 10u, .threshold = -105, .filter = MC_BOTH | MC_SKIP_UNKNOWN,
++		.auto_resume = true, .stops = true };
++}
  #endif
  #if CONFIG_REPEATER_LIST
  // radio_req_try's request, from the radio task (which copies the staged try). False: refused (transmitting, a
 diff --git a/core/radio/radio_task.c b/core/radio/radio_task.c
-index ab8622f..ec43e7f 100644
+index ab8622f..183813e 100644
 --- a/core/radio/radio_task.c
 +++ b/core/radio/radio_task.c
-@@ -924,6 +924,25 @@ bool radio_req_monitor_scan_list(const uint32_t *hz, uint8_t count, uint16_t mas
+@@ -924,6 +924,24 @@ bool radio_req_monitor_scan_list(const uint32_t *hz, uint8_t count, uint16_t mas
  	xSemaphoreGive(view_lock);
  	return sent;
  }
@@ -119,8 +181,7 @@ index ab8622f..ec43e7f 100644
 +	// The table belongs to the sweep that runs: written only while none runs or waits to start
 +	if (!monitor_start_pending && shared_view.monitor_scan.state == MC_OFF) {
 +		static const radio_req_t req = { .type = RREQ_MONITOR_SCAN_START };
-+		pending_monitor = (struct mc_cfg){ .lo = UINT32_MAX, .step = 10u, .threshold = -105, .filter = MC_BOTH,
-+			.auto_resume = true, .stops = true };
++		pending_monitor = radio_monitor_stops_cfg();
 +		radio_monitor_stop_n = radio_monitor_stops_set(hz, count, &pending_monitor.lo, &pending_monitor.hi);
 +		if (radio_monitor_stop_n)
 +			sent = monitor_start_pending = send(&req, 0);
@@ -132,7 +193,7 @@ index ab8622f..ec43e7f 100644
  #endif
  void radio_req_monitor_held_up(void) { post(RREQ_MONITOR, 2, pdMS_TO_TICKS(50)); }
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index fdd2f27..3bb8230 100644
+index 3bcee45..a8f5819 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
 @@ -4377,7 +4377,7 @@ msgctxt "CRASH_TOAST_NOT_SENT"
@@ -237,7 +298,7 @@ index fdd2f27..3bb8230 100644
  msgctxt "RSSI_GRAPH_HINT"
  msgid "Up/Down Time  OK Scale"
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index c2f82dd..0045085 100644
+index f894d58..6dd19ee 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
 @@ -4377,7 +4377,7 @@ msgctxt "CRASH_TOAST_NOT_SENT"
@@ -342,7 +403,7 @@ index c2f82dd..0045085 100644
  msgctxt "RSSI_GRAPH_HINT"
  msgid "Up/Down Time  OK Scale"
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index 72739a1..291b585 100644
+index cfea524..8388aff 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
 @@ -4377,7 +4377,7 @@ msgctxt "CRASH_TOAST_NOT_SENT"
@@ -447,7 +508,7 @@ index 72739a1..291b585 100644
  msgctxt "RSSI_GRAPH_HINT"
  msgid "Up/Down Time  OK Scale"
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index 821b644..fbc43c3 100644
+index e78498b..10666fc 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
 @@ -4379,7 +4379,7 @@ msgctxt "CRASH_TOAST_NOT_SENT"
@@ -1072,7 +1133,7 @@ index e642916..9fa2c97 100644
  }
  #endif
 diff --git a/docs/spec/repeater-list.md b/docs/spec/repeater-list.md
-index 7bb928e..553e940 100644
+index 7bb928e..253fc37 100644
 --- a/docs/spec/repeater-list.md
 +++ b/docs/spec/repeater-list.md
 @@ -80,6 +80,7 @@ D-STAR module, "Q1ABC B"), a short mode name (DV for D-STAR; "+" when there are
@@ -1083,7 +1144,7 @@ index 7bb928e..553e940 100644
  | End try | while a repeater is tried: back where the radio was |
  | A repeater | its screen |
  
-@@ -105,6 +106,31 @@ mode when the repeater has several: "Q1ABC DMR"), in the mode picked with what t
+@@ -105,6 +106,38 @@ mode when the repeater has several: "Q1ABC DMR"), in the mode picked with what t
  D-STAR: the route above; DMR: talkgroup 9's contact when there is one), put at the end of the zone in use
  (`ZONE_OP_INSERT`). A toast says the number and the zone.
  
@@ -1099,7 +1160,14 @@ index 7bb928e..553e940 100644
 +- **The sweep** (`radio_req_monitor_scan_stops`): the radio task copies the frequencies into `radio_monitor_stops`,
 +  and the session steps through them in order (`mc_cfg.stops`, `monitor_next`), round again from the first. A stop
 +  with a carrier is probed for every mode of the build, FM included, whatever the list says: a repeater that changed
-+  modes is still found. A stop held resumes when the signal ends. PTT sends nothing while the sweep has the receiver.
++  modes is still found. PTT sends nothing while the sweep has the receiver.
++- **When it stops** (`radio_monitor_stops_cfg`): only on a mode identified, FM where the radio's squelch level opens
++  (`carrier_heard`, the level of the channel or VFO the scan started from, as an FM channel's squelch), never on a
++  signal no probe identifies (`MC_SKIP_UNKNOWN`) and never on the strength reading alone: on some receivers it reads
++  above -105 dBm on an empty channel (gotchas 17.4). The strength (-105 dBm) only picks the stops worth probing.
++- **When it resumes** (`monitor_stop_present`): 1.5 s after FM's squelch would close (its noise reading, with the
++  squelch's hysteresis; the speaker follows the squelch), or after a digital mode's decoder stops hearing it; the
++  strength reading doesn't count.
 +- **The screen** (`SCR_RPT_SCAN`): the title names the stop's repeater; Pause or Continue, Skip frequency, then the
 +  **Heard** list: one row per frequency and mode heard (a repeater heard in two modes has two), the most recent first,
 +  at most 16 (the oldest goes), each with the last signal strength. It lives only while the radio is on.
@@ -1115,12 +1183,15 @@ index 7bb928e..553e940 100644
  ## 5. Tests
  
  - `rptListTest` (host): the reader on a file, a search's hits, and the file read from a simulated data flash; a
-@@ -113,6 +139,11 @@ D-STAR: the route above; DMR: talkgroup 9's contact when there is one), put at t
+@@ -113,6 +146,14 @@ D-STAR: the route above; DMR: talkgroup 9's contact when there is one), put at t
    force one on 1,500 random repeaters (both sides of 180°, near the poles); `net_write.py repeaters` put, show, put
    again, erase and a damaged file, against `cpsSim`.
  - `radioCoreTest` `test_try`: tune, key on the input, nothing saved across a restart, each way out, refusals.
 +- `radioCoreTestMonitor` `test_monitor_stops`: the stop table (zeros, repeats, off the 10 Hz raster, at most 64), the
 +  sweep's order with a stop outside the bands passed over, Skip, and a range sweep afterwards not using the table.
++  `test_monitor_stops_squelch`: with a strength reading of -95 dBm and no signal no stop holds; an FM carrier holds
++  at the default squelch level and not at level 9; the hold ends, and the speaker closes, when the carrier goes and
++  the strength reading stays; a DMR hold ends when its decoder hears no more.
 +- `uiRptScanTest`: Scan nearby on the simulator's list: the stops (radius, off the air), the Heard list (order, a
 +  second mode, the same row again), the colour code heard in the repeater screen and in Add and Try, a move to
 +  another town, no transmission, no row on a search or without a position.
@@ -1128,10 +1199,10 @@ index 7bb928e..553e940 100644
    `docs/data/repeaters/sample.csv` in this branch's repository); the simulator takes `gps:LAT,LON`, `gps:none` and
    `rptlist:none`.
 diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
-index f5329d8..93b834f 100644
+index f5329d8..9b9eb78 100644
 --- a/docs/user/07-channels-zones-vfo.md
 +++ b/docs/user/07-channels-zones-vfo.md
-@@ -734,6 +734,24 @@ settings as they were.
+@@ -734,6 +734,26 @@ settings as they were.
  **Add to channels** stores the repeater as a new channel in that mode, at the end of the zone in use. The toast says
  its number. Move or rename it like any channel.
  
@@ -1141,8 +1212,10 @@ index f5329d8..93b834f 100644
 +
 +- The scan takes the repeaters the list shows (its distance and the mode chosen), up to 64, and leaves out those
 +  listed as off the air.
-+- On a signal it works out the mode, whatever the list says, and stays while the signal lasts. **Pause**, **Continue**
-+  and **Skip frequency** work as in Frequency Scan.
++- On a signal it works out the mode, whatever the list says, and stays while the signal lasts. It stops on FM only
++  where the radio's squelch opens, so a higher squelch level (set on the channel or VFO before you start) leaves weak
++  and noisy repeaters out. A signal it can't identify isn't a stop. **Pause**, **Continue** and **Skip frequency**
++  work as in Frequency Scan.
 +- Every repeater heard goes on the list below, newest first, with its mode and signal strength. Most repeaters are
 +  quiet most of the time, so let the scan run.
 +- **OK** on a heard repeater opens it with what the radio heard: the mode, and the colour code, NAC, RAN, DG-ID or CAN
@@ -1191,10 +1264,10 @@ index 337310b..25c2aec 100644
  	./beepReel --out out/beep-reel --no-frames > /dev/null	# checks every beep has a scene and the scenes still run
  .PHONY: run-ui ui-gallery ui-sheets
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index dfc9254..7445cb8 100644
+index dfc9254..d81c7f6 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -17118,6 +17118,49 @@ static void test_monitor_scan(void)
+@@ -17118,6 +17118,139 @@ static void test_monitor_scan(void)
  	CHECK(!scan_hw_rx_only);
  #endif
  }
@@ -1241,14 +1314,105 @@ index dfc9254..7445cb8 100644
 +	CHECK(hw.rx_hz == range.lo + range.step);
 +	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_STOP);
 +}
++
++// The repeater sweep stops where the radio's squelch opens, never on the strength reading alone (tester, 2026-12-21:
++// "it stops on FM mode on every channel", and a higher squelch changed nothing). Two stops; a strength reading of
++// -95 dBm with no signal, as on a receiver whose reading sits above -105 dBm on an empty channel (gotchas 17.4)
++static const uint32_t rpt_stop_table[] = { 146820000, 147240000 };
++static uint32_t rpt_stop_at(uint8_t i)
++{
++	return rpt_stop_table[i];
++}
++
++// Start the repeater sweep (its own settings, radio_monitor_stops_cfg) at the radio's squelch level sq
++static void rpt_stops_start(uint8_t sq)
++{
++	setup_codeplug();
++	start();
++	req(RREQ_SQUELCH, (int32_t)sq - sm.view.squelch);
++	CHECK(sm.view.squelch == sq);
++	struct mc_cfg cfg = radio_monitor_stops_cfg();
++	radio_monitor_stop_n = radio_monitor_stops_set(rpt_stop_at, 2, &cfg.lo, &cfg.hi);
++	CHECK(radio_monitor_stop_n == 2 && radio_sm_monitor_start(&sm, &cfg, now) && hw.rx_hz == rpt_stop_table[0]);
++}
++
++// Run ms: whether the sweep held a stop on the way, and how many times it moved to another stop
++static bool rpt_stops_run(uint32_t ms, unsigned *moves)
++{
++	bool held = false;
++	for (uint32_t t = 0; t < ms; t += 10) {
++		uint32_t was = hw.rx_hz;
++		run(10);
++		held |= sm.view.monitor_scan.state == MC_HELD;
++		if (moves != NULL && hw.rx_hz != was)
++			(*moves)++;
++	}
++	return held;
++}
++
++static void test_monitor_stops_squelch(void)
++{
++	unsigned moves = 0;
++	// No signal at all, but a strength reading above -105 dBm: every stop is probed and none held (the release held
++	// each one as an unidentified signal, on the FM profile, with the speaker open on the noise)
++	rpt_stops_start(RADIO_SQUELCH_DEFAULT);
++	hw.st.rssi_dbm = -95;
++	hw.st.noise = 100;
++	CHECK(!rpt_stops_run(15000, &moves) && moves >= 2 && !hw.audio);
++	CHECK(sm.view.squelch == RADIO_SQUELCH_DEFAULT);	// the sweep keeps the radio's squelch level
++	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_STOP);
++
++	// An FM carrier between two squelch levels: the default level opens on it, so the sweep holds it as FM
++	rpt_stops_start(RADIO_SQUELCH_DEFAULT);
++	hw.st.rssi_dbm = -95;
++	hw.st.noise = 46;	// level 5 opens below 52, level 9 below 40
++	CHECK(rpt_stops_run(6000, NULL) && sm.view.monitor_scan.state == MC_HELD &&
++	      sm.view.monitor_scan.mode == MC_FM && hw.audio);
++	uint32_t at = hw.rx_hz;
++	// The carrier goes and the strength reading stays: the squelch closes the speaker at once, the hold ends
++	hw.st.noise = 100;
++	run(100);
++	CHECK(!hw.audio && sm.view.monitor_scan.state == MC_HELD);
++	run(2500);
++	CHECK(sm.view.monitor_scan.state != MC_HELD && hw.rx_hz != at && !hw.audio);
++	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_STOP);
++
++	// The same carrier with the squelch at its tightest: not a stop, as on an FM channel the squelch stays shut
++	rpt_stops_start(RADIO_SQUELCH_MAX);
++	hw.st.rssi_dbm = -95;
++	hw.st.noise = 46;
++	moves = 0;
++	CHECK(!rpt_stops_run(15000, &moves) && moves >= 2 && !hw.audio && sm.view.squelch == RADIO_SQUELCH_MAX);
++	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_STOP);
++
++#if CONFIG_DMR
++	// A DMR repeater held by its decoder: when the decoder hears no more, the hold ends, whatever the strength reads
++	rpt_stops_start(RADIO_SQUELCH_DEFAULT);
++	hw.st.rssi_dbm = -95;
++	run(90);
++	CHECK(sm.view.monitor_scan.state == MC_VERIFY && sm.view.ch.mode == RADIO_MODE_DMR);
++	uint8_t lc[9];
++	mk_lc(lc, true, 334, 334001);
++	burst_lc(lc, 7, false);
++	run(65);
++	CHECK(sm.view.monitor_scan.state == MC_HELD && sm.view.monitor_scan.mode == MC_DMR);
++	at = hw.rx_hz;
++	burst_lc(lc, 7, true);	// the call ends; the repeater's carrier, as the strength reads it, stays
++	run(2000);
++	CHECK(sm.view.monitor_scan.state != MC_HELD && hw.rx_hz != at);
++	req(RREQ_MONITOR_SCAN, RADIO_MONITOR_STOP);
++#endif
++	CHECK(!scan_hw_rx_only && hw.tx_calls == 0 && !hw.keyed);
++}
  #endif
  
  #if CONFIG_CW
-@@ -17921,6 +17964,7 @@ int main(int argc, char **argv)
+@@ -17921,6 +18054,8 @@ int main(int argc, char **argv)
  	test_startup();
  #if CONFIG_MONITOR_SCAN
  	test_monitor_scan();
 +	test_monitor_stops();
++	test_monitor_stops_squelch();
  	test_monitor_repeater_voice_without_lc(SCAN_OFF, false);
  	test_monitor_repeater_voice_without_lc(SCAN_OFF, true);
  	test_monitor_repeater_voice_without_lc(SCAN_VFO, true);
