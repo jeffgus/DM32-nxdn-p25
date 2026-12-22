@@ -1,0 +1,1247 @@
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index 2a27241..d1ad746 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -437,11 +437,6 @@ msgctxt "RPT_TOAST_TRY_ENDED"
+ msgid "Back where you were"
+ msgstr "De vuelta donde estabas"
+ 
+-#: core/ui/ui_app.c
+-msgctxt "P25T_NO_ACTIVE_TG"
+-msgid "No active TG"
+-msgstr "Sin TG activo"
+-
+ #: core/ui/ui_app.c
+ msgctxt "DIAL_TOAST_SPEED_DIAL"
+ msgid "Speed dial "
+@@ -702,7 +697,7 @@ msgctxt "HOTSPOT_TOAST_STOPPED"
+ msgid "Hotspot stopped"
+ msgstr "Hotspot detenido"
+ 
+-#: core/ui/ui_app.c
++#: core/ui/ui_app.c core/ui/ui_wiresx.c
+ msgctxt "HOTSPOT_TOAST_ON_OK_STOPS"
+ msgid "Hotspot on: OK stops it"
+ msgstr "Hotspot on: OK lo detiene"
+@@ -763,9 +758,14 @@ msgid "Emergency canceled"
+ msgstr "Emergencia cancelada"
+ 
+ #: core/ui/ui_app.c
+-msgctxt "HOME_WHY_CALL_BACK_DMR_ONLY"
+-msgid "Call back: DMR only"
+-msgstr "Rellamar: solo DMR"
++msgctxt "P25T_NO_ACTIVE_TG"
++msgid "No active TG"
++msgstr "Sin TG activo"
++
++#: core/ui/ui_app.c core/ui/ui_menus.c
++msgctxt "TALK_WHY_GROUP_FIXED"
++msgid "Talk group fixed on this channel"
++msgstr "Grupo de habla fijo en este canal"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "LOCK_TOAST_PTT_OFF_HOLD_STAR"
+@@ -6267,16 +6267,21 @@ msgctxt "NET_BODY_OK_USES_IT"
+ msgid ": OK uses it"
+ msgstr ": OK lo usa"
+ 
++#: core/ui/ui_net.c
++msgctxt "NET_HINT_FOUND"
++msgid "OK pick  Hold fav"
++msgstr "OK elegir  Mant. fav"
++
++#: core/ui/ui_net.c
++msgctxt "NET_HINT_DIRECTORY"
++msgid "OK pick  Hold fav  0-9 number"
++msgstr "OK elegir  Mant. fav  0-9 número"
++
+ #: core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "NET_TITLE_DIRECTORY"
+ msgid "Directory"
+ msgstr "Directorio"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_HINT_DIRECTORY"
+-msgid "OK pick  0-9 number  Hold: fav"
+-msgstr "OK elegir  0-9 número  Mant.: fav"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_SEARCHING"
+ msgid "Searching..."
+@@ -6297,11 +6302,6 @@ msgctxt "NET_TITLE_FOUND"
+ msgid "Found"
+ msgstr "Encontrados"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_HINT_FOUND"
+-msgid "OK pick  Hold: favorite  Back"
+-msgstr "OK elegir  Mant.: favorito  Atrás"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_GATEWAY"
+ msgid "Gateway: "
+@@ -6353,20 +6353,15 @@ msgid "Leave group"
+ msgstr "Salir del grupo"
+ 
+ #: core/ui/ui_net.c
+-msgctxt "NET_ROW_LINK_BY_NAME"
+-msgid "Link by name"
+-msgstr "Enlazar por nombre"
++msgctxt "NET_ROW_TYPE_REFLECTOR"
++msgid "Type a reflector"
++msgstr "Escribir un reflector"
+ 
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_TYPE_NUMBER"
+ msgid "Type the number, then OK"
+ msgstr "Escribe el número y pulsa OK"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_WHY_NO_CALLS"
+-msgid "No D-STAR call list"
+-msgstr "Sin lista de llamadas D-STAR"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_KEEP_ON"
+ msgid "Talkgroup kept between repeaters"
+@@ -6382,6 +6377,11 @@ msgctxt "NET_TITLE_LINK"
+ msgid "Link"
+ msgstr "Enlace"
+ 
++#: core/ui/ui_net.c
++msgctxt "NET_WHY_NO_CALLS"
++msgid "No D-STAR call list"
++msgstr "Sin lista de llamadas D-STAR"
++
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_FOUR_HINT"
+ msgid "4 digits then OK"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index 9deaeb2..63c011e 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -437,11 +437,6 @@ msgctxt "RPT_TOAST_TRY_ENDED"
+ msgid "Back where you were"
+ msgstr "Retour où vous étiez"
+ 
+-#: core/ui/ui_app.c
+-msgctxt "P25T_NO_ACTIVE_TG"
+-msgid "No active TG"
+-msgstr "Aucun TG actif"
+-
+ #: core/ui/ui_app.c
+ msgctxt "DIAL_TOAST_SPEED_DIAL"
+ msgid "Speed dial "
+@@ -702,7 +697,7 @@ msgctxt "HOTSPOT_TOAST_STOPPED"
+ msgid "Hotspot stopped"
+ msgstr "Hotspot arrêté"
+ 
+-#: core/ui/ui_app.c
++#: core/ui/ui_app.c core/ui/ui_wiresx.c
+ msgctxt "HOTSPOT_TOAST_ON_OK_STOPS"
+ msgid "Hotspot on: OK stops it"
+ msgstr "Hotspot ON: OK stoppe"
+@@ -763,9 +758,14 @@ msgid "Emergency canceled"
+ msgstr "Urgence annulée"
+ 
+ #: core/ui/ui_app.c
+-msgctxt "HOME_WHY_CALL_BACK_DMR_ONLY"
+-msgid "Call back: DMR only"
+-msgstr "Rappel : DMR seul"
++msgctxt "P25T_NO_ACTIVE_TG"
++msgid "No active TG"
++msgstr "Aucun TG actif"
++
++#: core/ui/ui_app.c core/ui/ui_menus.c
++msgctxt "TALK_WHY_GROUP_FIXED"
++msgid "Talk group fixed on this channel"
++msgstr "Groupe de parole fixe sur ce canal"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "LOCK_TOAST_PTT_OFF_HOLD_STAR"
+@@ -6267,16 +6267,21 @@ msgctxt "NET_BODY_OK_USES_IT"
+ msgid ": OK uses it"
+ msgstr ": OK l'utilise"
+ 
++#: core/ui/ui_net.c
++msgctxt "NET_HINT_FOUND"
++msgid "OK pick  Hold fav"
++msgstr "OK choisir  Long fav"
++
++#: core/ui/ui_net.c
++msgctxt "NET_HINT_DIRECTORY"
++msgid "OK pick  Hold fav  0-9 number"
++msgstr "OK choisir  Long fav  0-9 numéro"
++
+ #: core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "NET_TITLE_DIRECTORY"
+ msgid "Directory"
+ msgstr "Annuaire"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_HINT_DIRECTORY"
+-msgid "OK pick  0-9 number  Hold: fav"
+-msgstr "OK choisir  0-9 numéro  Long : fav"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_SEARCHING"
+ msgid "Searching..."
+@@ -6297,11 +6302,6 @@ msgctxt "NET_TITLE_FOUND"
+ msgid "Found"
+ msgstr "Trouvés"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_HINT_FOUND"
+-msgid "OK pick  Hold: favorite  Back"
+-msgstr "OK choisir  Long : favori  Retour"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_GATEWAY"
+ msgid "Gateway: "
+@@ -6353,20 +6353,15 @@ msgid "Leave group"
+ msgstr "Quitter le groupe"
+ 
+ #: core/ui/ui_net.c
+-msgctxt "NET_ROW_LINK_BY_NAME"
+-msgid "Link by name"
+-msgstr "Lier par nom"
++msgctxt "NET_ROW_TYPE_REFLECTOR"
++msgid "Type a reflector"
++msgstr "Saisir un réflecteur"
+ 
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_TYPE_NUMBER"
+ msgid "Type the number, then OK"
+ msgstr "Tapez le numéro, puis OK"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_WHY_NO_CALLS"
+-msgid "No D-STAR call list"
+-msgstr "Pas de liste d'appels D-STAR"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_KEEP_ON"
+ msgid "Talkgroup kept between repeaters"
+@@ -6382,6 +6377,11 @@ msgctxt "NET_TITLE_LINK"
+ msgid "Link"
+ msgstr "Lien"
+ 
++#: core/ui/ui_net.c
++msgctxt "NET_WHY_NO_CALLS"
++msgid "No D-STAR call list"
++msgstr "Pas de liste d'appels D-STAR"
++
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_FOUR_HINT"
+ msgid "4 digits then OK"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index 4616233..0a49495 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -437,11 +437,6 @@ msgctxt "RPT_TOAST_TRY_ENDED"
+ msgid "Back where you were"
+ msgstr "Di nuovo dove eri"
+ 
+-#: core/ui/ui_app.c
+-msgctxt "P25T_NO_ACTIVE_TG"
+-msgid "No active TG"
+-msgstr "Nessun TG attivo"
+-
+ #: core/ui/ui_app.c
+ msgctxt "DIAL_TOAST_SPEED_DIAL"
+ msgid "Speed dial "
+@@ -702,7 +697,7 @@ msgctxt "HOTSPOT_TOAST_STOPPED"
+ msgid "Hotspot stopped"
+ msgstr "Hotspot fermato"
+ 
+-#: core/ui/ui_app.c
++#: core/ui/ui_app.c core/ui/ui_wiresx.c
+ msgctxt "HOTSPOT_TOAST_ON_OK_STOPS"
+ msgid "Hotspot on: OK stops it"
+ msgstr "Hotspot on: OK lo ferma"
+@@ -763,9 +758,14 @@ msgid "Emergency canceled"
+ msgstr "Emergenza annullata"
+ 
+ #: core/ui/ui_app.c
+-msgctxt "HOME_WHY_CALL_BACK_DMR_ONLY"
+-msgid "Call back: DMR only"
+-msgstr "Richiama: solo DMR"
++msgctxt "P25T_NO_ACTIVE_TG"
++msgid "No active TG"
++msgstr "Nessun TG attivo"
++
++#: core/ui/ui_app.c core/ui/ui_menus.c
++msgctxt "TALK_WHY_GROUP_FIXED"
++msgid "Talk group fixed on this channel"
++msgstr "Gruppo di conversazione fisso su questo canale"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "LOCK_TOAST_PTT_OFF_HOLD_STAR"
+@@ -6267,16 +6267,21 @@ msgctxt "NET_BODY_OK_USES_IT"
+ msgid ": OK uses it"
+ msgstr ": OK lo usa"
+ 
++#: core/ui/ui_net.c
++msgctxt "NET_HINT_FOUND"
++msgid "OK pick  Hold fav"
++msgstr "OK scegli  Tieni pref"
++
++#: core/ui/ui_net.c
++msgctxt "NET_HINT_DIRECTORY"
++msgid "OK pick  Hold fav  0-9 number"
++msgstr "OK scegli  Tieni pref  0-9 numero"
++
+ #: core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "NET_TITLE_DIRECTORY"
+ msgid "Directory"
+ msgstr "Elenco"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_HINT_DIRECTORY"
+-msgid "OK pick  0-9 number  Hold: fav"
+-msgstr "OK scegli  0-9 numero  Tieni: pref"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_SEARCHING"
+ msgid "Searching..."
+@@ -6297,11 +6302,6 @@ msgctxt "NET_TITLE_FOUND"
+ msgid "Found"
+ msgstr "Trovati"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_HINT_FOUND"
+-msgid "OK pick  Hold: favorite  Back"
+-msgstr "OK scegli  Tieni: preferito  Indietro"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_GATEWAY"
+ msgid "Gateway: "
+@@ -6353,20 +6353,15 @@ msgid "Leave group"
+ msgstr "Esci dal gruppo"
+ 
+ #: core/ui/ui_net.c
+-msgctxt "NET_ROW_LINK_BY_NAME"
+-msgid "Link by name"
+-msgstr "Collega per nome"
++msgctxt "NET_ROW_TYPE_REFLECTOR"
++msgid "Type a reflector"
++msgstr "Digita un riflettore"
+ 
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_TYPE_NUMBER"
+ msgid "Type the number, then OK"
+ msgstr "Scrivi il numero, poi OK"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_WHY_NO_CALLS"
+-msgid "No D-STAR call list"
+-msgstr "Nessuna lista chiamate D-STAR"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_KEEP_ON"
+ msgid "Talkgroup kept between repeaters"
+@@ -6382,6 +6377,11 @@ msgctxt "NET_TITLE_LINK"
+ msgid "Link"
+ msgstr "Link"
+ 
++#: core/ui/ui_net.c
++msgctxt "NET_WHY_NO_CALLS"
++msgid "No D-STAR call list"
++msgstr "Nessuna lista chiamate D-STAR"
++
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_FOUR_HINT"
+ msgid "4 digits then OK"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index f799a3c..cc2ef28 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -439,11 +439,6 @@ msgctxt "RPT_TOAST_TRY_ENDED"
+ msgid "Back where you were"
+ msgstr "已返回"
+ 
+-#: core/ui/ui_app.c
+-msgctxt "P25T_NO_ACTIVE_TG"
+-msgid "No active TG"
+-msgstr "无 TG"
+-
+ #: core/ui/ui_app.c
+ msgctxt "DIAL_TOAST_SPEED_DIAL"
+ msgid "Speed dial "
+@@ -704,7 +699,7 @@ msgctxt "HOTSPOT_TOAST_STOPPED"
+ msgid "Hotspot stopped"
+ msgstr "热点已停止"
+ 
+-#: core/ui/ui_app.c
++#: core/ui/ui_app.c core/ui/ui_wiresx.c
+ msgctxt "HOTSPOT_TOAST_ON_OK_STOPS"
+ msgid "Hotspot on: OK stops it"
+ msgstr "热点开：OK 停止"
+@@ -765,9 +760,14 @@ msgid "Emergency canceled"
+ msgstr "紧急呼叫已取消"
+ 
+ #: core/ui/ui_app.c
+-msgctxt "HOME_WHY_CALL_BACK_DMR_ONLY"
+-msgid "Call back: DMR only"
+-msgstr "回呼：仅 DMR"
++msgctxt "P25T_NO_ACTIVE_TG"
++msgid "No active TG"
++msgstr "无 TG"
++
++#: core/ui/ui_app.c core/ui/ui_menus.c
++msgctxt "TALK_WHY_GROUP_FIXED"
++msgid "Talk group fixed on this channel"
++msgstr "此信道通话组固定"
+ 
+ #: core/ui/ui_app.c
+ msgctxt "LOCK_TOAST_PTT_OFF_HOLD_STAR"
+@@ -6269,16 +6269,21 @@ msgctxt "NET_BODY_OK_USES_IT"
+ msgid ": OK uses it"
+ msgstr "：OK 使用"
+ 
++#: core/ui/ui_net.c
++msgctxt "NET_HINT_FOUND"
++msgid "OK pick  Hold fav"
++msgstr "OK 选择  长按收藏"
++
++#: core/ui/ui_net.c
++msgctxt "NET_HINT_DIRECTORY"
++msgid "OK pick  Hold fav  0-9 number"
++msgstr "OK 选择  长按收藏  0-9 号码"
++
+ #: core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "NET_TITLE_DIRECTORY"
+ msgid "Directory"
+ msgstr "目录"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_HINT_DIRECTORY"
+-msgid "OK pick  0-9 number  Hold: fav"
+-msgstr "OK 选择  0-9 号码  长按：收藏"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_SEARCHING"
+ msgid "Searching..."
+@@ -6299,11 +6304,6 @@ msgctxt "NET_TITLE_FOUND"
+ msgid "Found"
+ msgstr "找到"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_HINT_FOUND"
+-msgid "OK pick  Hold: favorite  Back"
+-msgstr "OK 选择  长按：收藏  返回"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_GATEWAY"
+ msgid "Gateway: "
+@@ -6355,20 +6355,15 @@ msgid "Leave group"
+ msgstr "退出组"
+ 
+ #: core/ui/ui_net.c
+-msgctxt "NET_ROW_LINK_BY_NAME"
+-msgid "Link by name"
+-msgstr "按名称连接"
++msgctxt "NET_ROW_TYPE_REFLECTOR"
++msgid "Type a reflector"
++msgstr "输入服务器"
+ 
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_TYPE_NUMBER"
+ msgid "Type the number, then OK"
+ msgstr "输入号码，然后 OK"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_WHY_NO_CALLS"
+-msgid "No D-STAR call list"
+-msgstr "无 D-STAR 呼叫列表"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_KEEP_ON"
+ msgid "Talkgroup kept between repeaters"
+@@ -6384,6 +6379,11 @@ msgctxt "NET_TITLE_LINK"
+ msgid "Link"
+ msgstr "连接"
+ 
++#: core/ui/ui_net.c
++msgctxt "NET_WHY_NO_CALLS"
++msgid "No D-STAR call list"
++msgstr "无 D-STAR 呼叫列表"
++
+ #: core/ui/ui_pin.c
+ msgctxt "PIN_FOUR_HINT"
+ msgid "4 digits then OK"
+diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
+index 3349611..cf47378 100644
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -1661,6 +1661,9 @@ static bool link_saved(const radio_view_t *v)
+ }
+ #endif
+ 
++static void call_back_key(void);
++static bool p25_trunk_hold(void);
++
+ bool ui_home_key(const input_event_t *ev)
+ {
+ #if CONFIG_DUAL_WATCH
+@@ -1706,20 +1709,12 @@ bool ui_home_key(const input_event_t *ev)
+ 		return true;
+ 	}
+ 	if (d >= 0 && ev->gesture == GESTURE_LONG && !view->vfo) {
+-#if CONFIG_P25_TRUNK
+-		if (d == 9 && !view->hotspot && view->ch.mode == RADIO_MODE_P25 &&
+-		    view->ch.kind == CODEPLUG_KIND_P25_TRUNK) {
+-			const radio_p25_view_t *p = &view->p25;
+-			if (p->held_tg)
+-				radio_req_p25_hold(view->channel_number, 0);
+-			else if (p->trunk == RADIO_P25_TRUNK_VOICE && p->treq != P25_REQ_TALK &&
+-				 !(p->flags & RADIO_P25_UNIT) && p->dst && p->dst <= UINT16_MAX)
+-				radio_req_p25_hold(view->channel_number, (uint16_t)p->dst);
+-			else
+-				ui_toast(TR(P25T_NO_ACTIVE_TG, "No active TG"));
++		// Hold 8: talk to (or hold) what was heard, every mode (call_back_key); 9 on a trunked P25 channel the same
++		if (d == 8 || (d == 9 && p25_trunk_hold())) {
++			if (d == 8)
++				call_back_key();
+ 			return true;
+ 		}
+-#endif
+ #if CONFIG_YSF_WIRESX
+ 		// Speed dial 9 links the stored room only on an explicit hold. Tuning never sends a request. The channel's
+ 		// WIRES-X room comes first; without one, its Link to (link_saved)
+@@ -2669,6 +2664,12 @@ static void quick_activate(int tile)
+ 		}
+ 		break;
+ 	case QT_TALK_TO:
++#if CONFIG_DSTAR && CONFIG_DMR_NETWORKS
++		if (view->ch.mode == RADIO_MODE_DSTAR) {
++			ui_net_calls_open();	// tile 8, the talk target: D-STAR's call list
++			break;
++		}
++#endif
+ 		talk_picker_open();
+ 		break;
+ #endif
+@@ -3433,18 +3434,88 @@ static bool emergency_key(const input_event_t *ev)
+ 	return true;
+ }
+ 
+-// A side key set to call back (keyassign.h): talk for now to the last call heard, its talkgroup for a group call and
+-// its caller for a private one (dmr-voice.md 2, "call back")
++#if CONFIG_P25 || CONFIG_NXDN
++// A P25 or NXDN group heard (Recent's OK, the call back key): its talk group is PTT's for now, as the Quick TG tile's.
++// false: not a group call, or a channel whose talk group is not for the UI to change (trunked, a hotspot)
++bool ui_air_talk_heard(const ui_recent_t *r)
++{
++	static char msg[24];
++	sbuf_t b;
++	if (!r->group || !ui_svc_air_target(r->dst))
++		return false;
++	sb_init(&b, msg, sizeof msg);
++	sb_str(&b, TR(TALK_TOAST_TALKING_TO, "Talking to "));
++	sb_str(&b, "TG ");
++	sb_u32(&b, r->dst, 1);
++	ui_toast(msg);
++	return true;
++}
++#endif
++
++#if CONFIG_M17
++// The M17 destination := the last caller heard (ui_m17.c); this stands in where that file has none
++__attribute__((weak)) void ui_m17_talk_to_heard(void)
++{
++	ui_toast(TR(EMPTY_NO_CALLS_HEARD, "No calls heard yet"));
++}
++#endif
++
++// A trunked P25 channel: hold the talk group followed now, or release the one held (the fork's hold 9). false: not
++// such a channel
++static bool p25_trunk_hold(void)
++{
++#if CONFIG_P25_TRUNK
++	if (!view->hotspot && view->ch.mode == RADIO_MODE_P25 && view->ch.kind == CODEPLUG_KIND_P25_TRUNK) {
++		const radio_p25_view_t *p = &view->p25;
++		if (p->held_tg)
++			radio_req_p25_hold(view->channel_number, 0);
++		else if (p->trunk == RADIO_P25_TRUNK_VOICE && p->treq != P25_REQ_TALK &&
++			 !(p->flags & RADIO_P25_UNIT) && p->dst && p->dst <= UINT16_MAX)
++			radio_req_p25_hold(view->channel_number, (uint16_t)p->dst);
++		else
++			ui_toast(TR(P25T_NO_ACTIVE_TG, "No active TG"));
++		return true;
++	}
++#endif
++	return false;
++}
++
++// Talk to what was heard (the call back key, hold 8 on Home), in the mode on view (dmr-networks.md 11): DMR the last
++// call's talkgroup, or its caller for a private one (dmr-voice.md 2, "call back"); P25 and NXDN the last group's talk
++// group; a trunked P25 channel holds the talk group followed (or releases it); D-STAR replies to the last station by
++// call routing; M17 makes the last caller the destination
+ static void call_back_key(void)
+ {
++	uint8_t mode = view->ch.mode;
++	if (p25_trunk_hold())
++		return;
++#if CONFIG_M17
++	if (mode == RADIO_MODE_M17) {
++		ui_m17_talk_to_heard();
++		return;
++	}
++#endif
+ 	for (uint8_t i = 0; i < ui_recent_count(); i++) {
+ 		const ui_recent_t *r = ui_recent_get(i);
+-		if (r->out || r->mode != RADIO_MODE_DMR)
++		if (r->out || r->mode != mode)
+ 			continue;
+-		if (!CONFIG_DMR || view->ch.mode != RADIO_MODE_DMR) {
+-			ui_toast(TR(HOME_WHY_CALL_BACK_DMR_ONLY, "Call back: DMR only"));
++#if CONFIG_P25 || CONFIG_NXDN
++		if (mode == RADIO_MODE_P25 || mode == RADIO_MODE_NXDN) {
++			if (!r->group)
++				continue;	// (a unit call: the group heard before it)
++			if (!ui_air_talk_heard(r))
++				ui_toast(TR(TALK_WHY_GROUP_FIXED, "Talk group fixed on this channel"));
+ 			return;
+ 		}
++#endif
++#if CONFIG_DSTAR && CONFIG_DMR_NETWORKS
++		if (mode == RADIO_MODE_DSTAR) {
++			ui_net_dstar_reply(r->name);	// call routing, as Recent's OK
++			return;
++		}
++#endif
++		if (!CONFIG_DMR || mode != RADIO_MODE_DMR)
++			break;
+ 		ui_target_t t;
+ 		memset(&t, 0, sizeof t);
+ 		t.group = r->group;
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 9e3890c..f6cb70e 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -1262,6 +1262,19 @@ static void recent_item(uint16_t i, ui_item_t *it)
+ static void recent_select(uint16_t i, bool hold)
+ {
+ 	ui_target_t t;
++#if CONFIG_P25 || CONFIG_NXDN
++	const ui_recent_t *g = recent_for_mode(i, recent_mode());
++	if (g != NULL && (g->mode == RADIO_MODE_P25 || g->mode == RADIO_MODE_NXDN)) {
++		// A group heard or called: its talk group is PTT's for now, as on DMR (a unit call: nothing yet)
++		if (!g->group)
++			return;
++		if (ui_air_talk_heard(g))
++			ui_go_home();
++		else
++			ui_toast(TR(TALK_WHY_GROUP_FIXED, "Talk group fixed on this channel"));
++		return;
++	}
++#endif
+ #if CONFIG_DSTAR && CONFIG_DMR_NETWORKS
+ 	const ui_recent_t *r = recent_for_mode(i, recent_mode());
+ 	if (r != NULL && r->mode == RADIO_MODE_DSTAR && !r->out) {
+@@ -1289,7 +1302,9 @@ static const char *recent_hint(void)
+ 	if (recent_mode() == RADIO_MODE_DSTAR)
+ 		return TR(RECENT_HINT_DSTAR, "OK reply  Back");
+ #endif
+-	return recent_mode() == RADIO_MODE_DMR ? TR(RECENT_HINT, "PTT talk  # more  Back") : TR(HINT_BACK, "Back");
++	return recent_mode() == RADIO_MODE_DMR ? TR(RECENT_HINT, "PTT talk  # more  Back") :
++		recent_mode() == RADIO_MODE_P25 || recent_mode() == RADIO_MODE_NXDN ? TR(HINT_OK_PICK_BACK, "OK pick  Back") :
++		TR(HINT_BACK, "Back");
+ }
+ 
+ static const ui_scr_def_t recent_screen = {
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index 546c640..0c5edae 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -294,6 +294,8 @@ bool ui_net_tick(uint32_t now);			// what became of a call, a search's next page
+ #if CONFIG_DSTAR
+ void ui_net_dstar_reply(const char *call);	// D-STAR: PTT calls this station (Recent's reply), until another channel
+ const char *ui_net_dstar_to_name(const radio_view_t *v);	// ... what PTT calls for now, for Home; NULL: the channel's
++const char *ui_net_dstar_ur(void);		// ... else the channel's own destination ("CQCQCQ" without one)
++void ui_net_calls_open(void);			// Link's Call station/group: the D-STAR call list (Quick tile 8 too)
+ #endif
+ #endif
+ #if CONFIG_REPEATER_LIST
+@@ -367,6 +369,12 @@ typedef struct {
+ } ui_recent_t;
+ uint8_t ui_recent_count(void);
+ const ui_recent_t *ui_recent_get(uint8_t i);
++#if CONFIG_P25 || CONFIG_NXDN
++bool ui_air_talk_heard(const ui_recent_t *r);	// a P25/NXDN group heard is the talk group for now; false: refused
++#endif
++#if CONFIG_M17
++void ui_m17_talk_to_heard(void);		// the M17 destination := the last caller heard (ui_m17.c)
++#endif
+ // The recent entry as an actions target (the caller of a heard call, the target of one we made)
+ void ui_recent_target(const ui_recent_t *r, ui_target_t *t);
+ // Name of a contact by ID from the codeplug ("" if none); talkgroup = a group contact
+diff --git a/core/ui/ui_net.c b/core/ui/ui_net.c
+index 23ae227..fbbe7d1 100644
+--- a/core/ui/ui_net.c
++++ b/core/ui/ui_net.c
+@@ -20,6 +20,9 @@
+ #include "ui_app.h"
+ #include "fmt.h"
+ #include "codeplug/codeplug_modes.h"	// channel kinds: a trunked channel is never on such a network
++#if CONFIG_DSTAR
++#include "dstar/dstar_codeplug.h"	// a channel's own destination (UR) for Home and tile 8
++#endif
+ 
+ // The text entry screen exists (ui_menus.c): searching and dialing need it
+ #define NET_TEXT	(CONFIG_CHANNEL_LIST && CONFIG_CHANNEL_EDIT)
+@@ -52,6 +55,8 @@ static struct {
+ 	bool calls;		// the directory and search show the D-STAR call list (Link, Call a station or group)
+ 	char calls_name[UI_NET_NAME];	// the entry called (Home's "To" line), its call sign and the one that leaves it
+ 	char calls_ur[9], calls_off[9];
++	char ur[9];		// the D-STAR channel ur_ch's own destination, read once per channel
++	uint16_t ur_ch;
+ 	bool searching;
+ 	uint16_t scan;		// the next entry the search looks at
+ 	uint8_t hit_n;
+@@ -304,6 +309,17 @@ bool ui_net_tick(uint32_t now)
+ 			(void)ui_svc_net_name(nt.link_tg, nt.link_name, sizeof nt.link_name);
+ 		redraw = true;
+ 	}
++#if CONFIG_DSTAR
++	if (!dstar_mode(v) || v->vfo) {
++		nt.ur_ch = 0;
++	} else if (nt.ur_ch != v->channel_number) {
++		static dstar_route_t route;	// (static: the UI task's stack is short)
++		dstar_channel_read(v->channel_number, &v->ch, &route);
++		str_copy(nt.ur, sizeof nt.ur, route.call[DSTAR_UR]);
++		nt.ur_ch = v->channel_number;
++		redraw = true;
++	}
++#endif
+ 	if (nt.searching) {
+ 		// A page of the directory a tick, so a long list never holds the keys
+ 		int r = ui_svc_net_find(nt.needle, &nt.scan);
+@@ -451,6 +467,12 @@ void ui_net_dstar_reply(const char *call)
+ 	(void)dstar_to(ur, call, NULL);
+ }
+ 
++// What PTT calls on a D-STAR channel with nothing for now: the channel's own destination, CQCQCQ without one
++const char *ui_net_dstar_ur(void)
++{
++	return nt.ur_ch != 0 && nt.ur[0] != '\0' ? nt.ur : "CQCQCQ";
++}
++
+ // Home's "To" line on a D-STAR channel: the name of the entry PTT calls now, else its call sign; NULL: none
+ const char *ui_net_dstar_to_name(const radio_view_t *v)
+ {
+@@ -678,6 +700,13 @@ static const char *dir_body(void)
+ 	return text;
+ }
+ 
++// The same words in every list with favorites (Wires-X, M17): OK picks, Hold OK adds or removes a favorite. The
++// digits only where they go to a number (not D-STAR's reflectors and call signs); dropped first where it is narrow
++static const char *dir_hint(void)
++{
++	return nt.dstar ? TR(NET_HINT_FOUND, "OK pick  Hold fav") : TR(NET_HINT_DIRECTORY, "OK pick  Hold fav  0-9 number");
++}
++
+ static void dir_enter(void)
+ {
+ 	nt.jump = 0;
+@@ -687,8 +716,8 @@ static void dir_enter(void)
+ }
+ 
+ const ui_scr_def_t ui_net_dir_screen = {
+-	.name = "net-directory", .flags = SF_LIST, .prefix = TRN(NET_TITLE_DIRECTORY, "Directory"),
+-	.hint = TRN(NET_HINT_DIRECTORY, "OK pick  0-9 number  Hold: fav"),
++	.name = "net-directory", .flags = SF_LIST | SF_HINT_FN, .prefix = TRN(NET_TITLE_DIRECTORY, "Directory"),
++	.hint_fn = dir_hint,
+ 	.empty = TRN(NET_WHY_NOT_A_NETWORK, "This channel is not on a network"),
+ 	.count = dir_count, .item = dir_item, .select = dir_select, .title = dir_title, .body = dir_body,
+ 	.key = dir_key, .enter = dir_enter,
+@@ -736,7 +765,7 @@ static const char *find_body(void)
+ 
+ const ui_scr_def_t ui_net_find_screen = {
+ 	.name = "net-find", .flags = SF_LIST, .prefix = TRN(NET_TITLE_FOUND, "Found"),
+-	.hint = TRN(NET_HINT_FOUND, "OK pick  Hold: favorite  Back"),
++	.hint = TRN(NET_HINT_FOUND, "OK pick  Hold fav"),
+ 	.count = find_count, .item = find_item, .select = find_select, .title = find_title, .body = find_body,
+ };
+ 
+@@ -813,13 +842,33 @@ static void link_item(uint16_t i, ui_item_t *it)
+ 	sbuf_t b;
+ 	if (i >= link_rows(rows))
+ 		return;
+-	str_copy(it->label, sizeof it->label, nt.dstar && rows[i] == LR_DIAL ? TR(NET_ROW_LINK_BY_NAME, "Link by name") :
++	str_copy(it->label, sizeof it->label, nt.dstar && rows[i] == LR_DIAL ? TR(NET_ROW_TYPE_REFLECTOR, "Type a reflector") :
+ 		 tr(names[rows[i]]));
+ 	item_num_set(it, (uint16_t)(i + 1u));
+ 	if (rows[i] == LR_DIRECTORY) {
+ 		sb_init(&b, it->value, sizeof it->value);
+ 		sb_u32(&b, nt.info.records, 1);
+ 	}
++	if (rows[i] == LR_STATUS) {
++		// What is linked now, as tile 9 and Home say it: the node's word, or what it was asked ("?")
++		const radio_view_t *v = ui_view();
++		sb_init(&b, it->value, sizeof it->value);
++#if CONFIG_DSTAR
++		if (nt.dstar)
++			(void)ui_link_text(v, &b, false);
++#endif
++		if (nt.info.dialed && !nt.dstar && (v->dmr.net & RDMR_NET_DIALED)) {
++			if (v->dmr.net_link == NET_LINK_DISCONNECTED) {
++				sb_str(&b, TR(NET_HOME_NOT_LINKED, "Not linked"));
++			} else if (v->dmr.net_tg != 0) {
++				sb_u32(&b, v->dmr.net_tg, 1);
++				if (v->dmr.net_link == NET_LINK_ASKED)
++					sb_chr(&b, '?');
++			}
++		} else if (!nt.info.dialed && in_use() != 0) {
++			sb_u32(&b, in_use(), 1);	// a direct network's talkgroup
++		}
++	}
+ 	if (rows[i] == LR_KEEP)
+ 		str_copy(it->value, sizeof it->value, ui_svc_net_keep() ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
+ #if CONFIG_DSTAR
+@@ -890,13 +939,7 @@ static void link_select(uint16_t i, bool hold)
+ 		break;
+ #if CONFIG_DSTAR
+ 	case LR_CALLS:
+-		nt.calls = true;
+-		ui_push(SCR_NET_DIR, 0);
+-		if (!refresh()) {
+-			ui_pop();
+-			nt.calls = false;
+-			ui_toast(TR(NET_WHY_NO_CALLS, "No D-STAR call list"));
+-		}
++		ui_net_calls_open();
+ 		break;
+ 	case LR_CQ:
+ 		(void)dstar_to(NULL, NULL, NULL);
+@@ -979,6 +1022,21 @@ void ui_net_link_open(void)
+ 		ui_push(SCR_NET_LINK, 0);
+ }
+ 
++#if CONFIG_DSTAR
++// Link's Call station/group, and a D-STAR channel's Quick tile 8 (its talk target): the call list, one for every
++// D-STAR channel
++void ui_net_calls_open(void)
++{
++	nt.calls = true;
++	ui_push(SCR_NET_DIR, 0);
++	if (!refresh()) {
++		ui_pop();
++		nt.calls = false;
++		ui_toast(TR(NET_WHY_NO_CALLS, "No D-STAR call list"));
++	}
++}
++#endif
++
+ // The directory as the talk target picker of a direct network; a dialed one's is under Link
+ bool ui_net_dir_open(void)
+ {
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index d2afc05..8b4525c 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -2143,14 +2143,17 @@ static void draw_talk(const radio_view_t *v, bool label_first)
+ 		sb_str(&b, v->ysf.talk);	// the destination call sign PTT calls
+ #endif
+ #if CONFIG_DSTAR
+-	} else if (v->ch.mode == RADIO_MODE_DSTAR && (v->dstar_to[0] || (factory_ui_enabled() && v->dstar.destination[0]))) {
+-		// What PTT calls: a station or group for now (call routing, Parrot), else the transmission's destination
++	} else if (v->ch.mode == RADIO_MODE_DSTAR) {
++		// What PTT calls: a station or group for now (call routing, Parrot), else the transmission's destination,
++		// CQCQCQ before the first (as every mode's talk line names its destination)
++		const char *to = v->dstar.destination[0] ? v->dstar.destination : "CQCQCQ";
+ #if CONFIG_DMR_NETWORKS
+-		const char *to = ui_net_dstar_to_name(v);
+-		sb_str(&b, to != NULL ? to : v->dstar.destination);
+-#else
+-		sb_str(&b, v->dstar.destination);
++		if (!v->dstar.destination[0])
++			to = ui_net_dstar_ur();
++		if (ui_net_dstar_to_name(v) != NULL)
++			to = ui_net_dstar_to_name(v);
+ #endif
++		sb_str(&b, to);
+ #endif
+ #if CONFIG_M17
+ 	} else if (v->ch.mode == RADIO_MODE_M17) {
+@@ -6778,6 +6781,11 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
+ 	if (v->vfo && v->ch.mode == RADIO_MODE_NXDN && pos == 8)
+ 		return QT_NXDN_TRUNK;	// in place of Bright (Settings keeps it)
+ #endif
++#if CONFIG_DSTAR && CONFIG_DMR_NETWORKS
++	// Tile 8 is the talk target in every mode: D-STAR's is the call list (Link's Call station/group)
++	if (v->ch.mode == RADIO_MODE_DSTAR && pos == 7)
++		return QT_TALK_TO;
++#endif
+ #if CONFIG_DMR_NETWORKS
+ 	if (pos == 8 && ui_net_link_on(v))
+ 		return QT_LINK;		// in place of Bright (Settings keeps it), as every mode's node control
+@@ -7102,6 +7110,13 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+ 		sb_str(&b, s->privacy ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
+ 		return feat(UI_FEAT_PRIVACY) && CONFIG_DMR_PRIVACY;
+ 	case QT_TALK_TO:
++#if CONFIG_DSTAR && CONFIG_DMR_NETWORKS
++		if (v->ch.mode == RADIO_MODE_DSTAR) {
++			const char *to = ui_net_dstar_to_name(v);	// a station or group for now, else the channel's own
++			sb_str(&b, to != NULL ? to : v->dstar.destination[0] ? v->dstar.destination : ui_net_dstar_ur());
++			return true;
++		}
++#endif
+ 		if (v->dmr.target_private)
+ 			sb_u32(&b, v->dmr.target_id, 1);
+ 		else if (v->dmr.target_id == 0xFFFFFFu)
+diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
+index 38535f8..2f8e935 100644
+--- a/docs/spec/dmr-networks.md
++++ b/docs/spec/dmr-networks.md
+@@ -315,14 +315,24 @@ module n (A = 1), one to `Base` unlinks, and PTT talks on `TG` on `Slot`:
+ |---|---|---|---|
+ | Home's talk line | The talk target | The talkgroup, by the network's number and name | What the node was asked for, marked "asked" in the warning color; "Not linked"; "No link asked". The same on every Home layout, Factory's and Bubble's cards included |
+ | Quick 2 | Timeslot | Timeslot, unless the network fixes it | The same |
+-| Quick 8, the talk target key | The picker | The directory | The picker |
++| Quick 8, the talk target | The picker | The directory | The picker. Tile 8 is the talk target in every mode: P25/NXDN on a network the directory (8), D-STAR "Talk" with what PTT calls (the call list, 9.4) |
+ | Quick 9 | Bright | Link | Link |
+ | The Link tile's value | | | The entry asked for, marked `4001?` (a Wires-X room asked: `00014?`, ysf.md 9.1; a D-STAR reflector its number and module, `001C?`, an M17 one its name and module, `USA A?`: what fits the tile's 7 cells, Home has the whole name; `001C` once a D-STAR gateway answers); "Node" |
+ | Home's talk line, D-STAR and M17 | | | A stored channel: the reflector last linked from it, "REF001 C (asked)" (shorter "REF001 C ?") in the warning color, in place of PTT's destination. A D-STAR gateway's text in the answer window replaces it only when it names the reflector and the module asked, as a word of their own ("LINKED TO REF001 C" or "...REF001C..."); any other text heard then (a station's own, one naming the reflector alone, as "QX1DST ON REF001", or another module, "REF001 B") leaves it asked, though Link's body still shows it after "Gateway:". M17's gateway answers by voice only, so it stays asked. Unlink forgets it, and so does any change of channel, mode or to the VFO (at the next tick, whatever the screen). In dual watch the dual screen does not show it; a call heard on B's own receiver keeps it, while a stop on B is a change of channel and forgets it, coming back to A included. A D-STAR station called for now still shows (it is what PTT calls). On the 240x320 Homes the same on the destination line, shortened to fit, never cut |
+ 
+ The directory lists Search, the favorites, then every entry by number. OK picks; a long OK adds or removes a
+-favorite; digits are a number, the list goes to it and OK uses it whether it is listed or not. Link lists Status,
+-Directory, Dial a number, Disconnect and Parrot (echo test), leaving out what the network has no number for.
++favorite; digits are a number, the list goes to it and OK uses it whether it is listed or not. Favorites are the
++network's own (its definition's, eight at most): each network, and the D-STAR call list, has its own. The hint is
++the same in every list with favorites (the Wires-X and M17 lists too): "OK pick  Hold fav", followed by "0-9 number"
++where digits are a number (not D-STAR's lists); on a narrow screen the digits group is the one left out, so "Hold
++fav" is always there. Link lists Status, Directory, Dial a number, Disconnect and Parrot (echo test), leaving out
++what the network has no number for.
++
++Link's Status row shows as its value what is linked now, the data tile 9 and Home show: on a dialed network the
++entry asked for (`4001?` until the node's own word, which a dialed network never gives), "Not linked" after a
++Disconnect, nothing before the first; on D-STAR the reflector asked ("REF001 C (asked)", shorter "REF001 C ?") or
++the gateway's answer that names it (7, Home's talk line); on a direct network (which has no Status row unless its
++definition has a status number) the talkgroup in use.
+ 
+ ## 8. P25 and NXDN channels on a network
+ 
+@@ -369,7 +379,7 @@ channel (Quick 9, the Link key), with or without a network.
+ |---|---|---|
+ | Status | Seven spaces and `I` | The gateway says what it is linked to |
+ | Directory | Nothing | Only where the channel is bound to a definition with a directory |
+-| Link by name | The reflector and module typed, then `L`: `REF001CL` | `REF`, `DCS` or `XRF`, three digits, a module letter |
++| Type a reflector | The reflector and module typed, then `L`: `REF001CL` | `REF`, `DCS` or `XRF`, three digits, a module letter |
+ | Disconnect | Seven spaces and `U` | |
+ | Parrot (echo test) | Nothing: a switch, its value On or Off | While on, every voice transmission's destination is seven spaces and `E`, the gateway's echo, which plays it back: PTT and talk. The voice and our position go as on any transmission |
+ 
+@@ -432,7 +442,9 @@ QuadNet with UDP port 40000 reachable.
+ | An entry | Its number is its place among the entries kept (1, 2, ...: comments, blank and refused lines take none); its name; its line, sixteen characters: the call sign PTT sends to, then a group's leave call sign (spaces when none), eight each |
+ | The list file | The definition's `kind = "calls"` in the definitions file (the editor: kind "D-STAR calls"). A line each: the call sign, the name, the leave call sign, separated by a tab, `;` or `,` (`DSTAR1;QuadNet Array;DSTAR1 T`). Call signs upper case, letters, digits, `/` and spaces, 8 characters at most (a group's module letter in the 8th), spaces around a field not part of it; `CQCQCQ`, a header line (`Callsign`, `Call`, `UR`) and other lines are left out and counted; a `[[repeater]]` naming the list is refused, and the radio takes no binding to one; zone routing entries are noted. No name: the call sign |
+ | Link | "Call station/group" opens it (the directory screen, its search and favorites); "No D-STAR call list" when none is loaded. OK on an entry: PTT's destination for now (`radio_req_dstar_to`, the view's `dstar_to`), Home's talk line says the entry's name, the toast too. While a destination is set, Link has `CQCQCQ` (the channel's own again) and, for a group with a leave call sign, "Leave group": the radio sends the leave call sign as a command (9.1) and, once it is sent, PTT's destination is the channel's again (refused: both stay). After a channel change the Leave row is gone though the network still has the radio in the group: pick the group again, then Leave |
+-| Recent | OK on a D-STAR station heard: PTT calls it (a reply by call routing); the hint says so |
++| Recent | OK on a D-STAR station heard: PTT calls it (a reply by call routing); the hint says so. Hold 8 does the same for the last station heard (11) |
++| Quick 8 | "Talk", the talk target: its value what PTT calls (the entry's name, Parrot, else the channel's own destination, `CQCQCQ` without one); OK opens the call list as Link's row does, on the VFO too ("No D-STAR call list" when none is loaded) |
++| Home | The talk line names what PTT calls: the entry called, Parrot, the destination being sent, else the channel's own (its UR, read once per channel), `CQCQCQ` without one, as every mode's talk line names its destination. A reflector asked or answered takes its place (7) |
+ | For now | The destination for now is Parrot's (9): it ends on another channel, the VFO, another mode or the hotspot, dual watch keeps it with the selected channel, it is refused mid-transmission and during a command, and the voice and position go as on any transmission (`radio_dstar_dest`) |
+ 
+ Not checked: anything on the air; which networks still route (QuadNet routes with no user registration by forum
+@@ -476,3 +488,23 @@ from the loader.
+ Not written: the default talkgroup is not checked against the directory. Cost in the
+ default image of the first radio it was built for: 1740 bytes of flash, 56 of RAM. Host tested (`uiFlowTest`
+ "Net editor", "Link to", `netCfgTest`, `netWriteTest.py`), not on a radio.
++
++## 11. Talk to what was heard (hold 8, the call back key)
++
++One function in every mode, on hold 8 on Home (not in the VFO, where a held digit is typed) and on a key set to
++"Call back" (Settings > Keys; the key function's number and settings are unchanged). It looks at Recent's newest
++entry heard (not one we sent) in the mode on view:
++
++| Mode | What it does |
++|---|---|
++| DMR | Talks for now to the last call's talkgroup, or to its caller for a private call (dmr-voice.md 2) |
++| P25, NXDN conventional | The last group heard is the talk group for now, as the Quick tile and Recent's OK set it (`ui_svc_air_target`, toast "Talking to TG n"); a unit call is passed over for the group heard before it |
++| P25 trunked | Holds the talk group followed now, or releases the one held: the same as hold 9 there (the fork's manual hold) |
++| NXDN Type-C | The follower has no hold, and the talk group of a Type-C channel is not the UI's to change: "Talk group fixed on this channel". The NXDN VFO with trunking takes the talk group as a conventional channel does |
++| D-STAR | Replies by call routing, as Recent's OK (9.4) |
++| M17 | The last caller becomes the destination (`ui_m17_talk_to_heard`, ui_m17.c) |
++| Fusion, FM | Nothing heard to talk to: "No calls heard yet" |
++
++Nothing heard in the mode: "No calls heard yet". Hold 9 stays Link to (2.4); hold 8 was a speed dial that did
++nothing but say "Speed dial 8 unavailable". Recent's OK sets the talk group on P25 and NXDN as on DMR (a unit call
++does nothing).
+diff --git a/docs/spec/ui.md b/docs/spec/ui.md
+index 6c578e9..0641db8 100644
+--- a/docs/spec/ui.md
++++ b/docs/spec/ui.md
+@@ -463,7 +463,7 @@ The same on every screen (information-architecture.md, key maps 7.1 to 7.5):
+ | QUICK | Quick settings (closes them again) | lock / unlock the keys |
+ | CONTEXT | the focused item's actions; a banner's target while one is up | Recent |
+ | TALK_TARGET | the talk target picker | |
+-| digits | Find on Home, numbered rows in lists, T9 letters in filters; nothing while PTT keys the radio; on FM the input task gives them, \* and # to the radio core as DTMF and the UI never sees them (`radio-features.md` 3.7) | speed dial (unavailable); nothing while PTT keys the radio |
++| digits | Find on Home, numbered rows in lists, T9 letters in filters; nothing while PTT keys the radio; on FM the input task gives them, \* and # to the radio core as DTMF and the UI never sees them (`radio-features.md` 3.7) | Home: 8 talks to what was heard (`dmr-networks.md` 11, as CALL_BACK), 9 links the channel's Link to (`dmr-networks.md` 2.4), the others a speed dial (unavailable); nothing while PTT keys the radio |
+ | PTT | talk to the focused person or talkgroup once (one-shot), else the channel's target | |
+ 
+ Radios without some keys fall back as the key maps say (few-key map F in the tests). Up / Down on Home change the
+@@ -535,7 +535,7 @@ position in the list is its role. Each role has a press and a long press, and ea
+ | (9) | retired (was Hear all / Digital monitor): reads as Default. The Monitor function toggles digital monitor on DMR (#19) | no | no |
+ | (10) | retired (was Monitor on/off): reads as Default. The Monitor function does both jobs (#19) | no | no |
+ | Key lock (11) | LOCK: lock, and unlock while locked (as long QUICK) | yes | yes |
+-| Call back (12) | CALL_BACK: talk for now to the last call heard, its talkgroup or, for a private call, its caller (`dmr-voice.md` 2) | yes | yes |
++| Call back (12) | CALL_BACK: talk to what was heard last in the mode on view (`dmr-networks.md` 11): DMR the call's talkgroup or, for a private call, its caller (`dmr-voice.md` 2); P25/NXDN the group's talk group for now; P25 trunked hold/release the talk group followed; D-STAR reply by call routing; M17 the caller as destination. Hold 8 on Home runs the same | yes | yes |
+ | Home zone (13) | HOME_ZONE: the codeplug's first zone (the CPS's zone order picks it; no setting, the settings record has no byte to spare). Leaves the VFO; "Home zone: <name>" | yes | yes |
+ | Copy to VFO (14) | COPY_VFO: copy the channel in effect to the VFO and open it (`dmr-voice.md` 2.2). In the VFO: "Already in VFO". A channel the VFO can't hold gets a "VFO: ..." toast and nothing changes. Offered in builds with a VFO (`CONFIG_VFO_FM` or `CONFIG_VFO_DMR`) | yes | yes |
+ | VFO/Channel (17) | VFO_TOGGLE: between the channel and the VFO, as a VFO / MR key does ("VFO", "Back to channels"; in dual watch, the selected side). Offered in builds with a VFO | yes | yes |
+diff --git a/docs/user/05-keys-and-navigation.md b/docs/user/05-keys-and-navigation.md
+index 940c0e8..43f1d93 100644
+--- a/docs/user/05-keys-and-navigation.md
++++ b/docs/user/05-keys-and-navigation.md
+@@ -35,7 +35,7 @@ a key the radio doesn't have.
+ | **Up**, **Down** | Move the focus. Home: next or previous channel (VFO: frequency step), or zone or talk target with **Settings > Keys > Up/Down on Home** (the channel knob stays on the channel). Editors: change the value | Repeats |
+ | **\*** | Quick settings. While you transmit on FM with **PTT**: its [touch tone](08-fm.md#touch-tones-dtmf) | Lock or unlock the keys |
+ | **#** | While you transmit on FM with **PTT**: its [touch tone](08-fm.md#touch-tones-dtmf). Otherwise: actions for the focused item. Home: actions for the last caller. VFO: tunes a frequency being typed, as **OK** | DMR channels: the talk target picker (pick a talkgroup, or type an ID). Recent is **OK**, **3** |
+-| **0** to **9** | Home: start Find. Lists: pick a numbered row, or type to filter. VFO: type a frequency. While you transmit with **PTT**: FM sends the key's [touch tone](08-fm.md#touch-tones-dtmf), DMR nothing | Home: speed dial (unavailable). While you transmit with **PTT**: as a press |
++| **0** to **9** | Home: start Find. Lists: pick a numbered row, or type to filter. VFO: type a frequency. While you transmit with **PTT**: FM sends the key's [touch tone](08-fm.md#touch-tones-dtmf), DMR nothing | Home: **8** talks to what was heard (below), **9** links the channel's **Link to**, the others are a speed dial (unavailable). While you transmit with **PTT**: as a press |
+ | **Previous zone**, **Next zone** | Home: previous or next zone | |
+ | **Monitor** | FM: opens the squelch while held. DMR, P25 and NXDN: digital monitor (every talkgroup, every NAC or RAN) on or off | |
+ | **Talk target** | Talk target picker (DMR channels) | Dual watch on or off |
+@@ -62,10 +62,18 @@ Home
+  |                    (a radio without # gets 0 Last caller at the top)
+  |-- #            Actions for the last caller
+  |-- hold #       Talk target picker (DMR)
++ |-- hold 8       Talk to what was heard
++ |-- hold 9       Link the channel's Link to
+  |-- 0-9          Find
+  '-- Talk target  Talk target picker
+ ```
+ 
++Holding **8** on Home talks to what you heard last on the channel's mode, the same as a key set to **Call back**:
++on DMR the last call's talkgroup (or its caller, for a private call); on P25 and NXDN the last group's talk group,
++for now; on a trunked P25 channel it holds the talk group you follow, or lets it go, as holding **9** does there; on
++D-STAR it calls the last station back (call routing); on M17 the last caller becomes the destination. With nothing
++heard yet the radio says "No calls heard yet". On an NXDN Type-C channel the talk group is fixed and the radio says so.
++
+ In numbered lists (the hub, Tools, Settings, actions, quick settings) a number key picks the row with that number
+ directly. For example, **OK**, **6** opens Tools.
+ 
+diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
+index 238d4bd..302703e 100644
+--- a/docs/user/07-channels-zones-vfo.md
++++ b/docs/user/07-channels-zones-vfo.md
+@@ -538,9 +538,13 @@ on a network (set with the loader, as for DMR, or with the channel's **Network**
+ reflectors by name. This works on a channel saved as P25 or NXDN and on a DMR channel switched to the mode for now;
+ a trunked channel and a dPMR channel have no Link. Host tested only.
+ 
+-- **\***, **8** opens the directory: favorites first, then every entry by number. **OK** makes the entry the talk
+-  group for now; the next PTT links the hotspot to it. Type digits to go to a number, and **OK** uses it. Home shows
+-  the talk group's name after its number.
++- **\***, **8** opens the directory: **Search**, your favorites, then every entry by number. **OK** makes the entry
++  the talk group for now; the next PTT links the hotspot to it. Type digits to go to a number, and **OK** uses it.
++  Holding **OK** adds the entry to the favorites, or takes it off; each network keeps its own (eight at most). The
++  hint at the bottom says "OK pick  Hold fav" in every list with favorites. Home shows the talk group's name after
++  its number.
++- In **Recent**, **OK** on a group you heard makes its talk group yours for now, and so does holding **8** on the main
++  screen for the last group heard.
+ - **\***, **9** (Link) has **Status**, **Directory**, **Dial a number**, **Disconnect** and **Parrot (echo test)**,
+   where the network has a number for them.
+ - **Disconnect** is sent by the radio itself: it transmits silence for about a second on the network's disconnect
+@@ -556,10 +560,11 @@ On a D-STAR channel that reaches a gateway (a repeater or a hotspot), **\***, **
+ controls what the gateway is linked to. The radio sends each command itself: it transmits silence for a second and a
+ half with the command as the destination, without PTT. Your channel's destination is not changed. Host tested only.
+ 
+-- **Status** asks the gateway what it is linked to.
++- **Status** asks the gateway what it is linked to. Its value shows what is linked now, as the main screen does:
++  "REF001 C (asked)" until the gateway's own text, then that text.
+ - **Directory** is there when the channel is on a network (set with the loader): reflectors and their modules by
+   name. **OK** asks the gateway to link to the entry.
+-- **Link by name** takes a reflector and module typed as `REF001C`, `DCS006B` or `XRF012A`. **Hold 9** on the main
++- **Type a reflector** takes a reflector and module typed as `REF001C`, `DCS006B` or `XRF012A`. **Hold 9** on the main
+   screen links the channel's own, its **Link to** in the channel's settings.
+ - **Disconnect** unlinks the gateway.
+ - **Parrot (echo test)** turns on the gateway's echo: every PTT goes to it (destination `       E`), and it plays
+@@ -580,12 +585,15 @@ the station was last heard and sends your call there. It is like a private call
+ 
+ - Load a **D-STAR call list** with the web codeplug editor (Networks, kind "D-STAR calls"; QuadNet's Smart Groups
+   are one click) or with `net_write.py`. It is one list for every D-STAR channel.
+-- **\***, **9** (Link), **Call station/group** opens it. **OK** on an entry makes it where **PTT** goes until
+-  you change channel. Home's talk line shows its name.
++- **\***, **9** (Link), **Call station/group** opens it, and so does **\***, **8** (**Talk**, the talk target as in
++  every mode; its value is where **PTT** goes). **OK** on an entry makes it where **PTT** goes until you change
++  channel. Home's talk line shows its name; with nothing chosen it shows the channel's own destination, `CQCQCQ`
++  when it has none. Holding **OK** adds the entry to the list's favorites, or takes it off.
+ - A group such as QuadNet's **DSTAR1** is joined by talking to it: its traffic then follows you to the repeater or
+   hotspot you were last heard on. **Leave group** (on Link while the group is set) sends the group's leave call
+   sign, and **CQCQCQ** goes back to the channel's own destination.
+-- In **Recent**, **OK** on a D-STAR station you heard calls it back.
++- In **Recent**, **OK** on a D-STAR station you heard calls it back. Holding **8** on the main screen calls back the
++  last station heard.
+ - Routing needs the channel's repeater fields: RPT1 the repeater or hotspot and its module (`QX1ABC B`), RPT2 its
+   gateway (`QX1ABC G`). A hotspot channel needs them too; a simplex (DIRECT) channel can't route.
+ - Receiving a call routed to you through a hotspot needs the hotspot on QuadNet with UDP port 40000 open to it. Calls
+diff --git a/docs/user/17-settings.md b/docs/user/17-settings.md
+index 40423dd..27a4bd7 100644
+--- a/docs/user/17-settings.md
++++ b/docs/user/17-settings.md
+@@ -178,7 +178,7 @@ For a repeater that always needs the tone, turn on **Tone burst** in the channel
+ | Long press time | 400 to 1200 ms, steps of 100 | 600 ms | How long you hold a key for a long press | Works |
+ | Key repeat | 60 to 300 ms, steps of 20 | 120 ms | The repeat rate of **Up** and **Down** while held | Works |
+ | Up/Down on Home | Channel, Zone, Talk target | Channel | What **Up** and **Down** change on Home. Talk target steps through the channel's contact and its listen list on DMR channels. On FM channels they change the channel | Works |
+-| One row per key, named as on the radio (SK1, SK2, ...) | Default, Nothing, Monitor, Talk target, Power level, Next zone, Prev zone, Scan, Key lock, Home zone, Tone burst, Copy to VFO, VFO/Channel, Call back, TG name / number, Scan skip, Monitor toggle, DG-ID up, DG-ID down, Broadcast FM | Default | What a press of the key does. Default is what the [key roles](23-radios.md#key-roles) say. Monitor opens the squelch while you hold the key on FM, and turns digital monitor on or off on DMR. Key lock locks and unlocks the keys. Call back talks to the last call heard. Home zone goes to the codeplug's first zone: put your home zone first in the CPS. Copy to VFO copies the channel to the VFO and opens it ([the VFO](07-channels-zones-vfo.md#copy-a-channel-to-the-vfo)); in the VFO it says "Already in VFO". VFO/Channel goes between the channel and the VFO, as a **VFO/MR** key does ([the VFO](07-channels-zones-vfo.md#the-vfo)). TG name / number switches Home's talk line between the talkgroup's name first and its number first (Settings > Display > Talkgroup name first). The list offers both on radios with a VFO | Works |
++| One row per key, named as on the radio (SK1, SK2, ...) | Default, Nothing, Monitor, Talk target, Power level, Next zone, Prev zone, Scan, Key lock, Home zone, Tone burst, Copy to VFO, VFO/Channel, Call back, TG name / number, Scan skip, Monitor toggle, DG-ID up, DG-ID down, Broadcast FM | Default | What a press of the key does. Default is what the [key roles](23-radios.md#key-roles) say. Monitor opens the squelch while you hold the key on FM, and turns digital monitor on or off on DMR. Key lock locks and unlocks the keys. Call back talks to the last call heard in the channel's mode, the same as holding **8** on Home ([keys](05-keys-and-navigation.md)): DMR its talkgroup or caller, P25 and NXDN its talk group, a trunked P25 channel holds or releases the talk group followed, D-STAR calls the station back, M17 makes it the destination. Home zone goes to the codeplug's first zone: put your home zone first in the CPS. Copy to VFO copies the channel to the VFO and opens it ([the VFO](07-channels-zones-vfo.md#copy-a-channel-to-the-vfo)); in the VFO it says "Already in VFO". VFO/Channel goes between the channel and the VFO, as a **VFO/MR** key does ([the VFO](07-channels-zones-vfo.md#the-vfo)). TG name / number switches Home's talk line between the talkgroup's name first and its number first (Settings > Display > Talkgroup name first). The list offers both on radios with a VFO | Works |
+ | The key's name and "hold" (SK1 hold, ...) | Default, Nothing, Talk target, Power level, Next zone, Prev zone, Scan, Emergency, Key lock, Home zone, Copy to VFO, VFO/Channel, Call back, TG name / number, Scan skip, Monitor toggle, DG-ID up, DG-ID down, Broadcast FM | Default | What holding the key does. Emergency needs a 1.5 s hold. With Monitor as the press, **Monitor toggle** and **Scan skip** also work on an FM hold. Monitor toggle leaves the squelch open after release; hold it again to close it. Other hold functions work on digital channels | Works |
+ 
+ The list has a row pair for each key the menus don't need; [the radio's list](23-radios.md#key-roles) says which. On a
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 04c96ed..070ff4d 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -1785,6 +1785,9 @@ static int net_sim_file(void)
+ // The D-STAR call list (dscalls): made up, Q call signs; read while ui_svc_net_calls has it in place of the channel's
+ // network, until ui_svc_net_select is asked again (as the radio's service does)
+ static bool net_sim_calls_on, net_sim_calls;
++// The call list's own favorites (favorites are per network: the call list is one)
++static uint8_t net_sim_cfav_n;
++static uint32_t net_sim_cfav[UI_NET_FAVS];
+ static const struct { const char *name, *line; } net_sim_call_list[] = {
+ 	{ "Q Array", "QSTAR1  QSTAR1 T" }, { "Q Tech Chat", "QNET20 CQNET20 Z" }, { "Q Friend", "QX1ABC          " },
+ };
+@@ -1998,6 +2001,8 @@ bool ui_svc_net_calls(ui_net_info_t *out)
+ 		memset(out, 0, sizeof *out);
+ 		strcpy(out->name, "D-STAR calls");
+ 		out->records = (uint16_t)NET_SIM_CALLS;
++		out->fav_n = net_sim_cfav_n;
++		memcpy(out->fav, net_sim_cfav, sizeof out->fav);
+ 	}
+ 	return true;
+ }
+@@ -2080,17 +2085,23 @@ int ui_svc_net_find(const char *needle, uint16_t *i)
+ }
+ bool ui_svc_net_fav(uint32_t number)
+ {
+-	for (uint8_t i = 0; i < net_sim_fav_n; i++) {
+-		if (net_sim_fav[i] == number) {
+-			memmove(&net_sim_fav[i], &net_sim_fav[i + 1], (size_t)(net_sim_fav_n - i - 1u) * sizeof net_sim_fav[0]);
+-			net_sim_fav_n--;
++	uint8_t *n = &net_sim_fav_n;
++	uint32_t *fav = net_sim_fav;
++	if (net_sim_calls) {	// (D-STAR's call list)
++		n = &net_sim_cfav_n;
++		fav = net_sim_cfav;
++	}
++	for (uint8_t i = 0; i < *n; i++) {
++		if (fav[i] == number) {
++			memmove(&fav[i], &fav[i + 1], (size_t)(*n - i - 1u) * sizeof fav[0]);
++			(*n)--;
+ 			sim_rec.codeplug_writes++;
+ 			return true;
+ 		}
+ 	}
+-	if (net_sim_fav_n >= UI_NET_FAVS)
++	if (*n >= UI_NET_FAVS)
+ 		return false;
+-	net_sim_fav[net_sim_fav_n++] = number;
++	fav[(*n)++] = number;
+ 	sim_rec.codeplug_writes++;
+ 	return true;
+ }
+@@ -4209,6 +4220,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+ 	net_sim_cmd_until = net_sim_deny_until = 0;
+ 	view.net_cmd = false;
+ 	net_sim_calls_on = net_sim_calls = false;
++	net_sim_cfav_n = 0;
+ 	net_sim_fav_n = 3;
+ 	net_sim_fav[0] = 3100;
+ 	net_sim_fav[1] = 91;
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index a1d7f10..6379a9e 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -340,8 +340,15 @@ static const flow_t flows[] = {
+ 	{ "Hold 9: a direct network's default talkgroup, nothing sent", "net:bm nettarget:91", "long:9",
+ 	  "screen=home nettg=91 netcalls=0 tx=0", 1, false },
+ 	{ "Hold 9: nothing saved says so", "", "long:9", "screen=home toast=No_link_target_saved netcalls=0 tx=0", 1, false },
+-	{ "Hold 9: another digit is still a speed dial", "net:sx nettarget:4001", "long:8",
+-	  "screen=home toast=Speed_dial_8_unavailable netcalls=0", 1, false },
++	{ "Hold 9: another digit is still a speed dial", "net:sx nettarget:4001", "long:7",
++	  "screen=home toast=Speed_dial_7_unavailable netcalls=0", 1, false },
++	// Hold 8: talk to what was heard, in every mode (the call back key's function, dmr-networks.md 11)
++	{ "Hold 8: DMR talks to the last talkgroup heard", CALLER, "long:8", "screen=home talk=91 toast=Talking_to", 1, false },
++	{ "Hold 8: nothing heard says so", "", "long:8", "screen=home toast=No_calls netcalls=0", 1, false },
++	// The Link screen's Status row says what is linked now: the entry asked, "?" until the node's word
++	{ "Link Status: what the node was asked", "net:sx quick 9 2 ok wait:1500", "", "screen=net-link shows=3100?", 0, true },
++	// The directory's hint is the same in every list with favorites: Hold OK is there on the narrowest screen
++	{ "Net: the directory's hint names Hold fav", "net:bm", "quick 8", "screen=net-directory shows=OK_pick__Hold_fav", 2, false },
+ 	{ "Hold 9: refused as Link refuses", "net:sx net:refuse nettarget:4001", "long:9 wait:600",
+ 	  "screen=net-link shows=Can't_send netcalls=1 netlink=0 tx=0", 1, false },
+ 	{ "Hold 9: a dialed network's entry is asked for, as Link's", "net:sx nettarget:4001", "long:9 wait:1500 back",
+@@ -351,6 +358,12 @@ static const flow_t flows[] = {
+ #if CONFIG_P25
+ 	{ "Hold 9: a P25 talk group, nothing sent", "dlmode:p25 net:air nettarget:10200", "long:9",
+ 	  "screen=home airtalk=10200 netcalls=0 tx=0", 1, false },
++	{ "Hold 8: a P25 group heard is the talk group", "dlmode:p25 p25rx:3101234,7 p25rxend", "long:8",
++	  "screen=home airtalk=7 toast=Talking_to_TG_7", 1, false },
++	{ "Recent OK on P25 sets the talk group", "dlmode:p25 p25rx:3101234,7 p25rxend ok 3", "ok", "screen=home airtalk=7", 1, false },
++#if CONFIG_NXDN
++	{ "Hold 8: an NXDN group heard is the talk group", "dlmode:nxdn nxdnrx:1,3100 wait:500", "long:8", "screen=home airtalk=3100", 1, false },
++#endif
+ 	// (the trunk's own hold 9: the active talk group held, p25-trunk-manual-hold)
+ 	{ "Hold 9: a trunked channel's 9 holds its talk group, not its Link to", "p25 chkind:3,p25 up down net:air p25t:2 nettarget:10200", "long:9",
+ 	  "toast=No_active_TG netcalls=0", 1, false },
+@@ -806,6 +819,9 @@ static const flow_t flows[] = {
+ 	  "long:9", "screen=home hides=HOLD_TG shows=Control_channel", 1, false },
+ 	{ "P25T idle has no active talkgroup", "dlmode:p25 p25t:2,201",
+ 	  "long:9", "toast=No_active_TG hides=HOLD_TG", 1, false },
++	{ "P25T hold 8 holds the followed group as 9 does", "dlmode:p25 p25t:3,65001,451012500,452012500,0B4",
++	  "long:8", "screen=home shows=HOLD_TG_65001", 1, false },
++	{ "P25T hold 8 releases it again", "dlmode:p25 p25t:3,201 long:8 p25t:2", "long:8", "screen=home hides=HOLD_TG", 1, false },
+ 	{ "P25 hunt hides the old NAC", "dlmode:p25 p25t:2,201,451012500,0,A27", "p25t:1,201,451025000,0,A27",
+ 	  "screen=home shows=CC_451.025 shows=NAC_--- hides=A27 hides=451.0125", 0, false },
+ 	{ "P25 control with a decoded zero NAC", "dlmode:p25", "p25t:2,201,416250000,0,000",
+@@ -1438,10 +1454,25 @@ static const flow_t flows[] = {
+ 	{ "D-STAR home: a position, ours unknown", "dstar dlmode:dstar", "csrx:N0CALL,CQCQCQ,p", "shows=N0CALL hides=km", 0, false },
+ #endif
+ #if CONFIG_DSTAR
+-	{ "D-STAR stored channel shows fixed width in Quick", "dstar dlmode:dstar",
+-	  "quick 8 expect:toast=D-STAR_bandwidth_is_fixed wait:4000", "mode=dstar vfo=0 screen=quick shows=6.25k hides=12.5k", 2, false },
+-	{ "D-STAR VFO shows fixed width in Quick", "dstar vfokey dlmode:dstar",
+-	  "quick 8 expect:toast=D-STAR_bandwidth_is_fixed wait:4000", "mode=dstar vfo=1 screen=quick shows=6.25k hides=12.5k", 2, false },
++	// Tile 8 is the talk target in every mode: D-STAR's names what PTT calls and opens the call list
++	{ "D-STAR tile 8 names what PTT calls", "dstar dlmode:dstar", "quick down down down down down down down",
++	  "mode=dstar screen=quick shows=CQCQCQ hides=6.25k", 8, false },
++	{ "D-STAR tile 8 opens the call list", "dstar dlmode:dstar dscalls", "quick 8", "screen=net-directory count=4 focus=Q_Array", 2, false },
++	{ "D-STAR VFO tile 8 opens the call list too", "dstar vfokey dlmode:dstar dscalls", "quick 8", "vfo=1 screen=net-directory", 2, false },
++	{ "D-STAR tile 8 without a call list says so", "dstar dlmode:dstar", "quick 8", "screen=quick toast=No_D-STAR_call_list", 2, false },
++	{ "D-STAR home: CQCQCQ before anything else", "dstar dlmode:dstar", "", "screen=home shows=CQCQCQ", 0, false },
++	// One favorites rule: Hold OK adds and removes in the call list too, favorites after Search, the hint says so
++	{ "D-STAR calls: Hold OK adds a favorite", "dstar dlmode:dstar dscalls quick 8", "long:ok",
++	  "screen=net-directory toast=Added_to_favorites count=5", 1, true },
++	{ "D-STAR calls: and Hold OK on it removes it", "dstar dlmode:dstar dscalls quick 8 long:ok wait:3000", "long:ok",
++	  "screen=net-directory toast=Removed_from_favorites count=4", 1, true },
++	{ "D-STAR calls: the hint has no digits", "dstar dlmode:dstar dscalls quick 8", "",
++	  "shows=OK_pick__Hold_fav hides=0-9", 0, false },
++	{ "D-STAR Link: Type a reflector", "dstar dlmode:dstar quick 9", "", "screen=net-link shows=Type_a_reflector", 0, false },
++	{ "D-STAR Link: Status says the reflector asked", "dstar dlmode:dstar dsgw:off net:ds quick 9 2 ok wait:3000", "",
++	  "screen=net-link shows=REF001_C", 0, false },
++	{ "D-STAR hold 8 replies to the last station", "dstar dlmode:dstar csrx:QX1DST,CQCQCQ csrxend", "long:8",
++	  "screen=home toast=QX1DST", 1, false },
+ 	// Link on a D-STAR channel: always there. The radio sends the command as a destination; the gateway's own
+ 	// 20-character answer is shown as it came
+ 	{ "D-STAR Link: tile 9 on any D-STAR channel", "dstar dlmode:dstar", "quick 9 down down down", "screen=net-link count=5 focus=Parrot_(echo_test) shows=D-STAR netcalls=0", 5, false },
+@@ -2712,7 +2743,7 @@ static const flow_t flows_k[] = {
+ 	{ "K call back: a caller not in Contacts by its ID", "call:9999999,1,p wait:11000", "cbkey ptt",
+ 	  "txid=9999999 txpriv=1", 2, false },
+ 	{ "K call back: a group call names its talkgroup", CALLER, "cbkey", "talk=91 toast=Talking_to", 1, false },
+-	{ "K call back on FM: DMR only, nothing changes", CALLER "down", "cbkey", "talk=3100 toast=Call_back:_DMR", 1,
++	{ "K call back on FM: nothing heard there, nothing changes", CALLER "down", "cbkey", "talk=3100 toast=No_calls", 1,
+ 	  false },
+ 	{ "K call back skips what we sent", CALLER "ptt wait:3000", "cbkey", "talk=91 toast=Talking_to", 1, false },
+ 	{ "K call back: only our own call so far", "ptt wait:3000", "cbkey", "toast=No_calls", 1, false },
+@@ -4451,6 +4482,11 @@ static void bubble_checks(void)
+ 		static const struct { const char *name, *keys; } lists[] = {
+ 			{ "list-link-dmr", "net:bm quick 9 expect:screen=net-link expect:shows=Pick_a_talkgroup expect:shows=DIRECTORY" },
+ 			{ "list-directory-typed", "net:bm quick 8 3 1 0 expect:screen=net-directory expect:shows=310:" },
++			{ "list-directory-hint", "net:bm quick 8 expect:screen=net-directory expect:shows=OK_pick__Hold_fav" },
++#if CONFIG_DSTAR
++			{ "list-dstar-calls", "dstar dlmode:dstar dscalls quick 8 expect:screen=net-directory "
++			  "expect:shows=OK_pick__Hold_fav expect:hides=0-9" },
++#endif
+ #if CONFIG_DSTAR
+ 			{ "list-link-dstar", "dstar dlmode:dstar quick 9 expect:screen=net-link expect:shows=The_radio_calls" },
+ #endif

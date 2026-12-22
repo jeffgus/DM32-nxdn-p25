@@ -1,0 +1,2172 @@
+diff --git a/core/codeplug/net_cfg.c b/core/codeplug/net_cfg.c
+index e1e029d..a254b15 100644
+--- a/core/codeplug/net_cfg.c
++++ b/core/codeplug/net_cfg.c
+@@ -76,6 +76,20 @@ bool net_def_get(uint8_t n, net_def_t *d)
+ 	return true;
+ }
+ 
++bool net_def_new(uint8_t kind, const char *name, net_def_t *d)
++{
++	uint8_t v[31], n = 0;
++	while (n < NET_DEF_MAX && codeplug_kv_get((uint16_t)(NET_KEY_DEF + n), v, sizeof(v)) >= 0) {
++		n++;
++	}
++	memset(v, 0, sizeof(v));
++	v[0] = 1;
++	strncpy((char *)&v[2], name, NET_NAME_MAX);
++	memset(&v[22], ' ', NET_DIR_TAG);	// no directory
++	v[30] = kind;
++	return n < NET_DEF_MAX && codeplug_kv_set((uint16_t)(NET_KEY_DEF + n), v, sizeof(v)) && net_def_get(n, d);
++}
++
+ // The state record: a version, flags (bit 0 keep), then NET_STATE_SLOTS slots of the name check (2), the number (3)
+ // and a byte with the link in bits 0-1 and the slot's age in bits 2-7
+ #define STATE_LEN	(2u + 6u * NET_STATE_SLOTS)
+@@ -192,8 +206,9 @@ bool net_bind_get(uint16_t ch, const char *name, net_bind_t *b, net_def_t *d)
+ {
+ 	net_def_t def;
+ 	net_def_t *got = d != NULL ? d : &def;
+-	// (no network, NET_NONE: a link target only. The D-STAR call list is every D-STAR channel's, no channel's network)
+-	return net_bind_read(ch, name, b) && net_def_get(b->net, got) && got->kind != NET_KIND_CALLS;
++	// (no network, NET_NONE: a link target only. The D-STAR call list and the M17 list are every channel's of the mode,
++	// no channel's network)
++	return net_bind_read(ch, name, b) && net_def_get(b->net, got) && got->kind < NET_KIND_CALLS;
+ }
+ 
+ static uint32_t pow10u(uint8_t w)
+diff --git a/core/codeplug/net_cfg.h b/core/codeplug/net_cfg.h
+index cbf3b25..195fd8c 100644
+--- a/core/codeplug/net_cfg.h
++++ b/core/codeplug/net_cfg.h
+@@ -25,6 +25,7 @@
+ #define NET_MODE_DSTAR		8u
+ #define NET_KEY_DS_DEFAULT	15		// a command's key time, tenths of a second
+ #define NET_KIND_CALLS		3		// D-STAR call signs to call (call routing): one list for every D-STAR channel
++#define NET_KIND_M17		4		// M17 reflectors and modules: one list for every M17 channel (its favorites)
+ #define NET_ID_MAX		16776415u	// the largest DMR ID (CODEPLUG_DMR_ID_MAX)
+ #define NET_LINK_TEXT		9		// a binding's link target as text: an M17 reflector and module, "M17-USA A"
+ 
+@@ -38,7 +39,8 @@ typedef struct {
+ 	uint16_t check;			// the name's check (codeplug_name_check): what saved state remembers it by
+ 	uint32_t own_id;		// this radio's ID on the network, 0 = the radio's own
+ 	char tag[NET_DIR_TAG];		// the directory's tag, all spaces = none
+-	uint8_t kind;			// 0 talkgroups, 1 reflectors, 2 reflectors with modules, 3 D-STAR calls (NET_KIND_CALLS)
++	uint8_t kind;			// 0 talkgroups, 1 reflectors, 2 reflectors with modules, 3 D-STAR calls (NET_KIND_CALLS),
++					// 4 M17 reflectors (NET_KIND_M17)
+ 	bool dialed;			// picking an entry calls its number, then PTT uses gateway
+ 	bool slot_locked;
+ 	uint8_t modes;			// NET_MODE_ bits: the modes it is for, 0 = any its kind allows
+@@ -77,6 +79,9 @@ bool net_state_get(uint16_t check, uint32_t *tg, net_link_t *link);
+ bool net_state_set(uint16_t check, uint32_t tg, net_link_t link);
+ // Definition n. False: none, or not a record this build reads
+ bool net_def_get(uint8_t n, net_def_t *d);
++// A definition of kind named name with no directory, written in the first free record (an M17 channel's first favorite
++// where the loader wrote no M17 list: dmr-networks.md 9.5). False: no record free, or the write failed
++bool net_def_new(uint8_t kind, const char *name, net_def_t *d);
+ // The live binding of channel ch (1-based) whose name is name: false when there is none, its name check is another
+ // name's, or its network has no definition (d is filled when true; d may be NULL)
+ bool net_bind_get(uint16_t ch, const char *name, net_bind_t *b, net_def_t *d);
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index d1ad746..c513d2d 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -82,7 +82,7 @@ msgctxt "TALK_TOAST_TALKING_TO"
+ msgid "Talking to "
+ msgstr "Hablando a "
+ 
+-#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_screens.c
++#: core/ui/ui_app.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "EMPTY_NO_CALLS_HEARD"
+ msgid "No calls heard yet"
+ msgstr "Aún no se recibieron llamadas"
+@@ -1742,7 +1742,7 @@ msgctxt "DUAL_TITLE_ZONE_FOR"
+ msgid "Zone for"
+ msgstr "Zona para"
+ 
+-#: core/ui/ui_dual.c core/ui/ui_menus.c core/ui/ui_net.c
++#: core/ui/ui_dual.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_net.c
+ msgctxt "HINT_OK_PICK_BACK"
+ msgid "OK pick  Back"
+ msgstr "OK elegir  Atrás"
+@@ -2032,40 +2032,45 @@ msgctxt "WX_SAY_CANT_SEND"
+ msgid "Can't send now: channel in use, or no transmit here"
+ msgstr "No se puede enviar: canal en uso o sin transmisión aquí"
+ 
+-#: core/ui/ui_m17.c
+-msgctxt "M17_BODY_HELP"
+-msgid "Link, Info and Unlink transmit briefly."
+-msgstr "Enlazar, Info y Desenlazar transmiten brevemente."
++#: core/ui/ui_m17.c core/ui/ui_net.c
++msgctxt "NET_BODY_DIALED"
++msgid "The radio calls the node itself. PTT only talks."
++msgstr "La radio llama al nodo por sí sola. PTT solo habla."
+ 
+-#: core/ui/ui_m17.c core/ui/ui_menus.c
+-msgctxt "CHAN_LABEL_DEST"
+-msgid "Destination"
+-msgstr "Destino"
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_ROW_STATUS"
++msgid "Status"
++msgstr "Estado"
+ 
+-#: core/ui/ui_m17.c
+-msgctxt "M17_ROW_ALL"
+-msgid "Call everyone"
+-msgstr "Llamar a todos"
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_TITLE_DIRECTORY"
++msgid "Directory"
++msgstr "Directorio"
++
++#: core/ui/ui_m17.c core/ui/ui_net.c
++msgctxt "NET_ROW_TYPE_REFLECTOR"
++msgid "Type a reflector"
++msgstr "Escribir un reflector"
++
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_ROW_DISCONNECT"
++msgid "Disconnect"
++msgstr "Desconectar"
+ 
+ #: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "M17_ROW_ECHO"
+ msgid "Parrot (echo test)"
+ msgstr "Prueba de eco"
+ 
+-#: core/ui/ui_m17.c
+-msgctxt "M17_ROW_LINK"
+-msgid "Link reflector"
+-msgstr "Enlazar reflector"
+-
+-#: core/ui/ui_m17.c
+-msgctxt "M17_ROW_INFO"
+-msgid "Gateway info"
+-msgstr "Info del gateway"
++#: core/ui/ui_m17.c core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_DEST"
++msgid "Destination"
++msgstr "Destino"
+ 
+ #: core/ui/ui_m17.c
+-msgctxt "M17_ROW_UNLINK"
+-msgid "Unlink"
+-msgstr "Desenlazar"
++msgctxt "M17_ROW_ALL"
++msgid "Call everyone"
++msgstr "Llamar a todos"
+ 
+ #: core/ui/ui_m17.c core/ui/ui_menus.c
+ msgctxt "M17_WHY_REFLECTOR_NAME"
+@@ -2077,10 +2082,10 @@ msgctxt "M17_TOAST_ECHO"
+ msgid "PTT and talk: it plays back"
+ msgstr "PTT y habla: lo repite"
+ 
+-#: core/ui/ui_m17.c core/ui/ui_wiresx.c
+-msgctxt "HINT_1_6_PICK_BACK"
+-msgid "1-6 pick  Back"
+-msgstr "1-6 elegir  Atrás"
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_TITLE_LINK"
++msgid "Link"
++msgstr "Enlace"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "HUB_ROW_LAST_CALLER"
+@@ -6277,11 +6282,6 @@ msgctxt "NET_HINT_DIRECTORY"
+ msgid "OK pick  Hold fav  0-9 number"
+ msgstr "OK elegir  Mant. fav  0-9 número"
+ 
+-#: core/ui/ui_net.c core/ui/ui_wiresx.c
+-msgctxt "NET_TITLE_DIRECTORY"
+-msgid "Directory"
+-msgstr "Directorio"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_SEARCHING"
+ msgid "Searching..."
+@@ -6312,31 +6312,16 @@ msgctxt "NET_SAY_SENT"
+ msgid "Asked. The node answers by voice."
+ msgstr "Enviado. El nodo responde por voz."
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_BODY_DIALED"
+-msgid "The radio calls the node itself. PTT only talks."
+-msgstr "La radio llama al nodo por sí sola. PTT solo habla."
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_DIRECT"
+ msgid "Pick a talkgroup, then PTT."
+ msgstr "Elige un grupo y pulsa PTT."
+ 
+-#: core/ui/ui_net.c core/ui/ui_wiresx.c
+-msgctxt "NET_ROW_STATUS"
+-msgid "Status"
+-msgstr "Estado"
+-
+ #: core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "NET_ROW_DIAL"
+ msgid "Dial a number"
+ msgstr "Marcar un número"
+ 
+-#: core/ui/ui_net.c core/ui/ui_wiresx.c
+-msgctxt "NET_ROW_DISCONNECT"
+-msgid "Disconnect"
+-msgstr "Desconectar"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_ROW_KEEP"
+ msgid "Keep talkgroup"
+@@ -6352,11 +6337,6 @@ msgctxt "NET_ROW_LEAVE"
+ msgid "Leave group"
+ msgstr "Salir del grupo"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_ROW_TYPE_REFLECTOR"
+-msgid "Type a reflector"
+-msgstr "Escribir un reflector"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_TYPE_NUMBER"
+ msgid "Type the number, then OK"
+@@ -6372,11 +6352,6 @@ msgctxt "NET_TOAST_KEEP_OFF"
+ msgid "Each repeater's default"
+ msgstr "El predeterminado de cada repetidor"
+ 
+-#: core/ui/ui_net.c core/ui/ui_wiresx.c
+-msgctxt "NET_TITLE_LINK"
+-msgid "Link"
+-msgstr "Enlace"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_WHY_NO_CALLS"
+ msgid "No D-STAR call list"
+@@ -7912,6 +7887,11 @@ msgctxt "YSF_WX_REJECT_STILL_LINKED"
+ msgid "Still linked"
+ msgstr "Sigue conectado"
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "HINT_1_6_PICK_BACK"
++msgid "1-6 pick  Back"
++msgstr "1-6 elegir  Atrás"
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ALL_ROOMS"
+ msgid "All rooms"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index 63c011e..a93eba3 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -82,7 +82,7 @@ msgctxt "TALK_TOAST_TALKING_TO"
+ msgid "Talking to "
+ msgstr "Parle avec "
+ 
+-#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_screens.c
++#: core/ui/ui_app.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "EMPTY_NO_CALLS_HEARD"
+ msgid "No calls heard yet"
+ msgstr "Aucun appel reçu"
+@@ -1742,7 +1742,7 @@ msgctxt "DUAL_TITLE_ZONE_FOR"
+ msgid "Zone for"
+ msgstr "Zone pour"
+ 
+-#: core/ui/ui_dual.c core/ui/ui_menus.c core/ui/ui_net.c
++#: core/ui/ui_dual.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_net.c
+ msgctxt "HINT_OK_PICK_BACK"
+ msgid "OK pick  Back"
+ msgstr "OK choix  Retour"
+@@ -2032,40 +2032,45 @@ msgctxt "WX_SAY_CANT_SEND"
+ msgid "Can't send now: channel in use, or no transmit here"
+ msgstr "Envoi impossible : canal occupé ou pas d'émission ici"
+ 
+-#: core/ui/ui_m17.c
+-msgctxt "M17_BODY_HELP"
+-msgid "Link, Info and Unlink transmit briefly."
+-msgstr "Lier, Info et Délier émettent brièvement."
++#: core/ui/ui_m17.c core/ui/ui_net.c
++msgctxt "NET_BODY_DIALED"
++msgid "The radio calls the node itself. PTT only talks."
++msgstr "La radio appelle le noeud elle-même. PTT ne fait que parler."
+ 
+-#: core/ui/ui_m17.c core/ui/ui_menus.c
+-msgctxt "CHAN_LABEL_DEST"
+-msgid "Destination"
+-msgstr "Destination"
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_ROW_STATUS"
++msgid "Status"
++msgstr "État"
+ 
+-#: core/ui/ui_m17.c
+-msgctxt "M17_ROW_ALL"
+-msgid "Call everyone"
+-msgstr "Appeler tous"
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_TITLE_DIRECTORY"
++msgid "Directory"
++msgstr "Annuaire"
++
++#: core/ui/ui_m17.c core/ui/ui_net.c
++msgctxt "NET_ROW_TYPE_REFLECTOR"
++msgid "Type a reflector"
++msgstr "Saisir un réflecteur"
++
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_ROW_DISCONNECT"
++msgid "Disconnect"
++msgstr "Déconnecter"
+ 
+ #: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "M17_ROW_ECHO"
+ msgid "Parrot (echo test)"
+ msgstr "Test d'écho"
+ 
+-#: core/ui/ui_m17.c
+-msgctxt "M17_ROW_LINK"
+-msgid "Link reflector"
+-msgstr "Lier un réflecteur"
+-
+-#: core/ui/ui_m17.c
+-msgctxt "M17_ROW_INFO"
+-msgid "Gateway info"
+-msgstr "Info passerelle"
++#: core/ui/ui_m17.c core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_DEST"
++msgid "Destination"
++msgstr "Destination"
+ 
+ #: core/ui/ui_m17.c
+-msgctxt "M17_ROW_UNLINK"
+-msgid "Unlink"
+-msgstr "Délier"
++msgctxt "M17_ROW_ALL"
++msgid "Call everyone"
++msgstr "Appeler tous"
+ 
+ #: core/ui/ui_m17.c core/ui/ui_menus.c
+ msgctxt "M17_WHY_REFLECTOR_NAME"
+@@ -2077,10 +2082,10 @@ msgctxt "M17_TOAST_ECHO"
+ msgid "PTT and talk: it plays back"
+ msgstr "PTT et parlez : il le rejoue"
+ 
+-#: core/ui/ui_m17.c core/ui/ui_wiresx.c
+-msgctxt "HINT_1_6_PICK_BACK"
+-msgid "1-6 pick  Back"
+-msgstr "1-6 choix  Retour"
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_TITLE_LINK"
++msgid "Link"
++msgstr "Lien"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "HUB_ROW_LAST_CALLER"
+@@ -6277,11 +6282,6 @@ msgctxt "NET_HINT_DIRECTORY"
+ msgid "OK pick  Hold fav  0-9 number"
+ msgstr "OK choisir  Long fav  0-9 numéro"
+ 
+-#: core/ui/ui_net.c core/ui/ui_wiresx.c
+-msgctxt "NET_TITLE_DIRECTORY"
+-msgid "Directory"
+-msgstr "Annuaire"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_SEARCHING"
+ msgid "Searching..."
+@@ -6312,31 +6312,16 @@ msgctxt "NET_SAY_SENT"
+ msgid "Asked. The node answers by voice."
+ msgstr "Envoyé. Le noeud répond par la voix."
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_BODY_DIALED"
+-msgid "The radio calls the node itself. PTT only talks."
+-msgstr "La radio appelle le noeud elle-même. PTT ne fait que parler."
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_DIRECT"
+ msgid "Pick a talkgroup, then PTT."
+ msgstr "Choisissez un groupe, puis PTT."
+ 
+-#: core/ui/ui_net.c core/ui/ui_wiresx.c
+-msgctxt "NET_ROW_STATUS"
+-msgid "Status"
+-msgstr "État"
+-
+ #: core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "NET_ROW_DIAL"
+ msgid "Dial a number"
+ msgstr "Composer un numéro"
+ 
+-#: core/ui/ui_net.c core/ui/ui_wiresx.c
+-msgctxt "NET_ROW_DISCONNECT"
+-msgid "Disconnect"
+-msgstr "Déconnecter"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_ROW_KEEP"
+ msgid "Keep talkgroup"
+@@ -6352,11 +6337,6 @@ msgctxt "NET_ROW_LEAVE"
+ msgid "Leave group"
+ msgstr "Quitter le groupe"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_ROW_TYPE_REFLECTOR"
+-msgid "Type a reflector"
+-msgstr "Saisir un réflecteur"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_TYPE_NUMBER"
+ msgid "Type the number, then OK"
+@@ -6372,11 +6352,6 @@ msgctxt "NET_TOAST_KEEP_OFF"
+ msgid "Each repeater's default"
+ msgstr "Celui par défaut de chaque relais"
+ 
+-#: core/ui/ui_net.c core/ui/ui_wiresx.c
+-msgctxt "NET_TITLE_LINK"
+-msgid "Link"
+-msgstr "Lien"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_WHY_NO_CALLS"
+ msgid "No D-STAR call list"
+@@ -7912,6 +7887,11 @@ msgctxt "YSF_WX_REJECT_STILL_LINKED"
+ msgid "Still linked"
+ msgstr "Toujours lié"
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "HINT_1_6_PICK_BACK"
++msgid "1-6 pick  Back"
++msgstr "1-6 choix  Retour"
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ALL_ROOMS"
+ msgid "All rooms"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index 0a49495..0baa117 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -82,7 +82,7 @@ msgctxt "TALK_TOAST_TALKING_TO"
+ msgid "Talking to "
+ msgstr "Parli con "
+ 
+-#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_screens.c
++#: core/ui/ui_app.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "EMPTY_NO_CALLS_HEARD"
+ msgid "No calls heard yet"
+ msgstr "Nessuna chiamata ancora"
+@@ -1742,7 +1742,7 @@ msgctxt "DUAL_TITLE_ZONE_FOR"
+ msgid "Zone for"
+ msgstr "Zona per"
+ 
+-#: core/ui/ui_dual.c core/ui/ui_menus.c core/ui/ui_net.c
++#: core/ui/ui_dual.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_net.c
+ msgctxt "HINT_OK_PICK_BACK"
+ msgid "OK pick  Back"
+ msgstr "OK scegli  Indietro"
+@@ -2032,40 +2032,45 @@ msgctxt "WX_SAY_CANT_SEND"
+ msgid "Can't send now: channel in use, or no transmit here"
+ msgstr "Impossibile inviare: canale in uso o trasmissione non ammessa"
+ 
+-#: core/ui/ui_m17.c
+-msgctxt "M17_BODY_HELP"
+-msgid "Link, Info and Unlink transmit briefly."
+-msgstr "Collega, Info e Scollega trasmettono brevemente."
++#: core/ui/ui_m17.c core/ui/ui_net.c
++msgctxt "NET_BODY_DIALED"
++msgid "The radio calls the node itself. PTT only talks."
++msgstr "La radio chiama il nodo da sola. PTT parla soltanto."
+ 
+-#: core/ui/ui_m17.c core/ui/ui_menus.c
+-msgctxt "CHAN_LABEL_DEST"
+-msgid "Destination"
+-msgstr "Destinazione"
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_ROW_STATUS"
++msgid "Status"
++msgstr "Stato"
+ 
+-#: core/ui/ui_m17.c
+-msgctxt "M17_ROW_ALL"
+-msgid "Call everyone"
+-msgstr "Chiama tutti"
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_TITLE_DIRECTORY"
++msgid "Directory"
++msgstr "Elenco"
++
++#: core/ui/ui_m17.c core/ui/ui_net.c
++msgctxt "NET_ROW_TYPE_REFLECTOR"
++msgid "Type a reflector"
++msgstr "Digita un riflettore"
++
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_ROW_DISCONNECT"
++msgid "Disconnect"
++msgstr "Disconnetti"
+ 
+ #: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "M17_ROW_ECHO"
+ msgid "Parrot (echo test)"
+ msgstr "Prova eco"
+ 
+-#: core/ui/ui_m17.c
+-msgctxt "M17_ROW_LINK"
+-msgid "Link reflector"
+-msgstr "Collega riflettore"
+-
+-#: core/ui/ui_m17.c
+-msgctxt "M17_ROW_INFO"
+-msgid "Gateway info"
+-msgstr "Info gateway"
++#: core/ui/ui_m17.c core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_DEST"
++msgid "Destination"
++msgstr "Destinazione"
+ 
+ #: core/ui/ui_m17.c
+-msgctxt "M17_ROW_UNLINK"
+-msgid "Unlink"
+-msgstr "Scollega"
++msgctxt "M17_ROW_ALL"
++msgid "Call everyone"
++msgstr "Chiama tutti"
+ 
+ #: core/ui/ui_m17.c core/ui/ui_menus.c
+ msgctxt "M17_WHY_REFLECTOR_NAME"
+@@ -2077,10 +2082,10 @@ msgctxt "M17_TOAST_ECHO"
+ msgid "PTT and talk: it plays back"
+ msgstr "PTT e parla: lo ripete"
+ 
+-#: core/ui/ui_m17.c core/ui/ui_wiresx.c
+-msgctxt "HINT_1_6_PICK_BACK"
+-msgid "1-6 pick  Back"
+-msgstr "1-6 scegli  Indietro"
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_TITLE_LINK"
++msgid "Link"
++msgstr "Link"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "HUB_ROW_LAST_CALLER"
+@@ -6277,11 +6282,6 @@ msgctxt "NET_HINT_DIRECTORY"
+ msgid "OK pick  Hold fav  0-9 number"
+ msgstr "OK scegli  Tieni pref  0-9 numero"
+ 
+-#: core/ui/ui_net.c core/ui/ui_wiresx.c
+-msgctxt "NET_TITLE_DIRECTORY"
+-msgid "Directory"
+-msgstr "Elenco"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_SEARCHING"
+ msgid "Searching..."
+@@ -6312,31 +6312,16 @@ msgctxt "NET_SAY_SENT"
+ msgid "Asked. The node answers by voice."
+ msgstr "Inviato. Il nodo risponde a voce."
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_BODY_DIALED"
+-msgid "The radio calls the node itself. PTT only talks."
+-msgstr "La radio chiama il nodo da sola. PTT parla soltanto."
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_DIRECT"
+ msgid "Pick a talkgroup, then PTT."
+ msgstr "Scegli un gruppo, poi PTT."
+ 
+-#: core/ui/ui_net.c core/ui/ui_wiresx.c
+-msgctxt "NET_ROW_STATUS"
+-msgid "Status"
+-msgstr "Stato"
+-
+ #: core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "NET_ROW_DIAL"
+ msgid "Dial a number"
+ msgstr "Componi un numero"
+ 
+-#: core/ui/ui_net.c core/ui/ui_wiresx.c
+-msgctxt "NET_ROW_DISCONNECT"
+-msgid "Disconnect"
+-msgstr "Disconnetti"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_ROW_KEEP"
+ msgid "Keep talkgroup"
+@@ -6352,11 +6337,6 @@ msgctxt "NET_ROW_LEAVE"
+ msgid "Leave group"
+ msgstr "Esci dal gruppo"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_ROW_TYPE_REFLECTOR"
+-msgid "Type a reflector"
+-msgstr "Digita un riflettore"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_TYPE_NUMBER"
+ msgid "Type the number, then OK"
+@@ -6372,11 +6352,6 @@ msgctxt "NET_TOAST_KEEP_OFF"
+ msgid "Each repeater's default"
+ msgstr "Quello predefinito di ogni ripetitore"
+ 
+-#: core/ui/ui_net.c core/ui/ui_wiresx.c
+-msgctxt "NET_TITLE_LINK"
+-msgid "Link"
+-msgstr "Link"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_WHY_NO_CALLS"
+ msgid "No D-STAR call list"
+@@ -7912,6 +7887,11 @@ msgctxt "YSF_WX_REJECT_STILL_LINKED"
+ msgid "Still linked"
+ msgstr "Ancora connesso"
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "HINT_1_6_PICK_BACK"
++msgid "1-6 pick  Back"
++msgstr "1-6 scegli  Indietro"
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ALL_ROOMS"
+ msgid "All rooms"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index cc2ef28..7beeb51 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -84,7 +84,7 @@ msgctxt "TALK_TOAST_TALKING_TO"
+ msgid "Talking to "
+ msgstr "正在呼叫 "
+ 
+-#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_screens.c
++#: core/ui/ui_app.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "EMPTY_NO_CALLS_HEARD"
+ msgid "No calls heard yet"
+ msgstr "暂无通话记录"
+@@ -1744,7 +1744,7 @@ msgctxt "DUAL_TITLE_ZONE_FOR"
+ msgid "Zone for"
+ msgstr "区域为"
+ 
+-#: core/ui/ui_dual.c core/ui/ui_menus.c core/ui/ui_net.c
++#: core/ui/ui_dual.c core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_net.c
+ msgctxt "HINT_OK_PICK_BACK"
+ msgid "OK pick  Back"
+ msgstr "OK 选  返回"
+@@ -2034,40 +2034,45 @@ msgctxt "WX_SAY_CANT_SEND"
+ msgid "Can't send now: channel in use, or no transmit here"
+ msgstr "现在无法发送：信道忙或此处不能发射"
+ 
+-#: core/ui/ui_m17.c
+-msgctxt "M17_BODY_HELP"
+-msgid "Link, Info and Unlink transmit briefly."
+-msgstr "连接、信息和断开会快速发射。"
++#: core/ui/ui_m17.c core/ui/ui_net.c
++msgctxt "NET_BODY_DIALED"
++msgid "The radio calls the node itself. PTT only talks."
++msgstr "电台自行呼叫站点。PTT 仅通话。"
+ 
+-#: core/ui/ui_m17.c core/ui/ui_menus.c
+-msgctxt "CHAN_LABEL_DEST"
+-msgid "Destination"
+-msgstr "目标"
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_ROW_STATUS"
++msgid "Status"
++msgstr "状态"
+ 
+-#: core/ui/ui_m17.c
+-msgctxt "M17_ROW_ALL"
+-msgid "Call everyone"
+-msgstr "呼叫所有人"
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_TITLE_DIRECTORY"
++msgid "Directory"
++msgstr "目录"
++
++#: core/ui/ui_m17.c core/ui/ui_net.c
++msgctxt "NET_ROW_TYPE_REFLECTOR"
++msgid "Type a reflector"
++msgstr "输入服务器"
++
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_ROW_DISCONNECT"
++msgid "Disconnect"
++msgstr "断开"
+ 
+ #: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "M17_ROW_ECHO"
+ msgid "Parrot (echo test)"
+ msgstr "回声测试"
+ 
+-#: core/ui/ui_m17.c
+-msgctxt "M17_ROW_LINK"
+-msgid "Link reflector"
+-msgstr "连接服务器"
+-
+-#: core/ui/ui_m17.c
+-msgctxt "M17_ROW_INFO"
+-msgid "Gateway info"
+-msgstr "网关信息"
++#: core/ui/ui_m17.c core/ui/ui_menus.c
++msgctxt "CHAN_LABEL_DEST"
++msgid "Destination"
++msgstr "目标"
+ 
+ #: core/ui/ui_m17.c
+-msgctxt "M17_ROW_UNLINK"
+-msgid "Unlink"
+-msgstr "断开"
++msgctxt "M17_ROW_ALL"
++msgid "Call everyone"
++msgstr "呼叫所有人"
+ 
+ #: core/ui/ui_m17.c core/ui/ui_menus.c
+ msgctxt "M17_WHY_REFLECTOR_NAME"
+@@ -2079,10 +2084,10 @@ msgctxt "M17_TOAST_ECHO"
+ msgid "PTT and talk: it plays back"
+ msgstr "按 PTT 说话：会回放"
+ 
+-#: core/ui/ui_m17.c core/ui/ui_wiresx.c
+-msgctxt "HINT_1_6_PICK_BACK"
+-msgid "1-6 pick  Back"
+-msgstr "1-6 选  返回"
++#: core/ui/ui_m17.c core/ui/ui_net.c core/ui/ui_wiresx.c
++msgctxt "NET_TITLE_LINK"
++msgid "Link"
++msgstr "连接"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "HUB_ROW_LAST_CALLER"
+@@ -6279,11 +6284,6 @@ msgctxt "NET_HINT_DIRECTORY"
+ msgid "OK pick  Hold fav  0-9 number"
+ msgstr "OK 选择  长按收藏  0-9 号码"
+ 
+-#: core/ui/ui_net.c core/ui/ui_wiresx.c
+-msgctxt "NET_TITLE_DIRECTORY"
+-msgid "Directory"
+-msgstr "目录"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_SEARCHING"
+ msgid "Searching..."
+@@ -6314,31 +6314,16 @@ msgctxt "NET_SAY_SENT"
+ msgid "Asked. The node answers by voice."
+ msgstr "已发送。站点用语音回答。"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_BODY_DIALED"
+-msgid "The radio calls the node itself. PTT only talks."
+-msgstr "电台自行呼叫站点。PTT 仅通话。"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_BODY_DIRECT"
+ msgid "Pick a talkgroup, then PTT."
+ msgstr "选择通话组，然后按 PTT。"
+ 
+-#: core/ui/ui_net.c core/ui/ui_wiresx.c
+-msgctxt "NET_ROW_STATUS"
+-msgid "Status"
+-msgstr "状态"
+-
+ #: core/ui/ui_net.c core/ui/ui_wiresx.c
+ msgctxt "NET_ROW_DIAL"
+ msgid "Dial a number"
+ msgstr "输入号码"
+ 
+-#: core/ui/ui_net.c core/ui/ui_wiresx.c
+-msgctxt "NET_ROW_DISCONNECT"
+-msgid "Disconnect"
+-msgstr "断开"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_ROW_KEEP"
+ msgid "Keep talkgroup"
+@@ -6354,11 +6339,6 @@ msgctxt "NET_ROW_LEAVE"
+ msgid "Leave group"
+ msgstr "退出组"
+ 
+-#: core/ui/ui_net.c
+-msgctxt "NET_ROW_TYPE_REFLECTOR"
+-msgid "Type a reflector"
+-msgstr "输入服务器"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_TOAST_TYPE_NUMBER"
+ msgid "Type the number, then OK"
+@@ -6374,11 +6354,6 @@ msgctxt "NET_TOAST_KEEP_OFF"
+ msgid "Each repeater's default"
+ msgstr "中继的默认"
+ 
+-#: core/ui/ui_net.c core/ui/ui_wiresx.c
+-msgctxt "NET_TITLE_LINK"
+-msgid "Link"
+-msgstr "连接"
+-
+ #: core/ui/ui_net.c
+ msgctxt "NET_WHY_NO_CALLS"
+ msgid "No D-STAR call list"
+@@ -7914,6 +7889,11 @@ msgctxt "YSF_WX_REJECT_STILL_LINKED"
+ msgid "Still linked"
+ msgstr "未断开连接"
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "HINT_1_6_PICK_BACK"
++msgid "1-6 pick  Back"
++msgstr "1-6 选  返回"
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ALL_ROOMS"
+ msgid "All rooms"
+diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
+index cf47378..eec9dff 100644
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -2678,7 +2678,7 @@ static void quick_activate(int tile)
+ 		break;
+ #if CONFIG_M17
+ 	case QT_M17_DEST:
+-		ui_m17_open();
++		ui_m17_dest_open();	// (the talk target; tile 9 is Link)
+ 		break;
+ #endif
+ #if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF || CONFIG_M17
+@@ -3452,14 +3452,6 @@ bool ui_air_talk_heard(const ui_recent_t *r)
+ }
+ #endif
+ 
+-#if CONFIG_M17
+-// The M17 destination := the last caller heard (ui_m17.c); this stands in where that file has none
+-__attribute__((weak)) void ui_m17_talk_to_heard(void)
+-{
+-	ui_toast(TR(EMPTY_NO_CALLS_HEARD, "No calls heard yet"));
+-}
+-#endif
+-
+ // A trunked P25 channel: hold the talk group followed now, or release the one held (the fork's hold 9). false: not
+ // such a channel
+ static bool p25_trunk_hold(void)
+diff --git a/core/ui/ui_m17.c b/core/ui/ui_m17.c
+index f78c156..3e52e13 100644
+--- a/core/ui/ui_m17.c
++++ b/core/ui/ui_m17.c
+@@ -78,7 +78,52 @@ bool ui_m17_tick(uint32_t now)
+ 	return true;
+ }
+ 
+-enum { GR_DEST, GR_ALL, GR_ECHO, GR_LINK, GR_INFO, GR_UNLINK, GR_COUNT };
++static bool m17_here(void)
++{
++	if (ui_view()->ch.mode == RADIO_MODE_M17)
++		return true;
++	ui_toast(TR(M17_WHY_M17_ONLY, "On an M17 channel only"));
++	return false;
++}
++
++#if CONFIG_DMR_NETWORKS
++// A character of a reflector's name in base 36, digits first; -1: none
++static int b36(char c)
++{
++	return c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'Z' ? c - 'A' + 10 : c >= 'a' && c <= 'z' ? c - 'a' + 10 : -1;
++}
++
++uint32_t ui_m17_refl_number(const char *t)
++{
++	uint32_t v = 0;
++	if (strlen(t) != M17_CALLSIGN_LEN || memcmp(t, "M17-", 4) != 0 || t[7] != ' ' || b36(t[8]) < 10)
++		return 0;
++	for (int i = 4; i < 7; i++) {
++		int d = b36(t[i]);
++		if (d < 0)
++			return 0;
++		v = v * 36u + (uint32_t)d;
++	}
++	return v * 100u + (uint32_t)b36(t[8]) - 9u;
++}
++
++void ui_m17_refl_text(uint32_t number, char out[10])
++{
++	uint32_t v = number / 100u, mod = number % 100u;
++	out[0] = '\0';
++	if (mod < 1 || mod > 26 || v >= 36u * 36u * 36u)
++		return;
++	memcpy(out, "M17-", 4);
++	for (int i = 6; i >= 4; i--, v /= 36u)
++		out[i] = (char)(v % 36u < 10u ? '0' + v % 36u : 'A' + v % 36u - 10u);
++	out[7] = ' ';
++	out[8] = (char)('A' + mod - 1u);
++	out[9] = '\0';
++}
++#endif
++
++// Link, the rows of every mode's Link screen (dmr-networks.md 7) and M17's two destinations
++enum { GR_STATUS, GR_DIR, GR_DIAL, GR_UNLINK, GR_ECHO, GR_DEST, GR_ALL, GR_COUNT };
+ 
+ static uint16_t gw_count(void) { return GR_COUNT; }
+ 
+@@ -88,47 +133,53 @@ static const char *gw_body(void)
+ 	case GW_SAY_SENDING: return TR(M17_SAY_SENDING, "Sending...");
+ 	case GW_SAY_SENT: return TR(M17_SAY_SENT, "Asked. The gateway answers by voice.");
+ 	case GW_SAY_REFUSED: return TR(WX_SAY_CANT_SEND, "Can't send now: channel in use, or no transmit here");
+-	default: return TR(M17_BODY_HELP, "Link, Info and Unlink transmit briefly.");
++	default: return TR(NET_BODY_DIALED, "The radio calls the node itself. PTT only talks.");
+ 	}
+ }
+ 
+ static void gw_item(uint16_t i, ui_item_t *it)
+ {
+ 	static const tr_id_t names[GR_COUNT] = {
+-		[GR_DEST] = TRN(CHAN_LABEL_DEST, "Destination"),
+-		[GR_ALL] = TRN(M17_ROW_ALL, "Call everyone"), [GR_ECHO] = TRN(M17_ROW_ECHO, "Parrot (echo test)"),
+-		[GR_LINK] = TRN(M17_ROW_LINK, "Link reflector"), [GR_INFO] = TRN(M17_ROW_INFO, "Gateway info"),
+-		[GR_UNLINK] = TRN(M17_ROW_UNLINK, "Unlink"),
++		[GR_STATUS] = TRN(NET_ROW_STATUS, "Status"), [GR_DIR] = TRN(NET_TITLE_DIRECTORY, "Directory"),
++		[GR_DIAL] = TRN(NET_ROW_TYPE_REFLECTOR, "Type a reflector"), [GR_UNLINK] = TRN(NET_ROW_DISCONNECT, "Disconnect"),
++		[GR_ECHO] = TRN(M17_ROW_ECHO, "Parrot (echo test)"), [GR_DEST] = TRN(CHAN_LABEL_DEST, "Destination"),
++		[GR_ALL] = TRN(M17_ROW_ALL, "Call everyone"),
+ 	};
+ 	const radio_view_t *v = ui_view();
++	sbuf_t b;
+ 
+ 	if (i >= GR_COUNT)
+ 		return;
+ 	str_copy(it->label, sizeof it->label, tr(names[i]));
+ 	item_num_set(it, (uint16_t)(i + 1u));
+-	if (i == GR_DEST)
+-		str_copy(it->value, sizeof it->value, v->m17.talk);
++	sb_init(&b, it->value, sizeof it->value);
++	if (i == GR_STATUS)
++		(void)ui_link_text(v, &b, true);	// the reflector asked, "USA A?" (as tile 9)
++	else if (i == GR_DEST)
++		sb_str(&b, v->m17.talk);
+ 	else if (i == GR_ALL)
+-		str_copy(it->value, sizeof it->value, M17_DEST_ALL);
++		sb_str(&b, M17_DEST_ALL);
+ 	else if (i == GR_ECHO)
+-		str_copy(it->value, sizeof it->value, "ECHO");
+-	else if (i == GR_LINK)
+-		str_copy(it->value, sizeof it->value, gw.refl);
+-	if ((i == GR_DEST || i == GR_LINK) && !M17_TEXT)
++		sb_str(&b, "ECHO");
++	else if (i == GR_DIAL)
++		sb_str(&b, gw.refl);
++	if (((i == GR_DEST || i == GR_DIAL) && !M17_TEXT) || (i == GR_DIR && !CONFIG_DMR_NETWORKS))
+ 		it->flags |= UI_ITEM_DIM;
+ }
+ 
+-static void dest_set(const char *dest)
++static bool dest_set(const char *dest)
+ {
+-	if (!ui_svc_m17_destination(dest))
++	bool ok = ui_svc_m17_destination(dest);
++	if (!ok)
+ 		ui_toast(TR(M17_WHY_M17_ONLY, "On an M17 channel only"));
+ 	ui_dirty();
++	return ok;
+ }
+ 
+ #if M17_TEXT
+ static void dest_kept(void)
+ {
+-	dest_set(gw.dest);
++	(void)dest_set(gw.dest);
+ }
+ 
+ // A reflector's name is all nine characters, its module the last ("M17-USA A"): what a gateway looks up
+@@ -146,7 +197,7 @@ static void link_kept(void)
+ #endif
+ 
+ #if CONFIG_DMR_NETWORKS && M17_TEXT
+-// Link reflector's entry starts on the channel's own reflector, its Link to (dmr-networks.md 2.4): OK alone links it
++// Type a reflector's entry starts on the channel's own reflector, its Link to (dmr-networks.md 2.4): OK alone links it
+ static void saved_refl(void)
+ {
+ 	static ui_net_bind_t b;	// (static: the UI task's stack is short)
+@@ -160,38 +211,92 @@ static void saved_refl(void)
+ }
+ #endif
+ 
++void ui_m17_dest_open(void)
++{
++	if (!m17_here())
++		return;
++#if M17_TEXT
++	str_copy(gw.dest, sizeof gw.dest, ui_view()->m17.talk);
++	ui_menu_text_open(gw.dest, M17_CALLSIGN_LEN, dest_kept);
++#else
++	ui_toast(TR(WHY_NOT_IN_BUILD, "Not in this build"));
++#endif
++}
++
++bool ui_m17_talk_to(const char *call)
++{
++	if (ui_view()->ch.mode != RADIO_MODE_M17)
++		return false;
++	str_copy(gw.dest, sizeof gw.dest, call);
++	if (dest_set(gw.dest)) {
++		ui_toast(gw.dest);	// (kept: a toast holds its text's address)
++		ui_go_home();
++	}
++	return true;
++}
++
++void ui_m17_talk_to_heard(void)
++{
++	if (!m17_here())
++		return;
++	for (uint8_t i = 0; i < ui_recent_count(); i++) {
++		const ui_recent_t *r = ui_recent_get(i);
++		if (r->mode == RADIO_MODE_M17 && !r->out) {
++			(void)ui_m17_talk_to(r->name);	// the newest station heard
++			return;
++		}
++	}
++	ui_toast(TR(EMPTY_NO_CALLS_HEARD, "No calls heard yet"));
++}
++
+ static void gw_select(uint16_t i, bool hold)
+ {
+-	(void)hold;
++#if CONFIG_DMR_NETWORKS
++	if (hold && (i == GR_STATUS || i == GR_DIAL)) {
++		// The reflector of the row into the favorites or out, a list or not (dmr-networks.md 9.5)
++		uint32_t n = ui_m17_refl_number(gw.refl);
++		if (n == 0)
++			ui_toast(TR(M17_WHY_REFLECTOR_NAME, "Name and module: M17-USA A"));
++		else
++			ui_net_fav(n);
++		return;
++	}
++#endif
+ 	switch (i) {
+ 	case GR_DEST:
+-	case GR_LINK:
++		ui_m17_dest_open();
++		break;
++	case GR_DIAL:
+ #if M17_TEXT
+-		if (i == GR_DEST) {
+-			str_copy(gw.dest, sizeof gw.dest, ui_view()->m17.talk);
+-			ui_menu_text_open(gw.dest, M17_CALLSIGN_LEN, dest_kept);
+-		} else if (gw.busy) {
++		if (gw.busy) {
+ 			ui_toast(TR(M17_TOAST_STILL_SENDING, "Still sending"));
+-		} else {
++			break;
++		}
+ #if CONFIG_DMR_NETWORKS
+-			saved_refl();
++		saved_refl();
+ #endif
+-			if (gw.refl[0] == '\0')
+-				str_copy(gw.refl, sizeof gw.refl, "M17-");
+-			ui_menu_text_open(gw.refl, M17_CALLSIGN_LEN, link_kept);
+-		}
++		if (gw.refl[0] == '\0')
++			str_copy(gw.refl, sizeof gw.refl, "M17-");
++		ui_menu_text_open(gw.refl, M17_CALLSIGN_LEN, link_kept);
++#else
++		ui_toast(TR(WHY_NOT_IN_BUILD, "Not in this build"));
++#endif
++		break;
++	case GR_DIR:
++#if CONFIG_DMR_NETWORKS
++		ui_push(SCR_NET_DIR, 0);
+ #else
+ 		ui_toast(TR(WHY_NOT_IN_BUILD, "Not in this build"));
+ #endif
+ 		break;
+ 	case GR_ALL:
+-		dest_set(M17_DEST_ALL);
++		(void)dest_set(M17_DEST_ALL);
+ 		break;
+ 	case GR_ECHO:
+-		dest_set("ECHO");
+-		ui_toast(TR(M17_TOAST_ECHO, "PTT and talk: it plays back"));
++		if (dest_set("ECHO"))
++			ui_toast(TR(M17_TOAST_ECHO, "PTT and talk: it plays back"));
+ 		break;
+-	case GR_INFO:
++	case GR_STATUS:
+ 		command("INFO");
+ 		break;
+ 	case GR_UNLINK:
+@@ -202,35 +307,43 @@ static void gw_select(uint16_t i, bool hold)
+ 	}
+ }
+ 
++static const char *gw_title(void)
++{
++	return "M17";
++}
++
+ const ui_scr_def_t ui_m17_screen = {
+-	.name = "m17-gateway", .flags = SF_LIST | SF_NUMBERED, .prefix = TRX(M17_TITLE, "M17"),
+-	.hint = TRN(HINT_1_6_PICK_BACK, "1-6 pick  Back"),
+-	.count = gw_count, .item = gw_item, .select = gw_select, .body = gw_body,
++	.name = "m17-gateway", .flags = SF_LIST | SF_NUMBERED, .prefix = TRN(NET_TITLE_LINK, "Link"),
++	.hint = TRN(HINT_OK_PICK_BACK, "OK pick  Back"),
++	.count = gw_count, .item = gw_item, .select = gw_select, .title = gw_title, .body = gw_body,
+ };
+ 
+-// Hold 9 on Home (ui_app.c): the channel's reflector (its Link to), sent as Link reflector sends it
++// Hold 9 on Home (ui_app.c): the channel's reflector (its Link to), and an entry of the directory, sent as Type a
++// reflector sends it. Link shows how it went: it opens, or the directory goes back to it
+ void ui_m17_link_saved(const char *refl)
+ {
+ 	bool was = gw.busy;
+ 	size_t n = strlen(refl);
+ 
+-	if (n != M17_CALLSIGN_LEN || refl[n - 1] == ' ') {	// Link reflector's own rule (link_kept)
++	if (n != M17_CALLSIGN_LEN || refl[n - 1] == ' ') {	// Type a reflector's own rule (link_kept)
+ 		ui_toast(TR(M17_WHY_REFLECTOR_NAME, "Name and module: M17-USA A"));
+ 		return;
+ 	}
+-	str_copy(gw.refl, sizeof gw.refl, refl);	// (Link reflector shows it)
++	str_copy(gw.refl, sizeof gw.refl, refl);	// (Type a reflector shows it)
+ 	command(gw.refl);
+-	if (!was && gw.busy)
+-		ui_push(SCR_M17, 0);
++	if (!was && gw.busy) {
++		while (ui_frame()->scr != SCR_M17 && ui_depth() > 1)
++			ui_pop();
++		if (ui_frame()->scr != SCR_M17)
++			ui_push(SCR_M17, 0);
++	}
+ }
+ 
+ void ui_m17_open(void)
+ {
+-	if (ui_view()->ch.mode != RADIO_MODE_M17) {
+-		ui_toast(TR(M17_WHY_M17_ONLY, "On an M17 channel only"));
++	if (!m17_here())
+ 		return;
+-	}
+-	// Link reflector's row is this channel's own reflector (its Link to), never the last channel's
++	// Type a reflector's row is this channel's own reflector (its Link to), never the last channel's
+ 	gw.refl[0] = '\0';
+ #if CONFIG_DMR_NETWORKS && M17_TEXT
+ 	saved_refl();
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index f6cb70e..1ffa9d6 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -1281,6 +1281,13 @@ static void recent_select(uint16_t i, bool hold)
+ 		ui_net_dstar_reply(r->name);	// call routing: PTT calls the station heard, wherever it is
+ 		return;
+ 	}
++#endif
++#if CONFIG_M17
++	const ui_recent_t *m = recent_for_mode(i, recent_mode());
++	if (m != NULL && m->mode == RADIO_MODE_M17 && !m->out) {
++		(void)ui_m17_talk_to(m->name);	// the destination: the station heard
++		return;
++	}
+ #endif
+ 	if (recent_target(i, &t))
+ 		ui_talk(&t, hold);
+@@ -1301,6 +1308,10 @@ static const char *recent_hint(void)
+ #if CONFIG_DSTAR && CONFIG_DMR_NETWORKS
+ 	if (recent_mode() == RADIO_MODE_DSTAR)
+ 		return TR(RECENT_HINT_DSTAR, "OK reply  Back");
++#endif
++#if CONFIG_M17
++	if (recent_mode() == RADIO_MODE_M17)
++		return TR(RECENT_HINT_DSTAR, "OK reply  Back");
+ #endif
+ 	return recent_mode() == RADIO_MODE_DMR ? TR(RECENT_HINT, "PTT talk  # more  Back") :
+ 		recent_mode() == RADIO_MODE_P25 || recent_mode() == RADIO_MODE_NXDN ? TR(HINT_OK_PICK_BACK, "OK pick  Back") :
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index 0c5edae..0a4fc65 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -269,8 +269,17 @@ bool ui_dual_vfo_key(bool enter_only);		// select the pane's VFO, or toggle it (
+ // M17's destination and gateway commands (ui_m17.c, docs/spec/m17.md 8)
+ void ui_m17_reset(void);			// at ui_app_init
+ void ui_m17_open(void);				// the screen, or a toast when this is no M17 channel
+-void ui_m17_link_saved(const char *refl);	// hold 9 on Home: link the channel's reflector, as Link reflector
++void ui_m17_link_saved(const char *refl);	// hold 9 on Home, the directory: link a reflector, as Type a reflector
+ bool ui_m17_tick(uint32_t now);			// what became of a command; true: redraw
++void ui_m17_dest_open(void);			// tile 8: type the destination (a toast when this is no M17 channel)
++bool ui_m17_talk_to(const char *call);		// PTT calls call from now (Recent's OK); false: no M17 channel
++// The talk-to-what-was-heard key on an M17 channel: the destination is the last M17 station heard (a toast says so,
++// or that none was heard, or that this is no M17 channel)
++void ui_m17_talk_to_heard(void);
++// An M17 reflector and module as a directory number (dmr-networks.md 9.5): "M17-" and three letters or digits, a
++// space and the module; the three in base 36 (digits first) x 100 + the module (A = 1). 0: not one; text "" for 0
++uint32_t ui_m17_refl_number(const char *text);
++void ui_m17_refl_text(uint32_t number, char out[10]);
+ #endif
+ #if CONFIG_DMR_NETWORKS
+ // A DMR repeater on a network (ui_net.c, docs/spec/dmr-networks.md)
+@@ -290,6 +299,7 @@ bool ui_net_link_on(const radio_view_t *v);	// tile 9 is Link: a network channel
+ bool ui_net_air_on(const radio_view_t *v);	// a P25 or NXDN channel on a network
+ const char *ui_net_air_name(const radio_view_t *v);	// ... its talk group's name for Home, "" without one
+ bool ui_net_dir_open(void);			// the directory as the talk target picker; false: not a direct network
++void ui_net_fav(uint32_t number);		// a long OK in the directory: into the favorites or out (a toast)
+ bool ui_net_tick(uint32_t now);			// what became of a call, a search's next page; true: redraw
+ #if CONFIG_DSTAR
+ void ui_net_dstar_reply(const char *call);	// D-STAR: PTT calls this station (Recent's reply), until another channel
+@@ -372,9 +382,6 @@ const ui_recent_t *ui_recent_get(uint8_t i);
+ #if CONFIG_P25 || CONFIG_NXDN
+ bool ui_air_talk_heard(const ui_recent_t *r);	// a P25/NXDN group heard is the talk group for now; false: refused
+ #endif
+-#if CONFIG_M17
+-void ui_m17_talk_to_heard(void);		// the M17 destination := the last caller heard (ui_m17.c)
+-#endif
+ // The recent entry as an actions target (the caller of a heard call, the target of one we made)
+ void ui_recent_target(const ui_recent_t *r, ui_target_t *t);
+ // Name of a contact by ID from the codeplug ("" if none); talkgroup = a group contact
+diff --git a/core/ui/ui_net.c b/core/ui/ui_net.c
+index fbbe7d1..cdb88cc 100644
+--- a/core/ui/ui_net.c
++++ b/core/ui/ui_net.c
+@@ -39,6 +39,7 @@ static struct {
+ 	bool on;
+ 	bool air;		// a P25 or NXDN channel
+ 	bool dstar;		// a D-STAR channel
++	bool m17;		// an M17 channel: the directory is the M17 list, every M17 channel's (9.5)
+ 	// D-STAR: the gateway's message count when a command was sent, until when an answer is taken as its answer, and
+ 	// the answer (for the channel ds_ch)
+ 	uint8_t ds_serial;
+@@ -122,8 +123,8 @@ bool ui_net_mode_fits(uint8_t mode, const ui_net_def_t *d)
+ {
+ 	if (d->dialed && (mode == UI_NET_MODE_P25 || mode == UI_NET_MODE_NXDN))
+ 		return false;	// those are always direct
+-	return mode != 0 && d->kind != 3 && (d->kind == 2) == (mode == UI_NET_MODE_DSTAR) &&	// (3: the D-STAR call list,
+-	       (d->modes == 0 || (d->modes & mode) != 0);						// every D-STAR channel's)
++	return mode != 0 && d->kind < 3 && (d->kind == 2) == (mode == UI_NET_MODE_DSTAR) &&	// (3, 4: the D-STAR call list
++	       (d->modes == 0 || (d->modes & mode) != 0);						// and M17's, no channel's)
+ }
+ 
+ // What is typed for one, "REF001C" or "ref001 c", as its number (0: not one). Spaces are passed over
+@@ -161,9 +162,22 @@ static bool refresh(void)
+ 	if (nt.calls && (ui_frame()->scr == SCR_NET_DIR || ui_frame()->scr == SCR_NET_FIND)) {
+ 		// The D-STAR call list in place of the channel's network: one list for every D-STAR channel
+ 		nt.air = false;
+-		nt.on = ui_svc_net_calls(&nt.info);
++		nt.on = ui_svc_net_list(UI_NET_KIND_CALLS, &nt.info);
+ 		return nt.on;
+ 	}
++#endif
++#if CONFIG_M17
++	// An M17 channel's directory is the M17 list, network or not; with none yet, its favorites alone
++	nt.m17 = v->ch.mode == RADIO_MODE_M17;
++	if (nt.m17) {
++		nt.air = false;
++		if (!ui_svc_net_list(UI_NET_KIND_M17, &nt.info)) {
++			memset(&nt.info, 0, sizeof nt.info);
++			str_copy(nt.info.name, sizeof nt.info.name, "M17");
++		}
++		nt.info.dialed = true;	// (an entry picked is linked: ui_m17.c)
++		return nt.on = true;
++	}
+ #endif
+ 	if (nt.dstar) {
+ 		// Link is there on every D-STAR channel; the directory only where the channel is on a network
+@@ -486,6 +500,18 @@ const char *ui_net_dstar_to_name(const radio_view_t *v)
+ }
+ #endif
+ 
++// An entry of a list of reflectors and modules as its text: D-STAR's "REF001 C", M17's "M17-USA A"
++static void module_of(uint32_t number, char out[10])
++{
++#if CONFIG_M17
++	if (nt.m17) {
++		ui_m17_refl_text(number, out);
++		return;
++	}
++#endif
++	(void)ui_net_module_text(number, out);
++}
++
+ static void pick(uint32_t number)
+ {
+ 	char name[UI_NET_NAME];
+@@ -493,6 +519,13 @@ static void pick(uint32_t number)
+ 		ui_toast(why_not());
+ 		return;
+ 	}
++#if CONFIG_M17
++	if (nt.m17) {
++		module_of(number, name);
++		ui_m17_link_saved(name);	// (Link, which says how it went)
++		return;
++	}
++#endif
+ #if CONFIG_DSTAR
+ 	if (nt.calls && nt.dstar && ui_frame()->scr != SCR_NET_LINK) {
+ 		char line[17];
+@@ -568,7 +601,8 @@ static bool dir_row(uint16_t i, uint32_t *number, char *name, size_t len, bool *
+ static void entry_item(ui_item_t *it, uint32_t number, const char *name, bool fav)
+ {
+ 	sbuf_t b;
+-	char module[9];
++	char module[10];
++	bool refl = nt.dstar || nt.m17;
+ #if CONFIG_DSTAR
+ 	if (nt.calls && nt.dstar && ui_frame()->scr != SCR_NET_LINK) {
+ 		char line[17];
+@@ -584,11 +618,11 @@ static void entry_item(ui_item_t *it, uint32_t number, const char *name, bool fa
+ 		return;
+ 	}
+ #endif
+-	if (nt.dstar)
+-		(void)ui_net_module_text(number, module);
++	if (refl)
++		module_of(number, module);
+ 	if (name[0] != '\0') {
+ 		str_copy(it->label, sizeof it->label, name);
+-	} else if (nt.dstar) {
++	} else if (refl) {
+ 		str_copy(it->label, sizeof it->label, module);
+ 	} else {
+ 		sb_init(&b, it->label, sizeof it->label);
+@@ -598,7 +632,7 @@ static void entry_item(ui_item_t *it, uint32_t number, const char *name, bool fa
+ 	sb_init(&b, it->value, sizeof it->value);
+ 	if (fav)
+ 		sb_str(&b, "*");
+-	if (nt.dstar)
++	if (refl)
+ 		sb_str(&b, module);
+ 	else
+ 		sb_u32(&b, number, 1);
+@@ -620,9 +654,10 @@ static void dir_item(uint16_t i, ui_item_t *it)
+ 		it->flags |= UI_ITEM_DIM;
+ }
+ 
+-static void fav_toggle(uint32_t number)
++void ui_net_fav(uint32_t number)
+ {
+ 	bool was = false;
++	(void)refresh();
+ 	for (uint8_t k = 0; k < nt.info.fav_n; k++)
+ 		was = was || nt.info.fav[k] == number;
+ 	if (!ui_svc_net_fav(number))
+@@ -652,7 +687,7 @@ static void dir_select(uint16_t i, bool hold)
+ #endif
+ 	} else if (dir_row(i, &number, name, sizeof name, &fav)) {
+ 		if (hold)
+-			fav_toggle(number);
++			ui_net_fav(number);
+ 		else
+ 			pick(number);
+ 	}
+@@ -662,7 +697,7 @@ static void dir_select(uint16_t i, bool hold)
+ static bool dir_key(const input_event_t *ev)
+ {
+ 	bool press = ev->gesture == GESTURE_PRESS;
+-	if (nt.dstar)
++	if (nt.dstar || nt.m17)
+ 		return false;	// (a reflector or a call sign is not a number: Link has a row to type a reflector)
+ 	if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9 && press) {
+ 		uint32_t n = nt.jump * 10u + (uint32_t)(ev->action - ACT_DIGIT_0);
+@@ -744,7 +779,7 @@ static void find_select(uint16_t i, bool hold)
+ 	if (i >= nt.hit_n || !ui_svc_net_at(nt.hits[i], &number, name, sizeof name))
+ 		return;
+ 	if (hold)
+-		fav_toggle(number);
++		ui_net_fav(number);
+ 	else
+ 		pick(number);
+ }
+diff --git a/core/ui/ui_screens.h b/core/ui/ui_screens.h
+index 54e4a46..c5cd326 100644
+--- a/core/ui/ui_screens.h
++++ b/core/ui/ui_screens.h
+@@ -183,7 +183,7 @@ enum {
+ 	QT_YSF_DT,		// the YSF VFO voice data type (tile 3)
+ 	QT_TALKAROUND,
+ 	QT_NXDN_TRUNK,		// the NXDN VFO's Type-C trunking: off, our group, every group (tile 9, nxdn-trunking.md)
+-	QT_M17_DEST,		// the M17 destination PTT calls and the gateway's commands (tile 8; CONFIG_M17)
++	QT_M17_DEST,		// the M17 destination PTT calls (tile 8; CONFIG_M17)
+ 	QT_LINK,		// the node behind the channel: a DMR network's Link screen, Wires-X, the M17 gateway (tile 9, in
+ 				// place of Bright)
+ };
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index ecd0773..e57f8dc 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -144,10 +144,13 @@ enum { UI_NET_DISCONNECT = 1, UI_NET_STATUS, UI_NET_ECHO };
+ // The network of channel ch (its name as shown), read again when the codeplug changed. False: a classic channel.
+ // The calls below act on the channel selected last
+ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out);
+-// The D-STAR call list in its place (the first definition of kind calls, every D-STAR channel's), and an entry's line:
+-// the call sign PTT sends to and the one that leaves a group, eight characters each ("DSTAR1  DSTAR1 T")
+-#define UI_NET_CALLS_CH	0xFFFFu
+-bool ui_svc_net_calls(ui_net_info_t *out);
++// A list of a mode's own in its place, the first definition of the kind (every channel's of the mode): the D-STAR call
++// list, the M17 reflectors (false while there is none, but ui_svc_net_fav still takes a favorite: it writes the
++// definition). An entry's line: the call sign PTT sends to and the one that leaves a group, eight characters each
++// ("DSTAR1  DSTAR1 T")
++enum { UI_NET_KIND_CALLS = 3, UI_NET_KIND_M17 = 4 };
++#define UI_NET_LIST_CH	0xFFF0u		// + kind
++bool ui_svc_net_list(uint8_t kind, ui_net_info_t *out);
+ bool ui_svc_net_line(uint32_t number, char *line, size_t len);
+ // Directory entry i in number order; the first entry whose number is at least number (records: none); a number's
+ // name ("" and false when it isn't listed); a search by name, a page of the directory a call (1 found at *i, 0 go on
+diff --git a/core/ui/ui_svc_net.c b/core/ui/ui_svc_net.c
+index ac223e1..38c2b49 100644
+--- a/core/ui/ui_svc_net.c
++++ b/core/ui/ui_svc_net.c
+@@ -51,7 +51,8 @@ static void net_job(void *ctx)
+ 	}
+ 	if (job.fav) {		// the UI fills no other while one waits: the flag goes once it is written
+ 		net_def_t d;
+-		if (net_def_get(job.fav_net, &d)) {
++		// (none: M17's first favorite without an M17 list, which writes the definition that keeps them)
++		if (job.fav_net == NET_NONE ? net_def_new(NET_KIND_M17, "M17", &d) : net_def_get(job.fav_net, &d)) {
+ 			(void)net_fav_toggle(&d, job.fav_number);
+ 		}
+ 		job.fav = false;
+@@ -135,26 +136,28 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
+ 	return cur_info(out);
+ }
+ 
+-#if CONFIG_DSTAR
+-// The D-STAR call list (dmr-networks.md 9.4): the first definition of kind "calls", one for every D-STAR channel. It
+-// takes the place of the channel's network here until ui_svc_net_select is asked for a channel again
+-bool ui_svc_net_calls(ui_net_info_t *out)
++#if CONFIG_DSTAR || CONFIG_M17
++// A list of a mode's own (dmr-networks.md 9.4, 9.5): the first definition of the kind, one for every channel of the
++// mode. It takes the place of the channel's network here until ui_svc_net_select is asked for a channel again
++bool ui_svc_net_list(uint8_t kind, ui_net_info_t *out)
+ {
+ 	uint8_t kv = codeplug_kv_serial();
+-	if (cur.ch != UI_NET_CALLS_CH || cur.kv != kv || cur.built != (uint8_t)net_dir_built()) {
+-		cur.ch = UI_NET_CALLS_CH;
++	if (cur.ch != UI_NET_LIST_CH + kind || cur.kv != kv || cur.built != (uint8_t)net_dir_built()) {
++		cur.ch = (uint16_t)(UI_NET_LIST_CH + kind);
+ 		cur.check = 0;
+ 		cur.kv = kv;
+ 		cur.on = false;
+ 		for (uint8_t n = 0; n < NET_DEF_MAX && !cur.on; n++)
+-			cur.on = net_def_get(n, &cur.def) && cur.def.kind == NET_KIND_CALLS;
++			cur.on = net_def_get(n, &cur.def) && cur.def.kind == kind;
+ 		memset(&cur.bind, 0, sizeof cur.bind);
+ 		cur.bind.prefix = NET_NONE;
+ 		cur_open();
+ 	}
+ 	return cur_info(out);
+ }
++#endif
+ 
++#if CONFIG_DSTAR
+ // An entry's line: the call sign PTT sends to and, for a group, the one that leaves it, eight characters each
+ bool ui_svc_net_line(uint32_t number, char *line, size_t len)
+ {
+@@ -239,10 +242,12 @@ bool ui_svc_net_bind(uint16_t ch, const char *name, const ui_net_bind_t *b)
+ 
+ bool ui_svc_net_fav(uint32_t number)
+ {
+-	if (!cur.on || job.fav || (!net_fav_is(&cur.def, number) && cur.def.fav_n >= NET_FAV_MAX)) {
++	// (an M17 list that isn't there yet: cur.def is all 0, no favorites)
++	bool m17 = cur.ch == UI_NET_LIST_CH + UI_NET_KIND_M17;
++	if ((!cur.on && !m17) || job.fav || (!net_fav_is(&cur.def, number) && cur.def.fav_n >= NET_FAV_MAX)) {
+ 		return false;
+ 	}
+-	job.fav_net = cur.def.n;
++	job.fav_net = cur.on ? cur.def.n : NET_NONE;
+ 	job.fav_number = number;
+ 	job.fav = true;
+ 	net_kick();
+diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
+index 9776a6d..6014fe3 100644
+--- a/core/ui/ui_svc_stub.c
++++ b/core/ui/ui_svc_stub.c
+@@ -76,7 +76,7 @@ WEAK bool ui_svc_net_call(uint32_t number, uint8_t what) { (void)number; (void)w
+ WEAK bool ui_svc_net_air_call(uint8_t what) { (void)what; return false; }
+ WEAK bool ui_svc_dstar_cmd(const char ur[8]) { (void)ur; return false; }
+ WEAK bool ui_svc_dstar_to(const char ur[8]) { (void)ur; return false; }
+-WEAK bool ui_svc_net_calls(ui_net_info_t *out) { (void)out; return false; }
++WEAK bool ui_svc_net_list(uint8_t kind, ui_net_info_t *out) { (void)kind; (void)out; return false; }
+ WEAK bool ui_svc_net_line(uint32_t number, char *line, size_t len) { (void)number; if (len) line[0] = '\0'; return false; }
+ WEAK uint8_t ui_svc_dstar_text(char out[21]) { out[0] = 0; return 0; }
+ WEAK void ui_svc_net_asked(uint32_t number, uint8_t link) { (void)number; (void)link; }
+diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
+index 2f8e935..2344096 100644
+--- a/docs/spec/dmr-networks.md
++++ b/docs/spec/dmr-networks.md
+@@ -95,7 +95,7 @@ Numbers are little endian. A 3-byte number of 0 means none.
+ | 2 | 16 | Name, NUL or 0xFF padded |
+ | 18 | 4 | This radio's DMR ID on the network, 0 = its own |
+ | 22 | 8 | Directory tag, ASCII, space padded; all spaces = no directory |
+-| 30 | 1 | Directory kind: 0 talkgroups, 1 reflectors, 2 reflectors with modules, 3 D-STAR calls (9.4) |
++| 30 | 1 | Directory kind: 0 talkgroups, 1 reflectors, 2 reflectors with modules, 3 D-STAR calls (9.4), 4 M17 reflectors (9.5) |
+ | 31 | 1 | Bit 0 dialed, bit 1 the timeslot can't be changed. Bits 4-7: the modes it is for (DMR, P25, NXDN, D-STAR), none set = any its kind allows |
+ | 32 | 1 | Set = a private call, clear = a group call: bit 0 connect, bit 1 disconnect, bit 2 status, bit 3 echo |
+ | 33 | 3 | Gateway talkgroup |
+@@ -107,7 +107,8 @@ Numbers are little endian. A 3-byte number of 0 means none.
+ | 49 | 1 | Favorites, at most 8 |
+ | 50 | 3 each | The favorites, in the network's numbering |
+ 
+-A shorter record reads the fields it lacks as 0. Favorites are changed on the radio; the record is rewritten.
++A shorter record reads the fields it lacks as 0. Favorites are changed on the radio; the record is rewritten. The
++radio writes one definition of its own: M17's, at the first M17 favorite where the loader wrote none (9.5).
+ 
+ ### 2.3 Binding
+ 
+@@ -321,12 +322,14 @@ module n (A = 1), one to `Base` unlinks, and PTT talks on `TG` on `Slot`:
+ | Home's talk line, D-STAR and M17 | | | A stored channel: the reflector last linked from it, "REF001 C (asked)" (shorter "REF001 C ?") in the warning color, in place of PTT's destination. A D-STAR gateway's text in the answer window replaces it only when it names the reflector and the module asked, as a word of their own ("LINKED TO REF001 C" or "...REF001C..."); any other text heard then (a station's own, one naming the reflector alone, as "QX1DST ON REF001", or another module, "REF001 B") leaves it asked, though Link's body still shows it after "Gateway:". M17's gateway answers by voice only, so it stays asked. Unlink forgets it, and so does any change of channel, mode or to the VFO (at the next tick, whatever the screen). In dual watch the dual screen does not show it; a call heard on B's own receiver keeps it, while a stop on B is a change of channel and forgets it, coming back to A included. A D-STAR station called for now still shows (it is what PTT calls). On the 240x320 Homes the same on the destination line, shortened to fit, never cut |
+ 
+ The directory lists Search, the favorites, then every entry by number. OK picks; a long OK adds or removes a
+-favorite; digits are a number, the list goes to it and OK uses it whether it is listed or not. Favorites are the
++favorite; digits are a number, the list goes to it and OK uses it whether it is listed or not (not in a list of
++reflectors and modules, D-STAR's and M17's). Favorites are the
+ network's own (its definition's, eight at most): each network, and the D-STAR call list, has its own. The hint is
+ the same in every list with favorites (the Wires-X and M17 lists too): "OK pick  Hold fav", followed by "0-9 number"
+ where digits are a number (not D-STAR's lists); on a narrow screen the digits group is the one left out, so "Hold
+ fav" is always there. Link lists Status, Directory, Dial a number, Disconnect and Parrot (echo test), leaving out
+-what the network has no number for.
++what the network has no number for. M17's Link has the same rows, Dial a number as Type a reflector, then Destination
++and Call everyone ([m17.md](m17.md) 8).
+ 
+ Link's Status row shows as its value what is linked now, the data tile 9 and Home show: on a dialed network the
+ entry asked for (`4001?` until the node's own word, which a dialed network never gives), "Not linked" after a
+@@ -450,6 +453,20 @@ QuadNet with UDP port 40000 reachable.
+ Not checked: anything on the air; which networks still route (QuadNet routes with no user registration by forum
+ reports; US Trust gateways want the user registered at dstargateway.org).
+ 
++### 9.5 The M17 list
++
++M17 has no network of its own on the radio: one list of reflectors serves every M17 channel, and its favorites are
++M17's (favorites are per network; M17 counts as one).
++
++| Item | |
++|---|---|
++| The list | A definition of kind 4, "m17": the first of the kind (`ui_svc_net_list`), not bound to any channel. The channel editor offers it to no channel, the loader refuses a `[[repeater]]` naming it, and a binding to it is never live (`net_bind_get`) |
++| An entry | Its number is the reflector and module: the three characters after `M17-` in base 36 (digits, then letters; `M17-Q01 A` is (26 x 1296 + 0 x 36 + 1) x 100 + 1 = 3369701), x 100, + the module (A = 1). So the list is in name order. A reflector not of the form `M17-` and three letters or digits, a space and the module has no number: it can't be listed or a favorite (Type a reflector still links it) |
++| The list file | `kind = "m17"`: a line each, the reflector and module and its name (`M17-Q01 A;Q Test Hub`), separated as any list (6); case is folded; a line that is no reflector and module is left out and logged. `favorites` may name them (`["M17-Q01 A"]`) or give numbers |
++| Directory | Link's Directory row (the directory screen of 7, titled with the definition's name, "M17" without one). OK on an entry links it as Type a reflector does and goes back to Link. Digits typed do nothing there |
++| Favorites | A long OK on an entry, or on Link's Status or Type a reflector row (the reflector Type a reflector shows), adds or removes it. Without an M17 definition the first one writes a definition of its own (layout 1, name "M17", kind 4, no directory) in the first free record; the loader's next `put` replaces it with the file's (as it replaces every definition, favorites included) |
++| Not written | The web codeplug editor doesn't know kind 4 yet; the radio's channel editor and the loader do not show it as a network |
++
+ ## 10. The channel editor's Network rows
+ 
+ The binding of a channel (2.3) can be set on the radio. The definitions and their directories cannot: they come
+@@ -467,7 +484,7 @@ from the loader.
+ | Item | |
+ |---|---|
+ | Where | The channel's settings, under Mode, with `CONFIG_CHANNEL_EDIT` |
+-| Fits | D-STAR: definitions of kind 2 only. DMR, P25, NXDN: every other definition but kind 3 (the D-STAR call list, 9.4, no channel's), a dialed one on DMR only. A definition that names its modes (2.2, octet 31) is offered to those only; one that names none, to every mode its kind allows. Fusion and M17 have no networks. Hold 9 uses the same test (`ui_net_mode_fits`, 2.4) |
++| Fits | D-STAR: definitions of kind 2 only. DMR, P25, NXDN: every other definition but kinds 3 and 4 (the D-STAR call list, 9.4, and the M17 list, 9.5: no channel's), a dialed one on DMR only. A definition that names its modes (2.2, octet 31) is offered to those only; one that names none, to every mode its kind allows. Fusion and M17 have no networks. Hold 9 uses the same test (`ui_net_mode_fits`, 2.4) |
+ | A stored binding that does not fit | The loader can leave one (it does not look at the mode), and so can a channel whose mode was changed elsewhere; so is one whose network is gone. Network and Link to say None (its number is the other network's, no target: 2.4), and a save leaves the record exactly as found unless a network is picked or a Link to set; then it is written with what the rows say |
+ | Default TG and the prefix | A talkgroup of more digits than the binding's width is refused when typed ("Too long for the hotspot prefix"); stepping the prefix onto one that no longer fits makes it the contact. Stepping the width keeps it: Sends says "Too long", and saved so, the radio uses the contact (1.4) |
+ | One write at a time | The storage task holds one job. The binding is handed over first and waits (`ui_svc_net.c`, never posted by `ui_svc_net_bind` itself); the channel's write is posted next. The housekeeping task outranks the UI task, so the channel's job may run and fail before the editor's call returns: the binding, already waiting, is dropped with it. A channel write the storage service does not take drops the binding at once; `ui_svc_net_poll`, every UI tick, posts it once no codeplug write is pending, running, held for the foreign codeplug question or queued (`ui_svc_write_busy`). Favorites, the talkgroup kept and the "keep" setting wait the same way |
+diff --git a/docs/spec/m17.md b/docs/spec/m17.md
+index 29a0a6d..cae570e 100644
+--- a/docs/spec/m17.md
++++ b/docs/spec/m17.md
+@@ -185,12 +185,13 @@ either way. The spectral synthesis decoder remains for a build short of flash or
+ 
+ Code: `core/radio/radio_m17.c` (the settings and the command), `core/m17/m17_engine.c`
+ (`m17_engine_tx_prepare_burst`), `core/radio/radio_sm.c` (`RREQ_M17_SET`, `RREQ_M17_CMD`, `air_burst_key`),
+-`core/ui/ui_m17.c` (the screen).
++`core/ui/ui_m17.c` (the screen), `core/ui/ui_net.c` (its Directory).
+ 
+ | Quick tile | Does |
+ |---|---|
+ | 2 CAN | 0 to 15, typed or stepped. `radio_req_m17_quick` with `RADIO_M17_QUICK_CAN` |
+-| 8 Dest | opens `m17-gateway` |
++| 8 Dest | the text entry: what PTT calls (the talk target, as every mode's tile 8) |
++| 9 Link | opens `m17-gateway`, titled Link M17 |
+ 
+ A Quick change is the VFO's own setting. On a stored channel it holds for now (the view's `RADIO_TEMP_AIR`, as P25's,
+ NXDN's and YSF's) until the channel's own values are taken back.
+@@ -205,16 +206,25 @@ An M17 gateway (M17Gateway behind an MMDVM hotspot) reads the destination of wha
+ | a reflector's name, nine characters, the module the last (`M17-USA A`) | links to it |
+ | anything else | passes the call to the reflector it is linked to, whatever the destination says |
+ 
+-`m17-gateway` rows:
++`m17-gateway` rows, every mode's Link rows in their order ([dmr-networks.md](dmr-networks.md) 7), then M17's two
++destinations:
+ 
+ | Row | Does | Transmits |
+ |---|---|---|
+-| 1 Destination | the text entry: what PTT calls | no |
+-| 2 Call everyone | destination `ALL` | no |
+-| 3 Parrot (echo test) | destination `ECHO`; PTT and talk | no |
+-| 4 Link reflector | the text entry, started with `M17-`; nine characters, the last not a space | a command |
+-| 5 Gateway info | `INFO` | a command |
+-| 6 Unlink | `UNLINK` | a command |
++| 1 Status | `INFO`. Its value: the reflector asked, as tile 9 shows it (`USA A?`: the gateway answers by voice only) | a command |
++| 2 Directory | the M17 list with its favorites ([dmr-networks.md](dmr-networks.md) 9.5): OK links the entry | an entry picked: a command |
++| 3 Type a reflector | the text entry, started with the channel's Link to, else `M17-`; nine characters, the last not a space | a command |
++| 4 Disconnect | `UNLINK` | a command |
++| 5 Parrot (echo test) | destination `ECHO`; PTT and talk | no |
++| 6 Destination | the text entry: what PTT calls (tile 8's) | no |
++| 7 Call everyone | destination `ALL` | no |
++
++A long OK on Status or Type a reflector puts the reflector Type a reflector shows into the favorites, or takes it
++out, so a reflector linked or typed becomes a favorite with no list loaded.
++
++The station heard is the destination in two places: OK on an M17 call in Recent (its hint "OK reply  Back"), and the
++key that talks to what was heard (`ui_m17_talk_to_heard`, the newest M17 station in Recent). The destination is set
++for now, the toast names it, and Home follows; "No calls heard yet" when Recent has no M17 station heard.
+ 
+ A command is a transmission of the radio's own, without PTT: the preamble, an LSF with the command as its
+ destination, six silent stream frames (one LICH superframe, `RADIO_M17_CMD_FRAMES`) and the EoT marker, 0.36 s. The
+diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
+index 302703e..b564f7b 100644
+--- a/docs/user/07-channels-zones-vfo.md
++++ b/docs/user/07-channels-zones-vfo.md
+@@ -697,21 +697,28 @@ to save. Each call you make on that channel then carries your radio name, the sa
+ 
+ ### M17: destination and gateway
+ 
+-On an M17 channel, **\***, **2** sets the CAN and **\***, **8** opens the destination and the gateway's commands.
+-Host tested only: not tried against a hotspot yet.
+-
+-- **Destination** takes the call sign PTT calls. **Call everyone** sets it to ALL.
++On an M17 channel, **\***, **2** sets the CAN, **\***, **8** the destination PTT calls, and **\***, **9** opens
++**Link**, with the same rows as the other modes' Link. Host tested only: not tried against a hotspot yet.
++
++- **Status** asks the gateway to say what it is linked to. Its value is the reflector last asked for, `USA A?`.
++- **Directory** lists **Search by name**, your favorites, then the M17 reflectors the loader wrote (a list of
++  `M17-USA A;Name` lines, `kind = "m17"`), one list for every M17 channel. **OK** links the reflector; a long **OK**
++  adds it to the favorites or takes it out. With no list loaded it shows your favorites alone.
++- **Type a reflector** takes a reflector's name and module, nine characters ("M17-USA A"), and tells the gateway to
++  link to it. It starts on the channel's own reflector, its **Link to** in the channel's settings, so **OK** alone
++  links it; **Hold 9** on the main screen sends it too. A long **OK** on **Status** or **Type a reflector** makes the
++  reflector shown there a favorite (or takes it out), so a reflector you type is a favorite without any list.
++- **Disconnect** takes the gateway off its reflector.
+ - **Parrot (echo test)** sets the destination to ECHO: press PTT and talk, and a gateway plays it back. Set **Call
+   everyone** afterwards.
+-- **Link reflector** takes a reflector's name and module, nine characters ("M17-USA A"), and tells the gateway to
+-  link to it. **Hold 9** on the main screen sends the channel's own, its **Link to** in the channel's settings, and
+-  **Link reflector** starts on it, so **OK** alone links it. **Gateway info** has it say what it is linked to.
+-  **Unlink** takes it off its reflector.
+-  After **Link reflector** the main screen and the Link tile show the reflector asked for, "M17-USA A (asked)" and
+-  `USA A?`: the gateway answers only by voice, so it stays marked until **Unlink**, another channel or the VFO. The
+-  **Link reflector** row shows the channel's own reflector.
+-- Link, Gateway info and Unlink transmit for a third of a second by themselves, without PTT. They don't change the
+-  destination. The screen says "Asked" when the command went out; the gateway answers by voice, if it is set up to.
++- **Destination** takes the call sign PTT calls (the same as **\***, **8**). **Call everyone** sets it to ALL.
++- To answer a station: **OK** on its call in **Recent** makes it the destination, and so does the key that talks to
++  the last station heard.
++- After a link the main screen and the Link tile show the reflector asked for, "M17-USA A (asked)" and `USA A?`: the
++  gateway answers only by voice, so it stays marked until **Disconnect**, another channel or the VFO.
++- Status, Type a reflector, a directory entry and Disconnect transmit for a third of a second by themselves, without
++  PTT. They don't change the destination. The screen says "Asked" when the command went out; the gateway answers by
++  voice, if it is set up to.
+ - A destination or CAN set here holds until you leave the channel. Save the channel to keep it.
+ 
+ ### Leaving the VFO
+diff --git a/tests/host/netCfgTest.c b/tests/host/netCfgTest.c
+index 97e9cb3..7bf95c8 100644
+--- a/tests/host/netCfgTest.c
++++ b/tests/host/netCfgTest.c
+@@ -456,6 +456,18 @@ static void test_cfg(void)
+ 	CHECK(d.fav_n == NET_FAV_MAX && !net_fav_toggle(&d, 99) && net_def_get(0, &d) && d.fav_n == NET_FAV_MAX);
+ 	CHECK(net_def_get(5, &d) && net_fav_toggle(&d, 8) && net_def_get(5, &d) && d.fav_n == 1 && d.fav[0] == 8 &&
+ 	      memcmp(d.tag, "TGIF    ", 8) == 0);	// a short record grows
++	// M17's favorites without an M17 list (dmr-networks.md 9.5): the radio writes a definition of its own, kind M17, no
++	// directory, in the first free record; it keeps favorites as any, and no channel is bound to it
++	{
++		net_def_t m;
++		CHECK(net_def_new(NET_KIND_M17, "M17", &m) && m.kind == NET_KIND_M17 && strcmp(m.name, "M17") == 0 &&
++		      memcmp(m.tag, "        ", 8) == 0 && m.fav_n == 0 && m.n != 0 && m.n != 5);
++		CHECK(net_fav_toggle(&m, 3369701) && net_def_get(m.n, &m) && m.fav_n == 1 && m.fav[0] == 3369701 &&
++		      m.kind == NET_KIND_M17);
++		CHECK(net_bind_set(40, "M17 ch", m.n, NET_NONE, 6, 0, NULL) && !net_bind_get(40, "M17 ch", &b, &d));
++		CHECK(net_bind_set(40, "M17 ch", NET_NONE, NET_NONE, 6, 0, NULL) &&
++		      codeplug_kv_remove((uint16_t)(NET_KEY_DEF + m.n)));
++	}
+ 
+ 	// The radio's channel editor: rename follows, a stale one doesn't, a copy takes it, delete removes it
+ 	net_bind_renamed(7, "Hotspot SX", "HS SystemX");
+diff --git a/tests/host/netWriteTest.py b/tests/host/netWriteTest.py
+index 8dcb195..d3c9712 100644
+--- a/tests/host/netWriteTest.py
++++ b/tests/host/netWriteTest.py
+@@ -459,6 +459,37 @@ def dstar_calls_check(d):
+         check("no channel is bound to it" in str(e), f"a binding to the call list refused: {e}")
+ 
+ 
++def m17_list_check(d):
++    """The M17 list (dmr-networks.md 9.5): a reflector and module and a name a line, numbered as the radio numbers it
++    (the three characters in base 36 x 100 + the module), favorites by name; no channel is bound to it"""
++    check(nw.m17_number("M17-Q01 A") == 3369701 and nw.m17_number("m17-qqx b") == 3466502 and
++          nw.m17_text(3369703) == "M17-Q01 C" and nw.m17_number("M17-USA") is None and nw.m17_number("REF001 C") is None,
++          "M17 numbers as ui_m17_refl_number's")
++    lst = os.path.join(d, "m17.txt")
++    with open(lst, "w", encoding="utf-8") as f:
++        f.write("Reflector;Name\nM17-QQX B;\nM17-Q01 C;Q Chat\nm17-q01 a;Q Test Hub\nM17-Q01;no module\n")
++    defs_path = os.path.join(d, "m.toml")
++    with open(defs_path, "w", encoding="utf-8") as f:
++        f.write('built = 1795000000\n[[network]]\nname = "M17"\ntag = "M17REFL"\nlist = "m17.txt"\nkind = "m17"\n'
++                'favorites = ["M17-Q01 C"]\n')
++    data, recs, report = nw.build(*nw.load_defs(defs_path))
++    check(recs[0][30] == 4 and recs[0][49] == 1 and recs[0][50:53] == (3369703).to_bytes(3, "little") and
++          not report.get("unlisted"), f"kind 4, the favorite by name: {recs[0].hex()} {report}")
++    got = nw.decode_dirs(data)[nw.tag_bytes("M17REFL")]
++    check([(n, name) for n, name, _ in got[2]] == [(3369701, b"Q Test Hub"), (3369703, b"Q Chat"), (3466502, b"M17-QQX B")],
++          f"sorted by number, no name: the reflector: {got}")
++    check(report.get("unread") == [("m17.txt", 1)] and
++          any("as M17-USA A" in nw.log_text(c, p) for _, _, c, p in report.get("log", [])),
++          f"one without its module left out and said: {report}")
++    with open(defs_path, "a", encoding="utf-8") as f:
++        f.write('[[repeater]]\nchannel = "M17 hotspot"\nnetwork = "M17"\n')
++    try:
++        nw.build(*nw.load_defs(defs_path))
++        check(False, "a binding to the M17 list refused")
++    except nw.DefsError as e:
++        check("M17 list" in str(e) and "no channel is bound to it" in str(e), f"a binding to the M17 list refused: {e}")
++
++
+ def slot_column_check(d):
+     """A talkgroup's timeslot (dmr-networks.md 4): a list column named by columns.slot, 1 or 2 ("TS1" too), kept as
+     the first byte of the entry's line before any description; empty: the channel's; another value warned, ignored"""
+@@ -740,6 +771,7 @@ def main():
+     with tempfile.TemporaryDirectory() as d:
+         nxdn_ids_check(d)
+         dstar_calls_check(d)
++        m17_list_check(d)
+         slot_column_check(d)
+         link_check(d)
+         same_line_check(d)
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 070ff4d..e7a413a 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -1782,12 +1782,22 @@ static int net_sim_file(void)
+ 	return f >= 0 && net_file[f].n != 0 ? f : -1;
+ }
+ 
+-// The D-STAR call list (dscalls): made up, Q call signs; read while ui_svc_net_calls has it in place of the channel's
++// The D-STAR call list (dscalls): made up, Q call signs; read while ui_svc_net_list has it in place of the channel's
+ // network, until ui_svc_net_select is asked again (as the radio's service does)
+ static bool net_sim_calls_on, net_sim_calls;
+ // The call list's own favorites (favorites are per network: the call list is one)
+ static uint8_t net_sim_cfav_n;
+ static uint32_t net_sim_cfav[UI_NET_FAVS];
++// The M17 list (m17list): made-up reflectors, M17-Q01 A, M17-Q01 C, M17-QQX B (ui_m17_refl_number), with its favorites
++// apart from the networks' (they are per network). Without the token there is no list until the first favorite, which
++// writes the definition that keeps them (dmr-networks.md 9.5)
++static bool net_sim_m17_on, net_sim_m17;
++static const struct { uint32_t num; const char *name; } net_sim_m17_list[] = {
++	{ 3369701, "Q Test Hub" }, { 3369703, "Q Chat" }, { 3466502, "" },
++};
++#define NET_SIM_M17	(sizeof net_sim_m17_list / sizeof net_sim_m17_list[0])
++static uint8_t net_sim_m17_fav_n;
++static uint32_t net_sim_m17_fav[UI_NET_FAVS];
+ static const struct { const char *name, *line; } net_sim_call_list[] = {
+ 	{ "Q Array", "QSTAR1  QSTAR1 T" }, { "Q Tech Chat", "QNET20 CQNET20 Z" }, { "Q Friend", "QX1ABC          " },
+ };
+@@ -1796,6 +1806,8 @@ static const struct { const char *name, *line; } net_sim_call_list[] = {
+ static uint16_t net_sim_count(void)
+ {
+ 	int f = net_sim_file();
++	if (net_sim_m17)
++		return net_sim_m17_on ? (uint16_t)NET_SIM_M17 : 0;
+ 	if (net_sim_calls)
+ 		return (uint16_t)NET_SIM_CALLS;
+ 	return (uint16_t)(f >= 0 ? net_file[f].n : net_sim_any() == NET_SIM_DS ? NET_SIM_MODULES : NET_SIM_RECORDS);
+@@ -1804,6 +1816,13 @@ static uint16_t net_sim_count(void)
+ static bool net_sim_entry(uint16_t i, uint32_t *num, char *name, size_t len)
+ {
+ 	int f = net_sim_file();
++	if (net_sim_m17) {
++		if (i >= net_sim_count())
++			return false;
++		*num = net_sim_m17_list[i].num;
++		snprintf(name, len, "%s", net_sim_m17_list[i].name);
++		return true;
++	}
+ 	if (net_sim_calls) {
+ 		if (i >= NET_SIM_CALLS)
+ 			return false;
+@@ -1840,6 +1859,13 @@ static bool net_sim_entry(uint16_t i, uint32_t *num, char *name, size_t len)
+ static bool net_sim_lookup(uint32_t num, char *name, size_t len)
+ {
+ 	uint32_t n;
++	if (net_sim_m17) {
++		for (uint16_t i = 0; i < net_sim_count(); i++)
++			if (net_sim_entry(i, &n, name, len) && n == num)
++				return true;
++		name[0] = '\0';
++		return false;
++	}
+ 	if (net_sim_calls) {
+ 		if (num < 1 || num > NET_SIM_CALLS)
+ 			return false;
+@@ -1991,9 +2017,22 @@ void ui_svc_net_bind_drop(void)
+ 	net_sim_wait.on = false;
+ }
+ 
+-#if CONFIG_DSTAR
+-bool ui_svc_net_calls(ui_net_info_t *out)
++bool ui_svc_net_list(uint8_t kind, ui_net_info_t *out)
+ {
++	net_sim_m17 = kind == UI_NET_KIND_M17;
++	net_sim_calls = false;
++	if (net_sim_m17) {
++		if (!net_sim_m17_on && net_sim_m17_fav_n == 0)
++			return false;	// no M17 definition yet
++		if (out != NULL) {
++			memset(out, 0, sizeof *out);
++			strcpy(out->name, net_sim_m17_on ? "M17 refl" : "M17");
++			out->records = net_sim_count();
++			out->fav_n = net_sim_m17_fav_n;
++			memcpy(out->fav, net_sim_m17_fav, sizeof out->fav);
++		}
++		return true;
++	}
+ 	if (!net_sim_calls_on)
+ 		return false;
+ 	net_sim_calls = true;
+@@ -2013,13 +2052,12 @@ bool ui_svc_net_line(uint32_t number, char *line, size_t len)
+ 	snprintf(line, len, "%s", net_sim_call_list[number - 1u].line);
+ 	return true;
+ }
+-#endif
+ 
+ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
+ {
+ 	uint8_t k = ch <= 1024 ? net_sim_of[ch] : NET_SIM_NONE;
+ 	(void)name;
+-	net_sim_calls = false;
++	net_sim_calls = net_sim_m17 = false;
+ 	if (k == NET_SIM_NONE)
+ 		return false;
+ 	if (out == NULL)
+@@ -2044,7 +2082,7 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
+ }
+ bool ui_svc_net_at(uint16_t i, uint32_t *number, char *name, size_t len)
+ {
+-	return (net_sim_calls || net_sim_any() != NET_SIM_NONE) && net_sim_entry(i, number, name, len);
++	return (net_sim_calls || net_sim_m17 || net_sim_any() != NET_SIM_NONE) && net_sim_entry(i, number, name, len);
+ }
+ uint16_t ui_svc_net_seek(uint32_t number)
+ {
+@@ -2062,7 +2100,7 @@ uint16_t ui_svc_net_seek(uint32_t number)
+ }
+ bool ui_svc_net_name(uint32_t number, char *name, size_t len)
+ {
+-	return (net_sim_calls || net_sim_any() != NET_SIM_NONE) && net_sim_lookup(number, name, len);
++	return (net_sim_calls || net_sim_m17 || net_sim_any() != NET_SIM_NONE) && net_sim_lookup(number, name, len);
+ }
+ int ui_svc_net_find(const char *needle, uint16_t *i)
+ {
+@@ -2090,6 +2128,9 @@ bool ui_svc_net_fav(uint32_t number)
+ 	if (net_sim_calls) {	// (D-STAR's call list)
+ 		n = &net_sim_cfav_n;
+ 		fav = net_sim_cfav;
++	} else if (net_sim_m17) {	// (the M17 list: per network)
++		n = &net_sim_m17_fav_n;
++		fav = net_sim_m17_fav;
+ 	}
+ 	for (uint8_t i = 0; i < *n; i++) {
+ 		if (fav[i] == number) {
+@@ -4221,6 +4262,8 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+ 	view.net_cmd = false;
+ 	net_sim_calls_on = net_sim_calls = false;
+ 	net_sim_cfav_n = 0;
++	net_sim_m17_on = net_sim_m17 = false;
++	net_sim_m17_fav_n = 0;
+ 	net_sim_fav_n = 3;
+ 	net_sim_fav[0] = 3100;
+ 	net_sim_fav[1] = 91;
+@@ -4835,12 +4878,7 @@ static bool check(const char *kv, char *err, size_t len)
+ 	else if (strcmp(key, "hotspot") == 0) snprintf(got, sizeof got, "%u", hotspot_on);
+ #if CONFIG_M17
+ 	else if (strcmp(key, "m17sent") == 0) snprintf(got, sizeof got, "%u", m17_sim_sent);	// gateway commands sent
+-	else if (strcmp(key, "m17cmd") == 0) {		// ... the last one, spaces as underscores
+-		snprintf(got, sizeof got, "%s", m17_sim_last);
+-		for (char *c = got; *c; c++)
+-			if (*c == ' ')
+-				*c = '_';
+-	}
++	else if (strcmp(key, "m17cmd") == 0) snprintf(got, sizeof got, "%s", m17_sim_last);	// ... the last one
+ 	else if (strcmp(key, "m17dest") == 0) snprintf(got, sizeof got, "%s", view.m17.talk);
+ 	else if (strcmp(key, "m17can") == 0) snprintf(got, sizeof got, "%u", view.m17.tx_can);
+ #endif
+@@ -5847,6 +5885,10 @@ static bool run_token(char *t, char *err, size_t len)
+ 		net_sim_calls_on = true;
+ 		return true;
+ 	}
++	if (strcmp(t, "m17list") == 0) {	// the codeplug has an M17 list (dmr-networks.md 9.5)
++		net_sim_m17_on = true;
++		return true;
++	}
+ 	if (strcmp(t, "nettarget") == 0 && arg != NULL) {	// the channel on view's link target (Link to): digits, a
+ 		if (view.vfo)					// D-STAR reflector ("REF001_C"), else text ("M17-USA_A")
+ 			return false;
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index 6379a9e..de7e544 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -197,7 +197,7 @@ static const flow_t flows[] = {
+ 	{ "Wires-X: a status while scanning is refused", "dlmode:ysf ok 6 1 1", "quick 9 1", "toast=Stop_scanning_first wxsent=0", 3, false },
+ #endif
+ #if CONFIG_M17
+-	{ "M17: unlink while scanning is refused", "dlmode:m17 ok 6 1 1", "quick 8 6", "toast=Stop_scanning_first m17sent=0", 3, false },
++	{ "M17: unlink while scanning is refused", "dlmode:m17 ok 6 1 1", "quick 9 4", "toast=Stop_scanning_first m17sent=0", 3, false },
+ #endif
+ 	{ "Net: a second call while one is out", "net:sx", "quick 9 1 1", "shows=Still netcalls=1", 4, false },
+ 	{ "Net: the slot is fixed where the network says", "net:fd", "quick 2", "screen=quick shows=Slot_fixed", 2, false },
+@@ -567,31 +567,70 @@ static const flow_t flows[] = {
+ 	{ "M17 home: the call's text", "dlmode:m17", "csrx:N0CALL,ALL,t", "shows=N0CALL:_", 0, false },
+ 	{ "M17 home: through a reflector", "dlmode:m17", "csrx:N0CALL,ALL,v", "shows=N0CALL_via_M17-USA_A", 0, false },
+ 	{ "M17 home: the call ends", "dlmode:m17 csrx:N0CALL,ALL", "csrxend", "screen=home hides=dBm", 0, false },
+-	// M17 (m17.md 8): the Quick menu's CAN on tile 2; tile 8 opens the destination and the gateway's commands.
+-	// Opening it sends nothing; Link, Info and Unlink each send one command, the destination rows none
++	// M17 (m17.md 8): the Quick menu's CAN on tile 2; tile 8 types the destination, tile 9 is Link, the rows of every
++	// mode's Link. Opening it sends nothing; Status, Type a reflector, Disconnect and a directory entry each send one
++	// command, the destination rows none
+ 	{ "M17 Quick: CAN", "dlmode:m17", "quick 2 1 2 ok", "screen=quick shows=CAN m17can=12 temporary=1", 5, false },
+ 	{ "M17 VFO Quick: CAN stays in RAM", "vfokey dlmode:m17", "quick 2 7 ok", "screen=quick m17can=7 temporary=0 vfo=1", 4, false },
+-	{ "M17: Quick 8 opens the gateway, nothing sent", "dlmode:m17", "quick 8",
+-	  "screen=m17-gateway count=6 focus=Destination m17sent=0 shows=transmit_briefly", 2, false },
+-	{ "M17: Echo test sets the destination", "dlmode:m17 quick 8", "3",
++	{ "M17: tile 9 opens Link, nothing sent", "dlmode:m17", "quick 9",
++	  "screen=m17-gateway count=7 focus=Status m17sent=0 shows=PTT_only_talks", 2, false },
++	{ "M17: tile 8 types the destination", "dlmode:m17", "quick 8", "screen=text m17sent=0", 2, false },
++	{ "M17: tile 8, emptied, is ALL", "dlmode:m17 quick 9 5 back back", "quick 8 back back back back ok",
++	  "m17dest=ALL", 7, false },
++	{ "M17: Parrot sets the destination", "dlmode:m17 quick 9", "5",
+ 	  "screen=m17-gateway m17dest=ECHO m17sent=0 temporary=1 toast=PTT_and_talk:_it_plays_back", 1, false },
+-	{ "M17: Call everyone", "dlmode:m17 quick 8 3", "2", "screen=m17-gateway m17dest=ALL m17sent=0", 1, false },
+-	{ "M17: a typed destination, emptied, is ALL", "dlmode:m17 quick 8 3", "1 back back back back ok",
++	{ "M17: Call everyone", "dlmode:m17 quick 9 5", "7", "screen=m17-gateway m17dest=ALL m17sent=0", 1, false },
++	{ "M17: a typed destination, emptied, is ALL", "dlmode:m17 quick 9 5", "6 back back back back ok",
+ 	  "screen=m17-gateway m17dest=ALL", 6, false },
+-	{ "M17: Gateway info sends INFO", "dlmode:m17 quick 8", "5", "screen=m17-gateway m17sent=1 m17cmd=INFO m17dest=ALL shows=Asked.", 1, false },
+-	{ "M17: Unlink sends UNLINK", "dlmode:m17 quick 8", "6", "screen=m17-gateway m17sent=1 m17cmd=UNLINK shows=Asked.", 1, false },
+-	{ "M17: Link wants the name and the module", "dlmode:m17 quick 8", "4 ok",
++	{ "M17: Status sends INFO", "dlmode:m17 quick 9", "1", "screen=m17-gateway m17sent=1 m17cmd=INFO m17dest=ALL shows=Asked.", 1, false },
++	{ "M17: Disconnect sends UNLINK", "dlmode:m17 quick 9", "4", "screen=m17-gateway m17sent=1 m17cmd=UNLINK shows=Asked.", 1, false },
++	{ "M17: Type a reflector wants the name and the module", "dlmode:m17 quick 9", "3 ok",
+ 	  "screen=m17-gateway m17sent=0 toast=Name_and_module:_M17-USA_A", 2, false },
+-	{ "M17: Link sends the reflector typed", "dlmode:m17 quick 8", "4 2 wait:1100 2 wait:1100 2 wait:1100 2 wait:1100 2 wait:1100 ok",
++	{ "M17: Type a reflector sends the reflector typed", "dlmode:m17 quick 9", "3 2 wait:1100 2 wait:1100 2 wait:1100 2 wait:1100 2 wait:1100 ok",
+ 	  "screen=m17-gateway m17sent=1 m17cmd=M17-AAAAA m17dest=ALL shows=Asked.", 7, false },
+ #if CONFIG_DMR_NETWORKS
+-	{ "M17: Link starts on the channel's own reflector", "dlmode:m17 nettarget:M17-AAAAB quick 8", "4 ok",
++	{ "M17: Type a reflector starts on the channel's own reflector", "dlmode:m17 nettarget:M17-AAAAB quick 9", "3 ok",
+ 	  "screen=m17-gateway m17sent=1 m17cmd=M17-AAAAB", 2, false },
+-#endif
+-	{ "M17: the radio can't send", "dlmode:m17 m17cmd:refuse quick 8", "5", "screen=m17-gateway m17sent=0 shows=Can't_send_now", 1, false },
+-	{ "M17: a command that never finishes", "dlmode:m17 m17cmd:lost quick 8", "5 wait:3500", "screen=m17-gateway m17sent=0 shows=Can't_send_now", 1, false },
+-	{ "M17: one command at a time", "dlmode:m17 m17cmd:lost quick 8", "5 6", "screen=m17-gateway toast=Still_sending", 2, false },
+-	{ "M17: not on another mode's channel", "dlmode:m17 quick 8 dlmode:fm", "5", "m17sent=0 toast=On_an_M17_channel_only", 1, false },
++	// Status's value is the reflector asked, with "?" (the gateway answers by voice only)
++	{ "M17: Status shows the reflector asked", "dlmode:m17 nettarget:M17-AAAAB quick 9 3 ok wait:1500", "",
++	  "screen=m17-gateway shows=AAAAB?", 0, false },
++	// The directory (dmr-networks.md 9.5): the M17 list, every M17 channel's, with its favorites; without one, the
++	// favorites alone
++	{ "M17: Directory without a list: Search alone", "dlmode:m17 quick 9", "2",
++	  "screen=net-directory count=1 shows=M17", 1, false },
++	{ "M17: Directory lists the M17 list", "m17list dlmode:m17 quick 9", "2",
++	  "screen=net-directory count=4 shows=M17-Q01_A focus=Q_Test_Hub", 1, false },
++	{ "M17: Directory OK links the entry", "m17list dlmode:m17 quick 9 2", "down ok",
++	  "screen=m17-gateway m17sent=1 m17cmd=M17-Q01_C shows=Asked.", 2, false },
++	{ "M17: Directory digits are no number", "m17list dlmode:m17 quick 9 2", "1 ok",
++	  "screen=m17-gateway m17sent=1 m17cmd=M17-Q01_A", 2, false },
++	{ "M17: Hold OK adds a favorite, listed first", "m17list dlmode:m17 quick 9 2", "down long:ok",
++	  "screen=net-directory toast=Added_to_favorites count=5 shows=*M17-Q01_C writes=1", 2, true },
++	{ "M17: Hold OK again removes it", "m17list dlmode:m17 quick 9 2 down long:ok", "up long:ok",
++	  "toast=Removed_from_favorites count=4", 2, true },
++	{ "M17: a favorite without a list: hold Type a reflector", "dlmode:m17 nettarget:M17-QAB_C quick 9", "down down long:ok",
++	  "toast=Added_to_favorites writes=1", 4, true },
++	{ "M17: a favorite without a list is listed", "dlmode:m17 nettarget:M17-QAB_C quick 9 down down long:ok", "2",
++	  "screen=net-directory count=2 shows=*M17-QAB_C", 1, true },
++	{ "M17: a favorite without a list links", "dlmode:m17 nettarget:M17-QAB_C quick 9 down down long:ok 2", "ok",
++	  "screen=m17-gateway m17sent=1 m17cmd=M17-QAB_C", 1, true },
++	{ "M17: a reflector that is no name and module is no favorite", "dlmode:m17 nettarget:M17-USA quick 9", "down down long:ok",
++	  "toast=Name_and_module:_M17-USA_A writes=0", 3, false },
++	{ "M17: favorites are per network", "net:bm m17list dlmode:m17 quick 9 2 down long:ok back back back dlmode:dmr", "quick 8",
++	  "screen=net-directory count=324 hides=M17-Q01_C", 2, true },
++#endif
++	{ "M17: the radio can't send", "dlmode:m17 m17cmd:refuse quick 9", "1", "screen=m17-gateway m17sent=0 shows=Can't_send_now", 1, false },
++	{ "M17: a command that never finishes", "dlmode:m17 m17cmd:lost quick 9", "1 wait:3500", "screen=m17-gateway m17sent=0 shows=Can't_send_now", 1, false },
++	{ "M17: one command at a time", "dlmode:m17 m17cmd:lost quick 9", "1 4", "screen=m17-gateway toast=Still_sending", 2, false },
++	{ "M17: not on another mode's channel", "dlmode:m17 quick 9 dlmode:fm", "1", "m17sent=0 toast=On_an_M17_channel_only", 1, false },
++	// 6, 7: the station heard is the destination (Recent's OK; the talk-to-heard key, ui_m17_talk_to_heard)
++	{ "M17 Recent: OK makes the caller the destination", "dlmode:m17 csrx:QX1M17,ALL csrxend ok 3", "ok",
++	  "screen=home m17dest=QX1M17 toast=QX1M17", 1, false },
++	// Hold 8 (Call back) in M17: the last caller becomes the destination, as Recent OK does
++	{ "M17 hold 8: talk to the caller heard", "dlmode:m17 csrx:QX1M17,ALL csrxend", "long:8",
++	  "screen=home m17dest=QX1M17 toast=QX1M17", 1, false },
++	{ "M17 hold 8: nothing heard", "dlmode:m17", "long:8", "screen=home toast=No_calls_heard_yet", 1, false },
++	{ "M17 Recent: the hint says OK replies", "dlmode:m17 csrx:QX1M17,ALL csrxend", "ok 3", "screen=recent shows=OK_reply", 2, false },
+ #endif
+ #if CONFIG_YSF_WIRESX
+ 	// Link on a YSF channel is Wires-X (ysf.md 9): tile 9, the rows of a DMR network's Link screen. Opening it or
+@@ -2495,7 +2534,7 @@ static const flow_t flows_k[] = {
+ 	  "screen=quick shows=AA? hides=Node", 1, false },
+ 	{ "M17: still asked later", "dlmode:m17 nettarget:M17-AAAAA long:9 wait:1500 back", "wait:20000",
+ 	  "screen=home shows=M17-AAAAA_(asked)", 0, false },
+-	{ "M17: Unlink forgets it", "dlmode:m17 nettarget:M17-AAAAA long:9 wait:1500", "6 wait:1500 back",
++	{ "M17: Unlink forgets it", "dlmode:m17 nettarget:M17-AAAAA long:9 wait:1500", "4 wait:1500 back",
+ 	  "screen=home hides=M17-AAAAA", 2, false },
+ 	{ "M17: the VFO forgets it", "dlmode:m17 nettarget:M17-AAAAA long:9 wait:1500 back",
+ 	  "vfokey wait:300 vfokey wait:300", "screen=home vfo=0 mode=m17 hides=M17-AAAAA asked=0", 2, false },
+@@ -3311,9 +3350,9 @@ static void link_home_checks(void)
+ 			       "expect:screen=home expect:shows=M17-AAAAA expect:asked=1" },
+ 		{ "m17-tile", "dlmode:m17 nettarget:M17-AAAAA long:9 wait:1500 back quick "
+ 			      "expect:screen=quick expect:shows=AAAAA?" },
+-		// Link reflector's row is this channel's own reflector, not the last channel's
+-		{ "m17-row", "dlmode:m17 nettarget:M17-AAAAA quick 8 down down down expect:screen=m17-gateway expect:shows=M17-AAAAA" },
+-		{ "m17-row-other", "dlmode:m17 nettarget:M17-AAAAA long:9 wait:1500 back up dlmode:m17 quick 8 down down down "
++		// Type a reflector's row is this channel's own reflector, not the last channel's
++		{ "m17-row", "dlmode:m17 nettarget:M17-AAAAA quick 9 down down expect:screen=m17-gateway expect:shows=M17-AAAAA" },
++		{ "m17-row-other", "dlmode:m17 nettarget:M17-AAAAA long:9 wait:1500 back up dlmode:m17 quick 9 down down "
+ 				   "expect:screen=m17-gateway expect:hides=M17-AAAAA" },
+ #endif
+ 	};
+@@ -4493,7 +4532,7 @@ static void bubble_checks(void)
+ 			{ "list-link-p25", "dlmode:p25 net:air quick 9 expect:screen=net-link expect:shows=Pick_a_talkgroup" },
+ 			{ "list-wiresx", "dlmode:ysf quick 9 expect:screen=wiresx expect:shows=Status_asks_the_node" },
+ #if CONFIG_M17
+-			{ "list-m17", "dlmode:m17 quick 8 expect:screen=m17-gateway expect:shows=Unlink_transmit" },
++			{ "list-m17", "dlmode:m17 quick 9 expect:screen=m17-gateway expect:shows=PTT_only_talks" },
+ #endif
+ 			{ "list-repeaters", "gps:42.3601,-71.0589 ok 6 up ok expect:screen=repeaters expect:shows=Nearest_first "
+ 			  "expect:shows=2.4_km_SW down down down down down down down expect:shows=6.0_km_SW" },
+diff --git a/tools/net_write.py b/tools/net_write.py
+index 6fae1a6..7ed7b54 100644
+--- a/tools/net_write.py
++++ b/tools/net_write.py
+@@ -56,7 +56,7 @@ FAV_MAX = 8
+ KV_ADDR = 0xE000                # the keyed area's sector in the EEPROM image (codeplug-settings.md 1)
+ KV_MAGIC = b"RFKV"
+ ID_MAX = 16776415
+-KINDS = {"talkgroups": 0, "reflectors": 1, "modules": 2, "calls": 3}
++KINDS = {"talkgroups": 0, "reflectors": 1, "modules": 2, "calls": 3, "m17": 4}
+ DSTAR_CALL = re.compile(r"[A-Z0-9 /]{1,8}")
+ MODES = {"dmr": 1, "p25": 2, "nxdn": 4, "dstar": 8}  # a definition's modes, bits 4-7 of its octet 31
+ BACKUP_MAGIC = b"NwBk"
+@@ -134,6 +134,35 @@ def module_text(number):
+     return f"{names[kind]}{refl:03d} {chr(64 + mod)}" if kind in names and 1 <= mod <= 26 else ""
+ 
+ 
++B36 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
++
++
++def m17_number(text):
++    """An M17 reflector and module ("M17-USA A") as the M17 list's number: the three characters after M17- in base 36
++    (digits first) x 100 + the module (A = 1); None when text is not one (dmr-networks.md 9.5, ui_m17_refl_number)"""
++    s = text.strip().upper()
++    if not re.fullmatch(r"M17-[A-Z0-9]{3} [A-Z]", s):
++        return None
++    return ((B36.index(s[4]) * 36 + B36.index(s[5])) * 36 + B36.index(s[6])) * 100 + ord(s[8]) - 64
++
++
++def m17_text(number):
++    """The other way: "M17-USA A" ("" when number is not one)"""
++    v, mod = number // 100, number % 100
++    if not 1 <= mod <= 26 or v >= 36 ** 3:
++        return ""
++    return f"M17-{B36[v // 1296]}{B36[v // 36 % 36]}{B36[v % 36]} {chr(64 + mod)}"
++
++
++def ref_number(text, modules):
++    """A list's first column as its number where it is a reflector and module: D-STAR's (modules True), M17's ("m17")"""
++    return m17_number(text) if modules == "m17" else module_number(text)
++
++
++def ref_text(number, modules):
++    return m17_text(number) if modules == "m17" else module_text(number)
++
++
+ def list_sep(line):
+     """The separator of a list file, from a line of it: a tab, else whichever of ';' and ',' comes first (the number
+     is first, and a name may hold the other one). Whitespace around the line is not looked at: a tab left after the
+@@ -148,13 +177,15 @@ def list_sep(line):
+ def looks_like_data(line, modules=False):
+     """Whether a list line is an entry when read with its own separator"""
+     first = line.rstrip("\r\n").split(list_sep(line))[0].strip()
+-    return module_number(first) is not None if modules else (first.isascii() and first.isdigit())
++    return ref_number(first, modules) is not None if modules else (first.isascii() and first.isdigit())
+ 
+ 
+ def starts_like_data(line, modules=False):
+     """Whether a list line that is no entry begins as one would: a digit, or a reflector's type and a digit. A header
+     doesn't, so such a line is reported, never left out silently"""
+     s = line.strip().upper()
++    if modules == "m17":
++        return s.startswith("M17-")
+     return s[:3] in MODULE_TYPES and s[3:].lstrip()[:1].isdigit() if modules else s[:1].isdigit()
+ 
+ 
+@@ -199,7 +230,7 @@ def not_entry(report, path, line, cols, modules, heading):
+ 
+ def read_list(path, name_col=1, line_col=None, strip_prefix=None, width=6, report=None, modules=False, slot_col=None):
+     """[(number, name bytes, line bytes)] of a list file, sorted, the first of each number kept. modules: the first
+-    column is a D-STAR reflector and module in place of a number. slot_col: the column of each talkgroup's timeslot
++    column is a D-STAR reflector and module in place of a number ("m17": an M17 one). slot_col: the column of each talkgroup's timeslot
+     (1 or 2, or empty: the channel's), kept as the first byte of the entry's line (SLOT_MARK). Every line left out or
+     changed goes in report["log"] with its line number (log_line), so a list that reads badly says where and why"""
+     out = {}
+@@ -223,7 +254,7 @@ def read_list(path, name_col=1, line_col=None, strip_prefix=None, width=6, repor
+             sep = file_sep or list_sep(row)
+             cols = [c.strip() for c in row.split(sep)]
+             if modules:
+-                num = module_number(cols[0])
++                num = ref_number(cols[0], modules)
+             else:
+                 num = int(cols[0]) if cols[0].isascii() and cols[0].isdigit() else None
+             if num is None:
+@@ -263,7 +294,7 @@ def read_list(path, name_col=1, line_col=None, strip_prefix=None, width=6, repor
+             else:
+                 name = cols[name_col] if len(cols) > name_col else ""
+             line = cols[line_col] if line_col is not None and len(cols) > line_col else ""
+-            nb = logged_text(name, NAME_MAX, report, path, n) or (module_text(num) if modules else str(num)).encode()
++            nb = logged_text(name, NAME_MAX, report, path, n) or (ref_text(num, modules) if modules else str(num)).encode()
+             slot = slot_of(cols[slot_col]) if slot_col is not None and len(cols) > slot_col else None
+             if slot is False:
+                 bad_slot += 1
+@@ -534,7 +565,12 @@ def encode_def(net):
+     gateway = int(net.get("gateway", 0))
+     if select == "dialed" and not gateway:
+         raise DefsError(f"{net['name']}: a dialed network needs a gateway talkgroup")
+-    favs = [int(x) for x in net.get("favorites", [])]
++    favs = []
++    for x in net.get("favorites", []):     # (an M17 list's may be named: "M17-USA A")
++        n = m17_number(x) if kind == KINDS["m17"] and isinstance(x, str) else None
++        if kind == KINDS["m17"] and isinstance(x, str) and n is None:
++            raise DefsError(f"{net['name']}: favorite {x!r} is no M17 reflector and module (M17-USA A)")
++        favs.append(n if n is not None else int(x))
+     if len(favs) > FAV_MAX:
+         raise DefsError(f"{net['name']}: at most {FAV_MAX} favorites")
+     for v in [gateway, int(net.get("module_base", 0))] + nums + favs:
+@@ -655,7 +691,8 @@ def build(defs, base):
+             recs = read_calls(src[0], report)
+             dirs.append((tag, kind, 2, recs))
+         else:
+-            recs = read_list(*src[:5], report=report, modules=kind == KINDS["modules"], slot_col=src[5])
++            mods = "m17" if kind == KINDS["m17"] else kind == KINDS["modules"]
++            recs = read_list(*src[:5], report=report, modules=mods, slot_col=src[5])
+             dirs.append((tag, kind, 2 if src[2] is not None or src[5] is not None else 1, recs))
+             n_slot = sum(1 for r in recs if r[2][:1] in (b"\x01", b"\x02"))
+             if n_slot:
+@@ -674,16 +711,17 @@ def build(defs, base):
+             k = n.get("kind", "talkgroups")
+             if kinds.setdefault(tag_bytes(n["tag"]), k) != k:
+                 raise DefsError(f"tag {n['tag']}: networks of two kinds share it (a directory is one kind's)")
+-    calls = {n["name"] for n in defs.get("network", []) if n.get("kind") == "calls"}
++    calls = {n["name"]: n["kind"] for n in defs.get("network", []) if n.get("kind") in ("calls", "m17")}
+     for rep in defs.get("repeater", []):
+         if rep.get("network") in calls:
+-            raise DefsError(f"repeater {rep.get('channel')!r}: {rep['network']} is the D-STAR call list, every D-STAR "
+-                            "channel's: no channel is bound to it")
++            what = "D-STAR call list, every D-STAR" if calls[rep["network"]] == "calls" else "M17 list, every M17"
++            raise DefsError(f"repeater {rep.get('channel')!r}: {rep['network']} is the {what} channel's: no channel is "
++                            "bound to it")
+     for net in defs.get("network", []):
+         known = recs_of.get(tag_bytes(net["tag"])) if net.get("tag") else None
+         if known is not None:
+             for f in net.get("favorites", []):
+-                if f not in known:
++                if (m17_number(f) if isinstance(f, str) else f) not in known:
+                     report.setdefault("unlisted", []).append((net["name"], f))
+     return encode_dirs(dirs, defs.get("built")), [encode_def(n) for n in defs.get("network", [])], report
+ 
+@@ -725,7 +763,8 @@ def print_report(report, out=sys.stdout):
+ 
+ def log_text(code, p):
+     """A log entry (log_line) in words"""
+-    what = "reflector and module (as REF001 C)" if p.get("modules") else "number"
++    what = ("reflector and module (as M17-USA A)" if p.get("modules") == "m17" else
++            "reflector and module (as REF001 C)" if p.get("modules") else "number")
+     hint = (f"; column 2 holds a number, {p['second']}: a list line is the number first, then the name"
+             if p.get("second") else "")
+     if code == "heading":

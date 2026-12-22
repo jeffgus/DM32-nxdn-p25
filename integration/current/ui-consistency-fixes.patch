@@ -1,0 +1,302 @@
+diff --git a/core/codeplug/net_cfg.c b/core/codeplug/net_cfg.c
+index a254b15..ded1beb 100644
+--- a/core/codeplug/net_cfg.c
++++ b/core/codeplug/net_cfg.c
+@@ -76,12 +76,18 @@ bool net_def_get(uint8_t n, net_def_t *d)
+ 	return true;
+ }
+ 
+-bool net_def_new(uint8_t kind, const char *name, net_def_t *d)
++uint8_t net_def_free(void)
+ {
+ 	uint8_t v[31], n = 0;
+ 	while (n < NET_DEF_MAX && codeplug_kv_get((uint16_t)(NET_KEY_DEF + n), v, sizeof(v)) >= 0) {
+ 		n++;
+ 	}
++	return n;
++}
++
++bool net_def_new(uint8_t kind, const char *name, net_def_t *d)
++{
++	uint8_t v[31], n = net_def_free();
+ 	memset(v, 0, sizeof(v));
+ 	v[0] = 1;
+ 	strncpy((char *)&v[2], name, NET_NAME_MAX);
+diff --git a/core/codeplug/net_cfg.h b/core/codeplug/net_cfg.h
+index 195fd8c..e3dd974 100644
+--- a/core/codeplug/net_cfg.h
++++ b/core/codeplug/net_cfg.h
+@@ -81,6 +81,8 @@ bool net_state_set(uint16_t check, uint32_t tg, net_link_t link);
+ bool net_def_get(uint8_t n, net_def_t *d);
+ // A definition of kind named name with no directory, written in the first free record (an M17 channel's first favorite
+ // where the loader wrote no M17 list: dmr-networks.md 9.5). False: no record free, or the write failed
++// The first definition record free (NET_DEF_MAX: none)
++uint8_t net_def_free(void);
+ bool net_def_new(uint8_t kind, const char *name, net_def_t *d);
+ // The live binding of channel ch (1-based) whose name is name: false when there is none, its name check is another
+ // name's, or its network has no definition (d is filled when true; d may be NULL)
+diff --git a/core/ui/ui_net.c b/core/ui/ui_net.c
+index cdb88cc..c7dd2c5 100644
+--- a/core/ui/ui_net.c
++++ b/core/ui/ui_net.c
+@@ -661,7 +661,8 @@ void ui_net_fav(uint32_t number)
+ 	for (uint8_t k = 0; k < nt.info.fav_n; k++)
+ 		was = was || nt.info.fav[k] == number;
+ 	if (!ui_svc_net_fav(number))
+-		ui_toast(TR(NET_WHY_FAVORITES_FULL, "Favorites are full: 8"));
++		ui_toast(ui_svc_net_saving() ? TR(TOAST_BUSY_SAVING, "Busy saving: try again") :
++			TR(NET_WHY_FAVORITES_FULL, "Favorites are full: 8"));
+ 	else
+ 		ui_toast(was ? TR(NET_TOAST_FAVORITE_REMOVED, "Removed from favorites") :
+ 			TR(NET_TOAST_FAVORITE_ADDED, "Added to favorites"));
+@@ -697,8 +698,8 @@ static void dir_select(uint16_t i, bool hold)
+ static bool dir_key(const input_event_t *ev)
+ {
+ 	bool press = ev->gesture == GESTURE_PRESS;
+-	if (nt.dstar || nt.m17)
+-		return false;	// (a reflector or a call sign is not a number: Link has a row to type a reflector)
++	if (nt.dstar || nt.m17)	// (a reflector or a call sign is not a number: Link has a row to type a reflector)
++		return ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9;
+ 	if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9 && press) {
+ 		uint32_t n = nt.jump * 10u + (uint32_t)(ev->action - ACT_DIGIT_0);
+ 		if (n > (nt.air ? 0xFFFFu : 0xFFFFFFu))
+@@ -739,7 +740,7 @@ static const char *dir_body(void)
+ // digits only where they go to a number (not D-STAR's reflectors and call signs); dropped first where it is narrow
+ static const char *dir_hint(void)
+ {
+-	return nt.dstar ? TR(NET_HINT_FOUND, "OK pick  Hold fav") : TR(NET_HINT_DIRECTORY, "OK pick  Hold fav  0-9 number");
++	return nt.dstar || nt.m17 ? TR(NET_HINT_FOUND, "OK pick  Hold fav") : TR(NET_HINT_DIRECTORY, "OK pick  Hold fav  0-9 number");
+ }
+ 
+ static void dir_enter(void)
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index e57f8dc..f46fe42 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -161,6 +161,7 @@ bool ui_svc_net_name(uint32_t number, char *name, size_t len);
+ int ui_svc_net_find(const char *needle, uint16_t *i);
+ // Add number to the favorites or take it out (a codeplug write, done in the background). False: the list is full
+ bool ui_svc_net_fav(uint32_t number);
++bool ui_svc_net_saving(void);	// a favorite still being written (another one waits for it)
+ // A direct network: number is the talkgroup PTT uses from now. False: it doesn't fit this repeater's prefix
+ bool ui_svc_net_use(uint32_t number);
+ // A call the radio keys itself, about a second: to number (a dialed network's connect), or what (UI_NET_*). False:
+diff --git a/core/ui/ui_svc_net.c b/core/ui/ui_svc_net.c
+index 38c2b49..0e632de 100644
+--- a/core/ui/ui_svc_net.c
++++ b/core/ui/ui_svc_net.c
+@@ -240,11 +240,17 @@ bool ui_svc_net_bind(uint16_t ch, const char *name, const ui_net_bind_t *b)
+ 	return true;
+ }
+ 
++bool ui_svc_net_saving(void)
++{
++	return job.fav;
++}
++
+ bool ui_svc_net_fav(uint32_t number)
+ {
+ 	// (an M17 list that isn't there yet: cur.def is all 0, no favorites)
+ 	bool m17 = cur.ch == UI_NET_LIST_CH + UI_NET_KIND_M17;
+-	if ((!cur.on && !m17) || job.fav || (!net_fav_is(&cur.def, number) && cur.def.fav_n >= NET_FAV_MAX)) {
++	if ((!cur.on && !m17) || job.fav || (!net_fav_is(&cur.def, number) && cur.def.fav_n >= NET_FAV_MAX) ||
++	    (!cur.on && net_def_free() >= NET_DEF_MAX)) {	// (no record free for M17's definition)
+ 		return false;
+ 	}
+ 	job.fav_net = cur.on ? cur.def.n : NET_NONE;
+diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
+index 6014fe3..18d575a 100644
+--- a/core/ui/ui_svc_stub.c
++++ b/core/ui/ui_svc_stub.c
+@@ -71,6 +71,7 @@ WEAK uint16_t ui_svc_net_seek(uint32_t number) { (void)number; return 0; }
+ WEAK bool ui_svc_net_name(uint32_t number, char *name, size_t len) { (void)number; if (len) name[0] = '\0'; return false; }
+ WEAK int ui_svc_net_find(const char *needle, uint16_t *i) { (void)needle; (void)i; return -1; }
+ WEAK bool ui_svc_net_fav(uint32_t number) { (void)number; return false; }
++WEAK bool ui_svc_net_saving(void) { return false; }
+ WEAK bool ui_svc_net_use(uint32_t number) { (void)number; return false; }
+ WEAK bool ui_svc_net_call(uint32_t number, uint8_t what) { (void)number; (void)what; return false; }
+ WEAK bool ui_svc_net_air_call(uint8_t what) { (void)what; return false; }
+diff --git a/core/ui/ui_wiresx.c b/core/ui/ui_wiresx.c
+index fc4801f..3fb8804 100644
+--- a/core/ui/ui_wiresx.c
++++ b/core/ui/ui_wiresx.c
+@@ -592,7 +592,7 @@ static const char *node_title(void)
+ 
+ const ui_scr_def_t ui_wiresx_screen = {
+ 	.name = "wiresx", .flags = SF_LIST | SF_NUMBERED, .prefix = TRN(NET_TITLE_LINK, "Link"),
+-	.hint = TRN(HINT_1_6_PICK_BACK, "1-6 pick  Back"),
++	.hint = TRN(HINT_OK_PICK_BACK, "OK pick  Back"),
+ 	.count = node_count, .item = node_item, .select = node_select, .title = node_title, .body = node_body,
+ };
+ 
+diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
+index 351f381..d422a3d 100644
+--- a/docs/spec/dmr-networks.md
++++ b/docs/spec/dmr-networks.md
+@@ -156,10 +156,10 @@ saved", and the editor leaves the record exactly as found on a save unless a net
+ Holding 9 on Home links it (`ui_app.c` `link_saved`), on a stored channel only, as the channel's Link would. A
+ dialed network's entry and a D-STAR reflector are called as Link's Directory calls them, and Link opens to say how it
+ went. A direct network's talkgroup and a P25 or NXDN talk group become the talk target, as the directory's OK makes
+-them: nothing is sent. A Wires-X room is asked for as Dial a number asks, and an M17 reflector sent as Link reflector
+-sends it; their Link screen opens. M17's Link reflector entry starts on the channel's reflector too. The refusals are Link's own (not on a network, not a number of the network, still
++them: nothing is sent. A Wires-X room is asked for as Dial a number asks, and an M17 reflector sent as Type a reflector
++sends it; their Link screen opens. M17's Type a reflector entry starts on the channel's reflector too. The refusals are Link's own (not on a network, not a number of the network, still
+ sending, can't send now; while scanning, "Stop scanning first", and nothing is sent). An M17 reflector that is not
+-nine characters ending in the module is refused as Link reflector refuses it ("Name and module: M17-USA A"), a room
++nine characters ending in the module is refused as Type a reflector refuses it ("Name and module: M17-USA A"), a room
+ above 99999 as Dial a number refuses it ("A room ID has 5 digits"). With none saved the toast says "No link target
+ saved"; so does a number left in the record of a channel that has no target (a classic DMR, P25 or FM channel on no
+ network). On a trunked channel (DMR Tier
+@@ -464,7 +464,7 @@ M17's (favorites are per network; M17 counts as one).
+ | An entry | Its number is the reflector and module: the three characters after `M17-` in base 36 (digits, then letters; `M17-Q01 A` is (26 x 1296 + 0 x 36 + 1) x 100 + 1 = 3369701), x 100, + the module (A = 1). So the list is in name order. A reflector not of the form `M17-` and three letters or digits, a space and the module has no number: it can't be listed or a favorite (Type a reflector still links it) |
+ | The list file | `kind = "m17"`: a line each, the reflector and module and its name (`M17-Q01 A;Q Test Hub`), separated as any list (6); case is folded; a line that is no reflector and module is left out and logged. `favorites` may name them (`["M17-Q01 A"]`) or give numbers |
+ | Directory | Link's Directory row (the directory screen of 7, titled with the definition's name, "M17" without one). OK on an entry links it as Type a reflector does and goes back to Link. Digits typed do nothing there |
+-| Favorites | A long OK on an entry, or on Link's Status or Type a reflector row (the reflector Type a reflector shows), adds or removes it. Without an M17 definition the first one writes a definition of its own (layout 1, name "M17", kind 4, no directory) in the first free record; the loader's next `put` replaces it with the file's (as it replaces every definition, favorites included) |
++| Favorites | A long OK on an entry, or on Link's Status or Type a reflector row (the reflector Type a reflector shows), adds or removes it. Without an M17 definition the first one writes a definition of its own (layout 1, name "M17", kind 4, no directory) in the first free record (none free: the favorite is refused, "Favorites are full: 8"); the loader's next `put` replaces it with the file's (as it replaces every definition, favorites included) |
+ | Not written | The web codeplug editor doesn't know kind 4 yet; the radio's channel editor and the loader do not show it as a network |
+ 
+ ## 10. The channel editor's Network rows
+@@ -478,7 +478,7 @@ from the loader.
+ | Hotspot prefix | On a plain DMR channel with a network picked | None, 0 to 9, None |
+ | Width | The same, with a prefix (not None) | The digits after the prefix: 1 to 7, then 1. A new prefix has the binding's width, 6 for a new binding |
+ | Default TG | On a plain DMR channel with a direct network picked | Opens it: digits type a talkgroup in the network's numbering, OK keeps it. 0 is the channel's contact |
+-| Link to | On a DMR channel with a dialed network (the entry), a P25 or NXDN channel with a network (the talk group), and on every D-STAR, Fusion and M17 channel, network or not (2.4); Fusion's is the channel record's WIRES-X room (`CE_ROOM`, ysf.md 9.1), not the binding's. Not on Copy here | Dialed, P25, NXDN: digits as Default TG; P25 and NXDN refuse a number over 65535 ("Not a number of this network"). Fusion: five digits, leading zeros kept; any other length but 0 is refused ("A room ID has 5 digits"). D-STAR: text entry prefilled with the target or `REF`, read as 9.3's Link by name ("Reflector and module: REF001 C", the row unchanged). M17: text entry prefilled with the target or `M17-`, nine characters ending in the module, or empty ("Name and module: M17-USA A"). The value: None, the room as 00014, REF001 C, M17-USA A |
++| Link to | On a DMR channel with a dialed network (the entry), a P25 or NXDN channel with a network (the talk group), and on every D-STAR, Fusion and M17 channel, network or not (2.4); Fusion's is the channel record's WIRES-X room (`CE_ROOM`, ysf.md 9.1), not the binding's. Not on Copy here | Dialed, P25, NXDN: digits as Default TG; P25 and NXDN refuse a number over 65535 ("Not a number of this network"). Fusion: five digits, leading zeros kept; any other length but 0 is refused ("A room ID has 5 digits"). D-STAR: text entry prefilled with the target or `REF`, read as 9.3's Type a reflector ("Reflector and module: REF001 C", the row unchanged). M17: text entry prefilled with the target or `M17-`, nine characters ending in the module, or empty ("Name and module: M17-USA A"). The value: None, the room as 00014, REF001 C, M17-USA A |
+ | Sends | The same, on a direct network (a dialed one's PTT goes to its gateway talkgroup) | Nothing: read only. The ID the default talkgroup goes out as: the default, or the contact's talkgroup as the network numbers it (1.4: an ID carrying the prefix is the number after it), with the prefix (prefix x 10^width + number); a private contact as it is, never prefixed. "Too long" where the prefix can't send it (more digits than the width, or above 16776415, the largest ID it sends: 1.4); a default typed on the radio is refused for the same reasons, "None" where there is no contact |
+ 
+ | Item | |
+@@ -494,7 +494,7 @@ from the loader.
+ | The channel in use | The radio core takes a binding written after its channel's reload: a key written (`codeplug_kv_serial`) that changes the binding of the channel in use (none, another network, prefix, default, a new name's binding) loads the channel again (`net_kv_check`). Other keys (favorites, the talkgroup kept) leave it as it is |
+ | Mode stepped | A network that no longer fits is dropped with the step, and the prefix (width back to 6) and default talkgroup with it or when the channel is no longer DMR. A step to another kind of link target (2.4: Fusion to M17, DMR to D-STAR) clears the target |
+ | Another network picked | The prefix is None, the width 6 and the default talkgroup the contact again: they were the other network's |
+-| Save | `net_bind_set` on the storage task, after the channel's own write, whenever the channel is or was bound or has or had a link target, with the prefix, width, default talkgroup and link text. A Fusion channel's room goes with the channel record; a number an older release left in its binding is dropped by any save of the channel (a mode step's too), and alone is no change. The binding is found by the channel's number and its name's check, so it is written again for a new name and for Save as new channel |
++| Save | `net_bind_set` on the storage task, after the channel's own write, whenever the channel is or was bound or has or had a link target, with the prefix, width, default talkgroup and link text. A Fusion channel's room goes with the channel record; a number an older release left in its binding is dropped when the channel is saved with a change (a mode step's too); alone it is no change, so a save with nothing else changed ("No changes to save") keeps it. The binding is found by the channel's number and its name's check, so it is written again for a new name and for Save as new channel |
+ | Width | Read from the binding (6 when it has none). Set to None, the prefix hides the row and the width is kept; it counts as a change only while a prefix is set. `net_bind_set` writes a width of 1 to 7 and keeps the stored one for any other value |
+ | None | Clears the network only. On a DMR, P25 or NXDN channel the Link to row is a network's and goes with it, its target too; on a D-STAR channel the reflector stays. Link to set to None clears the target. The record is removed when neither a network nor a target is left (2.3) |
+ | New channel from current | Starts on the network of the channel in use, with its prefix, default talkgroup and link target; saved, the new channel is bound |
+diff --git a/docs/user/05-keys-and-navigation.md b/docs/user/05-keys-and-navigation.md
+index b32c9ff..295fe75 100644
+--- a/docs/user/05-keys-and-navigation.md
++++ b/docs/user/05-keys-and-navigation.md
+@@ -38,7 +38,7 @@ a key the radio doesn't have.
+ | **0** to **9** | Home: start Find. Lists: pick a numbered row, or type to filter. VFO: type a frequency. While you transmit with **PTT**: FM sends the key's [touch tone](08-fm.md#touch-tones-dtmf), DMR nothing | Home: **8** talks to what was heard (below), **9** links the channel's **Link to**, the others are a speed dial (unavailable). While you transmit with **PTT**: as a press |
+ | **Previous zone**, **Next zone** | Home: previous or next zone | |
+ | **Monitor** | FM: opens the squelch while held. DMR, P25 and NXDN: digital monitor (every talkgroup, every NAC or RAN) on or off | |
+-| **Talk target** | Talk target picker (DMR channels) | Dual watch on or off |
++| **Talk target** | Talk target picker (DMR channels); in other modes what Quick tile 8 opens | Dual watch on or off |
+ | **Power level** | Home: next power level | Hold 1.5 s: emergency ([Emergency](11-emergency.md)) |
+ | **PTT** | Transmit | |
+ | Channel knob | Each click is one step. Clockwise: the next channel on Home (as **Up**), the next row down in a list or menu, a higher value in an editor. Counterclockwise: the opposite | |
+diff --git a/docs/ux/information-architecture.md b/docs/ux/information-architecture.md
+index 4968b85..2639a19 100644
+--- a/docs/ux/information-architecture.md
++++ b/docs/ux/information-architecture.md
+@@ -196,7 +196,7 @@ Notation: `short / long`. "-" means none. All maps also follow the text-field ru
+ | Up / Down | `NAV_UP` / `NAV_DOWN` (repeat) |
+ | `*` | `QUICK` / lock |
+ | `#` | `CONTEXT` / Recent |
+-| 0-9 | digits / speed dial |
++| 0-9 | digits / speed dial (held: 8 talks to what was heard, 9 Link to; dmr-networks.md 2.4, 11) |
+ | Channel encoder detent | `ENC_STEP` (Home: channel; editors: value; lists: focus, forward = down) |
+ | SK1 (top side key, above PTT; row 2 D5, [hardware-dm1701.md](../spec/hardware-dm1701.md) 20) | `MONITOR` (while held) |
+ | SK2 (below PTT) | `AB` (dual watch A / B) / Dual watch on/off |
+@@ -218,7 +218,7 @@ zones of any size step through it. No `NAV_LEFT`/`NAV_RIGHT`.
+ | Encoder push (if present) | `SELECT` / save |
+ | `*` | `QUICK` / lock |
+ | `#` | `CONTEXT` / Recent |
+-| 0-9 | digits / speed dial |
++| 0-9 | digits / speed dial (held: 8 talks to what was heard, 9 Link to; dmr-networks.md 2.4, 11) |
+ | SK1 | `MONITOR` |
+ | SK2 | `AB` / Dual watch |
+ | Top / alarm key (if present) | `EMERGENCY` or assignable |
+@@ -238,7 +238,7 @@ scroll wheel does; Home and editors follow the number. (Until 2026-10-10 the kno
+ | Left / Right arrows (if present on the model) | `NAV_LEFT` / `NAV_RIGHT` |
+ | `*` | `QUICK` / lock |
+ | `#` | `CONTEXT` / Recent |
+-| 0-9 | digits / speed dial |
++| 0-9 | digits / speed dial (held: 8 talks to what was heard, 9 Link to; dmr-networks.md 2.4, 11) |
+ | SK1 | `MONITOR` |
+ | SK2 | `AB` / Dual watch |
+ | Top orange key (if present) | assignable (default Power cycle / Speak status) |
+@@ -296,7 +296,7 @@ text entry), offers canned messages only, and enlarges Home. Voice prompts are o
+ | A/B | `ZONE_UP` |
+ | `*` | `QUICK` / lock |
+ | `#` | `CONTEXT` / Recent |
+-| 0-9 | digits / speed dial |
++| 0-9 | digits / speed dial (held: 8 talks to what was heard, 9 Link to; dmr-networks.md 2.4, 11) |
+ | SK1 | `MONITOR` (while held) |
+ | SK2 | `AB` / `USER_2` |
+ | SOS (top) | hold: `EMERGENCY` where it is built |
+diff --git a/tests/host/netCfgTest.c b/tests/host/netCfgTest.c
+index 7bf95c8..b1770f8 100644
+--- a/tests/host/netCfgTest.c
++++ b/tests/host/netCfgTest.c
+@@ -468,6 +468,19 @@ static void test_cfg(void)
+ 		CHECK(net_bind_set(40, "M17 ch", NET_NONE, NET_NONE, 6, 0, NULL) &&
+ 		      codeplug_kv_remove((uint16_t)(NET_KEY_DEF + m.n)));
+ 	}
++	// No definition record free: net_def_free says so and no M17 definition is written (the UI refuses the favorite)
++	{
++		uint8_t free0 = net_def_free(), v[31] = { 1 };
++		net_def_t m;
++		CHECK(free0 < NET_DEF_MAX);
++		for (uint8_t n = free0; n < NET_DEF_MAX; n++)
++			if (codeplug_kv_get((uint16_t)(NET_KEY_DEF + n), v, sizeof v) < 0)
++				CHECK(codeplug_kv_set((uint16_t)(NET_KEY_DEF + n), v, sizeof v));
++		CHECK(net_def_free() == NET_DEF_MAX && !net_def_new(NET_KIND_M17, "M17", &m));
++		for (uint8_t n = free0; n < NET_DEF_MAX; n++)
++			if (codeplug_kv_get((uint16_t)(NET_KEY_DEF + n), v, sizeof v) >= 0 && v[1] == 0 && v[2] == 0)
++				CHECK(codeplug_kv_remove((uint16_t)(NET_KEY_DEF + n)));
++	}
+ 
+ 	// The radio's channel editor: rename follows, a stale one doesn't, a copy takes it, delete removes it
+ 	net_bind_renamed(7, "Hotspot SX", "HS SystemX");
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 03eb69e..70ad8ac 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -2122,6 +2122,7 @@ int ui_svc_net_find(const char *needle, uint16_t *i)
+ 	}
+ 	return 0;
+ }
++bool ui_svc_net_saving(void) { return false; }	// (the sim writes at once)
+ bool ui_svc_net_fav(uint32_t number)
+ {
+ 	uint8_t *n = &net_sim_fav_n;
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index 19c7c13..26a805c 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -619,6 +619,8 @@ static const flow_t flows[] = {
+ 	  "screen=m17-gateway m17sent=1 m17cmd=M17-Q01_C shows=Asked.", 2, false },
+ 	{ "M17: Directory digits are no number", "m17list dlmode:m17 quick 9 2", "1 ok",
+ 	  "screen=m17-gateway m17sent=1 m17cmd=M17-Q01_A", 2, false },
++	{ "M17: Directory digits are swallowed, the hint offers none", "m17list dlmode:m17 quick 9 2", "3",
++	  "screen=net-directory hides=No_item hides=0-9 shows=Hold_fav", 2, false },
+ 	{ "M17: Hold OK adds a favorite, listed first", "m17list dlmode:m17 quick 9 2", "down long:ok",
+ 	  "screen=net-directory toast=Added_to_favorites count=5 shows=*M17-Q01_C writes=1", 2, true },
+ 	{ "M17: Hold OK again removes it", "m17list dlmode:m17 quick 9 2 down long:ok", "up long:ok",
+@@ -2813,8 +2815,12 @@ static const flow_t flows_k[] = {
+ 	{ "K call back: only our own call so far", "ptt wait:3000", "cbkey", "toast=No_calls", 1, false },
+ 	{ "H hold # opens the talk target picker", "", "long:ctx", "screen=picker", 1, false },
+ 	// Off DMR, hold # (the talk target key) opens tile 8, the talk target, in every mode (dmr-networks.md 11)
++#if CONFIG_P25 && CONFIG_DMR_NETWORKS
+ 	{ "H hold # on P25 with a network: the directory", "dlmode:p25 net:air", "long:ctx", "screen=net-directory focus=USA_Bridge", 2, false },
++#endif
++#if CONFIG_YSF_WIRESX
+ 	{ "H hold # on YSF: the room directory", "dlmode:ysf", "long:ctx", "screen=wiresx-directory wxsent=0", 2, false },
++#endif
+ 	{ "H DMR dial bypasses Find's channel matches", "", "long:ctx 2",
+ 	  "screen=dmr-dial query=2 shows=Talk_to_TG_2 shows=Private_call_2 hides=Ch_2", 2, false },
+ 	{ "H DMR dial: one-shot unsaved group", "", "long:ctx 2 ptt", "txid=2 txpriv=0 writes=0", 3, false },
+@@ -4550,6 +4556,10 @@ static void bubble_checks(void)
+ 			{ "list-link-dmr", "net:bm quick 9 expect:screen=net-link expect:shows=Pick_a_talkgroup expect:shows=DIRECTORY" },
+ 			{ "list-directory-typed", "net:bm quick 8 3 1 0 expect:screen=net-directory expect:shows=310:" },
+ 			{ "list-directory-hint", "net:bm quick 8 expect:screen=net-directory expect:shows=OK_pick__Hold_fav" },
++#if CONFIG_M17
++			{ "list-m17-hint", "m17list dlmode:m17 quick 9 2 expect:screen=net-directory "
++			  "expect:shows=OK_pick__Hold_fav expect:hides=0-9" },
++#endif
+ #if CONFIG_DSTAR
+ 			{ "list-dstar-calls", "dstar dlmode:dstar dscalls quick 8 expect:screen=net-directory "
+ 			  "expect:shows=OK_pick__Hold_fav expect:hides=0-9" },

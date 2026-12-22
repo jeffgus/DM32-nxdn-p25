@@ -19,7 +19,7 @@ unconfirmed.
 | Piece | Where it lives | What it holds | Who writes it |
 |---|---|---|---|
 | Channel | The codeplug, as always | Frequency, mode, color code, contact and so on. Nothing about networks | The CPS, the radio's channel editor |
-| Network definition | The codeplug's keyed area, keys `0xD100` to `0xD11F` (up to 32) | Name, directory tag, kind, the modes it is for, direct or dialed, gateway talkgroup, the disconnect, status and echo numbers, slot lock, favorites | `tools/net_write.py` only. Favorites are also changed on the radio |
+| Network definition | The codeplug's keyed area, keys `0xD100` to `0xD11F` (up to 32) | Name, directory tag, kind, the modes it is for, direct or dialed, gateway talkgroup, the disconnect, status and echo numbers, slot lock, favorites | `tools/net_write.py`. Favorites are also changed on the radio, and M17's first favorite without an M17 list writes a definition of its own (kind 4, "M17", no directory) |
 | Binding | The keyed area, key `0xD400` + channel number - 1 | Which definition the channel is on, a check of the channel's name, the hotspot prefix, its width, the default talkgroup | `net_write.py`, and the channel editor's Network rows |
 | Directory | A file in the last 512 KB of the data flash | For each network's tag: every number with its name, sorted by number | `net_write.py` only |
 
@@ -59,14 +59,14 @@ The channel's settings (**OK**, **5**, **OK** on the channel in use) gained thes
 | Hotspot prefix | On a DMR channel with a network picked | Steps None, 0 to 9, None | The binding's prefix |
 | Width | The same, while the prefix is not None | Steps the digits after the prefix: 1 to 7, then 1. A new prefix starts at 6, or at the width the binding already has | The binding's width |
 | Default TG | On a DMR channel with a direct network picked | Opens it; digits type a talkgroup in the network's own numbering; OK keeps it. 0 means the channel's contact | The binding's default talkgroup |
-| Link to | On a DMR channel with a dialed network, a P25 or NXDN channel with a network, and every D-STAR, Fusion and M17 channel, network or not | Opens it: digits for the dialed entry, the talk group (1 to 65535) or the Wires-X room (five digits, shown as 00014); text entry for a D-STAR reflector and module (REF001 C) or an M17 one (M17-USA A). Empty or 0 is none | The binding's default talkgroup (a number), or its text (M17); a binding with no network when the channel has none (spec 2.4) |
+| Link to | On a DMR channel with a dialed network, a P25 or NXDN channel with a network, and every D-STAR, Fusion and M17 channel, network or not | Opens it: digits for the dialed entry, the talk group (1 to 65535) or, on Fusion, the Wires-X room (five digits, shown as 00014; 00000 is none); text entry for a D-STAR reflector and module (REF001 C) or an M17 one (M17-USA A). Empty or 0 is none | The binding's default talkgroup (a number), or its text (D-STAR, M17); a binding with no network when the channel has none (spec 2.4). Fusion's room is the channel record's own WIRES-X room (the same field the CPS writes); a number an older release left in a Fusion binding is not read |
 | Sends | The same, on a direct network (a dialed network's PTT goes to its gateway talkgroup) | Nothing: it shows what PTT sends for the default talkgroup, such as 5003100 for 3100 with prefix 5 and width 6, or 3100 with no prefix. With 0 it is the contact's talkgroup. "Too long" when the talkgroup has more digits than the width, or the result is above 16776415, the largest DMR ID (it can't be sent; the radio then uses the contact) | Not stored |
 
 Rules the editor follows:
 
 | Rule | Detail |
 |---|---|
-| What fits | A D-STAR channel: only definitions of the kind "reflectors with modules". DMR, P25, NXDN: every other kind. A definition that names its modes is offered to those modes only; one that names none is offered to every mode its kind allows. Fusion and M17 take none. Holding 9 uses the same test |
+| What fits | A D-STAR channel: only definitions of the kind "reflectors with modules". DMR, P25, NXDN: every other kind but the D-STAR call list and the M17 list (kinds 3 and 4, never a channel's network). A definition that names its modes is offered to those modes only; one that names none is offered to every mode its kind allows. Fusion and M17 take none. Holding 9 uses the same test |
 | A binding that does not fit | One the loader made without looking at the mode, or one left by a mode changed since (a DMR network on what is now a Fusion channel), or one whose network is gone: Network and Link to say None, its number is no link target (holding 9 says "No link target saved"), and a save leaves the record exactly as found unless you pick a network or set a Link to |
 | Mode stepped | A network that no longer fits is dropped with the step. The prefix, its width (back to 6) and the default talkgroup go with it, and whenever the channel is no longer DMR |
 | Another network picked | The prefix returns to None, the width to 6 and the default talkgroup to the contact. They belonged to the other network |
@@ -89,12 +89,15 @@ a D-STAR reflector, a Wires-X room and an M17 reflector are asked for (Link open
 network's talkgroup and a P25 or NXDN talk group become the talk target, nothing sent. Nothing saved: "No link
 target saved", as for a number left on a channel that has no target (a classic DMR, P25 or FM channel on no
 network). While scanning it says "Stop scanning first" and sends nothing, as every Link command does in every mode
-(dual watch is no scan here); the radio itself refuses a DMR command call while scanning too. M17's Link reflector
+(dual watch is no scan here); the radio itself refuses a DMR command call while scanning too. M17's Type a reflector
 entry starts on the channel's reflector, so OK alone links it. An M17 reflector that is not nine
 characters ending in the module, or a room above 99999, is refused as Link refuses it, never cut to fit. On a
 DMR Tier III or NXDN Type-C trunked channel 9 stays a speed dial; on a P25 trunked channel it holds the active talk
-group; in the VFO a held digit is typed. Choosing, tuning and scanning a channel
-never transmit.
+group. Holding 8 talks to what was heard (the Call back key does the same): on DMR the caller as before, on P25 and
+NXDN the last group heard becomes the talk group for now, on a P25 trunked channel it holds or releases the group
+followed (as 9 does there), on NXDN Type-C it says "Talk group fixed on this channel", on D-STAR it replies by call
+routing, on M17 the caller becomes the destination; on Fusion and FM "No calls heard yet". In the VFO a held digit is
+typed. Choosing, tuning and scanning a channel never transmit.
 
 ## 4. The network files
 
@@ -109,7 +112,7 @@ name = "BrandMeister"
 tag = "BM"                      # ties the definition to its directory
 list = "brandmeister-talkgroups.txt"
 columns = { name = 2 }          # this list is number;option;name;description
-kind = "talkgroups"             # or "reflectors", or "modules" (D-STAR)
+kind = "talkgroups"             # or "reflectors", "modules" (D-STAR), "calls" (D-STAR), "m17"
 modes = ["dmr"]                 # the editor offers it to these modes only; left out: any its kind allows
 select = "direct"               # or "dialed"
 disconnect = 4000
@@ -128,8 +131,8 @@ network = "BrandMeister"        # the hotspot's first network: no prefix, every 
 default = 91                    # optional: the talkgroup the channel starts on
 
 [[repeater]]
-channel = "QX1YSF rpt"          # a Fusion channel: no network, a link target alone
-link = "00014"                  # the Wires-X room its Link to row holds (M17: "M17-USA A", D-STAR: "REF001 C")
+channel = "QX1M17 rpt"          # an M17 channel: no network, a link target alone
+link = "M17-USA A"              # the reflector its Link to row holds (D-STAR: "REF001 C"; Fusion: see `link` below)
 
 [[repeater]]
 channel = "Hotspot TGIF"        # a second channel on the same hotspot frequency
@@ -145,7 +148,7 @@ same frequency, bound to that network with that network's prefix.
 | Key | Effect on the radio |
 |---|---|
 | `tag` | Which directory the definition reads |
-| `kind` | `talkgroups` and `reflectors` are lists of numbers. `modules` is D-STAR's: an entry is a reflector and a module. `calls` is the D-STAR call list (call routing): a call sign PTT sends to, a name and a group's leave call sign a line (`DSTAR1;QuadNet Array;DSTAR1 T`); one list for every D-STAR channel, picked from Link's "Call station/group", never bound to a channel (`docs/data/dstar/dstar-calls-quadnet.txt` is QuadNet's Smart Groups) |
+| `kind` | `talkgroups` and `reflectors` are lists of numbers. `modules` is D-STAR's: an entry is a reflector and a module. `calls` is the D-STAR call list (call routing): a call sign PTT sends to, a name and a group's leave call sign a line (`DSTAR1;QuadNet Array;DSTAR1 T`); one list for every D-STAR channel, picked from Link's "Call station/group", never bound to a channel (`docs/data/dstar/dstar-calls-quadnet.txt` is QuadNet's Smart Groups). `m17` is the M17 list: a reflector and module and a name a line (`M17-USA A;Name`), one list for every M17 channel, picked from M17 Link's Directory, never bound to a channel; favorites by name or number |
 | `modes` | Which channels the editor offers the network to |
 | `select` | `direct` or `dialed`: what picking an entry does (section 5.1) |
 | `gateway` | A dialed network's talkgroup for PTT |
@@ -155,7 +158,7 @@ same frequency, bound to that network with that network's prefix.
 | `columns`, `strip_prefix` | Which column of the list holds the name (`name`), a second line (`line`) and each talkgroup's timeslot (`slot`: 1, 2, `TS1`, `TS2`, or empty for the channel's), as in `columns = { name = 1, slot = 2 }` for a `number;name;slot` list; a digit to take off the front of the list's numbers. The timeslot is for systems that tie each talkgroup to one slot (Western States DMR); the loader stores it, the radio's use of it is still to come |
 | `key_time`, `own_id` | A command's key time in seconds; this radio's ID on the network |
 | `[[repeater]]` | Writes a binding, the same record the editor's rows write. It also takes `width`, the digits after the prefix |
-| `link` | The channel's Link to (section 3), held to the radio's own rules, ASCII only. Without a network, the record alone: a Wires-X room as five digits in quotes (`"00014"`, 00001 to 99999; a bare TOML integer is an error, its leading zeros would be lost), a D-STAR reflector and module (`"REF001 C"`: REF, DCS or XRF, three digits, a letter; spaces are passed over as the radio passes them, so `"REF 001 C"` is REF001 C) or an M17 one: `M17-`, three letters or digits, a space and the module (`"M17-USA A"`). With a network, in place of `default` (both is an error): a number, a TOML integer or digits in quotes, at most 65535 on a network whose `modes` are only P25 and NXDN; a reflector and module on a network of kind `modules`. Text with a network is an error. The web editor's import checks the same |
+| `link` | The channel's Link to (section 3), held to the radio's own rules, ASCII only. Without a network, the record alone: a Wires-X room as five digits in quotes (written to the binding, which the radio no longer reads for Fusion: set the room in the CPS or the radio's Link to; the loader is still to be retargeted) (`"00014"`, 00001 to 99999; a bare TOML integer is an error, its leading zeros would be lost), a D-STAR reflector and module (`"REF001 C"`: REF, DCS or XRF, three digits, a letter; spaces are passed over as the radio passes them, so `"REF 001 C"` is REF001 C) or an M17 one: `M17-`, three letters or digits, a space and the module (`"M17-USA A"`). With a network, in place of `default` (both is an error): a number, a TOML integer or digits in quotes, at most 65535 on a network whose `modes` are only P25 and NXDN; a reflector and module on a network of kind `modules`. Text with a network is an error. The web editor's import checks the same |
 
 The lists in `docs/data/` are in the form the loader reads: `dmr/brandmeister-talkgroups.txt` (with `columns` as
 above), `dmr/TGList_TGIF.txt`, `p25-nxdn/p25-reflectors.txt` and `nxdn-reflectors.txt`, and for D-STAR `dstar/ref-modules.tsv`,
@@ -241,17 +244,23 @@ unless you import or remove a list, which then replaces the radio's whole set (t
 
 ## 5. How each mode uses it
 
-The same two screens serve every mode: the **directory** (Quick 8) and **Link** (Quick 9 or the Link key). What a
-row does depends on how that mode's gateways are controlled.
+The same two screens serve every mode: the **directory** and **Link** (Quick 9 or the Link key). Quick 8 is the talk
+target in every mode: the directory on DMR, P25 and NXDN with a network, the call list on D-STAR, the room directory
+on Fusion, the destination on M17 (holding # off DMR opens the same). What a row does depends on how that mode's
+gateways are controlled. The same rules hold in every list: Search first, then the network's favorites (eight, each
+network its own; Wires-X and M17 count as one network each), then the entries; OK picks, holding OK adds or removes a
+favorite; the hint says "OK pick  Hold fav", with "0-9 number" where digits are a number. Link's Status row shows as
+its value what is linked now (`4001?`, `REF001 C ?`, `00014?` while only asked). OK on a Recent entry talks back
+where a mode can: DMR's caller, P25 and NXDN's group (the talk group for now), D-STAR's reply, M17's destination.
 
 | Mode | Where the list comes from | Picking an entry | Link, unlink, status | What the radio learns back |
 |---|---|---|---|---|
 | DMR, direct network | The directory file | It becomes the talkgroup PTT uses. Nothing is sent | A short call to the definition's number | Nothing: the talkgroup is the radio's own choice |
 | DMR, dialed network | The directory file | The radio calls the entry's number, then PTT talks on the gateway talkgroup | A short call to the definition's number | Nothing: the node answers by voice. The radio shows what it asked for, marked "asked" |
 | P25, NXDN | The directory file | It becomes the talk group for now | A short call to the definition's number | Nothing |
-| D-STAR | The directory file (kind `modules`), or typed | The radio sends the link command | A short transmission with the command as its destination call sign | The gateway's 20-character text, shown word for word |
+| D-STAR | The directory file (kind `modules`), or typed (Type a reflector) | The radio sends the link command | A short transmission with the command as its destination call sign | The gateway's 20-character text, shown word for word |
 | Fusion | The node itself, asked by radio | The radio asks the node to connect | A Wires-X request | The node's reply: its state, room and member count |
-| M17 | Typed | The radio sends the link command | A short transmission with the command as its destination | Nothing: the gateway answers by voice |
+| M17 | The M17 list (kind `m17`), its favorites, or typed (Type a reflector) | The radio sends the link command | A short transmission with the command as its destination | Nothing: the gateway answers by voice |
 
 ### 5.1 DMR: direct and dialed
 
@@ -300,7 +309,7 @@ the binding only adds the Directory row.
 | Row | Destination sent |
 |---|---|
 | Status | Seven spaces and `I` |
-| Link by name, or OK on a directory entry | The reflector, the module, then `L`: `REF001CL` |
+| Type a reflector, or OK on a directory entry | The reflector, the module, then `L`: `REF001CL` |
 | Disconnect | Seven spaces and `U` |
 
 The radio keys the command itself for 1.5 s with silent voice frames and the channel's own header otherwise. The
@@ -323,10 +332,15 @@ the one mode with a real remote query.
 
 | Link row | Does |
 |---|---|
-| Status | Asks the node what it is connected to |
-| Directory | The radio's own short list; opening it sends nothing. Search by name and All rooms each send a request when chosen; the rooms kept as favorites are listed from memory. OK on a room sends the connect request |
-| Dial a number | A room's 5-digit ID, starting from the channel's WIRES-X room |
+| Status | Asks the node what it is connected to; its value is the node's room, or the room asked as `00014?` |
+| Directory | Search by name, the favorites, then All rooms; opening it sends nothing. Search by name and All rooms each send a request when chosen; the favorites are listed from memory. OK on a room sends the connect request; holding OK adds or removes a favorite in every list. Quick 8 opens it too |
+| Dial a number | A room's 5-digit ID, starting from the channel's Link to |
 | Disconnect | Takes the node out of its room |
+| Parrot | Connects room 00001, the echo test |
+| Destination | The YSF destination call sign PTT sends |
+
+A room becomes a change for now on the channel (one that Save to channel keeps as its Link to) only when the node
+confirms it: "connected" to the room asked, never Parrot's 00001, and never a connect only asked.
 
 Favorites are kept on the radio with the names the node supplied (keyed records `0xD0F2`, the ids, and `0xD0F1`, the names). The room shown on the
 Quick tile is the room a connect asked for until the node confirms or reports otherwise, then the node's own last
@@ -343,10 +357,19 @@ own keeps it).
 
 ## 7. M17
 
-M17 also has no network file. An M17 gateway reads the destination of a transmission as a command: `ECHO`, `INFO`,
-`UNLINK`, or a reflector's name with its module (`M17-USA A`). The gateway screen sends link, info and unlink as a
-0.36 s transmission of the radio's own; Echo and Call everyone only set the destination for PTT. The gateway
-answers by voice, so the radio only knows the command went out.
+An M17 gateway reads the destination of a transmission as a command: `ECHO`, `INFO`, `UNLINK`, or a reflector's name
+with its module (`M17-USA A`). M17's Link has the rows every mode has: Status (`INFO`, its value the reflector asked,
+`USA A?`), Directory, Type a reflector, Disconnect (`UNLINK`) and Parrot (`ECHO`), then Destination and Call everyone.
+Status, a link and Disconnect go out as a 0.36 s transmission of the radio's own; Parrot, Destination and Call
+everyone only set the destination for PTT. The gateway answers by voice, so the radio only knows the command went
+out.
+
+The Directory is the M17 list, a network definition of kind `m17` the loader writes (section 4), one for every M17
+channel and never a channel's network. Its entries are `M17-XXX A` reflectors, numbered by the three characters in
+base 36 times 100 plus the module. It has favorites like any network; without a list, holding OK on Status or Type a
+reflector keeps the reflector shown as a favorite, and the first one writes the M17 definition (refused when no
+definition record is free). Quick 8 is the destination; OK on a Recent caller and holding 8 make the caller the
+destination.
 
 ## 8. What is unconfirmed
 

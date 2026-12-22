@@ -1,0 +1,1632 @@
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index a87f9fc..48aa404 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -9002,7 +9002,16 @@ static void air_tick(radio_sm_t *sm, uint32_t now_ms)
+ 	const radio_air_ops_t *o = air_ops(sm);
+ 
+ #if CONFIG_YSF
+-	if (o == &radio_ysf_air && radio_ysf_wx_tick(now_ms, sm->view.ch.tx_hz) &&
++	bool verify = o == &radio_ysf_air && radio_ysf_wx_tick(now_ms, sm->view.ch.tx_hz);
++	uint32_t room = o == &radio_ysf_air ? radio_ysf_wx_confirmed() : 0;
++	if (room != 0 && !sm->view.vfo && sm->view.channel_number) {
++		// A connect the node confirmed can be saved like Quick DG-ID (Link to, ysf.md 9.1): never one only asked,
++		// nor the parrot room. The channel's own room again changes nothing
++		sm->temp_air = radio_ysf_quick_room(room);
++		set_temporary(sm);
++		changed(sm);
++	}
++	if (verify &&
+ 	    sm->view.ch.mode == RADIO_MODE_YSF && sm->view.state == RS_IDLE &&
+ 	    !sm->hotspot && !sm->ptt && !sm->standby && !sm->power_off_req && !sm->air_tx &&
+ 	    !sm->view.scan && !dual_running(sm) && !BENCH_HELD(sm) &&
+@@ -13575,10 +13584,6 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+ 			air_key(sm, now_ms, sm->view.ch.tx_hz);
+ 			if (sm->view.state != RS_TX) {
+ 				radio_ysf_wx_refused();
+-			} else if ((uint8_t)req->arg == YSF_WX_LINK && !sm->view.vfo && sm->view.channel_number) {
+-				// A manual link can be saved like Quick DG-ID. Recalling the preset alone changes nothing.
+-				sm->temp_air = radio_ysf_quick_room((uint32_t)req->arg >> 8);
+-				set_temporary(sm);
+ 			}
+ 		}
+ 		radio_ysf_poll(&sm->view.ysf);
+diff --git a/core/radio/radio_ysf.c b/core/radio/radio_ysf.c
+index 8b7f8c1..d73f090 100644
+--- a/core/radio/radio_ysf.c
++++ b/core/radio/radio_ysf.c
+@@ -55,6 +55,7 @@ static struct {
+ 	ysf_wx_reply_t reply;
+ 	uint32_t room, started_ms, verify_hz;
+ 	uint32_t saved_room;	// YSF_WX_ID_MAX + 1 when this channel has no preset
++	uint32_t confirmed;	// a connect the node confirmed, until radio_ysf_wx_confirmed takes it (0: none)
+ 	uint8_t unit[YSF_WX_REQ_MAX], sequence, command, expected;
+ 	// The RX provider fills reply while ready is false. The radio task
+ 	// copies it to view before releasing that mailbox.
+@@ -252,8 +253,9 @@ static void params_channel(const channel_t *ch, uint16_t number, ysf_engine_cfg_
+ 	c->cm = YSF_CM_GROUP;
+ 	c->mr = YSF_MR_DIRECT;
+ 	wx.saved_room = YSF_WX_ID_MAX + 1u;
++	wx.confirmed = 0;	// (another channel's)
+ 	if (number != 0 && ysf_conv_load(number, ch, &cc)) {
+-		if (cc.conv.has_room)
++		if (cc.conv.has_room && cc.conv.room != 0)	// (00000 is none: ysf.md 9.1)
+ 			wx.saved_room = cc.conv.room;
+ 		c->dt = cc.conv.dt;
+ 		c->narrow = cc.conv.narrow;
+@@ -534,6 +536,11 @@ bool radio_ysf_wx_tick(uint32_t now_ms, uint32_t tx_hz)
+ 		wx.view.room_total = wx.reply.room_total;
+ 		wx.view.state = wx.command == YSF_WX_LIST || wx.command == YSF_WX_SEARCH ?
+ 			RADIO_WX_ROOMS : states[wx.reply.status];
++		// The node in the room a connect asked for (its answer, or the status check after it). The parrot room
++		// (00001, a test) is never one to keep
++		if (wx.command == YSF_WX_LINK && wx.view.state == RADIO_WX_LINKED && wx.reply.room == wx.room &&
++		    wx.room > 1u)
++			wx.confirmed = wx.room;
+ 		__atomic_store_n(&wx.expected, 0, __ATOMIC_RELEASE);
+ 		__atomic_store_n(&wx.ready, false, __ATOMIC_RELEASE);
+ 	}
+@@ -558,6 +565,13 @@ bool radio_ysf_wx_tick(uint32_t now_ms, uint32_t tx_hz)
+ 	return false;
+ }
+ 
++uint32_t radio_ysf_wx_confirmed(void)
++{
++	uint32_t room = wx.confirmed;
++	wx.confirmed = 0;
++	return room;
++}
++
+ bool radio_ysf_wx_verify(uint32_t now_ms)
+ {
+ 	// Send only Find node. Retain the original match criteria and never
+diff --git a/core/radio/radio_ysf.h b/core/radio/radio_ysf.h
+index e2a3217..6cf400b 100644
+--- a/core/radio/radio_ysf.h
++++ b/core/radio/radio_ysf.h
+@@ -124,7 +124,7 @@ void radio_ysf_heard_motion(uint16_t *speed_kmh, uint16_t *course);
+ void radio_ysf_set_quick(const radio_ysf_settings_t *s, uint8_t mask, bool vfo);	// radio task
+ uint8_t radio_ysf_quick_settings(radio_ysf_settings_t *out);	// the mask in force, the values in out (any task)
+ void radio_ysf_clear_quick(void);
+-bool radio_ysf_quick_room(uint32_t room);	// remember an accepted link request until Save or a retune
++bool radio_ysf_quick_room(uint32_t room);	// remember a confirmed connect until Save or a retune
+ 
+ // The parameters in force, as settings: false when the engine isn't running. Any task: a read that crosses a change
+ // of channel may mix the two (diagnostics only)
+@@ -152,6 +152,8 @@ void radio_ysf_wx_refused(void);
+ // True only once, when a silent room change needs a separate status query.
+ bool radio_ysf_wx_tick(uint32_t now_ms, uint32_t tx_hz);
+ bool radio_ysf_wx_verify(uint32_t now_ms);
++// The room a connect was confirmed in since the last call, once (0: none; never the parrot room 00001)
++uint32_t radio_ysf_wx_confirmed(void);
+ void radio_ysf_wx_query(const char query[YSF_WX_QUERY + 1]);	// radio task, before SEARCH
+ void radio_ysf_wx_page(ysf_wx_room_t out[YSF_WX_PAGE]);	// radio task, completed reply only
+ void radio_ysf_wx_snapshot(radio_ysf_wx_view_t *out);	// radio task
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index c513d2d..b0b1880 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -2062,7 +2062,7 @@ msgctxt "M17_ROW_ECHO"
+ msgid "Parrot (echo test)"
+ msgstr "Prueba de eco"
+ 
+-#: core/ui/ui_m17.c core/ui/ui_menus.c
++#: core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_wiresx.c
+ msgctxt "CHAN_LABEL_DEST"
+ msgid "Destination"
+ msgstr "Destino"
+@@ -2908,9 +2908,9 @@ msgid "Rate"
+ msgstr "Velocidad"
+ 
+ #: core/ui/ui_menus.c
+-msgctxt "CHAN_LABEL_WX_ROOM"
+-msgid "WIRES-X room"
+-msgstr "Sala WIRES-X"
++msgctxt "CHAN_LABEL_LINK_TO"
++msgid "Link to"
++msgstr "Enlazar a"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_TRUNK"
+@@ -3072,11 +3072,6 @@ msgctxt "CHAN_LABEL_TALKER_ALIAS"
+ msgid "Talker alias"
+ msgstr "Alias"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "CHAN_LABEL_LINK_TO"
+-msgid "Link to"
+-msgstr "Enlazar a"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_DATA_TYPE"
+ msgid "Data type"
+@@ -3202,11 +3197,6 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+ msgid "DCS codes use digits 0-7"
+ msgstr "Códigos DCS: dígitos 0-7"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_ENTER_ID"
+-msgid "Enter a 5-digit ID"
+-msgstr "Escribe un ID de 5 dígitos"
+-
+ #: core/ui/ui_menus.c core/ui/ui_wiresx.c
+ msgctxt "WX_WHY_ID_FIVE"
+ msgid "A room ID has 5 digits"
+@@ -7892,6 +7882,21 @@ msgctxt "HINT_1_6_PICK_BACK"
+ msgid "1-6 pick  Back"
+ msgstr "1-6 elegir  Atrás"
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_FAVORITES_FULL"
++msgid "Favorites are full"
++msgstr "Favoritas llenas"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_FAVORITE_ADDED"
++msgid "Added to favorites"
++msgstr "Añadida a favoritas"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_FAVORITE_REMOVED"
++msgid "Removed from favorites"
++msgstr "Quitada de favoritas"
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ALL_ROOMS"
+ msgid "All rooms"
+@@ -7902,11 +7907,6 @@ msgctxt "WX_ROW_ROOM"
+ msgid "Room "
+ msgstr "Sala "
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_TOAST_FAVORITE_REMOVED"
+-msgid "Removed from favorites"
+-msgstr "Quitada de favoritas"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_BODY_NO_FAVORITES"
+ msgid "No rooms kept yet. Hold OK on a room in a list."
+@@ -7914,8 +7914,8 @@ msgstr "Aún no hay salas guardadas. Mantén OK sobre una sala de una lista."
+ 
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_HINT_DIRECTORY"
+-msgid "OK connect  Hold: remove"
+-msgstr "OK conectar  Mant.: quitar"
++msgid "OK pick  Hold fav"
++msgstr "OK elegir  Mant. fav"
+ 
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_BODY_NO_ROOMS"
+@@ -7932,22 +7932,7 @@ msgctxt "WX_ROW_NEXT_PAGE"
+ msgid "Next page"
+ msgstr "Página siguiente"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_WHY_FAVORITES_FULL"
+-msgid "Favorites are full"
+-msgstr "Favoritas llenas"
+-
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_TOAST_FAVORITE_ADDED"
+-msgid "Added to favorites"
+-msgstr "Añadida a favoritas"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ROOMS"
+ msgid "Rooms"
+ msgstr "Salas"
+-
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_HINT_ROOMS"
+-msgid "OK connect  Hold: fav"
+-msgstr "OK conectar  Mant.: fav"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index a93eba3..29a60e5 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -2062,7 +2062,7 @@ msgctxt "M17_ROW_ECHO"
+ msgid "Parrot (echo test)"
+ msgstr "Test d'écho"
+ 
+-#: core/ui/ui_m17.c core/ui/ui_menus.c
++#: core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_wiresx.c
+ msgctxt "CHAN_LABEL_DEST"
+ msgid "Destination"
+ msgstr "Destination"
+@@ -2908,9 +2908,9 @@ msgid "Rate"
+ msgstr "Débit"
+ 
+ #: core/ui/ui_menus.c
+-msgctxt "CHAN_LABEL_WX_ROOM"
+-msgid "WIRES-X room"
+-msgstr "Salon WIRES-X"
++msgctxt "CHAN_LABEL_LINK_TO"
++msgid "Link to"
++msgstr "Lier à"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_TRUNK"
+@@ -3072,11 +3072,6 @@ msgctxt "CHAN_LABEL_TALKER_ALIAS"
+ msgid "Talker alias"
+ msgstr "Alias interloc."
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "CHAN_LABEL_LINK_TO"
+-msgid "Link to"
+-msgstr "Lier à"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_DATA_TYPE"
+ msgid "Data type"
+@@ -3202,11 +3197,6 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+ msgid "DCS codes use digits 0-7"
+ msgstr "Codes DCS: 0 à 7"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_ENTER_ID"
+-msgid "Enter a 5-digit ID"
+-msgstr ""
+-
+ #: core/ui/ui_menus.c core/ui/ui_wiresx.c
+ msgctxt "WX_WHY_ID_FIVE"
+ msgid "A room ID has 5 digits"
+@@ -7892,6 +7882,21 @@ msgctxt "HINT_1_6_PICK_BACK"
+ msgid "1-6 pick  Back"
+ msgstr "1-6 choix  Retour"
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_FAVORITES_FULL"
++msgid "Favorites are full"
++msgstr "Favoris pleins"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_FAVORITE_ADDED"
++msgid "Added to favorites"
++msgstr "Ajouté aux favoris"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_FAVORITE_REMOVED"
++msgid "Removed from favorites"
++msgstr "Retiré des favoris"
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ALL_ROOMS"
+ msgid "All rooms"
+@@ -7902,11 +7907,6 @@ msgctxt "WX_ROW_ROOM"
+ msgid "Room "
+ msgstr "Salon "
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_TOAST_FAVORITE_REMOVED"
+-msgid "Removed from favorites"
+-msgstr "Retiré des favoris"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_BODY_NO_FAVORITES"
+ msgid "No rooms kept yet. Hold OK on a room in a list."
+@@ -7914,8 +7914,8 @@ msgstr "Aucun salon gardé. Appui long sur OK sur un salon d'une liste."
+ 
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_HINT_DIRECTORY"
+-msgid "OK connect  Hold: remove"
+-msgstr "OK connecter  Long : retirer"
++msgid "OK pick  Hold fav"
++msgstr "OK choisir  Long fav"
+ 
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_BODY_NO_ROOMS"
+@@ -7932,22 +7932,7 @@ msgctxt "WX_ROW_NEXT_PAGE"
+ msgid "Next page"
+ msgstr "Page suivante"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_WHY_FAVORITES_FULL"
+-msgid "Favorites are full"
+-msgstr "Favoris pleins"
+-
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_TOAST_FAVORITE_ADDED"
+-msgid "Added to favorites"
+-msgstr "Ajouté aux favoris"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ROOMS"
+ msgid "Rooms"
+ msgstr "Salons"
+-
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_HINT_ROOMS"
+-msgid "OK connect  Hold: fav"
+-msgstr "OK connecter  Long : fav"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index 0baa117..ea85e92 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -2062,7 +2062,7 @@ msgctxt "M17_ROW_ECHO"
+ msgid "Parrot (echo test)"
+ msgstr "Prova eco"
+ 
+-#: core/ui/ui_m17.c core/ui/ui_menus.c
++#: core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_wiresx.c
+ msgctxt "CHAN_LABEL_DEST"
+ msgid "Destination"
+ msgstr "Destinazione"
+@@ -2908,9 +2908,9 @@ msgid "Rate"
+ msgstr "Velocità"
+ 
+ #: core/ui/ui_menus.c
+-msgctxt "CHAN_LABEL_WX_ROOM"
+-msgid "WIRES-X room"
+-msgstr "Stanza WIRES-X"
++msgctxt "CHAN_LABEL_LINK_TO"
++msgid "Link to"
++msgstr "Collega a"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_TRUNK"
+@@ -3072,11 +3072,6 @@ msgctxt "CHAN_LABEL_TALKER_ALIAS"
+ msgid "Talker alias"
+ msgstr "Alias parlante"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "CHAN_LABEL_LINK_TO"
+-msgid "Link to"
+-msgstr "Collega a"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_DATA_TYPE"
+ msgid "Data type"
+@@ -3202,11 +3197,6 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+ msgid "DCS codes use digits 0-7"
+ msgstr "Codici DCS: cifre 0-7"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_ENTER_ID"
+-msgid "Enter a 5-digit ID"
+-msgstr ""
+-
+ #: core/ui/ui_menus.c core/ui/ui_wiresx.c
+ msgctxt "WX_WHY_ID_FIVE"
+ msgid "A room ID has 5 digits"
+@@ -7892,6 +7882,21 @@ msgctxt "HINT_1_6_PICK_BACK"
+ msgid "1-6 pick  Back"
+ msgstr "1-6 scegli  Indietro"
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_FAVORITES_FULL"
++msgid "Favorites are full"
++msgstr "Preferite piene"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_FAVORITE_ADDED"
++msgid "Added to favorites"
++msgstr "Aggiunta alle preferite"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_FAVORITE_REMOVED"
++msgid "Removed from favorites"
++msgstr "Tolta dalle preferite"
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ALL_ROOMS"
+ msgid "All rooms"
+@@ -7902,11 +7907,6 @@ msgctxt "WX_ROW_ROOM"
+ msgid "Room "
+ msgstr "Room "
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_TOAST_FAVORITE_REMOVED"
+-msgid "Removed from favorites"
+-msgstr "Tolta dalle preferite"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_BODY_NO_FAVORITES"
+ msgid "No rooms kept yet. Hold OK on a room in a list."
+@@ -7914,8 +7914,8 @@ msgstr "Nessuna room salvata. Tieni premuto OK su una room di un elenco."
+ 
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_HINT_DIRECTORY"
+-msgid "OK connect  Hold: remove"
+-msgstr "OK connetti  Tieni: togli"
++msgid "OK pick  Hold fav"
++msgstr "OK scegli  Tieni pref"
+ 
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_BODY_NO_ROOMS"
+@@ -7932,22 +7932,7 @@ msgctxt "WX_ROW_NEXT_PAGE"
+ msgid "Next page"
+ msgstr "Pagina successiva"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_WHY_FAVORITES_FULL"
+-msgid "Favorites are full"
+-msgstr "Preferite piene"
+-
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_TOAST_FAVORITE_ADDED"
+-msgid "Added to favorites"
+-msgstr "Aggiunta alle preferite"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ROOMS"
+ msgid "Rooms"
+ msgstr "Room"
+-
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_HINT_ROOMS"
+-msgid "OK connect  Hold: fav"
+-msgstr "OK connetti  Tieni: pref"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index 7beeb51..801544b 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -2064,7 +2064,7 @@ msgctxt "M17_ROW_ECHO"
+ msgid "Parrot (echo test)"
+ msgstr "回声测试"
+ 
+-#: core/ui/ui_m17.c core/ui/ui_menus.c
++#: core/ui/ui_m17.c core/ui/ui_menus.c core/ui/ui_wiresx.c
+ msgctxt "CHAN_LABEL_DEST"
+ msgid "Destination"
+ msgstr "目标"
+@@ -2910,9 +2910,9 @@ msgid "Rate"
+ msgstr "速率"
+ 
+ #: core/ui/ui_menus.c
+-msgctxt "CHAN_LABEL_WX_ROOM"
+-msgid "WIRES-X room"
+-msgstr "WIRES-X ID"
++msgctxt "CHAN_LABEL_LINK_TO"
++msgid "Link to"
++msgstr "连接到"
+ 
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_TRUNK"
+@@ -3074,11 +3074,6 @@ msgctxt "CHAN_LABEL_TALKER_ALIAS"
+ msgid "Talker alias"
+ msgstr "主叫别名"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "CHAN_LABEL_LINK_TO"
+-msgid "Link to"
+-msgstr "连接到"
+-
+ #: core/ui/ui_menus.c
+ msgctxt "CHAN_LABEL_DATA_TYPE"
+ msgid "Data type"
+@@ -3204,11 +3199,6 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
+ msgid "DCS codes use digits 0-7"
+ msgstr "DCS 码仅用 0-7"
+ 
+-#: core/ui/ui_menus.c
+-msgctxt "YSF_WX_ENTER_ID"
+-msgid "Enter a 5-digit ID"
+-msgstr ""
+-
+ #: core/ui/ui_menus.c core/ui/ui_wiresx.c
+ msgctxt "WX_WHY_ID_FIVE"
+ msgid "A room ID has 5 digits"
+@@ -7894,6 +7884,21 @@ msgctxt "HINT_1_6_PICK_BACK"
+ msgid "1-6 pick  Back"
+ msgstr "1-6 选  返回"
+ 
++#: core/ui/ui_wiresx.c
++msgctxt "WX_WHY_FAVORITES_FULL"
++msgid "Favorites are full"
++msgstr "收藏已满"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_FAVORITE_ADDED"
++msgid "Added to favorites"
++msgstr "已收藏"
++
++#: core/ui/ui_wiresx.c
++msgctxt "WX_TOAST_FAVORITE_REMOVED"
++msgid "Removed from favorites"
++msgstr "已取消收藏"
++
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ALL_ROOMS"
+ msgid "All rooms"
+@@ -7904,11 +7909,6 @@ msgctxt "WX_ROW_ROOM"
+ msgid "Room "
+ msgstr "群组 "
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_TOAST_FAVORITE_REMOVED"
+-msgid "Removed from favorites"
+-msgstr "已取消收藏"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_BODY_NO_FAVORITES"
+ msgid "No rooms kept yet. Hold OK on a room in a list."
+@@ -7916,8 +7916,8 @@ msgstr "尚未收藏群组。在列表中长按 OK 收藏。"
+ 
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_HINT_DIRECTORY"
+-msgid "OK connect  Hold: remove"
+-msgstr "OK 连接  长按：删除"
++msgid "OK pick  Hold fav"
++msgstr "OK 选择  长按收藏"
+ 
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_BODY_NO_ROOMS"
+@@ -7934,22 +7934,7 @@ msgctxt "WX_ROW_NEXT_PAGE"
+ msgid "Next page"
+ msgstr "下一页"
+ 
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_WHY_FAVORITES_FULL"
+-msgid "Favorites are full"
+-msgstr "收藏已满"
+-
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_TOAST_FAVORITE_ADDED"
+-msgid "Added to favorites"
+-msgstr "已收藏"
+-
+ #: core/ui/ui_wiresx.c
+ msgctxt "WX_ROW_ROOMS"
+ msgid "Rooms"
+ msgstr "群组"
+-
+-#: core/ui/ui_wiresx.c
+-msgctxt "WX_HINT_ROOMS"
+-msgid "OK connect  Hold: fav"
+-msgstr "OK 连接  长按：收藏"
+diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
+index eec9dff..fae8c1f 100644
+--- a/core/ui/ui_app.c
++++ b/core/ui/ui_app.c
+@@ -1639,15 +1639,6 @@ static bool link_saved(const radio_view_t *v)
+ 		b.def_tg = 0;	// a network that is not this channel's: its number is no target here (2.4)
+ 		b.link[0] = '\0';
+ 	}
+-#if CONFIG_YSF_WIRESX
+-	if (v->ch.mode == RADIO_MODE_YSF) {
+-		if (b.def_tg == 0)
+-			ui_toast(TR(NET_TOAST_NO_TARGET, "No link target saved"));
+-		else
+-			ui_wiresx_link_saved(b.def_tg);
+-		return true;
+-	}
+-#endif
+ #if CONFIG_M17
+ 	if (v->ch.mode == RADIO_MODE_M17) {
+ 		if (b.link[0] == '\0')
+@@ -1716,11 +1707,15 @@ bool ui_home_key(const input_event_t *ev)
+ 			return true;
+ 		}
+ #if CONFIG_YSF_WIRESX
+-		// Speed dial 9 links the stored room only on an explicit hold. Tuning never sends a request. The channel's
+-		// WIRES-X room comes first; without one, its Link to (link_saved)
+-		if (d == 9 && !view->hotspot && view->ch.mode == RADIO_MODE_YSF && view->channel_number &&
+-		    (view->ysf.flags & RADIO_YSF_HAS_ROOM)) {
+-			ui_wiresx_link_saved(view->ysf.saved_room);
++		// Speed dial 9 links the channel's room (its Link to, the record's WIRES-X room: ysf.md 9.1) only on an
++		// explicit hold. Tuning never sends a request
++		if (d == 9 && view->ch.mode == RADIO_MODE_YSF) {
++			if (ui_scan_refuses())
++				return true;
++			if (view->ysf.flags & RADIO_YSF_HAS_ROOM)
++				ui_wiresx_link_saved(view->ysf.saved_room);
++			else
++				ui_toast(TR(NET_TOAST_NO_TARGET, "No link target saved"));
+ 			return true;
+ 		}
+ #endif
+@@ -2286,6 +2281,14 @@ static void quick_dest_kept(void)
+ 		ui_toast(TR(WHY_NOT_IN_BUILD, "Not in this build"));
+ 	dirty = true;
+ }
++
++// The destination PTT calls, typed (Quick's tile, or the Destination row of Link on a YSF channel)
++void ui_ysf_dest_open(void)
++{
++	strncpy(ui_st.air_dest, view->ysf.talk, YSF_CALLSIGN_LEN);
++	ui_st.air_dest[YSF_CALLSIGN_LEN] = 0;
++	ui_menu_text_open(ui_st.air_dest, YSF_CALLSIGN_LEN, quick_dest_kept);
++}
+ #endif
+ 
+ static void quick_change(uint8_t kind, int8_t dir)
+@@ -2676,6 +2679,11 @@ static void quick_activate(int tile)
+ 	case QT_LINK:
+ 		link_open();
+ 		break;
++#if CONFIG_YSF_WIRESX
++	case QT_WX_DIR:
++		ui_push(SCR_WIRESX_DIR, 0);
++		break;
++#endif
+ #if CONFIG_M17
+ 	case QT_M17_DEST:
+ 		ui_m17_dest_open();	// (the talk target; tile 9 is Link)
+@@ -2709,9 +2717,7 @@ static void quick_activate(int tile)
+ 	case QT_YSF_DEST:
+ #endif
+ #if CONFIG_YSF && CONFIG_CHANNEL_EDIT
+-		strncpy(ui_st.air_dest, view->ysf.talk, YSF_CALLSIGN_LEN);
+-		ui_st.air_dest[YSF_CALLSIGN_LEN] = 0;
+-		ui_menu_text_open(ui_st.air_dest, YSF_CALLSIGN_LEN, quick_dest_kept);
++		ui_ysf_dest_open();
+ #endif
+ 		break;
+ 	case QT_POWER: {
+@@ -2748,6 +2754,32 @@ int ui_quick_key_tile(void)
+ 	return -1;
+ }
+ 
++// The talk target key (long CONTEXT, a side key) off DMR: Quick settings with tile 8, the talk target, open, as
++// tile 8 opens it in every mode (dmr-networks.md 11)
++static void talk_target_tile(void)
++{
++	uint8_t kind = ui_quick_kind(7, view);
++	bool target = kind == QT_TALK_TO || kind == QT_LINK;
++#if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF || CONFIG_M17
++	target = target || kind == QT_AIR_TG;
++#endif
++#if CONFIG_YSF_WIRESX
++	target = target || kind == QT_WX_DIR;
++#endif
++#if CONFIG_M17
++	target = target || kind == QT_M17_DEST;
++#endif
++#if CONFIG_YSF
++	target = target || kind == QT_YSF_DEST;
++#endif
++	if (!target) {
++		ui_toast(TR(TALK_WHY_DMR_CHANNELS_ONLY, "Talk target: DMR channels only"));	// (FM: there is none)
++		return;
++	}
++	ui_push(SCR_QUICK, 0);
++	quick_activate(7);
++}
++
+ // Settings > Privacy > The VFO's key: Quick settings with its key tile open
+ void ui_quick_open_key(void)
+ {
+@@ -3638,7 +3670,7 @@ void ui_app_key(const input_event_t *ev)
+ 	}
+ 	if (ev->action == ACT_CONTEXT && ev->gesture == GESTURE_LONG) {
+ 		if (!CONFIG_DMR || view->ch.mode != RADIO_MODE_DMR)
+-			ui_toast(TR(TALK_WHY_DMR_CHANNELS_ONLY, "Talk target: DMR channels only"));
++			talk_target_tile();
+ 		else if (stack[sp].scr != SCR_PICKER && stack[sp].scr != SCR_DMR_DIAL && !talk_picker_is_open())
+ 			talk_picker_open();
+ 		return;
+@@ -3647,7 +3679,7 @@ void ui_app_key(const input_event_t *ev)
+ 		if (CONFIG_DMR && view->ch.mode == RADIO_MODE_DMR)
+ 			talk_picker_open();
+ 		else
+-			ui_toast(TR(TALK_WHY_DMR_CHANNELS_ONLY, "Talk target: DMR channels only"));
++			talk_target_tile();
+ 		return;
+ 	}
+ 	// A reassigned side key (core/input/keyassign.h): the same on a press and a long press, on any screen
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 1ffa9d6..2748362 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -3224,9 +3224,10 @@ static uint8_t ced_net_next(uint8_t n)
+ 
+ // The Link to row (dmr-networks.md 10): the target Home's 9 held links, kept in the binding with or without a
+ // network. What it is depends on the channel: a direct DMR network's is its default talkgroup (the row keeps that
+-// name), a dialed one's an entry, a P25 or NXDN network's a talk group, D-STAR's a reflector and module, a Wires-X
+-// room on YSF, a reflector and module on M17. A channel without a Link screen has none
+-enum { CED_LK_NONE, CED_LK_DEFAULT, CED_LK_NUMBER, CED_LK_TG, CED_LK_DSTAR, CED_LK_ROOM, CED_LK_M17 };
++// name), a dialed one's an entry, a P25 or NXDN network's a talk group, D-STAR's a reflector and module, a reflector
++// and module on M17. A channel without a Link screen has none. A YSF channel's Link to is its record's WIRES-X room
++// (CE_ROOM, ysf.md 9.1), not the binding's
++enum { CED_LK_NONE, CED_LK_DEFAULT, CED_LK_NUMBER, CED_LK_TG, CED_LK_DSTAR, CED_LK_M17 };
+ static uint8_t ced_lk;			// the kind the target in ced_nb is
+ static char ced_link_text[10];		// a D-STAR or M17 target being typed
+ 
+@@ -3235,8 +3236,6 @@ static uint8_t ced_link_kind(void)
+ 	ui_net_def_t d;
+ 	if (ced_is_dstar(&ced_ch))
+ 		return CED_LK_DSTAR;
+-	if (CONFIG_YSF_WIRESX && ced_is_ysf(&ced_ch))
+-		return CED_LK_ROOM;
+ 	if (ced_is_m17(&ced_ch))
+ 		return CED_LK_M17;
+ 	if (ced_nb.net == UI_NET_NO_NET)
+@@ -3257,7 +3256,7 @@ static void ced_link_value(sbuf_t *b)
+ 	else if (ced_lk == CED_LK_DSTAR && ui_net_module_text(ced_nb.def_tg, m))
+ 		sb_str(b, m);
+ 	else
+-		sb_u32(b, ced_nb.def_tg, ced_lk == CED_LK_ROOM ? 5 : 1);	// a room's ID keeps its leading zeros
++		sb_u32(b, ced_nb.def_tg, 1);
+ }
+ 
+ // A D-STAR or M17 target typed: "REF001 C", "M17-USA A"; nothing typed is none
+@@ -3290,11 +3289,15 @@ static void ced_net_read(uint16_t num, const char *name)
+ 	if (ced_nb.net != UI_NET_NO_NET && !ced_net_ok(ced_nb.net))
+ 		ced_nb = (ui_net_bind_t)CED_NO_BIND;
+ 	ced_lk = ced_link_kind();
++	ced_nb_orig = ced_nb;
+ 	if (ced_lk == CED_LK_NONE) {
+ 		ced_nb.def_tg = 0;
+ 		ced_nb.link[0] = '\0';
++		// A Fusion channel's number in the binding (an older release's Link to) is no target: its room is the
++		// record's. Kept as found, so a save (a mode step's too) writes the binding without it
++		if (!ced_is_ysf(&ced_ch))
++			ced_nb_orig = ced_nb;
+ 	}
+-	ced_nb_orig = ced_nb;
+ }
+ #endif
+ 
+@@ -3410,7 +3413,8 @@ static bool ced_changed(uint8_t r)
+ 		// The rows under it are a DMR channel's: on another they are not shown, so they never count as a change. The
+ 		// width is shown with a prefix only, and the line of what is sent is no setting
+ 		return r == CE_NET ? ced_nb.net != ced_nb_orig.net :
+-		       r == CE_NET_TG ? ced_nb.def_tg != ced_nb_orig.def_tg || strcmp(ced_nb.link, ced_nb_orig.link) != 0 :
++		       r == CE_NET_TG ? ced_lk != CED_LK_NONE &&
++			       (ced_nb.def_tg != ced_nb_orig.def_tg || strcmp(ced_nb.link, ced_nb_orig.link) != 0) :
+ 		       !ced_net_dmr() || r == CE_NET_SENDS ? false :
+ 		       r == CE_NET_PREFIX ? ced_nb.prefix != ced_nb_orig.prefix :
+ 		       ced_nb.prefix <= 9 && ced_nb.width != ced_nb_orig.width;
+@@ -3855,13 +3859,15 @@ static void ced_build(void)
+ 	bool net_row = false, net_dmr_rows = false, net_sends = false, net_width = false, link_row = false;
+ #endif
+ 	for (uint8_t r = 0; r < CE_COUNT; r++) {
++		if (r == CE_NET_TG && ysf && !into)
++			ced_rows[ced_n++] = CE_ROOM;	// a YSF channel's Link to: the record's WIRES-X room, where Link to is
+ 		if (r >= CE_NET && r <= CE_NET_SENDS) {
+ 			if (r == CE_NET ? net_row : r == CE_NET_WIDTH ? net_width : r == CE_NET_SENDS ? net_sends :
+ 			    r == CE_NET_TG ? link_row : net_dmr_rows)
+ 				ced_rows[ced_n++] = r;
+ 			continue;
+ 		}
+-		if (r == CE_AES && (!CONFIG_AIR_AES || into || !(p25 || nxdn)))
++		if ((r == CE_AES && (!CONFIG_AIR_AES || into || !(p25 || nxdn))) || r == CE_ROOM)
+ 			continue;
+ #if CONFIG_P25
+ 		// DES-OFB is provisioned in the CPS and preserved during edits on the radio.
+@@ -4150,7 +4156,7 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+ 		TRN(LABEL_MODE, "Mode"), TRN(CHAN_LABEL_NETWORK, "Network"),
+ 		TRN(CHAN_LABEL_NET_PREFIX, "Hotspot prefix"), TRN(CHAN_LABEL_NET_WIDTH, "Width"),
+ 		TRN(CHAN_LABEL_NET_TG, "Default TG"), TRN(CHAN_LABEL_NET_SENDS, "Sends"), TRX(CHAN_LABEL_NAC, "NAC"), TRN(CHAN_LABEL_RATE, "Rate"),
+-		TRN(CHAN_LABEL_DEST, "Destination"), TRN(CHAN_LABEL_WX_ROOM, "WIRES-X room"), TRN(CHAN_LABEL_TRUNK, "Trunk"),
++		TRN(CHAN_LABEL_DEST, "Destination"), TRN(CHAN_LABEL_LINK_TO, "Link to"), TRN(CHAN_LABEL_TRUNK, "Trunk"),
+ 		TRX(CHAN_LABEL_URCALL, "URCALL"), TRX(CHAN_LABEL_RPT1, "RPT1"), TRX(CHAN_LABEL_RPT2, "RPT2"),
+ 		TRX(CHAN_LABEL_RX, "RX"), TRX(CHAN_LABEL_TX, "TX"), TRN(LABEL_POWER, "Power"),
+ 		TRN(WORD_RX_ONLY, "RX only"), TRN(CHAN_LABEL_BANDWIDTH, "Bandwidth"),
+@@ -4286,11 +4292,11 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+ 		sb_ced_code(&b, ch, editing);
+ 		break;
+ #if CONFIG_YSF
+-	case CE_ROOM:
+-		if (ced_air.ysf.has_room)
++	case CE_ROOM:	// Link to (a room's ID keeps its leading zeros; 00000 is none)
++		if (ced_air.ysf.has_room && ced_air.ysf.room != 0)
+ 			sb_u32(&b, ced_air.ysf.room, 5);
+ 		else
+-			sb_str(&b, TR(VALUE_OFF, "Off"));
++			sb_str(&b, TR(VALUE_NONE, "None"));
+ 		break;
+ 	case CE_LOW_DEV:
+ 		sb_str(&b, ced_air.ysf.narrow ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
+@@ -4982,20 +4988,16 @@ static void ced_commit(void)
+ 	}
+ #if CONFIG_YSF
+ 	case CE_ROOM:
+-		if (ced_len != 0 && ced_len != 5) {
+-			ui_toast(TR(YSF_WX_ENTER_ID, "Enter a 5-digit ID"));
++		if (ced_len != 0 && ced_len != 5 && ced_val != 0) {
++			ui_toast(TR(WX_WHY_ID_FIVE, "A room ID has 5 digits"));	// (0 is none)
+ 			return;
+ 		}
+-		ced_air.ysf.has_room = ced_len != 0;
++		ced_air.ysf.has_room = ced_val != 0;
+ 		ced_air.ysf.room = (uint32_t)ced_val;
+ 		break;
+ #endif
+ #if CONFIG_DMR_NETWORKS
+ 	case CE_NET_TG:
+-		if (ced_lk == CED_LK_ROOM && ced_len != 0 && ced_len != 5 && ced_val != 0) {
+-			ui_toast(TR(WX_WHY_ID_FIVE, "A room ID has 5 digits"));	// (0 is none)
+-			return;
+-		}
+ 		if (ced_lk == CED_LK_TG && ced_val > 65535) {
+ 			ui_toast(TR(NET_WHY_NUMBER, "Not a number of this network"));
+ 			return;
+diff --git a/core/ui/ui_nav.h b/core/ui/ui_nav.h
+index 0a4fc65..a3b7b56 100644
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -317,6 +317,7 @@ extern const ui_scr_def_t ui_rpt_scan_screen;
+ void ui_rpt_scan_tick(void);		// every pass of the UI loop: the scan's Heard list and its stops
+ #endif
+ #endif
++void ui_ysf_dest_open(void);	// type the destination YSF PTT calls (ui_app.c; CONFIG_YSF and CONFIG_CHANNEL_EDIT)
+ #if CONFIG_YSF_WIRESX
+ // Wires-X (ui_wiresx.c, docs/spec/ysf.md 9)
+ void ui_wiresx_reset(void);			// at ui_app_init
+diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
+index 8b4525c..a8f37e0 100644
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -6765,8 +6765,8 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
+ 			v->ch.mode == RADIO_MODE_M17;
+ 	uint8_t kind = v->ch.mode == RADIO_MODE_DMR ? dmr[pos] : air_mode ? air[pos] : fm[pos];
+ 	if (v->ch.mode == RADIO_MODE_YSF) {
+-		if (pos == 7)
+-			return QT_YSF_DEST;
++		if (pos == 7)	// the talk target, as every mode's: the room (the destination is a row of Link)
++			return CONFIG_YSF_WIRESX ? QT_WX_DIR : QT_YSF_DEST;
+ 		if (v->vfo && pos == 2)
+ 			return QT_YSF_DT;
+ 		// The node behind the channel is tile 9 in every mode, in place of Bright (Settings keeps it)
+@@ -6835,6 +6835,7 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+ 		[QT_YSF_DT] = TRX(QUICK_LABEL_YSF_DT, "DT"),
+ 		[QT_M17_DEST] = TRN(QUICK_LABEL_DEST, TEXT_ALT_OPEN "Destination" TEXT_ALT_NEXT "Dest" TEXT_ALT_CLOSE),
+ 		[QT_LINK] = TRN(QUICK_LABEL_LINK, "Link"),
++		[QT_WX_DIR] = TRN(QUICK_LABEL_TALK_TO, TEXT_ALT_OPEN "Talk to" TEXT_ALT_NEXT "Talk" TEXT_ALT_CLOSE),
+ 	};
+ 	uint8_t kind = ui_quick_kind(tile, v);
+ 	bool editing = s->quick_edit && s->quick_focus == tile;
+@@ -7034,6 +7035,11 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+ 		return v->ch.mode == RADIO_MODE_M17;
+ #else
+ 		return false;
++#endif
++#if CONFIG_YSF_WIRESX
++	case QT_WX_DIR:	// the room the node is in, or the one asked ("00014?")
++		(void)ui_link_text(v, &b, true);
++		return true;
+ #endif
+ 	case QT_LINK:
+ #if CONFIG_YSF_WIRESX || CONFIG_DSTAR || CONFIG_M17
+diff --git a/core/ui/ui_screens.h b/core/ui/ui_screens.h
+index c5cd326..99ba75f 100644
+--- a/core/ui/ui_screens.h
++++ b/core/ui/ui_screens.h
+@@ -186,6 +186,7 @@ enum {
+ 	QT_M17_DEST,		// the M17 destination PTT calls (tile 8; CONFIG_M17)
+ 	QT_LINK,		// the node behind the channel: a DMR network's Link screen, Wires-X, the M17 gateway (tile 9, in
+ 				// place of Bright)
++	QT_WX_DIR,		// Talk to on a YSF channel: the WIRES-X room directory (tile 8; CONFIG_YSF_WIRESX)
+ };
+ // The tile kind at position 0..8 (keys 1..9) for this channel or the VFO
+ bool ui_talkaround_available(const radio_view_t *v);
+diff --git a/core/ui/ui_wiresx.c b/core/ui/ui_wiresx.c
+index a6e12e9..fc4801f 100644
+--- a/core/ui/ui_wiresx.c
++++ b/core/ui/ui_wiresx.c
+@@ -3,8 +3,9 @@
+ // Link on a YSF channel: Wires-X (docs/spec/ysf.md 9, docs/user/07-channels-zones-vfo.md). The node the channel
+ // reaches (a repeater, or a hotspot running YSFGateway), the room it is in, and connecting and disconnecting it. The
+ // screen has the rows of a DMR network's Link screen (ui_net.c) in the same places: Status, Directory, Dial a number,
+-// Disconnect. The directory is the radio's own favorites, by the names the node gave them, which costs no
+-// transmission to read; under it are a search and the node's whole list, a page at a time. The requests and the
++// Disconnect, Parrot, and the destination PTT calls as M17's. The directory is a network's: a search, the radio's own
++// favorites by the names the node gave them, which costs no transmission to read, and the node's whole list, a page
++// at a time. The requests and the
+ // node's answers are the radio's WIRES-X control (radio_req_ysf_wx, radio_get_ysf_wx: radio_ysf.c): each request is
+ // one short transmission the radio keys itself, and nothing is sent by opening a screen.
+ #include "config.h"
+@@ -60,6 +61,15 @@ void ui_wiresx_reset(void)
+ 	memset(&wx, 0, sizeof wx);
+ }
+ 
++// After a room picked in a list: on Link, where the node's answer shows (opened when the list came from Quick's tile 8)
++static void to_link(void)
++{
++	while ((ui_frame()->scr == SCR_WIRESX_ROOMS || ui_frame()->scr == SCR_WIRESX_DIR) && ui_depth() > 1)
++		ui_pop();
++	if (ui_frame()->scr != SCR_WIRESX)
++		ui_push(SCR_WIRESX, 0);
++}
++
+ static bool ask(uint8_t kind, uint32_t arg, const char *text)
+ {
+ 	const radio_view_t *v = ui_view();
+@@ -323,7 +333,7 @@ static const char *said(void)
+ 
+ // ======================= Link: the node (SCR_WIRESX) =======================
+ 
+-enum { WR_STATUS, WR_DIRECTORY, WR_DIAL, WR_DISCONNECT, WR_PARROT, WR_COUNT };
++enum { WR_STATUS, WR_DIRECTORY, WR_DIAL, WR_DISCONNECT, WR_PARROT, WR_DEST, WR_COUNT };
+ // A reply the radio could not take adds three rows under them: what was wrong with it, its first bytes, and its
+ // request number, state and length (radio_ysf.c wx_rejected)
+ enum { WR_DIAG_ISSUE = WR_COUNT, WR_DIAG_BYTES, WR_DIAG_FIELDS, WR_DIAG_END };
+@@ -448,7 +458,7 @@ static void diag_item(uint16_t i, ui_item_t *it)
+ 	}
+ }
+ 
+-// The channel's WIRES-X room (the channel editor's), 0: none
++// The channel's room (the channel editor's Link to, kept as the record's WIRES-X room: ysf.md 9.1), 0: none
+ static uint32_t saved_room(void)
+ {
+ 	const radio_view_t *v = ui_view();
+@@ -461,7 +471,7 @@ static void node_item(uint16_t i, ui_item_t *it)
+ 	static const tr_id_t names[WR_COUNT] = {
+ 		[WR_STATUS] = TRN(NET_ROW_STATUS, "Status"), [WR_DIRECTORY] = TRN(NET_TITLE_DIRECTORY, "Directory"),
+ 		[WR_DIAL] = TRN(NET_ROW_DIAL, "Dial a number"), [WR_DISCONNECT] = TRN(NET_ROW_DISCONNECT, "Disconnect"),
+-		[WR_PARROT] = TRN(M17_ROW_ECHO, "Parrot (echo test)"),
++		[WR_PARROT] = TRN(M17_ROW_ECHO, "Parrot (echo test)"), [WR_DEST] = TRN(CHAN_LABEL_DEST, "Destination"),
+ 	};
+ 	sbuf_t b;
+ 
+@@ -473,6 +483,17 @@ static void node_item(uint16_t i, ui_item_t *it)
+ 	str_copy(it->label, sizeof it->label, tr(names[i]));
+ 	item_num_set(it, (uint16_t)(i + 1u));
+ 	sb_init(&b, it->value, sizeof it->value);
++	if (i == WR_STATUS)
++		(void)ui_wiresx_link_text(&b, true);	// the room the node is in, or the one asked, "00014?"
++	if (i == WR_DEST) {
++		const radio_view_t *v = ui_view();
++
++		if (!WX_TEXT)
++			it->flags |= UI_ITEM_DIM;
++		if (v->temp & RADIO_TEMP_AIR)
++			sb_str(&b, GLYPH_DOT);	// for now, as Quick's
++		sb_str(&b, v->ysf.talk);
++	}
+ 	if (i == WR_DIRECTORY) {
+ 		uint32_t ids[YSF_WX_FAVS];
+ 
+@@ -552,6 +573,13 @@ static void node_select(uint16_t i, bool hold)
+ 	case WR_PARROT:
+ 		(void)ask(WX_ASK_CONNECT, WX_PARROT_ROOM, NULL);	// the body says what the node answered
+ 		break;
++	case WR_DEST:
++#if WX_TEXT
++		ui_ysf_dest_open();
++#else
++		ui_toast(TR(WHY_NOT_IN_BUILD, "Not in this build"));
++#endif
++		break;
+ 	default:
+ 		break;
+ 	}
+@@ -568,7 +596,7 @@ const ui_scr_def_t ui_wiresx_screen = {
+ 	.count = node_count, .item = node_item, .select = node_select, .title = node_title, .body = node_body,
+ };
+ 
+-// Hold 9 on Home (ui_app.c): the channel's room (its WIRES-X room, or else its Link to), asked for as Dial a number
++// Hold 9 on Home (ui_app.c): the channel's room (its Link to: the record's WIRES-X room), asked for as Dial a number
+ // asks; Link shows the answer
+ void ui_wiresx_link_saved(uint32_t room)
+ {
+@@ -589,16 +617,32 @@ void ui_wiresx_open(void)
+ }
+ 
+ // ======================= The directory (SCR_WIRESX_DIR) =======================
+-// Search, the node's whole list, then the rooms kept, by name. Reading it sends nothing. OK on a room connects the
+-// node to it; OK held lets the room go
++// Search, the rooms kept, by name, then the node's whole list, as a network's directory (Search, favorites, every
++// entry). Reading it sends nothing. OK on a room connects the node to it; OK held toggles the favorite, as in every
++// list. WIRES-X is one network: one set of favorites for every YSF channel
+ 
+-enum { WD_SEARCH, WD_ALL, WD_FIXED };
++enum { WD_SEARCH, WD_FIXED };	// then the favorites, then All rooms
+ 
+ static uint16_t dir_count(void)
+ {
+ 	uint32_t ids[YSF_WX_FAVS];
+ 
+-	return (uint16_t)(WD_FIXED + ui_svc_wx_favs(ids));
++	return (uint16_t)(WD_FIXED + 1u + ui_svc_wx_favs(ids));
++}
++
++// Hold OK on a room: in or out of the favorites (with its name when it goes in), said as a network directory says it
++static void fav_toggle(uint32_t id, const char *name)
++{
++	bool in = false;
++
++	if (!ui_svc_wx_fav_toggle(id, &in)) {
++		ui_toast(TR(WX_WHY_FAVORITES_FULL, "Favorites are full"));
++		return;
++	}
++	if (in && name != NULL)
++		ui_svc_wx_fav_set_name(id, name);
++	ui_toast(in ? TR(WX_TOAST_FAVORITE_ADDED, "Added to favorites") :
++		TR(WX_TOAST_FAVORITE_REMOVED, "Removed from favorites"));
+ }
+ 
+ static void dir_item(uint16_t i, ui_item_t *it)
+@@ -611,7 +655,7 @@ static void dir_item(uint16_t i, ui_item_t *it)
+ 		str_copy(it->label, sizeof it->label, TR(NET_ROW_SEARCH, "Search by name"));
+ 		if (!WX_TEXT)
+ 			it->flags |= UI_ITEM_DIM;
+-	} else if (i == WD_ALL) {
++	} else if (i == WD_FIXED + n) {
+ 		str_copy(it->label, sizeof it->label, TR(WX_ROW_ALL_ROOMS, "All rooms"));
+ 	} else if (i < WD_FIXED + n) {
+ 		uint32_t id = ids[i - WD_FIXED];
+@@ -647,21 +691,17 @@ static void dir_select(uint16_t i, bool hold)
+ #else
+ 		ui_toast(TR(WHY_NOT_IN_BUILD, "Not in this build"));
+ #endif
+-	} else if (i == WD_ALL) {
++	} else if (i == WD_FIXED + n) {
+ 		if (ask(WX_ASK_ALL, 1, NULL))
+ 			ui_push(SCR_WIRESX_ROOMS, 0);
+ 	} else if (i < WD_FIXED + n) {
+ 		uint32_t id = ids[i - WD_FIXED];
+-		bool in;
+ 
+ 		if (hold) {
+-			(void)ui_svc_wx_fav_toggle(id, &in);
+-			ui_toast(TR(WX_TOAST_FAVORITE_REMOVED, "Removed from favorites"));
+-			if (ui_frame()->focus >= dir_count())
+-				ui_frame()->focus = (uint16_t)(dir_count() - 1u);
++			fav_toggle(id, NULL);	// (kept: out; the row goes, All rooms or the next room takes the focus)
+ 			ui_dirty();
+ 		} else if (ask(WX_ASK_CONNECT, id, NULL)) {
+-			ui_pop();	// back on Link, where the node's answer shows
++			to_link();
+ 		}
+ 	}
+ }
+@@ -676,13 +716,13 @@ static const char *dir_body(void)
+ 
+ static void dir_enter(void)
+ {
+-	// Start on the first room kept, or on the node's list
+-	ui_frame()->focus = dir_count() > WD_FIXED ? WD_FIXED : WD_ALL;
++	// Start on the first room kept, or on the node's list (both the row after Search)
++	ui_frame()->focus = WD_FIXED;
+ }
+ 
+ const ui_scr_def_t ui_wiresx_dir_screen = {
+ 	.name = "wiresx-directory", .flags = SF_LIST, .prefix = TRN(NET_TITLE_DIRECTORY, "Directory"),
+-	.hint = TRN(WX_HINT_DIRECTORY, "OK connect  Hold: remove"),
++	.hint = TRN(WX_HINT_DIRECTORY, "OK pick  Hold fav"),
+ 	.count = dir_count, .item = dir_item, .select = dir_select, .body = dir_body, .enter = dir_enter,
+ };
+ 
+@@ -769,21 +809,9 @@ static void rooms_select(uint16_t i, bool hold)
+ 		if (!page_room(i, &r))
+ 			return;
+ 		if (hold) {
+-			// OK held: the room into the favorites, with its name, or out of them (the page stays as the node sent
+-			// it)
+-			bool in = false;
+-
+-			if (!ui_svc_wx_fav_toggle(r.id, &in)) {
+-				ui_toast(TR(WX_WHY_FAVORITES_FULL, "Favorites are full"));
+-			} else {
+-				if (in)
+-					ui_svc_wx_fav_set_name(r.id, r.name);
+-				ui_toast(in ? TR(WX_TOAST_FAVORITE_ADDED, "Added to favorites") :
+-					TR(WX_TOAST_FAVORITE_REMOVED, "Removed from favorites"));
+-			}
++			fav_toggle(r.id, r.name);	// (the page stays as the node sent it)
+ 		} else if (ask(WX_ASK_CONNECT, r.id, NULL)) {
+-			while (ui_frame()->scr != SCR_WIRESX && ui_depth() > 1)
+-				ui_pop();	// back on Link, where the node's answer shows
++			to_link();
+ 		}
+ 		return;
+ 	}
+@@ -797,7 +825,7 @@ static void rooms_select(uint16_t i, bool hold)
+ 
+ const ui_scr_def_t ui_wiresx_rooms_screen = {
+ 	.name = "wiresx-rooms", .flags = SF_LIST, .prefix = TRN(WX_ROW_ROOMS, "Rooms"),
+-	.hint = TRN(WX_HINT_ROOMS, "OK connect  Hold: fav"),
++	.hint = TRN(WX_HINT_DIRECTORY, "OK pick  Hold fav"),
+ 	.count = rooms_count, .item = rooms_item, .select = rooms_select, .title = rooms_title, .body = rooms_body,
+ };
+ #endif
+diff --git a/docs/spec/dmr-networks.md b/docs/spec/dmr-networks.md
+index 2344096..351f381 100644
+--- a/docs/spec/dmr-networks.md
++++ b/docs/spec/dmr-networks.md
+@@ -149,7 +149,7 @@ saved", and the editor leaves the record exactly as found on a save unless a net
+ | DMR, direct network | The default talkgroup | Octets 6-8 (the row stays "Default TG") |
+ | P25, NXDN on a network | The talk group, 1 to 65535 | Octets 6-8 |
+ | D-STAR | Reflector and module, network or not | Octets 6-8: type x 100000 + reflector x 100 + module (9.3), REF001 C = 100103 |
+-| Fusion | A Wires-X room, five digits, network or not | Octets 6-8; shown with its leading zeros (00014) |
++| Fusion | A Wires-X room, five digits | Not in the binding: the channel record's WIRES-X room (ysf.md 9.1, ysf-codeplug.md), shown with its leading zeros (00014). A number left in a Fusion channel's binding is not read |
+ | M17 | Reflector and module, nine characters (`M17-USA A`), network or not | Octets 9-17 |
+ | Classic DMR, FM, trunked, a DMR, P25 or NXDN channel on no network | None | |
+ 
+@@ -164,8 +164,8 @@ above 99999 as Dial a number refuses it ("A room ID has 5 digits"). With none sa
+ saved"; so does a number left in the record of a channel that has no target (a classic DMR, P25 or FM channel on no
+ network). On a trunked channel (DMR Tier
+ III, NXDN Type-C) 9 stays a speed dial like any digit ("Speed dial 9 unavailable"); on a P25 trunked channel it holds
+-the active talk group, or says "No active TG" (p25-trunk-manual-hold); on a YSF channel the channel's
+-WIRES-X room (the channel editor's, ysf.md 9.1) comes before its Link to; in the VFO a held
++the active talk group, or says "No active TG" (p25-trunk-manual-hold); on a YSF channel it reads the channel
++record's WIRES-X room only (ysf.md 9.1); in the VFO a held
+ digit is typed. Choosing, tuning and scanning a channel send nothing.
+ 
+ ## 3. A command call
+@@ -276,7 +276,7 @@ status, echo, slot_locked, listen_only, module_base, modes, key_time, favorites,
+ (channel, network, prefix, width, default, link). `link` is the link target (2.4), held to the rules of the radio's
+ Link to row (10) and the web editor's, ASCII only. Without a network it is the record alone (no prefix, width or
+ default): a Wires-X room as five digits in quotes (`"00014"`, 1 to 99999; a TOML integer is an error, its leading
+-zeros would be lost), a D-STAR reflector and module (`REF001 C`, `DCS`, `XRF`: three digits and a letter; spaces are
++zeros would be lost; the radio no longer reads it on a Fusion channel, whose room is its channel record's, ysf.md 9.1), a D-STAR reflector and module (`REF001 C`, `DCS`, `XRF`: three digits and a letter; spaces are
+ passed over as the radio's editor passes them, so `REF 001 C` is REF001 C and `REF1000 C` is an error), or an M17
+ reflector and module: `M17-`, three letters or digits, a space and the module letter (`M17-USA A`). The radio's own
+ Link to row takes any nine characters ending in a module; the loader and the web editor keep to this stricter form,
+@@ -478,7 +478,7 @@ from the loader.
+ | Hotspot prefix | On a plain DMR channel with a network picked | None, 0 to 9, None |
+ | Width | The same, with a prefix (not None) | The digits after the prefix: 1 to 7, then 1. A new prefix has the binding's width, 6 for a new binding |
+ | Default TG | On a plain DMR channel with a direct network picked | Opens it: digits type a talkgroup in the network's numbering, OK keeps it. 0 is the channel's contact |
+-| Link to | On a DMR channel with a dialed network (the entry), a P25 or NXDN channel with a network (the talk group), and on every D-STAR, Fusion (`CONFIG_YSF_WIRESX`) and M17 channel, network or not (2.4). Not on Copy here | Dialed, P25, NXDN: digits as Default TG; P25 and NXDN refuse a number over 65535 ("Not a number of this network"). Fusion: five digits, leading zeros kept; any other length but 0 is refused ("A room ID has 5 digits"). D-STAR: text entry prefilled with the target or `REF`, read as 9.3's Link by name ("Reflector and module: REF001 C", the row unchanged). M17: text entry prefilled with the target or `M17-`, nine characters ending in the module, or empty ("Name and module: M17-USA A"). The value: None, the room as 00014, REF001 C, M17-USA A |
++| Link to | On a DMR channel with a dialed network (the entry), a P25 or NXDN channel with a network (the talk group), and on every D-STAR, Fusion and M17 channel, network or not (2.4); Fusion's is the channel record's WIRES-X room (`CE_ROOM`, ysf.md 9.1), not the binding's. Not on Copy here | Dialed, P25, NXDN: digits as Default TG; P25 and NXDN refuse a number over 65535 ("Not a number of this network"). Fusion: five digits, leading zeros kept; any other length but 0 is refused ("A room ID has 5 digits"). D-STAR: text entry prefilled with the target or `REF`, read as 9.3's Link by name ("Reflector and module: REF001 C", the row unchanged). M17: text entry prefilled with the target or `M17-`, nine characters ending in the module, or empty ("Name and module: M17-USA A"). The value: None, the room as 00014, REF001 C, M17-USA A |
+ | Sends | The same, on a direct network (a dialed one's PTT goes to its gateway talkgroup) | Nothing: read only. The ID the default talkgroup goes out as: the default, or the contact's talkgroup as the network numbers it (1.4: an ID carrying the prefix is the number after it), with the prefix (prefix x 10^width + number); a private contact as it is, never prefixed. "Too long" where the prefix can't send it (more digits than the width, or above 16776415, the largest ID it sends: 1.4); a default typed on the radio is refused for the same reasons, "None" where there is no contact |
+ 
+ | Item | |
+@@ -494,7 +494,7 @@ from the loader.
+ | The channel in use | The radio core takes a binding written after its channel's reload: a key written (`codeplug_kv_serial`) that changes the binding of the channel in use (none, another network, prefix, default, a new name's binding) loads the channel again (`net_kv_check`). Other keys (favorites, the talkgroup kept) leave it as it is |
+ | Mode stepped | A network that no longer fits is dropped with the step, and the prefix (width back to 6) and default talkgroup with it or when the channel is no longer DMR. A step to another kind of link target (2.4: Fusion to M17, DMR to D-STAR) clears the target |
+ | Another network picked | The prefix is None, the width 6 and the default talkgroup the contact again: they were the other network's |
+-| Save | `net_bind_set` on the storage task, after the channel's own write, whenever the channel is or was bound or has or had a link target, with the prefix, width, default talkgroup and link text. The binding is found by the channel's number and its name's check, so it is written again for a new name and for Save as new channel |
++| Save | `net_bind_set` on the storage task, after the channel's own write, whenever the channel is or was bound or has or had a link target, with the prefix, width, default talkgroup and link text. A Fusion channel's room goes with the channel record; a number an older release left in its binding is dropped by any save of the channel (a mode step's too), and alone is no change. The binding is found by the channel's number and its name's check, so it is written again for a new name and for Save as new channel |
+ | Width | Read from the binding (6 when it has none). Set to None, the prefix hides the row and the width is kept; it counts as a change only while a prefix is set. `net_bind_set` writes a width of 1 to 7 and keeps the stored one for any other value |
+ | None | Clears the network only. On a DMR, P25 or NXDN channel the Link to row is a network's and goes with it, its target too; on a D-STAR channel the reflector stays. Link to set to None clears the target. The record is removed when neither a network nor a target is left (2.3) |
+ | New channel from current | Starts on the network of the channel in use, with its prefix, default talkgroup and link target; saved, the new channel is bound |
+diff --git a/docs/spec/ui.md b/docs/spec/ui.md
+index 0641db8..dda7e1f 100644
+--- a/docs/spec/ui.md
++++ b/docs/spec/ui.md
+@@ -186,7 +186,7 @@ without its label, for the cursor's steps. With 1024 channels a key took 0.34 s
+ | Unsaved Changes | `discard` | BACK in the channel editor with unsaved changes (2.1), or in the contact editor (2.4); titled "Save as FM?" or "Save as DMR?" before a save that would remove a channel's own mode (2.1) |
+ | New Contact | `contactedit` | New contact in Contacts, Find's "Create contact 3100", or Save as contact in a station's or talkgroup's actions (`CONFIG_CONTACT_EDIT`): the contact editor (2.4) |
+ | List picker | `chpick` | OK on a channel's TX contact or RX group list row: "None", then every stored contact or list, T9 filtered |
+-| Talk target picker | `picker` | long CONTEXT on a DMR channel (else "Talk target: DMR channels only"), TALK_TARGET (a side key set to it), Quick 8. Digits go straight to the DMR dial. Its last rows are "Dial a number..." and "Select contact..." (Contacts, whose keys are the picker's) |
++| Talk target picker | `picker` | long CONTEXT on a DMR channel, TALK_TARGET (a side key set to it), Quick 8 on DMR; in another mode long CONTEXT and TALK_TARGET open Quick with tile 8, that mode's talk target (P25/NXDN TG or directory, YSF room directory, D-STAR call list, M17 destination; FM: "Talk target: DMR channels only") (on YSF Quick 8 opens the Wires-X room directory, ysf.md 9.1). Digits go straight to the DMR dial. Its last rows are "Dial a number..." and "Select contact..." (Contacts, whose keys are the picker's) |
+ | DMR dial | `dmr-dial` | a digit or "Dial a number..." in the Talk target picker. The digits (1–16777214) give two rows, the group first and the private call second, with exact contact names if stored. PTT uses the focused destination once. OK uses it temporarily on a memory channel, even on a hold. In the VFO the target remains the VFO's own. The dial never saves a contact or changes the channel's default |
+ | Diagnostics | `diag` | Tools > Diagnostics, Settings > Advanced |
+ | Share | `zone_share` | without `CONFIG_ZONE_EDIT`: CONTEXT in a zone's channels (`zone`): Share zone to..., Share channel to... ([zone-share.md](zone-share.md) 7). With the zone editor these are rows of Zone options and Channel actions (2.2) |
+@@ -462,7 +462,7 @@ The same on every screen (information-architecture.md, key maps 7.1 to 7.5):
+ | SELECT | open / choose | the alternative (save, permanent, Quick on radios without a QUICK key) |
+ | QUICK | Quick settings (closes them again) | lock / unlock the keys |
+ | CONTEXT | the focused item's actions; a banner's target while one is up | Recent |
+-| TALK_TARGET | the talk target picker | |
++| TALK_TARGET | the talk target picker (DMR); tile 8, the talk target, in other modes | |
+ | digits | Find on Home, numbered rows in lists, T9 letters in filters; nothing while PTT keys the radio; on FM the input task gives them, \* and # to the radio core as DTMF and the UI never sees them (`radio-features.md` 3.7) | Home: 8 talks to what was heard (`dmr-networks.md` 11, as CALL_BACK), 9 links the channel's Link to (`dmr-networks.md` 2.4), the others a speed dial (unavailable); nothing while PTT keys the radio |
+ | PTT | talk to the focused person or talkgroup once (one-shot), else the channel's target | |
+ 
+diff --git a/docs/spec/ysf-codeplug.md b/docs/spec/ysf-codeplug.md
+index bdf61de..790138f 100644
+--- a/docs/spec/ysf-codeplug.md
++++ b/docs/spec/ysf-codeplug.md
+@@ -44,10 +44,13 @@ The tag ([channel-modes.md](channel-modes.md) 2): no system, flag bit 0 transmit
+ | 3 | 10 | Destination call sign (Dest), 10 ASCII, space padded; all spaces (or all zero) reads as `ALL` |
+ | 13 | 3 | Optional WIRES-X room ID, unsigned little-endian 0–99999, displayed as five digits |
+ 
+-A room requires bit 4, all three bytes and an in-range value. Otherwise the memory has no room.
++A room requires bit 4, all three bytes and an in-range value. Otherwise the memory has no room. The radio takes
++room 00000 as none too and never writes it.
+ A new memory without a room still uses 13 bytes. Clearing the flag disables the ID even if a
+ rewrite preserves the tail. Voice frames use the original destination and DG-IDs. Only an
+ explicit link request uses the room. The node's reply reports the actual link separately.
++On the radio this room is the channel editor's **Link to** row of a YSF channel, the only room row
++([ysf.md](ysf.md) 9.1); a link the node confirmed reaches it only through Save channel.
+ 
+ An absent block defaults to V/D mode 1, normal deviation, any DG-ID received and DG-ID 0 (none) sent, destination
+ `ALL`; with the tag's flag bit 0 clear, receive only. A block shorter than 13 octets reads with its missing fields
+@@ -100,7 +103,7 @@ kind 6 with no system, transmit allowed from the channel and a full parameter bl
+ data type, the deviation, the RX and TX DG-IDs, and the destination call sign. The settings' source, downlink and
+ uplink call signs are not stored: they are the radio-wide record's. Editing a channel that is YSF already rewrites
+ its record and lets the tag follow, the block kept byte for byte; a copy at another number takes the source's tag.
+-When the channel editor changed the DG-ID, the data type, the destination or the WIRES-X room
++When the channel editor changed the DG-ID, the data type, the destination or the WIRES-X room (Link to)
+ ([ui.md](ui.md) 2.1), the record is written as the safe stand-in and the tag follows it, then the edited block is
+ written over the front of the tag's ([channel-modes.md](channel-modes.md) 2.4): the system, the fallback, the other
+ flags and any later bytes of the block stay, and under a tag with the base-record flag the record keeps its own
+diff --git a/docs/spec/ysf.md b/docs/spec/ysf.md
+index cfd012c..a42d732 100644
+--- a/docs/spec/ysf.md
++++ b/docs/spec/ysf.md
+@@ -270,9 +270,20 @@ The UI asks through the radio's WIRES-X control (`radio_req_ysf_wx`,
+ `radio_req_ysf_rooms`) and reads its state (`radio_get_ysf_wx`) on the
+ Link screen of a YSF channel (`core/ui/ui_wiresx.c`), with the rows of a
+ DMR network's Link: Status (DX), Directory, Dial a number (LINK), Disconnect
+-(UNLINK) and Parrot (LINK to 00001). The directory has Search by name
+-(SEARCH) and All rooms (LIST), then the radio's own favorites, up to seven,
+-by the names the node gave them (keyed records 0xD0F2 and 0xD0F1).
++(UNLINK), Parrot (LINK to 00001), then Destination, the call sign PTT calls
++(as M17's Link; it was Quick's tile 8). Status shows as its value the room
++the node said it is in (its name, else its five digits), or the room asked
++marked `00014?`, as the Link tile.
++
++The directory is a network's: Search by name (SEARCH), the radio's own
++favorites by the names the node gave them, then All rooms (LIST). OK on a
++room connects the node to it; OK held toggles the room's favorite in every
++list (the directory's favorites, a page of All rooms or of a search), hint
++"OK pick  Hold fav". WIRES-X counts as one network: one set of up to seven
++favorites for every YSF channel (keyed records 0xD0F2 and 0xD0F1). Quick's
++tile 8 on YSF, the talk target in every mode, opens this directory and shows
++the node's room; a room picked from any list lands on Link, where the node's
++answer shows (Back from it returns to where the list was opened).
+ 
+ A request ends when the radio's state leaves WAITING: a node state (LINKED,
+ UNLINKED, BUSY, OFFLINE), a page (ROOMS), REFUSED, or no reply (TIMEOUT,
+@@ -284,8 +295,21 @@ room asked stays marked until a status names the node's. A node state
+ reported later
+ (the radio's own status check after an unconfirmed room change) is taken
+ when it comes. UNSUPPORTED adds the reply's reason, first four bytes and
+-sequence/state/ETX as three rows under the actions. Hold 9 on Home connects
+-the channel's WIRES-X room, or else its Link to.
++sequence/state/ETX as three rows under the actions.
++
++A YSF channel has one link target: the channel editor's **Link to** row, in
++the place of every mode's, is the record's WIRES-X room
++([ysf-codeplug.md](ysf-codeplug.md), bit 4 and octets 13-15; five digits,
++00000 or nothing typed is none). The fork's separate "WIRES-X room" row is
++gone; the record and its CPS field are unchanged. Hold 9 on Home and Dial a
++number's first digits read that room only (`view.ysf.saved_room` with
++`RADIO_YSF_HAS_ROOM`); a number in the channel's network binding
++(dmr-networks.md 2.4, written by older releases or `net_write.py`'s `link`)
++is not read on a YSF channel. A room connected from Link becomes a change for
++now (Save channel keeps it, as a Quick DG-ID) only once the node confirms it:
++LINKED with the room asked, from the connect's reply or the radio's status
++check after it (`radio_ysf_wx_confirmed`). A connect only asked, refused or
++not confirmed changes nothing, and the parrot room 00001 never does.
+ 
+ ## 10. Position in a voice transmission
+ 
+diff --git a/docs/user/05-keys-and-navigation.md b/docs/user/05-keys-and-navigation.md
+index 43f1d93..b32c9ff 100644
+--- a/docs/user/05-keys-and-navigation.md
++++ b/docs/user/05-keys-and-navigation.md
+@@ -34,7 +34,7 @@ a key the radio doesn't have.
+ | **Back** | Back one level. Home: undo one temporary change | Home |
+ | **Up**, **Down** | Move the focus. Home: next or previous channel (VFO: frequency step), or zone or talk target with **Settings > Keys > Up/Down on Home** (the channel knob stays on the channel). Editors: change the value | Repeats |
+ | **\*** | Quick settings. While you transmit on FM with **PTT**: its [touch tone](08-fm.md#touch-tones-dtmf) | Lock or unlock the keys |
+-| **#** | While you transmit on FM with **PTT**: its [touch tone](08-fm.md#touch-tones-dtmf). Otherwise: actions for the focused item. Home: actions for the last caller. VFO: tunes a frequency being typed, as **OK** | DMR channels: the talk target picker (pick a talkgroup, or type an ID). Recent is **OK**, **3** |
++| **#** | While you transmit on FM with **PTT**: its [touch tone](08-fm.md#touch-tones-dtmf). Otherwise: actions for the focused item. Home: actions for the last caller. VFO: tunes a frequency being typed, as **OK** | DMR channels: the talk target picker (pick a talkgroup, or type an ID). Other modes: what Quick tile 8 opens, who **PTT** talks to (a talk group, the room directory, the call list, the destination). Recent is **OK**, **3** |
+ | **0** to **9** | Home: start Find. Lists: pick a numbered row, or type to filter. VFO: type a frequency. While you transmit with **PTT**: FM sends the key's [touch tone](08-fm.md#touch-tones-dtmf), DMR nothing | Home: **8** talks to what was heard (below), **9** links the channel's **Link to**, the others are a speed dial (unavailable). While you transmit with **PTT**: as a press |
+ | **Previous zone**, **Next zone** | Home: previous or next zone | |
+ | **Monitor** | FM: opens the squelch while held. DMR, P25 and NXDN: digital monitor (every talkgroup, every NAC or RAN) on or off | |
+@@ -61,7 +61,7 @@ Home
+  |-- OK           Hub: 1 Contacts, 2 Messages, 3 Recent, 4 Zones, 5 Channels, 6 Tools, 7 Settings
+  |                    (a radio without # gets 0 Last caller at the top)
+  |-- #            Actions for the last caller
+- |-- hold #       Talk target picker (DMR)
++ |-- hold #       Talk target: the picker (DMR), tile 8 (other modes)
+  |-- hold 8       Talk to what was heard
+  |-- hold 9       Link the channel's Link to
+  |-- 0-9          Find
+diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
+index b564f7b..e54cd52 100644
+--- a/docs/user/07-channels-zones-vfo.md
++++ b/docs/user/07-channels-zones-vfo.md
+@@ -380,7 +380,10 @@ silent.
+ - **Link to** keeps what the channel's Link connects to, one target a channel: a P25 or NXDN talk group (on a
+   network), a D-STAR reflector and module (`REF001 C`), a Wires-X room's five digits (`00014`, leading zeros kept)
+   or an M17 reflector and module (`M17-USA A`). D-STAR, YSF and M17 channels have the row with or without a
+-  network. **OK** opens it: digits for a number, text entry for a reflector; empty or 0 is none. Save the channel to
++  network. On a YSF channel it is the channel's Wires-X room, saved with the channel's YSF settings (the one room
++  row; 00000 is none). A room an earlier release kept in a YSF channel's **Link to** is not read any more: type it
++  again.
++  **OK** opens it: digits for a number, text entry for a reflector; empty or 0 is none. Save the channel to
+   keep it. Choosing the channel sends nothing. A channel loaded onto a network that is not for its mode (a DMR network
+   on what is now a YSF channel) shows None in both rows, and saving the channel leaves that alone until you pick a
+   network or set a **Link to**. **Network** set to None takes the network off; on a DMR, P25 or NXDN channel the
+@@ -502,20 +505,25 @@ the same rows as Link on a DMR network.
+ 
+ - Opening the screen sends nothing. A request is one short transmission: the radio transmits by itself, without
+   PTT, on the channel's transmit frequency and at its power, then waits up to 6 seconds for the answer.
+-- **Status** asks the node for its call sign and the room it is connected to.
+-- **Directory** shows the rooms you kept, up to seven, by name. Nothing is sent to read it. **OK** on a room connects
+-  the node to it. Hold **OK** to let a room go.
+-- In the directory, **All rooms** lists the node's rooms, 20 at a time, each with its ID and the stations in it.
+-  **Next page** and **Previous page** are the last rows. **OK** on a room connects the node to it. Hold **OK** on a
+-  room to keep it, with its name, and again to let it go.
++- **Status** asks the node for its call sign and the room it is connected to. Its value is the room the node is in,
++  or the room asked for with a question mark (`00014?`).
++- **Directory** is laid out as a network's: **Search by name**, then the rooms you kept (favorites, up to seven, by
++  name), then **All rooms**. Nothing is sent to read it. **OK** on a room connects the node to it. In every Wires-X
++  list (the favorites, All rooms, a search) hold **OK** on a room to make it a favorite, with its name, and again to
++  let it go: the hint says "OK pick  Hold fav". The favorites are the same on every YSF channel. **\***, **8**
++  (Talk to) opens the directory too.
++- **All rooms** lists the node's rooms, 20 at a time, each with its ID and the stations in it. **Next page** and
++  **Previous page** are the last rows.
+ - **Search by name** asks for the rooms whose name has the text you type.
+ - **Dial a number** takes a room's 5-digit ID (**#** switches the text entry to digits, or hold a digit). It starts
+-  from the channel's **WIRES-X room** when it has one.
+-- **Hold 9** on the main screen connects the node to the channel's room: its **WIRES-X room** in the channel's
+-  settings, or else its **Link to** (the channel editor's Link to row, described under P25 channels above).
++  from the channel's room (its **Link to**) when it has one.
++- **Hold 9** on the main screen connects the node to the channel's room, its **Link to** in the channel's settings.
++- A room you connect becomes a change for now (**Save channel** in Quick settings keeps it as the channel's
++  **Link to**) only once the node confirms it. A room only asked for, or the parrot room, changes nothing.
+ - **Disconnect** takes the node out of its room.
+ - **Parrot (echo test)** connects the node to its parrot room, 00001 (a hotspot's YSFGateway has one): press PTT,
+   talk, and it plays you back. Connect your usual room again afterwards.
++- **Destination** is the call sign PTT calls (ALL when empty), for now: type it and **OK** (it was Quick's tile 8).
+ - The **Link** tile shows the room the node last reported, until you change channel.
+ - A request is not sent while the radio scans ("Stop scanning first"), in dual watch, while a call is coming in, PTT
+   is held, or where PTT would be refused (receive only, out of band, transmit inhibit): the screen says "Can't send
+diff --git a/docs/ux/information-architecture.md b/docs/ux/information-architecture.md
+index 77a26ba..4968b85 100644
+--- a/docs/ux/information-architecture.md
++++ b/docs/ux/information-architecture.md
+@@ -147,10 +147,10 @@ On a P25, NXDN or YSF channel the grid is the FM one, with the mode's selectors
+ |---|---|---|---|
+ | 2 | NAC (3 hex digits; F7E hears every NAC, a repeater's F7F is refused) | RAN (0-63, 0 hears every RAN) | DG-ID (00-99, 00 hears every DG-ID) |
+ | 3 | Tone (FM only: says so) | Tone (FM only: says so) | Off on a channel (YSF has no tone); the voice format in the VFO |
+-| 9 | Brightness | Brightness | Link: the node's screen, Wires-X (status, directory, dial, disconnect) |
+-| 8 | Talk group | Talk group | Destination call sign (empty: ALL) |
++| 9 | Brightness | Brightness | Link: the node's screen, Wires-X (status, directory, dial, disconnect, parrot, destination) |
++| 8 | Talk group | Talk group | Talk to: the Wires-X room directory (a room picked shows on Link); without Wires-X in the build, the destination call sign (empty: ALL) |
+ 
+-- Toggle tiles change on one press; cycle tiles (power, timeslot, bandwidth) advance one value per press; value tiles (CC, squelch, tone, brightness, NAC, RAN, DG-ID, talk group) open an inline editor (`NAV_UP`/`NAV_DOWN` or digits, `SELECT` or `QUICK` to close). A digit starts a new value; on the NAC tile Up/Down steps the last digit through A-F. The YSF destination opens the text entry screen.
++- Toggle tiles change on one press; cycle tiles (power, timeslot, bandwidth) advance one value per press; value tiles (CC, squelch, tone, brightness, NAC, RAN, DG-ID, talk group) open an inline editor (`NAV_UP`/`NAV_DOWN` or digits, `SELECT` or `QUICK` to close). A digit starts a new value; on the NAC tile Up/Down steps the last digit through A-F. The YSF destination (Link's Destination row, or tile 8 in a build without Wires-X) opens the text entry screen.
+ - Every change is temporary on a channel (dot on Home). Long `SELECT` on a tile makes it permanent. In VFO, changes apply to the VFO directly. A digital selector changes only what it says: the NAC/RAN/DG-ID in both directions, the talk group or destination only what PTT calls (the receive filter is the channel's own). A talk group that is no stored contact stays temporary when made permanent ("Not a stored contact: for now only") rather than silently becoming TG 1.
+ - Tile 4 depends on where you are. On a channel it is "To VFO": the channel's settings in effect now (temporary changes included) become the VFO's own and the VFO opens ("Copied to VFO"); the channel is unchanged, and a channel the VFO can't hold is refused with a toast. In the VFO, tile 4 is Mode (FM / DMR), kept like the VFO's other settings. A channel has no temporary mode change.
+ - In the VFO, the tile that is Monitor on FM (5) and Privacy on DMR (6) is TX freq ("TXFreq" on a tile): the VFO's split, its TX frequency against RX ("Off", "+600k", "-5M"). Up / Down walk a line out from Off at once, Up +, Down -, through the band's usual offsets most common first and stopping at the ends (2 m 600 kHz, then 1 MHz; 1.25 m 1.6 MHz; 70 cm 5, 7.6, then 1.6 MHz, from the ARRL, IARU Region 1, RSGB and WIA band plans), skipping a TX outside RX's transmit band; a typed split goes to the first offset its way. While it edits, the hint row says what Up / Down and the digits do, and while digits are typed shows the whole TX frequency so far ("TX 147.02___"; the tile says "TX"). Any other split is typed: digits type a TX frequency, OK sets it (refused outside the transmit bands: "Can't transmit there"), BACK takes a digit back. Monitor stays on its key; privacy is for channels.
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index c320ae6..d69eadf 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -14414,6 +14414,8 @@ static void test_ysf_pcm_handoff(void)
+ 	kv_t3_clear();
+ }
+ 
++static const char *wx_reply_room = "32453KC-WIDE";	// the room a LINKED reply names (id, then name)
++
+ static void wx_reply_on_air(uint8_t code, uint8_t status, uint8_t sc, unsigned bad_unit)
+ {
+ 	uint8_t reply[140], csd[20], air[YSF_FRAME_BYTES];
+@@ -14429,7 +14431,7 @@ static void wx_reply_on_air(uint8_t code, uint8_t status, uint8_t sc, unsigned b
+ 	memcpy(reply + 5, "01234YSFNODE   ", 15);
+ 	reply[35] = status;
+ 	if (status == '3')
+-		memcpy(reply + 36, "32453KC-WIDE", 12);
++		memcpy(reply + 36, wx_reply_room, strlen(wx_reply_room));
+ 	reply[end] = 3;
+ 	reply[end + 1] = 0;
+ 	for (unsigned i = 0; i <= end; i++)
+@@ -14797,17 +14799,28 @@ static void test_ysf_quick(void)
+ 	CHECK(strcmp(cc.id.src, "XE1ABC") == 0);
+ 	CHECK(!cc.conv.has_room && !(sm.view.ysf.flags & RADIO_YSF_HAS_ROOM));
+ 
+-	// A refused request stays out of Save channel. A manual link is temporary until explicitly saved.
++	// A refused request stays out of Save channel. A link the node confirmed is temporary until explicitly saved
++	// (ysf.md 9.1): one only asked is not, nor the parrot room
+ 	sm.set.tx_inhibit = true;
+ 	CHECK(ui_svc_ysf_wx(YSF_WX_LINK, 14, sm.view.ch.rx_hz));
+ 	CHECK(!hw.keyed && !sm.view.temporary);
+ 	sm.set.tx_inhibit = false;
+ 	sm.set.talk_permit = false;
++	wx_reply_room = "00001PARROT";
++	CHECK(ui_svc_ysf_wx(YSF_WX_LINK, 1, sm.view.ch.rx_hz));
++	CHECK(hw.keyed && !sm.view.temporary);
++	run(1500);
++	wx_reply_on_air(0x41, '3', 42, 0);
++	run(50);
++	CHECK(sm.view.ysf.wx_state == RADIO_WX_LINKED && !sm.view.temporary);
++	wx_reply_room = "32453KC-WIDE";
+ 	CHECK(ui_svc_ysf_wx(YSF_WX_LINK, 32453, sm.view.ch.rx_hz));
+-	CHECK(hw.keyed && sm.view.temporary);
++	CHECK(hw.keyed && !sm.view.temporary);	// asked only
+ 	run(1500);
++	CHECK(!sm.view.temporary);
+ 	wx_reply_on_air(0x41, '3', 42, 0);
+-	CHECK(sm.view.ysf.wx_state == RADIO_WX_LINKED);
++	run(50);
++	CHECK(sm.view.ysf.wx_state == RADIO_WX_LINKED && sm.view.temporary);
+ 	CHECK(ysf_conv_load(3, &chans[3], &cc) && !cc.conv.has_room);
+ 	CHECK(ui_svc_save_channel());
+ 	storage_job_poll();
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index e7a413a..03eb69e 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -60,7 +60,8 @@
+ //                       dstar turn one on)
+ //   netdefs             the codeplug defines the simulated networks (the channel editor's Network row); net: does too
+ //   nettarget:<target>  the channel on view's saved link target (Link to): digits, REF001_C (D-STAR), or text
+-//                       (M17-USA_A); check nettext= (its text) and netdef= (its number)
++//                       (M17-USA_A); check nettext= (its text) and netdef= (its number); on a YSF view the channel's
++//                       WIRES-X room (a YSF channel's Link to, ysf.md 9.1), 1 to 99999
+ //   net:bm|sx|fd|off|refuse|ok   the channel on view is a repeater on a network (CONFIG_DMR_NETWORKS): bm BrandMeister
+ //                       (direct, default talkgroup 3100), sx SystemX through a hotspot with prefix 4 (dialed), fd
+ //                       FreeDMR Dial-a-TG (dialed, the slot locked); off a classic channel again; refuse / ok whether
+@@ -2388,7 +2389,7 @@ static void load_channel(void)
+ 		view.ch.mode = RADIO_MODE_YSF;
+ 		view.ysf.fit = AIR_FIT_RX | AIR_FIT_TX;
+ 		view.ysf.flags = RADIO_YSF_ON;
+-		if (cfg.conv.has_room) {
++		if (cfg.conv.has_room && cfg.conv.room != 0) {
+ 			view.ysf.flags |= RADIO_YSF_HAS_ROOM;
+ 			view.ysf.saved_room = cfg.conv.room;
+ 		}
+@@ -5898,6 +5899,13 @@ static bool run_token(char *t, char *err, size_t len)
+ 			if (*q == '_')
+ 				*q = ' ';
+ 		uint32_t number = (uint32_t)strtoul(text, NULL, 10), module = ui_net_module_number(text);
++#if CONFIG_YSF
++		if (view.ch.mode == RADIO_MODE_YSF) {	// a YSF channel's is its WIRES-X room, as the radio reads it
++			view.ysf.flags |= RADIO_YSF_HAS_ROOM;
++			view.ysf.saved_room = number;
++			return number != 0 && number <= YSF_WX_ID_MAX;
++		}
++#endif
+ 		net_sim_def[view.channel_number] = number != 0 ? number : module;
+ 		snprintf(net_sim_text[view.channel_number], sizeof net_sim_text[0], "%s",
+ 			 number != 0 || module != 0 ? "" : text);
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index de7e544..19c7c13 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -282,7 +282,8 @@ static const flow_t flows[] = {
+ 	{ "Net editor: and None after it", "dstar dlmode:dstar netdefs", "ok 5 up up up ok down down down ok ok", "focus=Network shows=None", 11, false },
+ #endif
+ 	// Link to (dmr-networks.md 10): the target Home's 9 held links, in the binding with or without a network. A dialed
+-	// network's entry, a P25 or NXDN network's talk group, D-STAR's reflector, a Wires-X room, an M17 reflector
++	// network's entry, a P25 or NXDN network's talk group, D-STAR's reflector, an M17 reflector; a Fusion channel's is
++	// its record's WIRES-X room (ysf.md 9.1), in the same place
+ 	{ "Link to: a dialed network's entry", "net:sx nettarget:4001", "ok 5 ok down down down down down down",
+ 	  "focus=Link_to shows=4001", 9, false },
+ 	{ "Link to: a direct network's is its default talkgroup", "net:bm", "ok 5 ok down down down down down",
+@@ -311,8 +312,8 @@ static const flow_t flows[] = {
+ #endif
+ #if CONFIG_YSF_WIRESX
+ 	{ "Link to: a Fusion channel's room", "chkind:3,ysf", "ok 5 ok down down down", "focus=Link_to shows=None", 6, false },
+-	{ "Link to: a room typed, saved with no network", "chkind:3,ysf", "ok 5 ok down down down ok 0 0 0 1 4 ok long:ok",
+-	  "netdef=14 netof=0 netbinds=1", 14, true },
++	{ "Link to: a room typed is the channel's own, no binding", "chkind:3,ysf", "ok 5 ok down down down ok 0 0 0 1 4 ok long:ok",
++	  "toast=Saved_channel_3 netdef=0 netof=0 netbinds=0 writes=1", 14, true },
+ 	// A binding to a network that does not fit the channel (the loader's, or a mode changed since: a DMR network on what
+ 	// is now a Fusion or M17 channel) has no link target (dmr-networks.md 2.4): its number is the network's. The rows
+ 	// say None, and a save of something else leaves the record exactly as it was (BM, its default 3100)
+@@ -321,9 +322,15 @@ static const flow_t flows[] = {
+ 	{ "Link to: and saving RX only leaves that binding as it was", "net:bm chkind:3,ysf",
+ 	  "ok 5 ok down down down down down down down down down down down ok long:ok",
+ 	  "toast=Saved_channel_3 netof=1 netdef=3100 netbinds=0", 16, true },
+-	{ "Link to: a room set there replaces it", "net:bm chkind:3,ysf", "ok 5 ok down down down ok 0 0 0 1 4 ok long:ok",
+-	  "netof=0 netdef=14 netbinds=1", 14, true },
+-	{ "Link to: a room keeps its leading zeros", "chkind:3,ysf nettarget:14", "ok 5 ok down down down", "focus=Link_to shows=00014", 6, false },
++	{ "Link to: a room set there leaves that binding as it was", "net:bm chkind:3,ysf", "ok 5 ok down down down ok 0 0 0 1 4 ok long:ok",
++	  "toast=Saved_channel_3 netof=1 netdef=3100 netbinds=0", 14, true },
++	{ "Link to: a room keeps its leading zeros", "chkind:3,ysf", "ok 5 ok down down down ok 0 0 0 1 4 ok", "focus=Link_to shows=00014", 13, false },
++	{ "Link to: 00000 is none", "chkind:3,ysf", "ok 5 ok down down down ok 0 0 0 0 0 ok", "focus=Link_to shows=None", 13, false },
++	{ "Link to: one row for the room", "chkind:3,ysf", "ok 5 ok", "hides=WIRES-X_room", 3, false },
++	// A number an older release left in a Fusion channel's binding is no target; a mode step and a save clear it
++	{ "Link to: an old binding number goes with a mode step", "nettarget:14 chkind:3,ysf",
++	  "ok 5 ok down down ok long:ok down ok wait:300", "netdef=0 netbinds=1", 10, true },
++	{ "Link to: and alone it is no change", "nettarget:14 chkind:3,ysf", "ok 5 ok back", "screen=channels", 4, false },
+ 	{ "Link to: a room has five digits", "chkind:3,ysf", "ok 5 ok down down down ok 1 4 ok", "toast=A_room_ID_has_5_digits", 10, false },
+ 	{ "Link to: the room goes with the mode", "chkind:3,ysf nettarget:14", "ok 5 ok down down ok", "focus=Mode hides=Link_to", 6, false },
+ #endif
+@@ -404,8 +411,9 @@ static const flow_t flows[] = {
+ #if CONFIG_YSF_WIRESX
+ 	{ "Hold 9: a DMR network's default is no room", "net:bm dlmode:ysf", "long:9",
+ 	  "screen=home wxsent=0 toast=No_link_target_saved", 1, false },
+-	{ "Hold 9: a room past 99999 is refused, never cut", "dlmode:ysf nettarget:100103", "long:9",
+-	  "screen=home wxsent=0 toast=A_room_ID_has_5_digits", 1, false },
++	// The binding's number on a Fusion channel (an older Link to) is no room: the record's room is the one source
++	{ "Hold 9: a binding's number is no room", "nettarget:14 dlmode:ysf", "long:9",
++	  "screen=home wxsent=0 toast=No_link_target_saved", 1, false },
+ 	{ "Hold 9: no room asked while scanning", "dlmode:ysf nettarget:14 ok 6 1 1", "long:9",
+ 	  "wxsent=0 toast=Stop_scanning_first", 1, false },
+ #endif
+@@ -436,11 +444,11 @@ static const flow_t flows[] = {
+ 	  "ok 5 ok down down down ok long:ok wait:300", "netof=0 netbinds=0", 8, false },
+ 	// A link target is the binding's: Save as new channel and a new channel from current carry it as they carry the
+ 	// network (dmr-networks.md 10); Copy here never copies a binding, nor its target
+-#if CONFIG_YSF_WIRESX
+-	{ "Net slot: Save as new channel keeps the link target", "jobslot chkind:3,ysf nettarget:14", "ok 5 ok up ok back",
+-	  "screen=channels netbinds=1 netdefat=41,14 netdef=14", 6, true },
+-	{ "Net slot: Copy here takes no link target", "jobslot dlmode:ysf nettarget:14", "ok 4 ctx ctx 3 long:ok wait:300",
+-	  "netdefat=41,0 netbinds=0 netdef=14", 6, true },
++#if CONFIG_DSTAR
++	{ "Net slot: Save as new channel keeps the link target", "dstar jobslot chkind:3,dstar nettarget:REF001_C", "ok 5 ok up ok back",
++	  "screen=channels netbinds=1 netdefat=41,100103 netdef=100103", 6, true },
++	{ "Net slot: Copy here takes no link target", "dstar jobslot dlmode:dstar nettarget:REF001_C", "ok 4 ctx ctx 3 long:ok wait:300",
++	  "netdefat=41,0 netbinds=0 netdef=100103", 6, true },
+ #endif
+ #if CONFIG_M17
+ 	{ "Net slot: and so does a new channel from current", "jobslot dlmode:m17 nettarget:M17-AAAAA", "ok 5 up up up ok long:ok back",
+@@ -536,8 +544,14 @@ static const flow_t flows[] = {
+ 	{ "YSF Quick: two-digit DG-ID 99", "dlmode:ysf", "quick 2 9 9 ok", "screen=quick shows=DG-ID aircode=99 temporary=1", 5, false },
+ 	{ "YSF Quick: reset DG-ID 99 to 00", "dlmode:ysf quick 2 9 9 ok", "2 0 0 ok",
+ 	  "screen=quick shows=00 hides=00/99 aircode=0 temporary=1", 4, false },
+-	{ "YSF Quick: destination", "dlmode:ysf", "quick 8 back back back back back back ok",
+-	  "screen=quick airdest=ALL temporary=1", 9, false },
++	{ "YSF Quick: destination", "dlmode:ysf", "quick 9 6 back back back back back back ok",
++	  "screen=wiresx focus=Destination airdest=ALL temporary=1", 10, false },
++	// Tile 8 is the talk target in every mode: on YSF the WIRES-X room directory (the destination is Link's row)
++	{ "YSF Quick: tile 8 is the room directory", "dlmode:ysf", "quick 8",
++	  "screen=wiresx-directory wxsent=0 focus=All_rooms", 2, false },
++	{ "YSF Quick: a room picked from tile 8 shows on Link", "dlmode:ysf quick 8", "ok down down ok",
++	  "screen=wiresx wxsent=2 shows=ROOM-3_20003", 4, false },
++	{ "YSF Quick: ... and Back from Link is Quick", "dlmode:ysf quick 8 ok down down ok", "back", "screen=quick", 1, false },
+ #if CONFIG_P25 && CONFIG_IMBE
+ 	{ "YSF VFO Quick: DN to VW", "vfokey dlmode:ysf ysfdt:2", "quick 3",
+ 	  "screen=quick shows=DT shows=VW", 2, false },
+@@ -574,6 +588,7 @@ static const flow_t flows[] = {
+ 	{ "M17 VFO Quick: CAN stays in RAM", "vfokey dlmode:m17", "quick 2 7 ok", "screen=quick m17can=7 temporary=0 vfo=1", 4, false },
+ 	{ "M17: tile 9 opens Link, nothing sent", "dlmode:m17", "quick 9",
+ 	  "screen=m17-gateway count=7 focus=Status m17sent=0 shows=PTT_only_talks", 2, false },
++	{ "M17: hold # (the talk target key) types the destination", "dlmode:m17", "long:ctx", "screen=text m17sent=0", 2, false },
+ 	{ "M17: tile 8 types the destination", "dlmode:m17", "quick 8", "screen=text m17sent=0", 2, false },
+ 	{ "M17: tile 8, emptied, is ALL", "dlmode:m17 quick 9 5 back back", "quick 8 back back back back ok",
+ 	  "m17dest=ALL", 7, false },
+@@ -635,7 +650,7 @@ static const flow_t flows[] = {
+ #if CONFIG_YSF_WIRESX
+ 	// Link on a YSF channel is Wires-X (ysf.md 9): tile 9, the rows of a DMR network's Link screen. Opening it or
+ 	// its directory sends nothing; each request asks the node once
+-	{ "Wires-X: Quick 9 opens Link, nothing sent", "dlmode:ysf", "quick 9", "screen=wiresx count=5 focus=Status wxsent=0 shows=Link shows=Status_asks_the_node", 2, false },
++	{ "Wires-X: Quick 9 opens Link, nothing sent", "dlmode:ysf", "quick 9", "screen=wiresx count=6 focus=Status wxsent=0 shows=Link shows=Status_asks_the_node", 2, false },
+ 	// Parrot (echo test): the node is linked to its parrot room, 00001 (a hotspot's YSFGateway keeps one)
+ 	{ "Wires-X: Parrot links the parrot room", "dlmode:ysf quick 9", "5", "screen=wiresx wxsent=1 shows=00001", 1, false },
+ 	{ "Wires-X: no tile of its own any more", "dlmode:ysf", "quick", "screen=quick hides=Wires-X hides=WiresX", 1, false },
+@@ -687,20 +702,28 @@ static const flow_t flows[] = {
+ 	  "screen=wiresx-rooms wxfavs=0 toast=Removed_from_favorites", 1, false },
+ 	{ "Wires-X: rooms kept are in the directory by name, nothing sent", "dlmode:ysf quick 9 2 ok down down long:ok down long:ok back back", "2",
+ 	  "screen=wiresx-directory wxsent=1 wxfavs=2 count=4 focus=ROOM-3 shows=ROOM-4 shows=*20003", 1, false },
+-	{ "Wires-X: OK on a room kept connects the node", "dlmode:ysf quick 9 2 ok down down long:ok back", "down ok",
++	{ "Wires-X: OK on a room kept connects the node", "dlmode:ysf quick 9 2 ok down down long:ok back", "ok",
+ 	  "screen=wiresx wxsent=2 shows=ROOM-3_20003", 2, false },
+ 	{ "Wires-X: Link counts the rooms kept", "dlmode:ysf quick 9 2 ok down down long:ok back", "back", "screen=wiresx wxfavs=1 shows=Directory", 1, false },
+-	{ "Wires-X: a room let go from the directory", "dlmode:ysf quick 9 2 ok down down long:ok back down", "long:ok",
++	// One favorites rule (as a network's directory): Search, the favorites, then the whole list; Hold OK toggles
++	{ "Wires-X: the favorites come before All rooms", "dlmode:ysf quick 9 2 ok down down long:ok back back", "2 down",
++	  "screen=wiresx-directory count=3 focus=All_rooms shows=ROOM-3 shows=Hold_fav", 2, false },
++	{ "Wires-X: a page of rooms has the same hint", "dlmode:ysf quick 9 2", "ok", "screen=wiresx-rooms shows=Hold_fav", 1, false },
++	// Link's Status row: the room the node is in, or the one asked marked "?"; the destination PTT calls is a row
++	{ "Wires-X: Status shows the room asked", "dlmode:ysf wxnode:off quick 9", "5 wait:9000 up up up up",
++	  "screen=wiresx focus=Status shows=00001?", 6, false },
++	{ "Wires-X: Link's Destination row", "dlmode:ysf", "quick 9 6", "screen=text shows=ALL", 3, false },
++	{ "Wires-X: a room let go from the directory", "dlmode:ysf quick 9 2 ok down down long:ok back", "long:ok",
+ 	  "screen=wiresx-directory wxfavs=0 count=2 toast=Removed_from_favorites", 1, false },
+ 	// A whole reply the radio could not take (radio_ysf.c wx_rejected): Link says so and adds its three rows
+ 	{ "Wires-X: a reply not understood shows what was wrong", "dlmode:ysf wxnode:off", "quick 9 1 wxshort up up",
+-	  "screen=wiresx count=8 focus=Reply_bytes shows=5D_41_5F_AB", 5, false },
++	  "screen=wiresx count=9 focus=Reply_bytes shows=5D_41_5F_AB", 5, false },
+ 	{ "Wires-X: ... and what was wrong with it", "dlmode:ysf wxnode:off", "quick 9 1 wxshort up up up",
+ 	  "screen=wiresx focus=Reply_issue shows=Layout", 6, false },
+-	{ "Wires-X: a connect answered about another room is not confirmed", "dlmode:ysf wxnode:off", "quick 9 5 wxreject down",
+-	  "screen=wiresx shows=Not_confirmed count=8 focus=Reply_issue shows=Wrong_room", 4, false },
++	{ "Wires-X: a connect answered about another room is not confirmed", "dlmode:ysf wxnode:off", "quick 9 5 wxreject down down",
++	  "screen=wiresx shows=Not_confirmed count=9 focus=Reply_issue shows=Wrong_room", 5, false },
+ 	{ "Wires-X: no answer to a connect leaves it asked", "dlmode:ysf wxnode:off", "quick 9 5 wait:9000",
+-	  "screen=wiresx shows=No_answer_from_the_node count=5", 3, false },
++	  "screen=wiresx shows=No_answer_from_the_node count=6", 3, false },
+ 	{ "Wires-X: eight favorites are one too many", "dlmode:ysf quick 9 2 ok long:ok down long:ok down long:ok down long:ok down long:ok down long:ok down long:ok down",
+ 	  "long:ok", "wxfavs=7 toast=Favorites_are_full", 1, false },
+ 	{ "Wires-X: Tools row on a YSF channel", "dlmode:ysf ok 6", TOOLS_RPT_BACK "up ok", "screen=wiresx wxsent=0",
+@@ -1499,6 +1522,7 @@ static const flow_t flows[] = {
+ 	{ "D-STAR tile 8 opens the call list", "dstar dlmode:dstar dscalls", "quick 8", "screen=net-directory count=4 focus=Q_Array", 2, false },
+ 	{ "D-STAR VFO tile 8 opens the call list too", "dstar vfokey dlmode:dstar dscalls", "quick 8", "vfo=1 screen=net-directory", 2, false },
+ 	{ "D-STAR tile 8 without a call list says so", "dstar dlmode:dstar", "quick 8", "screen=quick toast=No_D-STAR_call_list", 2, false },
++	{ "D-STAR hold # opens tile 8, the call list", "dstar dlmode:dstar dscalls", "long:ctx", "screen=net-directory count=4", 2, false },
+ 	{ "D-STAR home: CQCQCQ before anything else", "dstar dlmode:dstar", "", "screen=home shows=CQCQCQ", 0, false },
+ 	// One favorites rule: Hold OK adds and removes in the call list too, favorites after Search, the hint says so
+ 	{ "D-STAR calls: Hold OK adds a favorite", "dstar dlmode:dstar dscalls quick 8", "long:ok",
+@@ -1641,17 +1665,18 @@ static const flow_t flows[] = {
+ 	{ "E the knob steps on from a typed tone", "ok 5 up up ok down down down down down down down down", "ok 8 8 5 up ok", "shows=91.5", 6, false },
+ #endif
+ #if CONFIG_YSF
+-// The channel editor's WIRES-X room (ysf-room-memory) and Link: Dial a number starts from it, hold 9 asks for it
+-#define ROOM_EDIT "chkind:3,ysf ok 5 ok down down down down down down down ok"
++// The channel editor's Link to on a Fusion channel, its record's WIRES-X room (ysf-room-memory, ysf.md 9.1) and Link:
++// Dial a number starts from it, hold 9 asks for it
++#define ROOM_EDIT "chkind:3,ysf ok 5 ok down down down ok"
+ #define ROOM_RECALL ROOM_EDIT " 0 0 0 1 4 ok long:ok showhome up down"
+ 	{ "E YSF room needs all five digits", ROOM_EDIT, "1 2 ok",
+-	  "toast=Enter_a_5-digit_ID writes=0", 3, false },
++	  "toast=A_room_ID_has_5_digits writes=0", 3, false },
+ 	{ "E YSF stored room on Dial a number", ROOM_RECALL, "quick 9 3",
+ 	  "screen=text shows=00014 wxsent=0 writes=1", 3, true },
+ 	{ "E YSF Dial a number starts from it", ROOM_RECALL, "quick 9 3 ok",
+ 	  "screen=wiresx shows=ROOM-14_00014 wxsent=1 writes=1", 4, true },
+ 	{ "E YSF clear the stored room", ROOM_RECALL,
+-	  "ok 5 ok down down down down down down down ok ok long:ok showhome up down quick 9",
++	  "ok 5 ok down down down ok ok long:ok showhome up down quick 9",
+ 	  "screen=wiresx focus=Status hides=00014 writes=2", 20, true },
+ 	{ "E YSF stored room speed dial", ROOM_RECALL, "long:9",
+ 	  "screen=wiresx shows=ROOM-14_00014 wxsent=1 writes=1", 1, true },
+@@ -2787,6 +2812,9 @@ static const flow_t flows_k[] = {
+ 	{ "K call back skips what we sent", CALLER "ptt wait:3000", "cbkey", "talk=91 toast=Talking_to", 1, false },
+ 	{ "K call back: only our own call so far", "ptt wait:3000", "cbkey", "toast=No_calls", 1, false },
+ 	{ "H hold # opens the talk target picker", "", "long:ctx", "screen=picker", 1, false },
++	// Off DMR, hold # (the talk target key) opens tile 8, the talk target, in every mode (dmr-networks.md 11)
++	{ "H hold # on P25 with a network: the directory", "dlmode:p25 net:air", "long:ctx", "screen=net-directory focus=USA_Bridge", 2, false },
++	{ "H hold # on YSF: the room directory", "dlmode:ysf", "long:ctx", "screen=wiresx-directory wxsent=0", 2, false },
+ 	{ "H DMR dial bypasses Find's channel matches", "", "long:ctx 2",
+ 	  "screen=dmr-dial query=2 shows=Talk_to_TG_2 shows=Private_call_2 hides=Ch_2", 2, false },
+ 	{ "H DMR dial: one-shot unsaved group", "", "long:ctx 2 ptt", "txid=2 txpriv=0 writes=0", 3, false },
