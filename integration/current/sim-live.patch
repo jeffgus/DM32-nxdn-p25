@@ -1,8 +1,8 @@
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index d594fd4..4e66afc 100644
+index 5648873..8a43bbc 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -960,6 +960,10 @@ uiFlowTestDstar: uiFlowTest.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/d
+@@ -956,6 +956,10 @@ uiFlowTestDstar: uiFlowTest.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/d
  uiSimDstar: uiSim.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(CORE)/aprs/aprs_fmt.c $(CJK)
  	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_P25=1 -DCONFIG_NXDN=1 -DCONFIG_DSTAR=1 -o $@ uiSim.c $(UIAPP) $(CORE)/dstar/dstar_codeplug.c $(CORE)/aprs/aprs_fmt.c $(CJK) -lz -lm
  
@@ -14,10 +14,10 @@ index d594fd4..4e66afc 100644
  	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_YSF_WIRESX=1 -DCONFIG_NXDN_SCRAMBLER=1 -o $@ uiFlowTest.c $(UIAPP) -lz -lm
  
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index fa8fdd9..37463b6 100644
+index 179367d..cfd5c50 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -1614,8 +1614,78 @@ static const struct { uint32_t num; const char *name; } net_sim_modules[] = {
+@@ -1624,8 +1624,78 @@ static const struct { uint32_t num; const char *name; } net_sim_modules[] = {
  #define NET_SIM_MODULES	(sizeof net_sim_modules / sizeof net_sim_modules[0])
  static uint8_t net_sim_any(void);
  
@@ -96,7 +96,7 @@ index fa8fdd9..37463b6 100644
  	if (net_sim_any() == NET_SIM_DS) {
  		if (i >= NET_SIM_MODULES)
  			return false;
-@@ -1638,7 +1708,24 @@ static bool net_sim_entry(uint16_t i, uint32_t *num, char *name, size_t len)
+@@ -1648,7 +1718,24 @@ static bool net_sim_entry(uint16_t i, uint32_t *num, char *name, size_t len)
  static bool net_sim_lookup(uint32_t num, char *name, size_t len)
  {
  	uint32_t n;
@@ -122,7 +122,7 @@ index fa8fdd9..37463b6 100644
  		if (net_sim_entry(i, &n, name, len) && n == num)
  			return true;
  	name[0] = '\0';
-@@ -1697,7 +1784,8 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
+@@ -1707,7 +1794,8 @@ bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out)
  	out->has_status = k != NET_SIM_BM && k != NET_SIM_AIR;
  	out->has_disconnect = true;
  	out->has_echo = true;
@@ -132,7 +132,7 @@ index fa8fdd9..37463b6 100644
  	if (k == NET_SIM_DS) {
  		out->fav_n = 0;
  		return true;
-@@ -1715,10 +1803,15 @@ uint16_t ui_svc_net_seek(uint32_t number)
+@@ -1725,10 +1813,15 @@ uint16_t ui_svc_net_seek(uint32_t number)
  {
  	char name[UI_NET_NAME];
  	uint32_t n;

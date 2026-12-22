@@ -1,8 +1,8 @@
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index 84ad158..1059a94 100644
+index 728d109..96e8c7f 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
-@@ -2047,7 +2047,7 @@ msgctxt "M17_ROW_UNLINK"
+@@ -2057,7 +2057,7 @@ msgctxt "M17_ROW_UNLINK"
  msgid "Unlink"
  msgstr "Desenlazar"
  
@@ -11,7 +11,7 @@ index 84ad158..1059a94 100644
  msgctxt "M17_WHY_REFLECTOR_NAME"
  msgid "Name and module: M17-USA A"
  msgstr "Nombre y módulo: M17-USA A"
-@@ -2807,6 +2807,16 @@ msgctxt "CHAN_EMPTY_NO_CHANNELS"
+@@ -2822,6 +2822,16 @@ msgctxt "CHAN_EMPTY_NO_CHANNELS"
  msgid "No channels"
  msgstr "Sin canales"
  
@@ -28,7 +28,7 @@ index 84ad158..1059a94 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_TITLE_NEW"
  msgid "New Channel"
-@@ -3027,16 +3037,16 @@ msgctxt "CHAN_LABEL_TALKER_ALIAS"
+@@ -3047,16 +3057,16 @@ msgctxt "CHAN_LABEL_TALKER_ALIAS"
  msgid "Talker alias"
  msgstr "Alias"
  
@@ -50,9 +50,9 @@ index 84ad158..1059a94 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_VALUE_NET_TOO_LONG"
  msgid "Too long"
-@@ -3157,6 +3167,16 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
- msgid "DCS codes use digits 0-7"
- msgstr "Códigos DCS: dígitos 0-7"
+@@ -3182,6 +3192,16 @@ msgctxt "YSF_WX_ENTER_ID"
+ msgid "Enter a 5-digit ID"
+ msgstr "Escribe un ID de 5 dígitos"
  
 +#: core/ui/ui_menus.c core/ui/ui_wiresx.c
 +msgctxt "WX_WHY_ID_FIVE"
@@ -67,7 +67,7 @@ index 84ad158..1059a94 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_TOAST_NET_TG_LONG"
  msgid "Too long for the hotspot prefix"
-@@ -6172,11 +6192,6 @@ msgctxt "CPLUG_TITLE_OLD"
+@@ -6192,11 +6212,6 @@ msgctxt "CPLUG_TITLE_OLD"
  msgid "Old codeplug"
  msgstr "Codeplug anterior"
  
@@ -79,7 +79,7 @@ index 84ad158..1059a94 100644
  #: core/ui/ui_net.c
  msgctxt "NET_HOME_NOT_LINKED"
  msgid "Not linked"
-@@ -6317,11 +6332,6 @@ msgctxt "NET_ROW_LINK_BY_NAME"
+@@ -6337,11 +6352,6 @@ msgctxt "NET_ROW_LINK_BY_NAME"
  msgid "Link by name"
  msgstr "Enlazar por nombre"
  
@@ -91,7 +91,7 @@ index 84ad158..1059a94 100644
  #: core/ui/ui_net.c
  msgctxt "NET_TOAST_TYPE_NUMBER"
  msgid "Type the number, then OK"
-@@ -7797,11 +7807,6 @@ msgctxt "WX_STATE_NOT_CONNECTED"
+@@ -7817,11 +7827,6 @@ msgctxt "WX_STATE_NOT_CONNECTED"
  msgid "not connected"
  msgstr "sin conexión"
  
@@ -104,10 +104,10 @@ index 84ad158..1059a94 100644
  msgctxt "WX_ROW_ALL_ROOMS"
  msgid "All rooms"
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index d200cf3..3f19af2 100644
+index f6be89c..aebe596 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
-@@ -2047,7 +2047,7 @@ msgctxt "M17_ROW_UNLINK"
+@@ -2057,7 +2057,7 @@ msgctxt "M17_ROW_UNLINK"
  msgid "Unlink"
  msgstr "Délier"
  
@@ -116,7 +116,7 @@ index d200cf3..3f19af2 100644
  msgctxt "M17_WHY_REFLECTOR_NAME"
  msgid "Name and module: M17-USA A"
  msgstr "Nom et module : M17-USA A"
-@@ -2807,6 +2807,16 @@ msgctxt "CHAN_EMPTY_NO_CHANNELS"
+@@ -2822,6 +2822,16 @@ msgctxt "CHAN_EMPTY_NO_CHANNELS"
  msgid "No channels"
  msgstr "Aucun canal"
  
@@ -133,7 +133,7 @@ index d200cf3..3f19af2 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_TITLE_NEW"
  msgid "New Channel"
-@@ -3027,16 +3037,16 @@ msgctxt "CHAN_LABEL_TALKER_ALIAS"
+@@ -3047,16 +3057,16 @@ msgctxt "CHAN_LABEL_TALKER_ALIAS"
  msgid "Talker alias"
  msgstr "Alias interloc."
  
@@ -155,9 +155,9 @@ index d200cf3..3f19af2 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_VALUE_NET_TOO_LONG"
  msgid "Too long"
-@@ -3157,6 +3167,16 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
- msgid "DCS codes use digits 0-7"
- msgstr "Codes DCS: 0 à 7"
+@@ -3182,6 +3192,16 @@ msgctxt "YSF_WX_ENTER_ID"
+ msgid "Enter a 5-digit ID"
+ msgstr ""
  
 +#: core/ui/ui_menus.c core/ui/ui_wiresx.c
 +msgctxt "WX_WHY_ID_FIVE"
@@ -172,7 +172,7 @@ index d200cf3..3f19af2 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_TOAST_NET_TG_LONG"
  msgid "Too long for the hotspot prefix"
-@@ -6172,11 +6192,6 @@ msgctxt "CPLUG_TITLE_OLD"
+@@ -6192,11 +6212,6 @@ msgctxt "CPLUG_TITLE_OLD"
  msgid "Old codeplug"
  msgstr "Ancien codeplug"
  
@@ -184,7 +184,7 @@ index d200cf3..3f19af2 100644
  #: core/ui/ui_net.c
  msgctxt "NET_HOME_NOT_LINKED"
  msgid "Not linked"
-@@ -6317,11 +6332,6 @@ msgctxt "NET_ROW_LINK_BY_NAME"
+@@ -6337,11 +6352,6 @@ msgctxt "NET_ROW_LINK_BY_NAME"
  msgid "Link by name"
  msgstr "Lier par nom"
  
@@ -196,7 +196,7 @@ index d200cf3..3f19af2 100644
  #: core/ui/ui_net.c
  msgctxt "NET_TOAST_TYPE_NUMBER"
  msgid "Type the number, then OK"
-@@ -7797,11 +7807,6 @@ msgctxt "WX_STATE_NOT_CONNECTED"
+@@ -7817,11 +7827,6 @@ msgctxt "WX_STATE_NOT_CONNECTED"
  msgid "not connected"
  msgstr "non connecté"
  
@@ -209,10 +209,10 @@ index d200cf3..3f19af2 100644
  msgctxt "WX_ROW_ALL_ROOMS"
  msgid "All rooms"
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index 240c17d..8b0cf45 100644
+index 2aafbc9..645a6c9 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
-@@ -2047,7 +2047,7 @@ msgctxt "M17_ROW_UNLINK"
+@@ -2057,7 +2057,7 @@ msgctxt "M17_ROW_UNLINK"
  msgid "Unlink"
  msgstr "Scollega"
  
@@ -221,7 +221,7 @@ index 240c17d..8b0cf45 100644
  msgctxt "M17_WHY_REFLECTOR_NAME"
  msgid "Name and module: M17-USA A"
  msgstr "Nome e modulo: M17-USA A"
-@@ -2807,6 +2807,16 @@ msgctxt "CHAN_EMPTY_NO_CHANNELS"
+@@ -2822,6 +2822,16 @@ msgctxt "CHAN_EMPTY_NO_CHANNELS"
  msgid "No channels"
  msgstr "Nessun canale"
  
@@ -238,7 +238,7 @@ index 240c17d..8b0cf45 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_TITLE_NEW"
  msgid "New Channel"
-@@ -3027,16 +3037,16 @@ msgctxt "CHAN_LABEL_TALKER_ALIAS"
+@@ -3047,16 +3057,16 @@ msgctxt "CHAN_LABEL_TALKER_ALIAS"
  msgid "Talker alias"
  msgstr "Alias parlante"
  
@@ -260,9 +260,9 @@ index 240c17d..8b0cf45 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_VALUE_NET_TOO_LONG"
  msgid "Too long"
-@@ -3157,6 +3167,16 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
- msgid "DCS codes use digits 0-7"
- msgstr "Codici DCS: cifre 0-7"
+@@ -3182,6 +3192,16 @@ msgctxt "YSF_WX_ENTER_ID"
+ msgid "Enter a 5-digit ID"
+ msgstr ""
  
 +#: core/ui/ui_menus.c core/ui/ui_wiresx.c
 +msgctxt "WX_WHY_ID_FIVE"
@@ -277,7 +277,7 @@ index 240c17d..8b0cf45 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_TOAST_NET_TG_LONG"
  msgid "Too long for the hotspot prefix"
-@@ -6172,11 +6192,6 @@ msgctxt "CPLUG_TITLE_OLD"
+@@ -6192,11 +6212,6 @@ msgctxt "CPLUG_TITLE_OLD"
  msgid "Old codeplug"
  msgstr "Codeplug precedente"
  
@@ -289,7 +289,7 @@ index 240c17d..8b0cf45 100644
  #: core/ui/ui_net.c
  msgctxt "NET_HOME_NOT_LINKED"
  msgid "Not linked"
-@@ -6317,11 +6332,6 @@ msgctxt "NET_ROW_LINK_BY_NAME"
+@@ -6337,11 +6352,6 @@ msgctxt "NET_ROW_LINK_BY_NAME"
  msgid "Link by name"
  msgstr "Collega per nome"
  
@@ -301,7 +301,7 @@ index 240c17d..8b0cf45 100644
  #: core/ui/ui_net.c
  msgctxt "NET_TOAST_TYPE_NUMBER"
  msgid "Type the number, then OK"
-@@ -7797,11 +7807,6 @@ msgctxt "WX_STATE_NOT_CONNECTED"
+@@ -7817,11 +7827,6 @@ msgctxt "WX_STATE_NOT_CONNECTED"
  msgid "not connected"
  msgstr "non connesso"
  
@@ -314,10 +314,10 @@ index 240c17d..8b0cf45 100644
  msgctxt "WX_ROW_ALL_ROOMS"
  msgid "All rooms"
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index 480fd4f..e0742c4 100644
+index 05537e1..4cd15cf 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
-@@ -2049,7 +2049,7 @@ msgctxt "M17_ROW_UNLINK"
+@@ -2059,7 +2059,7 @@ msgctxt "M17_ROW_UNLINK"
  msgid "Unlink"
  msgstr "断开"
  
@@ -326,7 +326,7 @@ index 480fd4f..e0742c4 100644
  msgctxt "M17_WHY_REFLECTOR_NAME"
  msgid "Name and module: M17-USA A"
  msgstr "格式：M17-USA A"
-@@ -2809,6 +2809,16 @@ msgctxt "CHAN_EMPTY_NO_CHANNELS"
+@@ -2824,6 +2824,16 @@ msgctxt "CHAN_EMPTY_NO_CHANNELS"
  msgid "No channels"
  msgstr "无信道"
  
@@ -343,7 +343,7 @@ index 480fd4f..e0742c4 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_TITLE_NEW"
  msgid "New Channel"
-@@ -3029,16 +3039,16 @@ msgctxt "CHAN_LABEL_TALKER_ALIAS"
+@@ -3049,16 +3059,16 @@ msgctxt "CHAN_LABEL_TALKER_ALIAS"
  msgid "Talker alias"
  msgstr "主叫别名"
  
@@ -365,9 +365,9 @@ index 480fd4f..e0742c4 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_VALUE_NET_TOO_LONG"
  msgid "Too long"
-@@ -3159,6 +3169,16 @@ msgctxt "CHAN_TOAST_DCS_DIGITS"
- msgid "DCS codes use digits 0-7"
- msgstr "DCS 码仅用 0-7"
+@@ -3184,6 +3194,16 @@ msgctxt "YSF_WX_ENTER_ID"
+ msgid "Enter a 5-digit ID"
+ msgstr ""
  
 +#: core/ui/ui_menus.c core/ui/ui_wiresx.c
 +msgctxt "WX_WHY_ID_FIVE"
@@ -382,7 +382,7 @@ index 480fd4f..e0742c4 100644
  #: core/ui/ui_menus.c
  msgctxt "CHAN_TOAST_NET_TG_LONG"
  msgid "Too long for the hotspot prefix"
-@@ -6174,11 +6194,6 @@ msgctxt "CPLUG_TITLE_OLD"
+@@ -6194,11 +6214,6 @@ msgctxt "CPLUG_TITLE_OLD"
  msgid "Old codeplug"
  msgstr "旧电台频率"
  
@@ -394,7 +394,7 @@ index 480fd4f..e0742c4 100644
  #: core/ui/ui_net.c
  msgctxt "NET_HOME_NOT_LINKED"
  msgid "Not linked"
-@@ -6319,11 +6334,6 @@ msgctxt "NET_ROW_LINK_BY_NAME"
+@@ -6339,11 +6354,6 @@ msgctxt "NET_ROW_LINK_BY_NAME"
  msgid "Link by name"
  msgstr "按名称连接"
  
@@ -406,7 +406,7 @@ index 480fd4f..e0742c4 100644
  #: core/ui/ui_net.c
  msgctxt "NET_TOAST_TYPE_NUMBER"
  msgid "Type the number, then OK"
-@@ -7799,11 +7809,6 @@ msgctxt "WX_STATE_NOT_CONNECTED"
+@@ -7819,11 +7829,6 @@ msgctxt "WX_STATE_NOT_CONNECTED"
  msgid "not connected"
  msgstr "未连接"
  
@@ -419,10 +419,10 @@ index 480fd4f..e0742c4 100644
  msgctxt "WX_ROW_ALL_ROOMS"
  msgid "All rooms"
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 3083af4..6734df5 100644
+index 0b90bc2..1e0074a 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -3101,7 +3101,7 @@ static contact_t ced_contact;		// a contact read for a row (static: the UI task'
+@@ -3118,7 +3118,7 @@ static contact_t ced_contact;		// a contact read for a row (static: the UI task'
  // The Network row (docs/spec/dmr-networks.md 10): the network a DMR, P25, NXDN or D-STAR channel is on, one of those
  // the codeplug defines. It is no part of the channel's record: a binding beside it, written when the channel is saved
  #if CONFIG_DMR_NETWORKS && CONFIG_CHANNEL_EDIT
@@ -431,7 +431,7 @@ index 3083af4..6734df5 100644
  static ui_net_bind_t ced_nb = CED_NO_BIND, ced_nb_orig = CED_NO_BIND;
  
  // A plain DMR channel: the one kind a binding's prefix and default talkgroup are for
-@@ -3117,14 +3117,11 @@ static bool ced_net_fits(const ui_net_def_t *d)
+@@ -3134,14 +3134,11 @@ static bool ced_net_fits(const ui_net_def_t *d)
  {
  	uint8_t mode = ced_is_dstar(&ced_ch) ? UI_NET_MODE_DSTAR : ced_net_dmr() ? UI_NET_MODE_DMR :
  		       ced_is_p25(&ced_ch) ? UI_NET_MODE_P25 : ced_is_nxdn(&ced_ch) ? UI_NET_MODE_NXDN : 0;
@@ -447,7 +447,7 @@ index 3083af4..6734df5 100644
  }
  
  // Whether network n is there and fits
-@@ -3182,13 +3179,78 @@ static uint8_t ced_net_next(uint8_t n)
+@@ -3199,13 +3196,78 @@ static uint8_t ced_net_next(uint8_t n)
  	return UI_NET_NO_NET;
  }
  
@@ -528,7 +528,7 @@ index 3083af4..6734df5 100644
  	ced_nb_orig = ced_nb;
  }
  #endif
-@@ -3303,10 +3365,11 @@ static bool ced_changed(uint8_t r)
+@@ -3321,10 +3383,11 @@ static bool ced_changed(uint8_t r)
  #if CONFIG_DMR_NETWORKS
  		// The rows under it are a DMR channel's: on another they are not shown, so they never count as a change. The
  		// width is shown with a prefix only, and the line of what is sent is no setting
@@ -543,7 +543,7 @@ index 3083af4..6734df5 100644
  #else
  		return false;
  #endif
-@@ -3728,22 +3791,29 @@ static void ced_build(void)
+@@ -3746,22 +3809,29 @@ static void ced_build(void)
  	// A network the mode stepped to has no use for goes with the step; the row is there when there is one to pick
  	if (ced_nb.net != UI_NET_NO_NET && !ced_net_ok(ced_nb.net))
  		ced_nb.net = UI_NET_NO_NET;
@@ -576,7 +576,7 @@ index 3083af4..6734df5 100644
  				ced_rows[ced_n++] = r;
  			continue;
  		}
-@@ -4073,6 +4143,9 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+@@ -4091,6 +4161,9 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
  		CONFIG_P25_ALIAS && r == CE_ALIAS1 && ced_is_p25(ch) ? TR(CHAN_LABEL_TALKER_ALIAS, "Talker alias") :
  		r == CE_CODE && ced_is_nxdn(ch) ? "RAN" : r == CE_CODE && ced_is_ysf(ch) ? "DG-ID" :
  		r == CE_CODE && ced_is_m17(ch) ? "CAN" :
@@ -586,7 +586,7 @@ index 3083af4..6734df5 100644
  		r == CE_RATE && ced_is_ysf(ch) ? TR(CHAN_LABEL_DATA_TYPE, "Data type") : tr(labels[r]));
  #if CONFIG_ZONE_SHARE
  	if (r == CE_SHARE && !(feats() & UI_FEAT_ZONE_SHARE))
-@@ -4128,10 +4201,7 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+@@ -4146,10 +4219,7 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
  		sb_u32(&b, ced_nb.width, 1);
  		break;
  	case CE_NET_TG:
@@ -598,7 +598,7 @@ index 3083af4..6734df5 100644
  		break;
  	case CE_NET_SENDS: {	// read only: what PTT calls with the default talkgroup
  		uint32_t id;
-@@ -4533,7 +4603,8 @@ static void ced_save(bool as_new)
+@@ -4558,7 +4628,8 @@ static void ced_save(bool as_new)
  	// binding only if it is already there. One it can't take (the binding saved before is not written yet) leaves the
  	// rows marked as changed, so Back asks and the next save writes it, and the toast says so
  	bool net_lost = false, net_taken = false;
@@ -608,8 +608,8 @@ index 3083af4..6734df5 100644
  		net_taken = ui_svc_net_bind(num, ced_ch.name, &ced_nb);
  		net_lost = !net_taken;
  	}
-@@ -4859,6 +4930,14 @@ static void ced_commit(void)
- 	}
+@@ -4895,6 +4966,14 @@ static void ced_commit(void)
+ #endif
  #if CONFIG_DMR_NETWORKS
  	case CE_NET_TG:
 +		if (ced_lk == CED_LK_ROOM && ced_len != 0 && ced_len != 5 && ced_val != 0) {
@@ -623,7 +623,7 @@ index 3083af4..6734df5 100644
  		if (ced_len > 0 && !ced_net_tg_fits((uint32_t)ced_val)) {
  			ui_toast(TR(CHAN_TOAST_NET_TG_LONG, "Too long for the hotspot prefix"));
  			return;
-@@ -5203,7 +5282,8 @@ static void chinfo_select(uint16_t i, bool hold)
+@@ -5239,7 +5318,8 @@ static void chinfo_select(uint16_t i, bool hold)
  		if (ced_nb.net != was) {	// a prefix, its width and a default are one network's
  			ced_nb.prefix = UI_NET_NO_NET;
  			ced_nb.width = 6;
@@ -633,7 +633,7 @@ index 3083af4..6734df5 100644
  		}
  		break;
  	}
-@@ -5248,11 +5328,26 @@ static void chinfo_select(uint16_t i, bool hold)
+@@ -5284,11 +5364,26 @@ static void chinfo_select(uint16_t i, bool hold)
  		ui_toast(TR(CHAN_TOAST_KEY_HINT, "Up/Dn loaded keys  * new key"));
  #endif
  		break;
@@ -748,7 +748,7 @@ index fdee6c8..95647ca 100644
  		return;		// nothing typed: nothing sent
  	if (number == 0)
 diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
-index b4c2af0..7b305ae 100644
+index 07f1fe6..089a6c2 100644
 --- a/docs/user/07-channels-zones-vfo.md
 +++ b/docs/user/07-channels-zones-vfo.md
 @@ -375,7 +375,18 @@ silent.
@@ -772,7 +772,7 @@ index b4c2af0..7b305ae 100644
    Saving the channel as FM or DMR removes its P25 settings: the radio asks first ("Save as FM?"), and "No, keep editing" is the
    default. **Save as new channel** leaves the P25 channel as it is.
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index 9c8e26f..b9cd115 100644
+index aad2773..bcec85f 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
 @@ -59,6 +59,8 @@
@@ -784,7 +784,7 @@ index 9c8e26f..b9cd115 100644
  //   net:bm|sx|fd|off|refuse|ok   the channel on view is a repeater on a network (CONFIG_DMR_NETWORKS): bm BrandMeister
  //                       (direct, default talkgroup 3100), sx SystemX through a hotspot with prefix 4 (dialed), fd
  //                       FreeDMR Dial-a-TG (dialed, the slot locked); off a classic channel again; refuse / ok whether
-@@ -1660,7 +1662,8 @@ enum { NET_SIM_NONE, NET_SIM_BM, NET_SIM_SX, NET_SIM_FD,
+@@ -1670,7 +1672,8 @@ enum { NET_SIM_NONE, NET_SIM_BM, NET_SIM_SX, NET_SIM_FD,
  static uint8_t net_sim_of[1025];	// by channel number
  static uint8_t net_sim_pre[1025];	// the binding's prefix, NET_NONE none
  static uint8_t net_sim_wid[1025];	// the digits after it
@@ -794,7 +794,7 @@ index 9c8e26f..b9cd115 100644
  static bool net_sim_refuse;
  static bool net_sim_anymode;		// the definitions name no modes (netanymode)
  static bool net_sim_defs;		// the codeplug defines the networks: any net: token, or netdefs
-@@ -1895,11 +1898,16 @@ void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b)
+@@ -1905,11 +1908,16 @@ void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b)
  	b->net = b->prefix = UI_NET_NO_NET;
  	b->width = 6;
  	b->def_tg = 0;
@@ -812,7 +812,7 @@ index 9c8e26f..b9cd115 100644
  	}
  }
  bool ui_svc_net_def(uint8_t n, ui_net_def_t *d)
-@@ -1941,6 +1949,7 @@ void ui_svc_net_poll(void)
+@@ -1951,6 +1959,7 @@ void ui_svc_net_poll(void)
  	if (b->width >= 1 && b->width <= 7)
  		net_sim_wid[ch] = b->width;
  	net_sim_def[ch] = b->def_tg;
@@ -820,7 +820,7 @@ index 9c8e26f..b9cd115 100644
  	sim_rec.net_binds++;
  	if (!view.vfo && ch == view.channel_number) {
  		default_target();
-@@ -4050,6 +4059,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+@@ -4133,6 +4142,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
  	memset(net_sim_pre, NET_NONE, sizeof net_sim_pre);
  	memset(net_sim_wid, 6, sizeof net_sim_wid);
  	memset(net_sim_def, 0, sizeof net_sim_def);
@@ -828,7 +828,7 @@ index 9c8e26f..b9cd115 100644
  	memset(net_sim_tg, 0, sizeof net_sim_tg);
  	memset(net_sim_link, 0, sizeof net_sim_link);
  	net_sim_refuse = net_sim_keep = net_sim_defs = net_sim_anymode = net_sim_bindfail = net_sim_vfo_kept = false;
-@@ -4462,11 +4472,24 @@ static bool check(const char *kv, char *err, size_t len)
+@@ -4545,11 +4555,24 @@ static bool check(const char *kv, char *err, size_t len)
  	else if (strcmp(key, "netprefix") == 0) snprintf(got, sizeof got, "%u", view.vfo ? 0u : net_sim_pre[view.channel_number]);	// 255 none
  	else if (strcmp(key, "netwidth") == 0) snprintf(got, sizeof got, "%u", view.vfo ? 0u : net_sim_wid[view.channel_number]);
  	else if (strcmp(key, "netdef") == 0) snprintf(got, sizeof got, "%u", view.vfo ? 0u : (unsigned)net_sim_def[view.channel_number]);
@@ -853,7 +853,7 @@ index 9c8e26f..b9cd115 100644
  	else if (strcmp(key, "netcalls") == 0) snprintf(got, sizeof got, "%u", sim_rec.net_calls);
  	else if (strcmp(key, "dsur") == 0) {	// the D-STAR command sent last, its spaces as dots
  		snprintf(got, sizeof got, "%s", ds_sim_ur);
-@@ -5605,6 +5628,20 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -5713,6 +5736,20 @@ static bool run_token(char *t, char *err, size_t len)
  		net_sim_calls_on = true;
  		return true;
  	}
@@ -875,7 +875,7 @@ index 9c8e26f..b9cd115 100644
  		net_sim_defs = true;
  		return true;
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index dcac272..fcaf797 100644
+index 1e67b89..8273af8 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
 @@ -218,7 +218,7 @@ static const flow_t flows[] = {
@@ -974,7 +974,7 @@ index dcac272..fcaf797 100644
  	// Copy here never copies a binding (its Network row is not shown), whether the source is the channel in use or not
  	{ "Net slot: Copy here of the channel in use is on no network", "jobslot net:bm", "ok 4 ctx ctx 3 long:ok wait:300",
  	  "netat=41,0 netbinds=0 netof=1", 6, true },
-@@ -1274,13 +1338,13 @@ static const flow_t flows[] = {
+@@ -1282,13 +1346,13 @@ static const flow_t flows[] = {
  	  "focus=Mode shows=D-STAR hides=Color_code hides=RX_CTCSS", 1, false },
  	{ "D-STAR can save a stored channel", "dstar ok 5 ok down down ok", "long:ok",
  	  "writes=1 toast=Saved_channel_3 shows=D-STAR", 1, true },

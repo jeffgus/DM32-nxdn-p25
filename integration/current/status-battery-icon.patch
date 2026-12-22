@@ -26,10 +26,10 @@ index a63637c..8bd84c9 100644
  		rx -= 10;
  	}
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index e45751a..110d1ae 100644
+index 0adcbed..dd0ee28 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
-@@ -890,21 +890,16 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
+@@ -871,21 +871,16 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
  	}
  	int ty = (ph - f->h + 1) / 2;
  
@@ -84,10 +84,10 @@ index 35a1ec7..fe5eb66 100644
  **OK**, **6**, **9** opens Tools > Battery, which shows the level. At the warning level and below it also shows "charge
  soon".
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index a32f3a6..508e556 100644
+index a374973..e8dc537 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -3126,7 +3126,7 @@ static void tools_shortcut_checks(void)
+@@ -3153,7 +3153,7 @@ static void tools_shortcut_checks(void)
  static void no_battery_checks(void)
  {
  	static const struct { const char *name, *script, *expect; } cases[] = {
@@ -96,7 +96,7 @@ index a32f3a6..508e556 100644
  		{ "strip", "nobattery", "hides=%" },
  		{ "no warning", "nobattery battery:14", "banner=none" },
  		{ "Tools with a battery", "ok 6 " SIM_TOOLS_BATTERY, "screen=info shows=Battery" },
-@@ -3267,14 +3267,14 @@ static void volume_bar_checks(void)
+@@ -3294,14 +3294,14 @@ static void volume_bar_checks(void)
  #endif
  
  // A page's title is centered on every display class. Where it shares the status strip (displays under UI_TALL_PX)
@@ -114,7 +114,7 @@ index a32f3a6..508e556 100644
  		bool ok = sim_run(buf, err, sizeof err);
  		if (ok) {	// a group page, opened from its sentence case row
  			sim_reset(&sim_geoms[g], SIM_MAP_K);
-@@ -3654,7 +3654,7 @@ static void factory_classic_checks(void)
+@@ -3681,7 +3681,7 @@ static void factory_classic_checks(void)
          if (!sim_run("ok 7 2 down down down down down down down down expect:shows=Visual_style ok ok ok "
                       "expect:shows=Factory_Classic showhome wait:2000", err, sizeof err) ||
              ui_svc_setting_get(UI_SET_CLASSIC_STYLE) != UI_STYLE_FACTORY ||
@@ -123,7 +123,7 @@ index a32f3a6..508e556 100644
              ui_svc_setting_get(UI_SET_CLASSIC_STYLE) != UI_STYLE_FACTORY) {
              printf("FAIL Factory Classic selection/reboot [%s]: %s\n", sizes[i], err);
              fails++;
-@@ -3748,7 +3748,7 @@ static void centered_home_checks(void)
+@@ -3775,7 +3775,7 @@ static void centered_home_checks(void)
  			     "expect:shows=Centered_Home showhome wait:2000 expect:shows=Local_repeaters "
  			     "expect:centered=COUNTY_DMR expect:centered=TG_3100_USA", err, sizeof err) ||
  		    ui_svc_setting_get(UI_SET_CLASSIC_STYLE) != UI_STYLE_CENTERED || ui_layout.strip_h <= old_height ||

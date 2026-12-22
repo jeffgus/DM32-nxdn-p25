@@ -105,6 +105,17 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         git("apply", str(ASSETS / "networks.patch"))
         # The Channels tab's mode tabs: All, and a tab per mode with its own fields (the fork's, merged from PR #453)
         git("apply", str(ASSETS / "channel-tabs.patch"))
+        # Share the YSF channel format with the firmware tree. The offline editor has a separate CSV schema.
+        ysf_module = "static/js/codeplug/mode_ysf.js"
+        shutil.copyfile(editor_source / ysf_module, tree / ysf_module)
+        git("apply", str(ASSETS / "ysf-room-csv.patch"))
+        git("apply", "-C1", str(ASSETS / "nxdn-scrambler.patch"))
+        shutil.copyfile(ASSETS / "nxdn-scrambler.test.mjs", tree / "tests/nxdn-scrambler.test.mjs")
+        subprocess.run(["node", "--test", str(tree / "tests/nxdn-scrambler.test.mjs")], check=True)
+        git("apply", str(ASSETS / "tetra-channels.patch"))
+        shutil.copyfile(ASSETS / "tetra-channels.test.mjs", tree / "tests/tetra-channels.test.mjs")
+        subprocess.run(["node", "--test", str(tree / "tests/tetra-channels.test.mjs"),
+                        str(tree / "tests/channel-tabs.test.mjs")], check=True)
         # Network directories and the NXDN ID list: the Networks tab's lists, the ID databases tab, read and write
         git("apply", str(ASSETS / "directories.patch"))
         # Every radio-wide setting as a codeplug key, in a Settings area with sub-tabs; the side keys; the D-STAR message
@@ -173,7 +184,8 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
             privacy_labels = json.loads((editor_source / f"i18n/{lang}.json").read_text())
             labels.update({key: value for key, value in privacy_labels.items()
                            if key.startswith(("editor.protected.", "editor.bulk_", "editor.keys.bulk_arc4",
-                                              "editor.csv.err.privacy_")) or key == "editor.csv.save_privacy"})
+                                              "editor.csv.err.privacy_", "editor.ysf.room"))
+                           or key in ("editor.csv.save_privacy", "editor.problem.ysf_room")})
             html = html[:mark.start(2)] + json.dumps(labels, ensure_ascii=False) + html[mark.end(2):]
             html = re.sub(r'<script[^>]*src="[^"]*/(?:pwa|kofi-supporters|visit-counter)\.js[^"]*"[^>]*></script>', "", html)
             html = re.sub(r'\n?<section class="wrap creator-wrap".*?</div>\s*</div>\s*</section>\s*?\n', "\n", html, flags=re.S)

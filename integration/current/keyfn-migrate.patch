@@ -81,7 +81,7 @@ index 1d5f5b3..aee0aac 100644
  | 0x7550 | 16 | Boot text line 2 |
  | 0x7590 | 0x38 | VFO A, channel record format (7.3.3) |
 diff --git a/docs/spec/ui.md b/docs/spec/ui.md
-index 044d60c..882c41a 100644
+index ad69800..556dc46 100644
 --- a/docs/spec/ui.md
 +++ b/docs/spec/ui.md
 @@ -552,10 +552,13 @@ Tone burst uses both edges of the press key and suppresses its long-press functi
@@ -103,10 +103,10 @@ index 044d60c..882c41a 100644
  slot (monitor on a long press, emergency on a press), reads as Default. The values are append-only (gotchas 9.11).
  
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 25d8f14..74c29ec 100644
+index 818142a..e237f9a 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
-@@ -671,7 +671,7 @@ TESTS   += keyassignTest
+@@ -667,7 +667,7 @@ TESTS   += keyassignTest
  # It reads every board's board.c key map: BOARD_IDS lists them, from boards/ (a new board is checked with no edit here)
  KEYASSIGN_BOARDS := $(wildcard $(ROOT)/boards/*/board.c)
  keyassignTest: $(CORE)/input/input_forward.c $(CORE)/input/input_forward.h keyassignTest.c $(CORE)/input/keyassign.c $(CORE)/input/keyassign.h $(CORE)/input/input_engine.c $(KEYASSIGN_BOARDS)

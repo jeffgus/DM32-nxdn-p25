@@ -1,5 +1,5 @@
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index e1245ad..54f72cd 100644
+index 5911908..63f6d53 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
 @@ -2168,7 +2168,12 @@ static void copy_name_sized(char *out, size_t len, const char *name)
@@ -73,7 +73,7 @@ index e1245ad..54f72cd 100644
  #if CONFIG_DMR_NETWORKS
  // A repeater on a network (docs/spec/dmr-networks.md 1): the channel's binding makes its talk target the network's
  // talkgroup in use (direct) or its gateway talkgroup (dialed), with the repeater's prefix. Called with the channel's
-@@ -8266,9 +8298,9 @@ static bool air_poll(radio_sm_t *sm, uint32_t now_ms)
+@@ -8277,9 +8309,9 @@ static bool air_poll(radio_sm_t *sm, uint32_t now_ms)
  	if (nxdn_now(sm)) {
  		bool updated = radio_nxdn_poll(&sm->view.nxdn);
  		if (updated) {
@@ -87,10 +87,10 @@ index e1245ad..54f72cd 100644
  		return updated;
  	}
 diff --git a/core/radio/radio_sm.h b/core/radio/radio_sm.h
-index f33b0e8..5677c93 100644
+index d31868a..6309b1c 100644
 --- a/core/radio/radio_sm.h
 +++ b/core/radio/radio_sm.h
-@@ -307,6 +307,7 @@ typedef struct {
+@@ -308,6 +308,7 @@ typedef struct {
  typedef struct {
  	uint32_t id;
  	bool group;
@@ -190,10 +190,10 @@ index 9568014..05a3e51 100644
      with tempfile.TemporaryDirectory() as d:
          defs_path = write_lists(d)
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index 8c2d5f8..f478468 100644
+index b09a0a8..8200284 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -10419,6 +10419,84 @@ static void nxdn_defaults(void)
+@@ -10482,6 +10482,84 @@ static void nxdn_defaults(void)
  	radio_req_nxdn_settings(&nxdn_default_set);
  }
  
@@ -278,7 +278,7 @@ index 8c2d5f8..f478468 100644
  static void test_nxdn_rx(void)
  {
  	static char buf[4096];
-@@ -10454,14 +10532,20 @@ static void test_nxdn_rx(void)
+@@ -10517,14 +10595,20 @@ static void test_nxdn_rx(void)
  	v_decode_hook = dec_hook;
  	nfar_next = 0;
  	added_contact = (contact_t){ "NX Ops", 20, CONTACT_GROUP, 0 };	// the group's stored contact

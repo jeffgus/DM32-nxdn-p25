@@ -142,10 +142,10 @@ index 4dce22c..cbf3b25 100644
  void net_bind_renamed(uint16_t ch, const char *old_name, const char *new_name);
  void net_bind_deleted(uint16_t ch);
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index 5eb0bdf..1b05c6b 100644
+index d36d281..3d71041 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
-@@ -186,13 +186,17 @@ typedef struct {
+@@ -191,13 +191,17 @@ typedef struct {
  	uint8_t net;		// UI_NET_NO_NET: on none
  	uint8_t prefix;		// the digit a hotspot puts before the network's numbers, UI_NET_NO_NET: none
  	uint8_t width;		// digits after the prefix, 1 to 7 (6 for a new binding)
@@ -200,11 +200,11 @@ index ebab519..ac223e1 100644
  }
  
 diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
-index 0c9ca41..f5acc3b 100644
+index 03ce2be..9776a6d 100644
 --- a/core/ui/ui_svc_stub.c
 +++ b/core/ui/ui_svc_stub.c
-@@ -57,7 +57,7 @@ WEAK bool ui_svc_ysf_destination(const char *dest) { (void)dest; return false; }
- WEAK bool ui_svc_ysf_dt(uint8_t dt) { (void)dt; return false; }
+@@ -63,7 +63,7 @@ WEAK void ui_svc_ysf_wx_info(radio_ysf_wx_view_t *out) { *out = (radio_ysf_wx_vi
+ #endif
  #if CONFIG_DMR_NETWORKS
  WEAK bool ui_svc_net_select(uint16_t ch, const char *name, ui_net_info_t *out) { (void)ch; (void)name; (void)out; return false; }
 -WEAK void ui_svc_net_of(uint16_t ch, const char *name, ui_net_bind_t *b) { (void)ch; (void)name; b->net = b->prefix = UI_NET_NO_NET; b->width = 6; b->def_tg = 0; }

@@ -197,7 +197,7 @@ def out(*args, cwd=None):
 	return subprocess.check_output([str(a) for a in args], cwd=cwd, text=True).strip()
 
 
-def prepare(tree, dstar=False):
+def prepare(tree, dstar=False, data_rx=False):
 	if not (tree / '.git').exists():
 		tree.mkdir(parents=True, exist_ok=True)
 		if any(tree.iterdir()):
@@ -280,6 +280,8 @@ def prepare(tree, dstar=False):
 	run('git', 'apply', '--binary', PATCH_DIR / 'aprs-scope-waterfall.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'gps-list-mixed-rx.patch', cwd=tree)
 	shutil.copyfile(ROOT / 'experimental/sonde/imet.h', tree / 'core/aprs/imet.h')
+	if data_rx:
+		shutil.copyfile(ROOT / 'experimental/data-rx/data_rx.h', tree / 'core/radio/data_rx.h')
 	run('git', 'apply', '--binary', PATCH_DIR / 'imet-sonde-rx.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'issue127-131-139-dmr.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'issue125-pin-migration.patch', cwd=tree)
@@ -464,6 +466,8 @@ def prepare(tree, dstar=False):
 		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-audio.patch', cwd=tree)
 		# Jeff Gustafson's D-STAR TX audio update, jeffgus/DM32-nxdn-p25 b50da3a8.
 		run('git', 'apply', '--binary', PATCH_DIR / 'dstar-voice-tone.patch', cwd=tree)
+		for header in ('voice_mic.h', 'micagc.h', 'miclimit.h'):
+			shutil.copyfile(ROOT / 'src/voice_mic' / header, tree / 'core/dsp' / header)
 	run('git', 'apply', '--binary', PATCH_DIR / 'talkaround-key-vfo-home.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'battery-poll.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'p25-trunk-display.patch', cwd=tree)
@@ -486,6 +490,12 @@ def check_monitor_cw():
 		run(*shlex.split(os.environ.get('HOSTCC', 'cc')), '-std=c11',
 		    '-Wall', '-Wextra', '-Werror', '-pedantic', '-Os',
 		    ROOT / 'experimental/sonde/test_imet.c', '-lm', '-o', binary)
+		run(binary)
+	with tempfile.TemporaryDirectory(prefix='dm-data-rx-') as tmp:
+		binary = Path(tmp) / 'data-rx-test'
+		run(*shlex.split(os.environ.get('HOSTCC', 'cc')), '-std=c11',
+		    '-Wall', '-Wextra', '-Werror', '-pedantic', '-Os',
+		    ROOT / 'experimental/data-rx/test_data_rx.c', '-lm', '-o', binary)
 		run(binary)
 
 
@@ -620,18 +630,19 @@ def apply_branch_series(tree, dstar=True):
 	# "Asked" in every mode: a Wires-X connect or disconnect is confirmed only by a reply naming that room (or none);
 	# any other leaves it asked, shown so on Link and the tile; the radio never keys again by itself
 	run('git', 'apply', '--binary', PATCH_DIR / 'link-asked.patch', cwd=tree)
-	# Wires-X replies over a poor path: a Data FR frame kept with one good half, a status or link reply read from its
-	# first 60 bytes, and "Reply damaged" (not "No answer") for a reply that arrived and could not be read
-	run('git', 'apply', '--binary', PATCH_DIR / 'wiresx-rx-damaged.patch', cwd=tree)
-	# WIRES-X: a Yaesu node's replies (byte 4 0x29, not YSFGateway's 0x26; '5' when in a room), as recorded on a
-	# repeater
-	run('git', 'apply', '--binary', PATCH_DIR / 'wiresx-yaesu-node.patch', cwd=tree)
 	# Network directories, version 2: a second line the same as the record before's is one byte (SAME, 0xFF), so a
 	# reflector list's modules don't each repeat their server's description (the shipped lists: 389 KB to 258 KB)
 	run('git', 'apply', '--binary', PATCH_DIR / 'net-dir-same-line.patch', cwd=tree)
 	# Tools > Repeaters > Scan nearby: the Frequency Scan sweep over the nearby repeaters' outputs (up to 64), with a
 	# Heard list whose measured values Try and Add use
 	run('git', 'apply', '--binary', PATCH_DIR / 'repeater-scan.patch', cwd=tree)
+	# WIRES-X on the fork's engine (its requests, replies, diagnostics, room per channel and hold 9): our Link screen
+	# drives it (Status, Directory with the rooms kept, Dial a number from the channel's room, Disconnect, Parrot), the
+	# asked mark and the reply diagnostics rows; hold 9 takes the channel's WIRES-X room, else its Link to
+	run('git', 'apply', '--binary', PATCH_DIR / 'wiresx-fork-engine.patch', cwd=tree)
+	# A frequency typed on Home stays on the Bubble card (single VFO card and the selected dual watch pane) instead of
+	# falling back to the Classic Home (tester report, 2026-12-21)
+	run('git', 'apply', '--binary', PATCH_DIR / 'bubble-freq-entry.patch', cwd=tree)
 
 
 def main():
@@ -659,6 +670,8 @@ def main():
 	                + '; its catalog is built in even without --lang')
 	ap.add_argument('--dstar', action=argparse.BooleanOptionalAction, default=True,
 	                help='build experimental D-STAR DV for the VFO and stored channels (RF unverified)')
+	ap.add_argument('--voice-agc', action=argparse.BooleanOptionalAction, default=None,
+	                help='include the Mic AGC option for M17 and D-STAR (default on DM32 when either mode is built)')
 	ap.add_argument('--dstar-tx-gmsk', action='store_true',
 	                help='use the experimental Gaussian D-STAR transmitter through the modem FM sample RAM')
 	ap.add_argument('--hotspot', action=argparse.BooleanOptionalAction, default=False,
@@ -675,11 +688,30 @@ def main():
 	                help='enable experimental P25 Phase 2 trunked voice')
 	ap.add_argument('--p25-phase2-calibration', type=Path, metavar='FILE',
 	                help='override the measured Phase 2 TX profiles in targets/dm32-p25-phase2-tx.json')
+	extended = ap.add_mutually_exclusive_group()
+	extended.add_argument('--extended-tx', action='store_true',
+	                      help='experimental multimode RX/TX, 200-350 MHz, in a separate build directory')
+	extended.add_argument('--extended-fm', action='store_true',
+	                help='experimental manual narrow FM, 200-350 MHz, in a separate build directory')
 	ap.add_argument('--bench-tx-1p25m', action='store_true',
 	                help='write the 220–230 MHz bench build with a separate name and output directory')
 	ap.add_argument('--monitor-cw-tests-only', action='store_true',
 	                help='run native Monitor Scan/CW regression tests without fetching or building firmware')
+	ap.add_argument('--tetra', action='store_true', help='experimental receive-only TETRA, English and Spanish')
+	ap.add_argument('--tetra-board', choices=('dm32', 'dm1801pro'), default='dm32',
+	                help='select the handheld for --tetra')
 	args = ap.parse_args()
+	if args.tetra_board != 'dm32' and not args.tetra:
+		ap.error('--tetra-board requires --tetra')
+	if args.tetra:
+		if (args.variant != 'full' or args.extended_fm or args.extended_tx or args.bench_tx_1p25m or
+		    args.p25_phase2 or args.with_modules or args.without or not args.dstar or args.no_m17 or
+		    args.no_mdc1200 or args.dstar_tx_gmsk or args.lang or args.default_lang or args.extension):
+			ap.error('--tetra is a separate multimode RX profile')
+		if args.tree is None:
+			args.tree = ROOT / 'build' / ('tetra' if args.tetra_board == 'dm32' else 'tetra-' + args.tetra_board)
+	if (args.extended_fm or args.extended_tx) and args.bench_tx_1p25m:
+		ap.error('select only one experimental TX profile')
 	if args.p25_phase2_calibration and not args.p25_phase2:
 		ap.error('--p25-phase2-calibration requires --p25-phase2')
 	if args.p25_phase2 and 'p25' in args.without:
@@ -699,6 +731,8 @@ def main():
 	if args.no_mdc1200 or 'aprs' in disabled:
 		disabled.add('mdc1200')
 	dstar = 'dstar' not in disabled
+	if args.voice_agc and (args.tetra_board != 'dm32' or (not dstar and 'm17' in disabled)):
+		ap.error('--voice-agc needs DM32 with M17 or D-STAR')
 	if args.dstar_tx_gmsk and not dstar:
 		ap.error('--dstar-tx-gmsk requires the full build with D-STAR enabled')
 	build_tree = 'p25-phase2' if args.p25_phase2 else 'current'
@@ -724,7 +758,7 @@ def main():
 	for feature in sorted(caller):
 		if feature.split('-')[0] in disabled:
 			ap.error('--extension %s needs its digital mode enabled' % feature)
-	prepare(tree, dstar=True)
+	prepare(tree, dstar=True, data_rx=args.p25_phase2)
 	if args.p25_phase2:
 		run('git', 'apply', '--binary', PATCH_DIR / 'p25-phase2.patch', cwd=tree)
 		run('git', 'apply', '--binary', PATCH_DIR / 'p25-phase2-rx-acquisition.patch', cwd=tree)
@@ -817,6 +851,28 @@ def main():
 	run('git', 'apply', '--binary', PATCH_DIR / 'aprs-symbol-comment.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'my-radio-digital-identity.patch', cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'squelch-level-one.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'ysf-room-memory.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'p25-trunk-manual-hold.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'wiresx-status-confirmation.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'ysf-wiresx-directory.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'ysf-wiresx-reply-diagnostics.patch', cwd=tree)
+	# WIRES-X: byte 4 of a reply is the sender's model code; a Yaesu node's '5' means linked (a repeater's node, on air)
+	run('git', 'apply', '--binary', PATCH_DIR / 'ysf-wiresx-model-code.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'ysf-wiresx-long-reply.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'nxdn-scrambler-refresh.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'rename-contact.patch', cwd=tree)
+	if not args.p25_phase2:
+		run('git', 'apply', '--binary', PATCH_DIR / 'dm32-ysf-budget.patch', cwd=tree)
+	# NXDN and dPMR: the receive filter their standards give (root raised cosine and inverse sinc) in the soft modem
+	run('git', 'apply', '--binary', PATCH_DIR / 'nxdn-rx-filter.patch', cwd=tree)
+	run('git', 'apply', '--binary', PATCH_DIR / 'dstar-rfb-bt55.patch', cwd=tree)
+	if args.extended_fm or args.extended_tx:
+		run('git', 'apply', '--binary', PATCH_DIR / 'extended-fm.patch', cwd=tree)
+	if args.extended_tx:
+		run('git', 'apply', '--binary', PATCH_DIR / 'extended-tx.patch', cwd=tree)
+	if args.p25_phase2:
+		run('git', 'apply', '--binary', PATCH_DIR / 'data-rx.patch', cwd=tree)
+		run('git', 'apply', '--binary', PATCH_DIR / 'pocsag-ric.patch', cwd=tree)
 	# The start-up task's deepest path without the settings copy on it: more of its stack free
 	run('git', 'apply', '--binary', PATCH_DIR / 'start-identity-stack.patch', cwd=tree)
 	# UTM / MGRS in integers (and the iMet coordinates, experimental/sonde/imet.h): nothing else links double and its
@@ -832,6 +888,19 @@ def main():
 	run('python3', ROOT / 'tools/pack_ui_assets.py', tree, cwd=tree)
 	run('git', 'apply', '--binary', PATCH_DIR / 'lossless-ui-decode.patch', cwd=tree)
 	# The version is this repository's commit, the time its commit time: the patched tree is never committed
+	if args.tetra:
+		patches = ['tetra-rx.patch', 'tetra-es.patch', 'tetra-channels.patch']
+		if args.tetra_board == 'dm1801pro':
+			patches.append('tetra-dm1801pro.patch')
+		for patch in patches:
+			run('git', 'apply', '--binary', PATCH_DIR / patch, cwd=tree)
+		run('python3', tree / 'tools/i18n.py', '--sync', cwd=tree)
+	# Apply after the optional mode overlays. Default follows M17/D-STAR in config/features.mk
+	# so direct make, release manifests and the mode presets all see the same audio path.
+	# (voice-mic-agc-series.patch: the fork's voice-mic-agc.patch fitted to this branch's series, whose M17 and D-STAR
+	# transmit set-up it changes)
+	if args.tetra_board == 'dm32':
+		run('git', 'apply', '--binary', PATCH_DIR / 'voice-mic-agc-series.patch', cwd=tree)
 	version = out('git', 'rev-parse', '--short=8', 'HEAD', cwd=ROOT)
 	git_time = out('git', 'log', '-1', '--format=%ct', 'HEAD', cwd=ROOT)
 	p25_phase2_options = ()
@@ -857,6 +926,12 @@ def main():
 		variant_suffix = '' if args.variant == 'full' else '-' + args.variant
 		bench_options = (f'BUILD=build/dm32{variant_suffix}-bench-1p25m',)
 		version += '-bench-1p25m'
+	extended_options = ()
+	if args.extended_fm or args.extended_tx:
+		variant_suffix = '' if args.variant == 'full' else '-' + args.variant
+		profile = 'tx' if args.extended_tx else 'fm'
+		extended_options = (f'BUILD=build/dm32{variant_suffix}-ext-{profile}',)
+		version = version[:11] + '-x' + profile
 	custom = (args.without or args.with_modules or not args.dstar or args.no_m17 or args.no_mdc1200 or bench_options
 	          or args.p25_phase2 or args.dstar_tx_gmsk or args.lang or args.default_lang or args.lto or extra
 	          or not args.hotspot or not args.ui_kawaii)
@@ -866,6 +941,8 @@ def main():
 	options['MDC1200'] = 'n' if 'mdc1200' in disabled else 'y'
 	options['DSTAR'] = 'y' if dstar else 'n'
 	options['UI_KAWAII'] = 'y' if args.ui_kawaii else 'n'
+	if args.voice_agc is not None and args.tetra_board == 'dm32':
+		options['VOICE_MIC_AGC'] = 'y' if args.voice_agc else 'n'
 	# --lang is a selection: the languages it does not name are left out, so several catalogs share the flash.
 	# Without it, the tree's own defaults apply; --default-lang only adds its catalog and the start switch.
 	if args.lang:
@@ -892,11 +969,19 @@ def main():
 	if 'repeaters' in extra:
 		options['REPEATER_LIST'] = 'y'
 	lto_options = ('LTO=1',) if args.lto or args.variant == 'full' else ()
+	if args.tetra:
+		# Leave the codec region untouched and keep every voice mode in this profile.
+		version += '-tetra'
+		preset = 'custom'
+		options.update(TETRA='y', NET_PPP='n', DMR_IP_GATEWAY='n', SATELLITE_TLE='n',
+		               LANG_ES='y', LANG_DEFAULT_ES='y')
+		if args.tetra_board == 'dm1801pro':
+			options.update(UI_KAWAII='n', MONITOR_SCAN='n', CW='n')
 	# The board registry first, by itself: its rule reads every board's switches, and the CONFIG_ values below
 	# reach it through the environment (CONFIG_NET_HTTP=y stops on a board without TCP)
-	run('make', 'BOARD=dm32', 'CROSS=' + args.cross, 'registry', cwd=tree)
-	run('make', '-j%d' % args.jobs, 'BOARD=dm32', 'CROSS=' + args.cross, 'GITVERSION=' + version,
-	    'GITDIRTY=', 'RFOUNDRY_GIT_TIME=' + git_time, 'RFOUNDRY_PRESET=' + preset, *variant, *bench_options, *lto_options,
+	run('make', 'BOARD=' + args.tetra_board, 'CROSS=' + args.cross, 'registry', cwd=tree)
+	run('make', '-j%d' % args.jobs, 'BOARD=' + args.tetra_board, 'CROSS=' + args.cross, 'GITVERSION=' + version,
+	    'GITDIRTY=', 'RFOUNDRY_GIT_TIME=' + git_time, 'RFOUNDRY_PRESET=' + preset, *variant, *bench_options, *extended_options, *lto_options,
 	    *(f'CONFIG_{name}={value}' for name, value in options.items()), *dstar_options, *p25_phase2_options, 'all', 'stack-check', cwd=tree)
 
 

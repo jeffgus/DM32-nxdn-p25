@@ -1,5 +1,5 @@
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index a03b19e..44d941a 100644
+index f0e0ab3..395152f 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
 @@ -3441,6 +3441,10 @@ static void net_cmd_start(radio_sm_t *sm, uint32_t id, bool private_call, uint32
@@ -14,7 +14,7 @@ index a03b19e..44d941a 100644
  		net_deny(sm, TXDENY_BUSY, now_ms);
  		return;
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index 1059a94..6bb2088 100644
+index 96e8c7f..60aad1b 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
 @@ -367,6 +367,11 @@ msgctxt "SCAN_MENU_STOP"
@@ -41,7 +41,7 @@ index 1059a94..6bb2088 100644
  #: core/ui/ui_app.c core/ui/ui_rpt.c
  msgctxt "RPT_TOAST_TRY_ENDED"
  msgid "Back where you were"
-@@ -6607,11 +6617,6 @@ msgctxt "RPT_WHY_BUSY"
+@@ -6627,11 +6637,6 @@ msgctxt "RPT_WHY_BUSY"
  msgid "Not while transmitting"
  msgstr "No mientras transmite"
  
@@ -54,7 +54,7 @@ index 1059a94..6bb2088 100644
  msgctxt "RPT_TOAST_TRYING"
  msgid "Trying: the knob or End try returns"
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index 3f19af2..d65ab3c 100644
+index aebe596..b895a09 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
 @@ -367,6 +367,11 @@ msgctxt "SCAN_MENU_STOP"
@@ -81,7 +81,7 @@ index 3f19af2..d65ab3c 100644
  #: core/ui/ui_app.c core/ui/ui_rpt.c
  msgctxt "RPT_TOAST_TRY_ENDED"
  msgid "Back where you were"
-@@ -6607,11 +6617,6 @@ msgctxt "RPT_WHY_BUSY"
+@@ -6627,11 +6637,6 @@ msgctxt "RPT_WHY_BUSY"
  msgid "Not while transmitting"
  msgstr "Pas pendant l'émission"
  
@@ -94,7 +94,7 @@ index 3f19af2..d65ab3c 100644
  msgctxt "RPT_TOAST_TRYING"
  msgid "Trying: the knob or End try returns"
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index 8b0cf45..02ed68e 100644
+index 645a6c9..6eb0c6f 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
 @@ -367,6 +367,11 @@ msgctxt "SCAN_MENU_STOP"
@@ -121,7 +121,7 @@ index 8b0cf45..02ed68e 100644
  #: core/ui/ui_app.c core/ui/ui_rpt.c
  msgctxt "RPT_TOAST_TRY_ENDED"
  msgid "Back where you were"
-@@ -6607,11 +6617,6 @@ msgctxt "RPT_WHY_BUSY"
+@@ -6627,11 +6637,6 @@ msgctxt "RPT_WHY_BUSY"
  msgid "Not while transmitting"
  msgstr "Non durante la trasmissione"
  
@@ -134,7 +134,7 @@ index 8b0cf45..02ed68e 100644
  msgctxt "RPT_TOAST_TRYING"
  msgid "Trying: the knob or End try returns"
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index e0742c4..bdb5a4a 100644
+index 4cd15cf..b243e80 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
 @@ -369,6 +369,11 @@ msgctxt "SCAN_MENU_STOP"
@@ -161,7 +161,7 @@ index e0742c4..bdb5a4a 100644
  #: core/ui/ui_app.c core/ui/ui_rpt.c
  msgctxt "RPT_TOAST_TRY_ENDED"
  msgid "Back where you were"
-@@ -6609,11 +6619,6 @@ msgctxt "RPT_WHY_BUSY"
+@@ -6629,11 +6639,6 @@ msgctxt "RPT_WHY_BUSY"
  msgid "Not while transmitting"
  msgstr "发射时不可用"
  
@@ -174,7 +174,7 @@ index e0742c4..bdb5a4a 100644
  msgctxt "RPT_TOAST_TRYING"
  msgid "Trying: the knob or End try returns"
 diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
-index 54a2aea..8bc0a56 100644
+index 638584e..6da8976 100644
 --- a/core/ui/ui_app.c
 +++ b/core/ui/ui_app.c
 @@ -1415,6 +1415,14 @@ bool ui_hub_key(const input_event_t *ev)
@@ -235,8 +235,8 @@ index 54a2aea..8bc0a56 100644
  bool ui_home_key(const input_event_t *ev)
  {
  #if CONFIG_DUAL_WATCH
-@@ -1556,6 +1600,10 @@ bool ui_home_key(const input_event_t *ev)
- 	if (d >= 0 && ev->gesture == GESTURE_LONG && !view->vfo) {
+@@ -1581,6 +1625,10 @@ bool ui_home_key(const input_event_t *ev)
+ #endif
  		static char msg[48];
  		sbuf_t b;
 +#if CONFIG_DMR_NETWORKS
@@ -489,7 +489,7 @@ index a4b3176..8af8b40 100644
  | Target | A one-call target. The talk target is the normal one again when the call is off the air |
  | PTT during it | Talks when it is over, if still held |
 diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
-index 7b305ae..6d94e99 100644
+index 089a6c2..d0c49fb 100644
 --- a/docs/user/07-channels-zones-vfo.md
 +++ b/docs/user/07-channels-zones-vfo.md
 @@ -387,6 +387,11 @@ silent.
@@ -504,7 +504,7 @@ index 7b305ae..6d94e99 100644
  - **OK** on Mode steps to NXDN, then YSF, then FM, then DMR, then back to P25 with its settings as they were, so a slip costs nothing.
    Saving the channel as FM or DMR removes its P25 settings: the radio asks first ("Save as FM?"), and "No, keep editing" is the
    default. **Save as new channel** leaves the P25 channel as it is.
-@@ -504,6 +509,8 @@ the same rows as Link on a DMR network. Host tested only: it has not been tried
+@@ -507,6 +512,8 @@ the same rows as Link on a DMR network. Host tested only: it has not been tried
  - **Search by name** asks for the rooms whose name has the text you type. **Who is there** asks the node about the
    rooms you kept and lists the ones it knows with the stations in each.
  - **Dial a number** takes a room's 5-digit ID (**#** switches the text entry to digits).
@@ -513,7 +513,7 @@ index 7b305ae..6d94e99 100644
  - **Disconnect** takes the node out of its room.
  - **Parrot (echo test)** connects the node to its parrot room, 00001 (a hotspot's YSFGateway has one): press PTT,
    talk, and it plays you back. Connect your usual room again afterwards.
-@@ -543,7 +550,8 @@ half with the command as the destination, without PTT. Your channel's destinatio
+@@ -546,7 +553,8 @@ half with the command as the destination, without PTT. Your channel's destinatio
  - **Status** asks the gateway what it is linked to.
  - **Directory** is there when the channel is on a network (set with the loader): reflectors and their modules by
    name. **OK** asks the gateway to link to the entry.
@@ -523,7 +523,7 @@ index 7b305ae..6d94e99 100644
  - **Disconnect** unlinks the gateway.
  - **Parrot (echo test)** turns on the gateway's echo: every PTT goes to it (destination `       E`), and it plays
    you back. Its value says On; select it again to turn it off. Changing channel or entering the VFO turns it off too;
-@@ -675,7 +683,7 @@ Host tested only: not tried against a hotspot yet.
+@@ -678,7 +686,7 @@ Host tested only: not tried against a hotspot yet.
  - **Parrot (echo test)** sets the destination to ECHO: press PTT and talk, and a gateway plays it back. Set **Call
    everyone** afterwards.
  - **Link reflector** takes a reflector's name and module, nine characters ("M17-USA A"), and tells the gateway to
@@ -533,7 +533,7 @@ index 7b305ae..6d94e99 100644
    destination. The screen says "Sent" when the command went out; the gateway answers by voice, if it is set up to.
  - A destination or CAN set here holds until you leave the channel. Save the channel to keep it.
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index f00118c..8f5f89f 100644
+index 59bd09d..71fdfb4 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
 @@ -4383,6 +4383,22 @@ static void test_dmr_networks(void)
@@ -560,7 +560,7 @@ index f00118c..8f5f89f 100644
  
  	// A binding whose channel was renamed is stale: a classic channel again
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index fcaf797..ddeb542 100644
+index 8273af8..a039ab5 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
 @@ -187,6 +187,18 @@ static const flow_t flows[] = {

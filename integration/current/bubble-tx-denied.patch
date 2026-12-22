@@ -1,8 +1,8 @@
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index a7a415d..47851a9 100644
+index cf0ad55..74cfc09 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
-@@ -5086,6 +5086,16 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
+@@ -5072,6 +5072,16 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
  		}
  		if (cu_home(v, s))
  			return;
@@ -41,10 +41,10 @@ index cdaed8e..6c578e9 100644
  | `worst` | worst-case codeplug content from here on (`sim_worst`: 16-character names, 8-digit talkgroups, 7-digit IDs, channels 985-1024, 80-channel zones) |
  | `power:<n>` | the radio's power level index |
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index 49c4811..9c8e26f 100644
+index 1d66bd4..aad2773 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -4903,6 +4903,16 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -4986,6 +4986,16 @@ static bool run_token(char *t, char *err, size_t len)
  		advance(200);
  		return true;
  	}
@@ -62,10 +62,10 @@ index 49c4811..9c8e26f 100644
  		if (view.state == RS_TX) {
  			view.state = RS_TX_DENIED;
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 505b7c1..dcac272 100644
+index f50e8a1..1e67b89 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -4033,6 +4033,11 @@ static void bubble_checks(void)
+@@ -4060,6 +4060,11 @@ static void bubble_checks(void)
  				{ "tx", "pttdown expect:shows=TX expect:shows=TS1" },
  				{ "split", "down pttdown expect:shows=147.660 expect:hides=147.060" },
  				{ "dtmf", "down pttdown dtmf:1324 expect:shows=1324" },

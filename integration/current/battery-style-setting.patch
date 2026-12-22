@@ -62,10 +62,10 @@ index 8bd84c9..0f1cc0e 100644
  	rx -= 18;
  	cu_signal(rx, cy, rssi_bars(v->rssi_dbm));
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index c6b9316..8fdc6fa 100644
+index ae2a116..728d109 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
-@@ -4957,6 +4957,21 @@ msgctxt "SET_VALUE_UNITS_IMPERIAL"
+@@ -4977,6 +4977,21 @@ msgctxt "SET_VALUE_UNITS_IMPERIAL"
  msgid "Imperial"
  msgstr "Imperial"
  
@@ -87,9 +87,9 @@ index c6b9316..8fdc6fa 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_POSFMT_DEGREES"
  msgid "Degrees"
-@@ -5342,6 +5357,11 @@ msgctxt "SET_LABEL_FILLED_STATUS_BAR"
- msgid "Filled status bar"
- msgstr "Barra de estado llena"
+@@ -5412,6 +5427,11 @@ msgctxt "SET_LABEL_UNITS"
+ msgid "Units"
+ msgstr "Unidades"
  
 +#: core/ui/ui_menus.c
 +msgctxt "SET_LABEL_BATTERY_STYLE"
@@ -97,13 +97,13 @@ index c6b9316..8fdc6fa 100644
 +msgstr "Batería"
 +
  #: core/ui/ui_menus.c
- msgctxt "SET_LABEL_LARGE_TEXT"
- msgid "Large text"
+ msgctxt "SET_LABEL_LANGUAGE"
+ msgid "Language"
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index bd86d8a..6a5ea9f 100644
+index 77c9e2c..f6be89c 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
-@@ -4957,6 +4957,21 @@ msgctxt "SET_VALUE_UNITS_IMPERIAL"
+@@ -4977,6 +4977,21 @@ msgctxt "SET_VALUE_UNITS_IMPERIAL"
  msgid "Imperial"
  msgstr "Impérial"
  
@@ -125,9 +125,9 @@ index bd86d8a..6a5ea9f 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_POSFMT_DEGREES"
  msgid "Degrees"
-@@ -5342,6 +5357,11 @@ msgctxt "SET_LABEL_FILLED_STATUS_BAR"
- msgid "Filled status bar"
- msgstr "Barre d'état pleine"
+@@ -5412,6 +5427,11 @@ msgctxt "SET_LABEL_UNITS"
+ msgid "Units"
+ msgstr "Unités"
  
 +#: core/ui/ui_menus.c
 +msgctxt "SET_LABEL_BATTERY_STYLE"
@@ -135,13 +135,13 @@ index bd86d8a..6a5ea9f 100644
 +msgstr "Batterie"
 +
  #: core/ui/ui_menus.c
- msgctxt "SET_LABEL_LARGE_TEXT"
- msgid "Large text"
+ msgctxt "SET_LABEL_LANGUAGE"
+ msgid "Language"
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index 702df2f..d7e176c 100644
+index 1ff99fd..2aafbc9 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
-@@ -4957,6 +4957,21 @@ msgctxt "SET_VALUE_UNITS_IMPERIAL"
+@@ -4977,6 +4977,21 @@ msgctxt "SET_VALUE_UNITS_IMPERIAL"
  msgid "Imperial"
  msgstr "Imperiale"
  
@@ -163,9 +163,9 @@ index 702df2f..d7e176c 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_POSFMT_DEGREES"
  msgid "Degrees"
-@@ -5342,6 +5357,11 @@ msgctxt "SET_LABEL_FILLED_STATUS_BAR"
- msgid "Filled status bar"
- msgstr "Barra stato piena"
+@@ -5412,6 +5427,11 @@ msgctxt "SET_LABEL_UNITS"
+ msgid "Units"
+ msgstr "Unità"
  
 +#: core/ui/ui_menus.c
 +msgctxt "SET_LABEL_BATTERY_STYLE"
@@ -173,13 +173,13 @@ index 702df2f..d7e176c 100644
 +msgstr "Batteria"
 +
  #: core/ui/ui_menus.c
- msgctxt "SET_LABEL_LARGE_TEXT"
- msgid "Large text"
+ msgctxt "SET_LABEL_LANGUAGE"
+ msgid "Language"
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index c24aa26..bf06573 100644
+index b9d2cb4..05537e1 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
-@@ -4959,6 +4959,21 @@ msgctxt "SET_VALUE_UNITS_IMPERIAL"
+@@ -4979,6 +4979,21 @@ msgctxt "SET_VALUE_UNITS_IMPERIAL"
  msgid "Imperial"
  msgstr "mi, ft"
  
@@ -201,9 +201,9 @@ index c24aa26..bf06573 100644
  #: core/ui/ui_menus.c
  msgctxt "SET_VALUE_POSFMT_DEGREES"
  msgid "Degrees"
-@@ -5344,6 +5359,11 @@ msgctxt "SET_LABEL_FILLED_STATUS_BAR"
- msgid "Filled status bar"
- msgstr "状态栏填充"
+@@ -5414,6 +5429,11 @@ msgctxt "SET_LABEL_UNITS"
+ msgid "Units"
+ msgstr "单位"
  
 +#: core/ui/ui_menus.c
 +msgctxt "SET_LABEL_BATTERY_STYLE"
@@ -211,13 +211,13 @@ index c24aa26..bf06573 100644
 +msgstr "电池"
 +
  #: core/ui/ui_menus.c
- msgctxt "SET_LABEL_LARGE_TEXT"
- msgid "Large text"
+ msgctxt "SET_LABEL_LANGUAGE"
+ msgid "Language"
 diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
-index e003e68..54a2aea 100644
+index a4de9b3..638584e 100644
 --- a/core/ui/ui_app.c
 +++ b/core/ui/ui_app.c
-@@ -2997,7 +2997,7 @@ static const uint8_t ui_ids[] = { UI_SET_HINTS, UI_SET_LARGE_TEXT, UI_SET_AUTO_L
+@@ -3022,7 +3022,7 @@ static const uint8_t ui_ids[] = { UI_SET_HINTS, UI_SET_LARGE_TEXT, UI_SET_AUTO_L
  				  UI_SET_ALIAS_SHOW, UI_SET_PTT_LOCKED, UI_SET_HEAR_ALL_DEFAULT, UI_SET_MESSAGE_TONE,
  				  UI_SET_UPDOWN_HOME, UI_SET_LABEL_FIRST, UI_SET_LOW_BATTERY, UI_SET_AUTO_OFF_MIN, UI_SET_THEME, UI_SET_ACCENT,
  				  UI_SET_STRIP, UI_SET_VIBRATE, UI_SET_VOLUME, UI_SET_LANGUAGE,
@@ -226,7 +226,7 @@ index e003e68..54a2aea 100644
  #if CONFIG_SCAN
  				  UI_SET_SCAN_CHANNEL_NUMBER,
  #endif
-@@ -3172,6 +3172,7 @@ void ui_apply_setting(uint8_t id, int32_t v)
+@@ -3197,6 +3197,7 @@ void ui_apply_setting(uint8_t id, int32_t v)
  	case UI_SET_LARGE_TEXT: ui_st.large_text = v != 0; break;
  	case UI_SET_HOME_ZONE: ui_st.home_no_zone = v == 0; break;
  	case UI_SET_UNITS: fmt_imperial = v == UI_UNITS_IMPERIAL; break;
@@ -255,10 +255,10 @@ index 6316276..fc26636 100644
  	CODEPLUG_KEY_ROW(CODEPLUG_KEY_VFO_STEP, CODEPLUG_T_ENUM, CONFIG_VFO, ui_keys_t, vfo_step, 0, 100000),
  	CODEPLUG_KEY_ROW(CODEPLUG_KEY_MIC_GAIN, CODEPLUG_T_UINT, 1, ui_keys_t, mic_gain, 0, 10),
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index b077bc8..3083af4 100644
+index bb1b25d..0b90bc2 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -9550,6 +9550,9 @@ static const int16_t v_posfmt[] = { UI_POS_DEGREES, UI_POS_DMS, UI_POS_GRID,
+@@ -9615,6 +9615,9 @@ static const int16_t v_posfmt[] = { UI_POS_DEGREES, UI_POS_DMS, UI_POS_GRID,
  };
  static const int16_t v_units[] = { UI_UNITS_METRIC, UI_UNITS_IMPERIAL };
  static const tr_id_t n_units[] = { TRN(SET_VALUE_UNITS_METRIC, "Metric"), TRN(SET_VALUE_UNITS_IMPERIAL, "Imperial") };
@@ -268,7 +268,7 @@ index b077bc8..3083af4 100644
  static const tr_id_t n_posfmt[] = { TRN(SET_VALUE_POSFMT_DEGREES, "Degrees"),
  	TRN(SET_VALUE_POSFMT_DEG_MIN_SEC, "Deg min sec"), TRN(WORD_GRID, "Grid"),
  #if CONFIG_GPS_UTM
-@@ -9903,6 +9906,9 @@ static const set_item_t s_display[] = {
+@@ -9968,6 +9971,9 @@ static const set_item_t s_display[] = {
  #endif
  	LIST(TRN(SET_LABEL_UNITS, "Units"), "metric imperial miles km feet mph distance speed altitude", UI_SET_UNITS,
  		v_units, n_units),
@@ -279,10 +279,10 @@ index b077bc8..3083af4 100644
  	// can't read the English
  	ACTION(TRN(SET_LABEL_LANGUAGE, "Language"), "idioma langue sprache lingua taal jezyk", SA_LANGUAGE),
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index 110d1ae..a7a415d 100644
+index dd0ee28..cf0ad55 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
-@@ -890,8 +890,8 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
+@@ -871,8 +871,8 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
  	}
  	int ty = (ph - f->h + 1) / 2;
  
@@ -293,7 +293,7 @@ index 110d1ae..a7a415d 100644
  	sbuf_t b;
  	int rx = w;
  	if (!merged) {
-@@ -900,6 +900,14 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
+@@ -881,6 +881,14 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
  			// Settings > Power saving > Low battery warning
  			uint8_t low = s->low_batt_pct ? s->low_batt_pct : 15;
  			bc = s->battery_pct <= low ? swarn : sfg;
@@ -308,7 +308,7 @@ index 110d1ae..a7a415d 100644
  		}
  		int bh = f->ascent - 2 < 5 ? 5 : f->ascent - 2;
  		// Leave room for the mode and the lock and unread indicators when they are present.
-@@ -912,7 +920,7 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
+@@ -893,7 +901,7 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
  			bh += 3;
  		int by = bigger ? (ph - bh) / 2 : ty + f->ascent - bh;
  		int bw = bh * 2;
@@ -330,7 +330,7 @@ index 2d27700..54e4a46 100644
  	uint8_t home_text_color;
  	uint8_t gps_status;	// UI_GPS_*
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index 1ee33af..5eb0bdf 100644
+index 3c56a0f..d36d281 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
 @@ -39,6 +39,8 @@
@@ -342,7 +342,7 @@ index 1ee33af..5eb0bdf 100644
  #define UI_POS_FORMAT_MAX (CONFIG_GPS_UTM ? UI_POS_MGRS : UI_POS_GRID)
  
  // The UI services' one radio view copy (the UI task's only; too big for its stack). A service fetches it with
-@@ -644,6 +646,7 @@ typedef enum {
+@@ -642,6 +644,7 @@ typedef enum {
  	UI_SET_ALIAS_FORMAT,
  	UI_SET_UNITS,		// UI_UNITS_*: how distances, speeds and altitudes show (Settings > Display)
  	UI_SET_VOX,		// radio_vox_t: VOX off, on every FM channel, or as each channel has it (Settings > Talk, CONFIG_VOX)
@@ -363,7 +363,7 @@ index a46677d..01e40fb 100644
  	SKF(mic_gain, SK_U8, mic_gain, 0),
  	SKF(dstar_tx_tone, SK_U8, dstar_tx_eq, 0),
 diff --git a/core/ui/ui_svc_storage.c b/core/ui/ui_svc_storage.c
-index a5f8f5c..86c951a 100644
+index b897afc..18a4271 100644
 --- a/core/ui/ui_svc_storage.c
 +++ b/core/ui/ui_svc_storage.c
 @@ -339,6 +339,9 @@ int32_t ui_svc_setting_get(uint8_t id)
@@ -444,10 +444,10 @@ index 9a81335..40423dd 100644
  | Talkgroup name first | On, Off | Off | Home's talk line reads "World TG 91" instead of "TG 91 World": on a small screen the name is what fits. A side key set to **TG name / number** switches it too. On radios with DMR | Works |
  | Language | English, Español, Italiano | English, or the Radio language picked in the web installer | The language of the menus and messages. A factory reset goes back to that default. The list shows every language RadioFoundry has; one that isn't in your firmware is dimmed. Pick it when you install with the web flasher to get it ([Installing](02-installing.md)). Names, callsigns and the standard radio abbreviations (TG, CC, VFO) stay as they are | Works |
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index 57a767a..f00118c 100644
+index b06ac43..59bd09d 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -6363,6 +6363,7 @@ static void test_settings_keys(void)
+@@ -6381,6 +6381,7 @@ static void test_settings_keys(void)
  	kv_put(CODEPLUG_KEY_BRIGHTNESS, (const uint8_t[]){ 40 }, 1);
  	kv_put(CODEPLUG_KEY_ZONE_NAME_HOME, (const uint8_t[]){ 0 }, 1);
  	kv_put(CODEPLUG_KEY_UNITS, (const uint8_t[]){ 1 }, 1);
@@ -455,7 +455,7 @@ index 57a767a..f00118c 100644
  	kv_put(CODEPLUG_KEY_LONG_PRESS, (const uint8_t[]){ 0x20, 0x03 }, 2);	// 800 ms
  	kv_put(CODEPLUG_KEY_BRIGHTNESS + 0x3F, (const uint8_t[]){ 1 }, 1);	// a key nobody has: kept, ignored
  	uint8_t ui_serial = ui_svc_setkeys_serial();
-@@ -6371,6 +6372,7 @@ static void test_settings_keys(void)
+@@ -6389,6 +6390,7 @@ static void test_settings_keys(void)
  	CHECK(sv.brightness == 40 && (sv.home_flags & SETTINGS_HOME_NO_ZONE) && (sv.home_flags & SETTINGS_HOME_IMPERIAL));
  	CHECK(sv.long_press_ms == 800 && ui_svc_setkeys_serial() != ui_serial);
  	CHECK(ui_svc_setting_get(UI_SET_BRIGHTNESS) == 40 && ui_svc_setting_get(UI_SET_UNITS) == UI_UNITS_IMPERIAL);
@@ -477,10 +477,10 @@ index f4cd766..e355cb6 100644
  	static const struct { uint16_t key; uint8_t len; } lens[] = {
  		{ CODEPLUG_KEY_FM_MDC_ID, 3 }, { CODEPLUG_KEY_SCAN_LIMITS, 8 }, { CODEPLUG_KEY_DEFAULT_PRIVACY, 3 },
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index 7f501de..49c4811 100644
+index 2638580..1d66bd4 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -4227,6 +4227,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+@@ -4310,6 +4310,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
  	ui_svc_setting_set(UI_SET_HOME_ZONE, 1);
  	ui_svc_setting_set(UI_SET_SCAN_CHANNEL_NUMBER, 1);
  	ui_svc_setting_set(UI_SET_UNITS, UI_UNITS_METRIC);
@@ -488,7 +488,7 @@ index 7f501de..49c4811 100644
  	ui_svc_setting_set(UI_SET_HOME_TEXT_COLOR, 0);
  	ui_svc_setting_set(UI_SET_HOME_COMPACT_DUAL, 0);
  	ui_svc_setting_set(UI_SET_BRIGHTNESS, 100);
-@@ -4941,6 +4942,18 @@ static bool run_token(char *t, char *err, size_t len)
+@@ -5024,6 +5025,18 @@ static bool run_token(char *t, char *err, size_t len)
  		changed();
  		return true;
  	}
@@ -508,7 +508,7 @@ index 7f501de..49c4811 100644
  		bool on = strcmp(arg, "on") == 0;
  		if (!on && strcmp(arg, "off") != 0) {
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 508e556..505b7c1 100644
+index e8dc537..f50e8a1 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
 @@ -491,8 +491,8 @@ static const flow_t flows[] = {
@@ -522,7 +522,7 @@ index 508e556..505b7c1 100644
  	{ "Repeaters: somewhere else", "gps:41.824,-71.41", "ok 6 up ok", "screen=repeaters shows=Q1PVD_DMR", 4, false },
  	{ "Repeaters: no list loaded", "rptlist:none", "ok 6 up ok", "screen=repeaters shows=No_repeater_list", 4, false },
  	{ "Repeaters: Add to channels", "ok 6 up ok down ok down down ok", "down ok",
-@@ -3126,7 +3126,12 @@ static void tools_shortcut_checks(void)
+@@ -3153,7 +3153,12 @@ static void tools_shortcut_checks(void)
  static void no_battery_checks(void)
  {
  	static const struct { const char *name, *script, *expect; } cases[] = {
@@ -536,7 +536,7 @@ index 508e556..505b7c1 100644
  		{ "strip", "nobattery", "hides=%" },
  		{ "no warning", "nobattery battery:14", "banner=none" },
  		{ "Tools with a battery", "ok 6 " SIM_TOOLS_BATTERY, "screen=info shows=Battery" },
-@@ -3371,7 +3376,7 @@ static void scan_channel_number_checks(void)
+@@ -3398,7 +3403,7 @@ static void scan_channel_number_checks(void)
  			continue;
  		}
  		int name_height = sim_text_height(name);

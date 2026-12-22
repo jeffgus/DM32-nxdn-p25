@@ -440,10 +440,10 @@ index 69b7adf..321efe5 100644
  
  // DL_CMD_SNMP operations (first payload byte; docs/spec/debuglink.md 3.17)
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index 62a909a..3b90004 100644
+index 8d188ac..ae2a116 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
-@@ -1227,6 +1227,41 @@ msgctxt "APRS_WHY_CANT_RECEIVE"
+@@ -1237,6 +1237,41 @@ msgctxt "APRS_WHY_CANT_RECEIVE"
  msgid "This radio can't receive APRS"
  msgstr "Esta radio no recibe APRS"
  
@@ -486,10 +486,10 @@ index 62a909a..3b90004 100644
  msgctxt "APRS_DIAG_REFRESH"
  msgid "Refresh"
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index fc39bd6..7b967cd 100644
+index 39230c7..77c9e2c 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
-@@ -1227,6 +1227,41 @@ msgctxt "APRS_WHY_CANT_RECEIVE"
+@@ -1237,6 +1237,41 @@ msgctxt "APRS_WHY_CANT_RECEIVE"
  msgid "This radio can't receive APRS"
  msgstr "Pas de RX APRS"
  
@@ -532,10 +532,10 @@ index fc39bd6..7b967cd 100644
  msgctxt "APRS_DIAG_REFRESH"
  msgid "Refresh"
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index 686951a..8e4980f 100644
+index 1187df0..1ff99fd 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
-@@ -1227,6 +1227,41 @@ msgctxt "APRS_WHY_CANT_RECEIVE"
+@@ -1237,6 +1237,41 @@ msgctxt "APRS_WHY_CANT_RECEIVE"
  msgid "This radio can't receive APRS"
  msgstr "Questa radio non riceve APRS"
  
@@ -578,10 +578,10 @@ index 686951a..8e4980f 100644
  msgctxt "APRS_DIAG_REFRESH"
  msgid "Refresh"
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index 72123c5..9970651 100644
+index 334366a..b9d2cb4 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
-@@ -1229,6 +1229,41 @@ msgctxt "APRS_WHY_CANT_RECEIVE"
+@@ -1239,6 +1239,41 @@ msgctxt "APRS_WHY_CANT_RECEIVE"
  msgid "This radio can't receive APRS"
  msgstr "本机无法接收 APRS"
  
@@ -761,7 +761,7 @@ index 4b55dc9..da1ae57 100644
  #if CONFIG_APRS_RX
  static uint8_t frame_bytes[AX25_FRAME_MAX];
 diff --git a/core/ui/ui_keys.h b/core/ui/ui_keys.h
-index 1ed2b36..f0b8c49 100644
+index e326b74..1e94e05 100644
 --- a/core/ui/ui_keys.h
 +++ b/core/ui/ui_keys.h
 @@ -16,6 +16,7 @@
@@ -789,10 +789,10 @@ index 1ed2b36..f0b8c49 100644
  	UI_KEY_REC(CODEPLUG_KEY_CRASH_REPORT, CONFIG_CRASH_REPORT, ui_keys_t, crash),
  };
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index b5fac2d..c194745 100644
+index c085c3e..bb1b25d 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -98,6 +98,7 @@ extern const ui_scr_def_t ui_find_screen;
+@@ -99,6 +99,7 @@ extern const ui_scr_def_t ui_find_screen;
  extern const ui_scr_def_t ui_dmr_dial_screen;
  #endif
  extern const ui_scr_def_t ui_aprs_screen, ui_aprs_heard_screen, ui_aprs_station_screen;	// ui_aprs.c
@@ -800,7 +800,7 @@ index b5fac2d..c194745 100644
  #if CONFIG_APRS_RX
  extern const ui_scr_def_t ui_aprs_frame_screen, ui_aprs_scope_screen, ui_aprs_sonde_screen;
  #endif
-@@ -11586,7 +11587,7 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+@@ -11655,7 +11656,7 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
  #endif
  	[SCR_EMERGENCY] = &emergency_screen, [SCR_SCAN] = &scan_screen,
  	[SCR_ROAM] = &roam_screen, [SCR_APRS] = &ui_aprs_screen, [SCR_APRS_HEARD] = &ui_aprs_heard_screen,
@@ -1023,7 +1023,7 @@ index 773ed74..dfffd1a 100644
  
  `rfoundry_debug.py aprs send | status TEXT | msg CALL TEXT | call [CALL] | set FIELD VALUE | nmea SENTENCE`.
 diff --git a/docs/spec/settings-keys.md b/docs/spec/settings-keys.md
-index 5a65745..5f03446 100644
+index 5ea57f6..f388d90 100644
 --- a/docs/spec/settings-keys.md
 +++ b/docs/spec/settings-keys.md
 @@ -127,6 +127,7 @@ settings. The value column gives the key's values; where the radio's differ, the
@@ -1405,7 +1405,7 @@ index b09cba2..f4cd766 100644
  	};
  	for (size_t i = 0; i < sizeof lens / sizeof lens[0]; i++) {
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index ad8fe56..7f501de 100644
+index 242ca55..2638580 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
 @@ -569,6 +569,7 @@ static void aprs_sim_reset(void)
@@ -1416,7 +1416,7 @@ index ad8fe56..7f501de 100644
  }
  bool ui_svc_aprs_view(aprs_view_t *v)
  {
-@@ -4676,6 +4677,10 @@ static bool check(const char *kv, char *err, size_t len)
+@@ -4759,6 +4760,10 @@ static bool check(const char *kv, char *err, size_t len)
  	else if (strcmp(key, "aprs_dmr_dst") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.dmr_dst);
  	else if (strcmp(key, "aprs_interval") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.interval_s);
  	else if (strcmp(key, "aprs_smart") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.smart);
@@ -1428,10 +1428,10 @@ index ad8fe56..7f501de 100644
  	else if (strcmp(key, "pos_source") == 0) snprintf(got, sizeof got, "%d", (int)ui_svc_setting_get(UI_SET_POS_SOURCE));
  	else if (strcmp(key, "aprs_power") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.power);
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 1430e0e..ac10af2 100644
+index 5640bcf..951d67e 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -1893,7 +1893,34 @@ static const flow_t flows[] = {
+@@ -1918,7 +1918,34 @@ static const flow_t flows[] = {
  	{ "A path: WIDE2-2 then none", "ok 6 " SIM_TOOLS_APRS " 5 5", "5", "aprs_path=0 shows=None", 1, false },
  	{ "A path wraps to WIDE1-1", "ok 6 " SIM_TOOLS_APRS " 5 5 5", "5", "aprs_path=1", 1, false },
  	{ "A interval", "", "ok 6 " SIM_TOOLS_APRS " 6", "aprs_interval=60", 4, false },

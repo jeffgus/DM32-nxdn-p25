@@ -1,5 +1,5 @@
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index be0c360..2e4b181 100644
+index a1a0f72..f0e0ab3 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
 @@ -3410,6 +3410,28 @@ static void net_voice(bool mic)
@@ -48,7 +48,7 @@ index be0c360..2e4b181 100644
  		return;
  	}
  	sm->net_cmd_keyed = true;
-@@ -8713,20 +8736,24 @@ static void air_net_cmd_start(radio_sm_t *sm, uint16_t tg, const char *ur, uint3
+@@ -8731,20 +8754,24 @@ static void air_net_cmd_start(radio_sm_t *sm, uint16_t tg, const char *ur, uint3
  	busy = busy || sm->air_bench;
  #endif
  #if CONFIG_SCAN
@@ -76,7 +76,7 @@ index be0c360..2e4b181 100644
  		return;
  	}
  	air_net_target(sm, tg, ur);
-@@ -8737,6 +8764,7 @@ static void air_net_cmd_start(radio_sm_t *sm, uint16_t tg, const char *ur, uint3
+@@ -8755,6 +8782,7 @@ static void air_net_cmd_start(radio_sm_t *sm, uint16_t tg, const char *ur, uint3
  		sm->net_cmd_ending = sm->air_tx;	// (an engine that began ends by itself: the target goes back then)
  		if (!sm->air_tx)
  			air_net_target(sm, 0, NULL);
@@ -84,7 +84,7 @@ index be0c360..2e4b181 100644
  		return;
  	}
  	sm->net_cmd_keyed = true;
-@@ -14314,6 +14342,9 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
+@@ -14369,6 +14397,9 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
  #endif
  	}
  #endif
@@ -95,10 +95,10 @@ index be0c360..2e4b181 100644
  	scan_fast_tick(sm, now_ms);
  #endif
 diff --git a/core/radio/radio_sm.h b/core/radio/radio_sm.h
-index 7bdc486..4f06a45 100644
+index ee7a2df..25d0368 100644
 --- a/core/radio/radio_sm.h
 +++ b/core/radio/radio_sm.h
-@@ -668,6 +668,7 @@ typedef struct {
+@@ -669,6 +669,7 @@ typedef struct {
  	bool net_cmd_ending;		// released: the talk target goes back once the call is off the air
  	bool net_ptt_wait;		// PTT is held since during the command: it talks when the command is over
  	uint32_t net_cmd_until;
@@ -131,10 +131,10 @@ index 7990b89..e457d89 100644
  The gateway's side (which numbers unlink or echo) is the definition's data. The usual values, 9999 to unlink and
  10 for the echo reflector, are the ones a hotspot's own P25 and NXDN lists name Disconnect and Parrot. They have not been checked on the air.
 diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
-index 9c4398a..b4c2af0 100644
+index 84f4a8b..07f1fe6 100644
 --- a/docs/user/07-channels-zones-vfo.md
 +++ b/docs/user/07-channels-zones-vfo.md
-@@ -514,8 +514,8 @@ a trunked channel and a dPMR channel have no Link. Host tested only.
+@@ -517,8 +517,8 @@ a trunked channel and a dPMR channel have no Link. Host tested only.
  - **\***, **8** opens the directory: favorites first, then every entry by number. **OK** makes the entry the talk
    group for now; the next PTT links the hotspot to it. Type digits to go to a number, and **OK** uses it. Home shows
    the talk group's name after its number.
@@ -146,7 +146,7 @@ index 9c4398a..b4c2af0 100644
    number, without PTT. Your talk group is not changed by it.
  - **Parrot (echo test)** makes the echo reflector (a hotspot's parrot, usually 10) the talk group for now: PTT,
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index a3ac163..ee66c19 100644
+index b439698..b06ac43 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
 @@ -4243,7 +4243,10 @@ static void test_dmr_networks(void)
@@ -161,7 +161,7 @@ index a3ac163..ee66c19 100644
  	// A call heard through the hotspot is the network's talkgroup: the prefix is the repeater's
  	// (names come from the directory, which this test's board has no flash for)
  	CHECK(d->net_prefix == 4);
-@@ -8594,6 +8597,19 @@ static void test_p25_tx(void)
+@@ -8612,6 +8615,19 @@ static void test_p25_tx(void)
  		r.arg = 0;
  		radio_sm_request(&sm, &r, now);
  		CHECK(sm.view.state == RS_IDLE && hw.tx_calls == 5);
@@ -181,7 +181,7 @@ index a3ac163..ee66c19 100644
  		// The counts the rest of this test goes by, as if only the first call had been made
  		hw.tx_calls = 1;
  		hw.tx_off_calls = 1;
-@@ -16439,6 +16455,33 @@ static void test_dstar_memory(void)
+@@ -16894,6 +16910,33 @@ static void test_dstar_memory(void)
  		CHECK(!sm.view.dstar.rx);
  		// (the gateway's answers are a caller's metadata too: the record kept from here on)
  		CHECK(radio_dstar_received(&held));

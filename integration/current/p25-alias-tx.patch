@@ -298,10 +298,10 @@ index b3b679a..9300441 100644
  
  #endif
 diff --git a/core/radio/radio_p25.c b/core/radio/radio_p25.c
-index 06a5d25..5ad9a7b 100644
+index b9fa0d3..663a185 100644
 --- a/core/radio/radio_p25.c
 +++ b/core/radio/radio_p25.c
-@@ -181,6 +181,14 @@ static void talk_lc(p25_lc_t *lc, bool unit, uint32_t dst)
+@@ -182,6 +182,14 @@ static void talk_lc(p25_lc_t *lc, bool unit, uint32_t dst)
  }
  
  static bool monitor;		// digital monitor: radio_p25_monitor
@@ -316,7 +316,7 @@ index 06a5d25..5ad9a7b 100644
  
  void radio_p25_monitor(bool on)
  {
-@@ -249,6 +257,12 @@ static void params_channel(const channel_t *ch, uint16_t number, uint32_t own_id
+@@ -250,6 +258,12 @@ static void params_channel(const channel_t *ch, uint16_t number, uint32_t own_id
  		cfg->unit_id = (ch->dmr_id == 0 && set.unit_id != 0 ? set.unit_id : cc.unit_id) & 0xFFFFFFu;
  		talk_lc(&cfg->tx_lc, cc.target_unit, cc.target);
  		cfg->talkaround = cc.talkaround;
@@ -330,10 +330,10 @@ index 06a5d25..5ad9a7b 100644
  		return;
  	}
 diff --git a/core/radio/radio_p25.h b/core/radio/radio_p25.h
-index f4dfbb5..b9d84d9 100644
+index e149e6d..5301191 100644
 --- a/core/radio/radio_p25.h
 +++ b/core/radio/radio_p25.h
-@@ -158,6 +158,12 @@ void radio_p25_clear_quick(void);
+@@ -160,6 +160,12 @@ void radio_p25_clear_quick(void);
  // from. A live P25 channel's tag and record give them, else the settings. own_id: the radio's DMR ID, the last resort
  // for our unit ID (after the settings' and the channel's, then the radio-wide P25 one)
  void radio_p25_params(const channel_t *ch, uint16_t number, uint32_t own_id, p25_engine_cfg_t *cfg);
@@ -347,10 +347,10 @@ index f4dfbb5..b9d84d9 100644
  // that crosses a change of channel may mix the two (diagnostics only)
  bool radio_p25_in_force(radio_p25_settings_t *out);
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index c32546f..8648a84 100644
+index 105916f..7fc68ef 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
-@@ -9702,6 +9702,9 @@ static void apply_prefs(radio_sm_t *sm, const settings_t *st)
+@@ -9733,6 +9733,9 @@ static void apply_prefs(radio_sm_t *sm, const settings_t *st)
  	memcpy(sm->radio_name, gs.radio_name, sizeof(sm->radio_name));
  #if CONFIG_DMR_TALKER_ALIAS
  	sm->alias_format = settings_ta_format(st);
@@ -361,10 +361,10 @@ index c32546f..8648a84 100644
  	sm->group_hang_ms = gs.group_hang_ms;
  	sm->private_hang_ms = gs.private_hang_ms;
 diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index 096bc73..8e31f46 100644
+index d87ea99..65aebbb 100644
 --- a/core/ui/lang/es.po
 +++ b/core/ui/lang/es.po
-@@ -2967,6 +2967,11 @@ msgctxt "CHAN_LABEL_P25_TARGET"
+@@ -2987,6 +2987,11 @@ msgctxt "CHAN_LABEL_P25_TARGET"
  msgid "Talkgroup / unit"
  msgstr "Grupo / unidad"
  
@@ -377,10 +377,10 @@ index 096bc73..8e31f46 100644
  msgctxt "CHAN_LABEL_DATA_TYPE"
  msgid "Data type"
 diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index 67cfdc1..4b7af87 100644
+index 8c71083..c50c104 100644
 --- a/core/ui/lang/fr.po
 +++ b/core/ui/lang/fr.po
-@@ -2967,6 +2967,11 @@ msgctxt "CHAN_LABEL_P25_TARGET"
+@@ -2987,6 +2987,11 @@ msgctxt "CHAN_LABEL_P25_TARGET"
  msgid "Talkgroup / unit"
  msgstr "Groupe / unité"
  
@@ -393,10 +393,10 @@ index 67cfdc1..4b7af87 100644
  msgctxt "CHAN_LABEL_DATA_TYPE"
  msgid "Data type"
 diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index 737aae2..de670a7 100644
+index 592dddf..fcb5609 100644
 --- a/core/ui/lang/it.po
 +++ b/core/ui/lang/it.po
-@@ -2967,6 +2967,11 @@ msgctxt "CHAN_LABEL_P25_TARGET"
+@@ -2987,6 +2987,11 @@ msgctxt "CHAN_LABEL_P25_TARGET"
  msgid "Talkgroup / unit"
  msgstr "Gruppo / unità"
  
@@ -409,10 +409,10 @@ index 737aae2..de670a7 100644
  msgctxt "CHAN_LABEL_DATA_TYPE"
  msgid "Data type"
 diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index 361b06b..cf640db 100644
+index bf32375..a47dad8 100644
 --- a/core/ui/lang/zh.po
 +++ b/core/ui/lang/zh.po
-@@ -2969,6 +2969,11 @@ msgctxt "CHAN_LABEL_P25_TARGET"
+@@ -2989,6 +2989,11 @@ msgctxt "CHAN_LABEL_P25_TARGET"
  msgid "Talkgroup / unit"
  msgstr "通话组 / 单元"
  
@@ -441,10 +441,10 @@ index ce40438..2552bc1 100644
  		take_heard(v, now);
  		break;
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 061cc29..a90613e 100644
+index c4062c9..e5a34f0 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -3739,7 +3739,9 @@ static void ced_build(void)
+@@ -3757,7 +3757,9 @@ static void ced_build(void)
  		// M17: its CAN and destination. D-STAR: callsign routing on the channel being edited.
  		if (r >= CE_URCALL && r <= CE_RPT2 && (!dstar || into))
  			continue;
@@ -452,9 +452,9 @@ index 061cc29..a90613e 100644
  		bool air_row = air && !dstar && ((!m17 && ((r == CE_CONTACT && CONFIG_DMR) || r == CE_ID)) || (r == CE_DMO && p25) ||
 +				       (r == CE_ALIAS1 && p25 && CONFIG_P25_ALIAS) ||
  				       (r == CE_CODE && !into) || (r == CE_RATE && (nxdn || ysf) && !into) ||
- 				       (r == CE_LOW_DEV && ysf && !into) || (r == CE_DEST && (ysf || m17) && !into) || (r == CE_TRUNK && nxdn && !into));
- 		if (r == CE_CODE || r == CE_RATE || r == CE_LOW_DEV || r == CE_DEST || r == CE_TRUNK ? !air_row : air && (fm_only || (dmr_only && !air_row)))
-@@ -4019,6 +4021,7 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
+ 				       ((r == CE_LOW_DEV || r == CE_ROOM) && ysf && !into) || (r == CE_DEST && (ysf || m17) && !into) || (r == CE_TRUNK && nxdn && !into));
+ 		if (r == CE_CODE || r == CE_RATE || r == CE_LOW_DEV || r == CE_DEST || r == CE_ROOM || r == CE_TRUNK ? !air_row : air && (fm_only || (dmr_only && !air_row)))
+@@ -4037,6 +4039,7 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
  #endif
  	str_copy(it->label, sizeof it->label, r == CE_DMO && ced_is_p25(ch) ? TR(CHAN_LABEL_TALKAROUND, "Talkaround") :
  		r == CE_CONTACT && (ced_is_p25(ch) || ced_is_nxdn(ch)) ? TR(CHAN_LABEL_P25_TARGET, "Talkgroup / unit") :
@@ -463,7 +463,7 @@ index 061cc29..a90613e 100644
  		r == CE_CODE && ced_is_m17(ch) ? "CAN" :
  		r == CE_RATE && ced_is_ysf(ch) ? TR(CHAN_LABEL_DATA_TYPE, "Data type") : tr(labels[r]));
 diff --git a/docs/build-config.md b/docs/build-config.md
-index 33eb399..2a0e8e9 100644
+index fc78b9b..4aee75a 100644
 --- a/docs/build-config.md
 +++ b/docs/build-config.md
 @@ -148,7 +148,7 @@ below are for an STM32F4 radio.
@@ -606,7 +606,7 @@ index 896476d..06732fc 100644
 +| `tests/host/uiFlowTest.c` | the mode on the home screen, the bandwidth quick action refused, the VFO mode tile, the talk line, NAC and call line (built with `CONFIG_P25`; `p25rx:` in the simulator); the caller's range on the call line, in place of the target when both are too wide, the coordinates without a position of our own, none for a call not played or after the call; the caller's name (`p25name:` in the simulator): with the ID where all fits, the turns where it does not, with a range, none before the caller is known, for a call not played, after the call, or with Show talker alias off; with a stored contact for the caller, both, and the contact alone with the setting off; `p25_name_checks`: the forms of each turn on three narrow panels. The channel editor's Talker alias row (4.2): off at first on a new P25 channel, on and off again, saved with a new channel and on a stored one (`saved_alias_tx` in the simulator) |
  | `tests/hil/test_p25.py` | on the radio: the switch to P25 and back, the view and the receive load at idle; `test_p25_tx_off_air` (`--allow-rf --p25-mhz`): a 3 s over at the lowest power recorded by the SDR bench and decoded by `tools/bench/p25tool.py`: header, LDUs in turn 180 ms apart with the radio's NAC, talk group and ID, terminator, NID and voice errors, outer deviation. One HR_C7000 radio: 19 units, 153 voice frames, 0 bad, 0.06-0.13 % of the voice bits corrected, outer deviation 98-99 % of 1800 Hz (opt-in; [modem-hrc7000.md](modem-hrc7000.md) 10.3); one HR_C6000 radio: 19 units, 153 voice frames, 0 bad, no voice bit corrected, outer deviation 99-99.6 % of 1800 Hz ([modem-hrc6000.md](modem-hrc6000.md) 10.3); `test_p25_rx_from_bench` (`--allow-rf --p25-mhz`): a call the bench's 4FSK transmitter plays is received, its source and talk group shown, its voice frames counted and played (one HR_C6000 radio at -117 dBm: 72 of 72 voice frames, 1 bad); `test_p25_stored_channel` (`--allow-codeplug-write`, nothing sent): the channel in use written over CPS as a receive-only stored P25 channel runs P25 on its own NACs, squelch and talkaround, and is plain again after the restore; `test_p25_stored_channel_tx` (`--allow-rf --allow-codeplug-write --p25-mhz`): the same channel with transmit allowed, keyed and decoded off air, carries the channel's NAC, talk group and unit ID (one HR_C6000 radio: 153 voice frames, 0 bad); `test_p25_scan_from_bench[zone|dual]` (`--allow-rf --allow-codeplug-write --p25-mhz`, the radio does not transmit): the channel in use made a stored P25 channel on the bench frequency, a zone scan or dual watch with the zone's next channel started, and the bench's calls to its NAC until it holds there (not yet run on a radio); `test_p25_trunk_follow` (`--p25-trunk-channel`, nothing sent): a stored trunked channel finds its control channel and follows a call (not yet run on a radio: it needs a live system at the rig); `test_p25_trunk_tx` (`--allow-rf --allow-codeplug-write --p25-cc-mhz --p25-cc-in-mhz --p25-voice-mhz`): the channel in use written over CPS as a trunked channel registers, affiliates and makes two calls on the grant against a control channel the bench plays; its requests and its call are decoded off air |
 diff --git a/docs/spec/ui.md b/docs/spec/ui.md
-index 70b4f67..2701ceb 100644
+index 4f0824c..ec5568d 100644
 --- a/docs/spec/ui.md
 +++ b/docs/spec/ui.md
 @@ -254,7 +254,9 @@ instead of OK pressed once per step. The rows shown follow the copy's mode, so a
@@ -621,7 +621,7 @@ index 70b4f67..2701ceb 100644
  - An NXDN channel the same way: Mode "NXDN", then RAN and Rate in place of NAC, no Talkaround. Own ID over 65519 is
    refused ("NXDN IDs go up to 65519").
 diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
-index 79d77be..0508bb4 100644
+index d57f5d7..a56b2f0 100644
 --- a/docs/user/07-channels-zones-vfo.md
 +++ b/docs/user/07-channels-zones-vfo.md
 @@ -363,7 +363,8 @@ silent.
@@ -634,7 +634,7 @@ index 79d77be..0508bb4 100644
  - **NAC** sets the network access code both ways. Type its hex digits; **Up** and **Down** step the last digit
    through 0-9 and A-F, so for 1A5 type 1, 9, **Up**, 5. F7E receives every NAC. The talk group is **TX contact**, your
    unit ID **Own ID**.
-@@ -597,20 +598,33 @@ hear does, Home shows the name before its ID ("N0CALL ID 3101234 > TG 7"), and w
+@@ -600,20 +601,33 @@ hear does, Home shows the name before its ID ("N0CALL ID 3101234 > TG 7"), and w
  - **When the line is too narrow for all of it**, it changes every 3 seconds: first the name with what fits after it
    ("N0CALL > TG 7 12.3 km NE"), then the ID ("ID 3101234 > TG 7"), then the talkgroup or unit called if neither had
    room for it ("Private to 3105555"). Nothing is left out: wait for its turn.
@@ -1228,10 +1228,10 @@ index 5f6b7bc..ffaf397 100644
  	return failures ? 1 : 0;
  }
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index 0cc69bb..a6bd20e 100644
+index fa13aa9..1282847 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -8805,6 +8805,7 @@ static void test_p25_aes(void)
+@@ -8823,6 +8823,7 @@ static void test_p25_aes(void)
  	stored_p25[3] = (p25_conv_cfg_t){ .conv = { .rx_nac = 0x2A0, .tx_nac = 0x2A0, .squelch = P25_SQUELCH_SELECTIVE,
  						    .aes = true, .kid = 7 },
  					  .unit_id = 1234567, .target = 201, .target_unit = false, .talkaround = true };
@@ -1239,7 +1239,7 @@ index 0cc69bb..a6bd20e 100644
  	start();
  	p25_defaults();
  	kv_t3_clear();
-@@ -8874,17 +8875,21 @@ static void test_p25_aes(void)
+@@ -8892,17 +8893,21 @@ static void test_p25_aes(void)
  	req(RREQ_ZONE_POS, 2);
  #endif
  
@@ -1263,7 +1263,7 @@ index 0cc69bb..a6bd20e 100644
  	// ... and one without it hears an encrypted call and none of its voice
  	far_key = NULL;
  	far_begin(0x2A0, 1002, false, 201);
-@@ -14234,7 +14239,7 @@ static void test_p25_position(void)
+@@ -14689,7 +14694,7 @@ static void test_p25_position(void)
  }
  // ---- The caller's name in a P25 call's low speed data (p25.md 4.2) ----
  // Some radios repeat their name in the two low speed data octets of every LDU. The call must stay what it was, and
@@ -1272,7 +1272,7 @@ index 0cc69bb..a6bd20e 100644
  // and gone with the next. Without CONFIG_P25_ALIAS the same calls run and must stay whole
  #if CONFIG_P25_ALIAS
  #define NAMED(s)	(!strcmp(sm.view.p25.alias, s))
-@@ -14252,10 +14257,10 @@ static bool name_seen(uint32_t n)
+@@ -14707,10 +14712,10 @@ static bool name_seen(uint32_t n)
  
  static void test_p25_alias(void)
  {
@@ -1287,7 +1287,7 @@ index 0cc69bb..a6bd20e 100644
  	static const uint8_t blank[12] = { 0x02, 0x08, ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', 0x81, 0xFA };
  	static const uint8_t seven[7] = { 0x82, 0x88, 0xF1, 0x70, 0xAA, 0xAA, 0xAA };
  	const radio_p25_view_t *v = &sm.view.p25;
-@@ -14286,15 +14291,15 @@ static void test_p25_alias(void)
+@@ -14741,15 +14746,15 @@ static void test_p25_alias(void)
  	CHECK(seen.rx > 80 && seen.played == seen.rx && seen.named == 0 && seen.src_other == 0 && seen.dst_other == 0);
  	CHECK(sm.view.state == RS_IDLE && v->src == 2001 && NAMED(""));
  
@@ -1306,7 +1306,7 @@ index 0cc69bb..a6bd20e 100644
  	CHECK(sm.view.state == RS_RX && v->src == 2001 && v->dst == 77 && seen.named == 0 && NAMED(""));
  	tape_play(600, 2001, 77);
  	CHECK(sm.view.state == RS_RX && (v->flags & (RADIO_P25_RX | RADIO_P25_PLAYED)) == (RADIO_P25_RX | RADIO_P25_PLAYED));
-@@ -14338,7 +14343,7 @@ static void test_p25_alias(void)
+@@ -14793,7 +14798,7 @@ static void test_p25_alias(void)
  	tape_start();
  	seen.name = "N0CALL";
  	tape_play(0, 2003, 77);
@@ -1315,7 +1315,7 @@ index 0cc69bb..a6bd20e 100644
  	CHECK(v->src == 2003 && (v->flags & RADIO_P25_LATE) && NAMED("N0CALL"));
  	tape.lsd_at = 0;
  
-@@ -14405,10 +14410,10 @@ static void test_p25_alias(void)
+@@ -14860,10 +14865,10 @@ static void test_p25_alias(void)
  	radio_p25_stats(&st);
  	CHECK(st.lc_fail == 0 && st.es_fail == 0);
  
@@ -1328,7 +1328,7 @@ index 0cc69bb..a6bd20e 100644
  	tape_start();
  	tape_play(0, 2010, 77);
  	CHECK(seen.named == 0 && v->src == 2010 && NAMED(""));
-@@ -14424,6 +14429,101 @@ static void test_p25_alias(void)
+@@ -14879,6 +14884,101 @@ static void test_p25_alias(void)
  		radio_p25_end();
  	}
  }
@@ -1430,7 +1430,7 @@ index 0cc69bb..a6bd20e 100644
  #endif
  
  #if CONFIG_POSITION && CONFIG_DMR_GPS && CONFIG_YSF && CONFIG_P25 && CONFIG_IMBE
-@@ -17047,6 +17147,9 @@ int main(int argc, char **argv)
+@@ -17512,6 +17612,9 @@ int main(int argc, char **argv)
  #if CONFIG_POSITION && CONFIG_DMR_GPS && CONFIG_P25 && CONFIG_IMBE
  	test_p25_position();
  	test_p25_alias();
@@ -1441,10 +1441,10 @@ index 0cc69bb..a6bd20e 100644
  #if CONFIG_YSF_WIRESX
  	test_ysf_wiresx_refused();
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index c5bd5ef..ffb7cb6 100644
+index 4c54dc9..2a2cd9e 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -4327,6 +4327,9 @@ static bool check(const char *kv, char *err, size_t len)
+@@ -4410,6 +4410,9 @@ static bool check(const char *kv, char *err, size_t len)
  	else if (strcmp(key, "saved_rxonly_hz") == 0) {
  		const channel_t *saved = n_edits ? &sim_edits[n_edits - 1].ch : NULL;
  		snprintf(got, sizeof got, "%u", saved != NULL && saved->rx_only ? (unsigned)saved->rx_hz : 0);
@@ -1455,7 +1455,7 @@ index c5bd5ef..ffb7cb6 100644
  	else if (strcmp(key, "sent") == 0) snprintf(got, sizeof got, "%u", (unsigned)sim_rec.messages_sent);
  	else if (strcmp(key, "text") == 0) snprintf(got, sizeof got, "%s", sim_rec.last_text);
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 67912ef..f221fe7 100644
+index 271cc93..f053ddb 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
 @@ -477,6 +477,11 @@ static const flow_t flows[] = {
@@ -1470,7 +1470,7 @@ index 67912ef..f221fe7 100644
  	{ "P25 home: Show talker alias off, no turns", "dlmode:p25 aliasshow:off p25rx:3101234,3105555,u p25name:N0CALLXX", "wait:3000",
  	  "shows=Private_to_3105555 hides=N0CALLXX", 0, false },
  #endif
-@@ -519,6 +524,17 @@ static const flow_t flows[] = {
+@@ -527,6 +532,17 @@ static const flow_t flows[] = {
  	{ "P25 new from current: talkaround", "dlmode:p25 ok 5 up up up ok",
  	  "down down down down down down down down down down",
  	  "focus=Talkaround shows=Auto hides=Bandwidth hides=Color_code hides=Timeslot", 10, false },
@@ -1488,7 +1488,7 @@ index 67912ef..f221fe7 100644
  	// The NAC typed in hex: digits, and Up steps the last one past 9
  	{ "P25 NAC: typed, A by Up", "dlmode:p25 ok 5 up up up ok down down down", "ok 1 9 up 5",
  	  "focus=NAC shows=1A5", 5, false },
-@@ -539,6 +555,14 @@ static const flow_t flows[] = {
+@@ -547,6 +563,14 @@ static const flow_t flows[] = {
  	{ "P25 channel's mode: back to P25", "p25 nxdn dlmode:p25 ok 5 up up up ok down down", "ok ok ok ok ok",
  	  "focus=Mode shows=P25 shows=NAC shows=293", 5, false },
  	// A stored P25 channel: stepping all the way round (NXDN twice, FM, DMR) is back to it, nothing to save

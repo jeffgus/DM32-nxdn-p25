@@ -5,7 +5,7 @@ complete git diff. Any one section can be deleted (from its "=== Section" line t
 === Section 1: e3c1caba, modem DAC_CONTROL 0x80000000 (hrc7000_t.dac_control), written at modem power-on: every mode
 
 diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
-index bf9147c..8327c25 100644
+index 10f24c5..5a3d731 100644
 --- a/boards/dm32/radio_dm32.c
 +++ b/boards/dm32/radio_dm32.c
 @@ -73,6 +73,9 @@ static const pa_keyup_cfg_t keyup_cfg[2] = {
@@ -18,7 +18,7 @@ index bf9147c..8327c25 100644
  // FM TX limiter (FM_DEV_COEF b23:16, hrc7000_t.fm_tx_limit) at 12.5 / 25 kHz: the driver's default 4 holds mic audio
  // to about 1.65 kHz peak at 25 kHz (modem-hrc7000.md 8.4). The values measured on the other FD6818 board; at 12.5 kHz a loud whistle and
  // voice peaked at 1.3 kHz (99.9 %) on the SDR bench, so the 12.5 kHz value may still be low. 25 kHz not measured yet
-@@ -494,6 +497,7 @@ static void init(void)
+@@ -496,6 +499,7 @@ static void init(void)
  {
  	hrc7000_attach(&modem, (volatile uint32_t *)HRC7000_REG_BASE, (volatile uint8_t *)HRC7000_BUF_BASE);
  	modem.tx_pre_on = TX_PRE_ON;
@@ -27,7 +27,7 @@ index bf9147c..8327c25 100644
  	pa_off();
  	lna(0, false);
 diff --git a/docs/spec/hardware-dm32.md b/docs/spec/hardware-dm32.md
-index b4a3c13..1b726d9 100644
+index fee69b9..946ba11 100644
 --- a/docs/spec/hardware-dm32.md
 +++ b/docs/spec/hardware-dm32.md
 @@ -284,6 +284,13 @@ channel), DATA_A 0x08, DATA_B 0x0C, DATA_C 0x10. Output pins DAC_VOUT_MCUA/B/C o
@@ -121,11 +121,12 @@ index e73da5a..d6a5697 100644
  	test_rf_tx_lead();
  	test_tx_pre_on();
  	test_tx_tone();
+
 === Section 2: db694c8c, LNA off between DMR bursts unless the transmission listens (hrc7000_dmr_tx_listening)
 Fitted: this tree's burst_off has no drive-to-0 fall (#1049); only its LNA line changes
 
 diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
-index 8327c25..995985f 100644
+index 5a3d731..5bc3f17 100644
 --- a/boards/dm32/radio_dm32.c
 +++ b/boards/dm32/radio_dm32.c
 @@ -349,8 +349,12 @@ static void burst_on(hrc_rfburst_wait_fn at, hrc_rfburst_wait_fn wait)
@@ -155,7 +156,7 @@ index 8327c25..995985f 100644
  
  // The PA drops at once: off at the task's point, the carrier was 5 dB down 0.2 ms before the last symbol's end and
 diff --git a/docs/spec/hardware-dm32.md b/docs/spec/hardware-dm32.md
-index 1b726d9..e1afd1f 100644
+index 946ba11..888dedf 100644
 --- a/docs/spec/hardware-dm32.md
 +++ b/docs/spec/hardware-dm32.md
 @@ -829,10 +829,14 @@ digital over after it (gotchas 3.18).
@@ -221,10 +222,10 @@ index aa40db2..9a26bd2 100644
  uint8_t hrc7000_dmr_tx_queue_space(const hrc7000_dmr_t *e);
  // b in place of the oldest queued DMR_BURST_EMPTY; the number of entries queued after it, -1 when there is none
 diff --git a/platform/hrc7000/dmr_glue.c b/platform/hrc7000/dmr_glue.c
-index 68b2e27..bc95eaa 100644
+index a4cb4ce..8d36633 100644
 --- a/platform/hrc7000/dmr_glue.c
 +++ b/platform/hrc7000/dmr_glue.c
-@@ -386,6 +386,11 @@ void hrc_dmr_rx_restart(void)
+@@ -382,6 +382,11 @@ void hrc_dmr_rx_restart(void)
  	hrc7000_dmr_rx_restart(&eng);
  }
  
@@ -284,12 +285,13 @@ index d6a5697..0336ac5 100644
  	count_kind(0xFF, NULL);
  }
  
+
 === Section 3: 7fea3a2a, FD6818 0x40 TX word at DMR key-up on set-up A (r40_dmr_tx, fd6818_dmr_tx_cal)
 Fitted: the split channel's rewrite after burst_switch() in burst_on (its only caller), not inside it, so section
 4 can go without it; variant field after this tree's am_af_gain; spec rows put into this tree's tables
 
 diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
-index 995985f..e5dbd9f 100644
+index 5bc3f17..2041854 100644
 --- a/boards/dm32/radio_dm32.c
 +++ b/boards/dm32/radio_dm32.c
 @@ -109,6 +109,9 @@ static rfbus_3w_t fd_bus;
@@ -314,7 +316,7 @@ index 995985f..e5dbd9f 100644
  			continue;
  		}
  		if (!dmr_keyed) {
-@@ -582,9 +590,11 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am,
+@@ -584,9 +592,11 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am,
  		return false;
  	dmr_disarm();	// a retune ends DMR TX (the hotspot's rx() disarms too)
  	// An interrupted burst can leave the synthesizer on the repeater input. A split
@@ -328,7 +330,7 @@ index 995985f..e5dbd9f 100644
  	wake();
  	pa_off();
  	lna(hz, true);
-@@ -732,6 +742,9 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
+@@ -734,6 +744,9 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
  		lna(have_rx ? rx_hz : hz, true);
  		fd6818_set_bandwidth(&fd, fd.variant->bw_dmr);
  		fd6818_set_state(&fd, FD6818_STATE_RX);
@@ -339,7 +341,7 @@ index 995985f..e5dbd9f 100644
  #if CONFIG_DMR
  		hrc_rfburst_arm();
 diff --git a/docs/spec/hardware-dm32.md b/docs/spec/hardware-dm32.md
-index e1afd1f..e9c7d0c 100644
+index 888dedf..c03e51e 100644
 --- a/docs/spec/hardware-dm32.md
 +++ b/docs/spec/hardware-dm32.md
 @@ -745,6 +745,7 @@ like an AGC/gain table).
@@ -450,12 +452,13 @@ index b0197ef..e3396b9 100644
  	test_setup_b();
  	test_detect();
  	test_burst_split();
+
 === Section 4: f9e48644, FD6818 0x50 TX audio muted through DMR on set-up A
 Fitted: the key-up mute before the MIC path line of tx() (the PR has it after the 0x40 word); the PR's fd6818.h
 comment change left out; spec rows put into this tree's tables
 
 diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
-index e5dbd9f..050af87 100644
+index 2041854..896a24c 100644
 --- a/boards/dm32/radio_dm32.c
 +++ b/boards/dm32/radio_dm32.c
 @@ -266,7 +266,8 @@ static bool ref_trim(int16_t ppb)
@@ -483,7 +486,7 @@ index e5dbd9f..050af87 100644
  }
  
  // One burst's TX on, from the RF task (dmr_rfburst.h): the key-up's points in time order (the boost, the PA on, the
-@@ -738,6 +745,10 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
+@@ -740,6 +747,10 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
  		// 8.5 "Enter DMR TX": the PA select and drive wait for each burst's sequence. Between bursts the radio
  		// receives: the FD6818 in RX and the LNA on until the RF task switches to the first burst (burst_on). In TX
  		// here, the hotspot, which keys to listen, heard nothing until its first burst
@@ -495,7 +498,7 @@ index e5dbd9f..050af87 100644
  		lna(have_rx ? rx_hz : hz, true);
  		fd6818_set_bandwidth(&fd, fd.variant->bw_dmr);
 diff --git a/docs/spec/hardware-dm32.md b/docs/spec/hardware-dm32.md
-index e9c7d0c..c6dcc98 100644
+index c03e51e..6443250 100644
 --- a/docs/spec/hardware-dm32.md
 +++ b/docs/spec/hardware-dm32.md
 @@ -741,6 +741,7 @@ like an AGC/gain table).

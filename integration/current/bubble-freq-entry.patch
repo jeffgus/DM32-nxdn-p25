@@ -1,0 +1,77 @@
+diff --git a/core/ui/custom_ui.inc b/core/ui/custom_ui.inc
+index 0d5bbbb..279d39b 100644
+--- a/core/ui/custom_ui.inc
++++ b/core/ui/custom_ui.inc
+@@ -691,7 +691,8 @@ static void cu_dual_pane(const ui_state_t *s, int i, int y, int ph)
+ 
+ static __attribute__((noinline)) bool cu_home_dual(const radio_view_t *v, const ui_state_t *s)
+ {
+-	if (s->home_compact_dual || s->large_text || s->entry || s->scanning ||
++	// (a frequency being typed shows in the selected VFO pane: dual_name)
++	if (s->home_compact_dual || s->large_text || s->scanning ||
+ 	    v->state >= RS_TX || v->temporary || board_hwopt_pending())
+ 		return false;
+ 	cu_pal();
+@@ -924,7 +925,8 @@ static int cu_tx_card(const radio_view_t *v, const ui_state_t *s)
+ static bool cu_single_ok(const radio_view_t *v, const ui_state_t *s)
+ {
+ 	if (v->hotspot || v->am_unavailable || v->bcast || v->state >= RS_TX || s->dmr_off ||
+-	    s->scanning || s->locked || s->large_text || s->entry || s->home_text_color || v->temporary || board_hwopt_pending())
++	    s->scanning || s->locked || s->large_text || (s->entry && !v->vfo) || s->home_text_color || v->temporary ||
++	    board_hwopt_pending())
+ 		return false;
+ #if CONFIG_DMR
+ 	if (v->ch.mode == RADIO_MODE_DMR &&
+@@ -1053,8 +1055,11 @@ static __attribute__((noinline)) bool cu_home(const radio_view_t *v, const ui_st
+ 	cu_bubble(mx, my, mw, mh, 10, CU_BOX);
+ 	cu_channel_header(v, s, my + 10, inner);
+ 
+-	// The name is the memory channel or the VFO frequency. Entry uses the stock screen.
+-	if (v->vfo) {
++	// The name is the memory channel or the VFO frequency, or the digits being typed (tester report, 2026-12-21: the
++	// entry used to fall back to the Classic Home)
++	if (v->vfo && s->entry) {
++		home_entry_text(s, frame->buf, sizeof frame->buf);
++	} else if (v->vfo) {
+ 		sb_init(&b, frame->buf, sizeof frame->buf);
+ 		sb_freq(&b, v->ch.rx_hz);
+ 	} else
+@@ -1116,7 +1121,10 @@ static __attribute__((noinline)) bool cu_home(const radio_view_t *v, const ui_st
+ 	cu_home_buf_t *frame = &cu_buf.page.home;
+ 	sbuf_t line;
+ 	sb_init(&line, frame->buf, sizeof frame->buf);
+-	sb_freq(&line, v->ch.rx_hz);
++	if (v->vfo && s->entry)
++		home_entry_text(s, frame->buf, sizeof frame->buf);
++	else
++		sb_freq(&line, v->ch.rx_hz);
+ 	gfx_clear(CU_BG);
+ 	cu_strip(v, s, v->state, NULL);
+ 	cu_bubble(left, CU_BODY_Y, width, 160, 10, CU_BOX);
+diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
+index f2dac63..a1d7f10 100644
+--- a/tests/host/uiFlowTest.c
++++ b/tests/host/uiFlowTest.c
+@@ -4523,6 +4523,22 @@ static void bubble_checks(void)
+ 	}
+ 	if (!fails)
+ 		puts("Startup and loader photos, owner text and loader instructions passed in Bubble and Classic styles");
++	// A frequency typed on Home stays on the Bubble card (it fell back to the Classic Home: tester, 2026-12-21), in
++	// the single VFO card and in the selected dual watch pane
++	for (unsigned g = 0; g < sizeof sizes / sizeof sizes[0]; g++) {
++		sim_reset(sim_geom_find(sizes[g]), SIM_MAP_K);
++		if (!sim_run("wait:300 ok 4 up ok wait:200 expect:vfo=1 4 4 6 0 expect:shows=446.0", err, sizeof err) ||
++		    gfx_get_pixel(16, 44) != RGB565(78, 27, 55)) {
++			printf("FAIL Bubble frequency entry [%s]: %s\n", sizes[g], err);
++			fails++;
++		}
++		sim_reset(sim_geom_find(sizes[g]), SIM_MAP_K);
++		if (!sim_run("wait:300 ok 4 up ok wait:200 quick wait:200 7 wait:1400 expect:dual=1 4 4 6 0 expect:shows=446.0",
++			     err, sizeof err) || gfx_get_pixel(16, 44) != RGB565(78, 27, 55)) {
++			printf("FAIL Bubble frequency entry in dual watch [%s]: %s\n", sizes[g], err);
++			fails++;
++		}
++	}
+ 	if (!fails)
+ 		puts("Bubble styles and Classic Pink passed on both screen geometries");
+ }

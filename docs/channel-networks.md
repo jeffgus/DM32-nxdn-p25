@@ -92,7 +92,8 @@ network). While scanning it says "Stop scanning first" and sends nothing, as eve
 (dual watch is no scan here); the radio itself refuses a DMR command call while scanning too. M17's Link reflector
 entry starts on the channel's reflector, so OK alone links it. An M17 reflector that is not nine
 characters ending in the module, or a room above 99999, is refused as Link refuses it, never cut to fit. On a
-trunked channel 9 stays a speed dial, and in the VFO a held digit is typed. Choosing, tuning and scanning a channel
+DMR Tier III or NXDN Type-C trunked channel 9 stays a speed dial; on a P25 trunked channel it holds the active talk
+group; in the VFO a held digit is typed. Choosing, tuning and scanning a channel
 never transmit.
 
 ## 4. The network files
@@ -315,22 +316,22 @@ the one mode with a real remote query.
 
 | Step | What happens |
 |---|---|
-| Request | The radio keys itself for about 0.6 s and sends one Wires-X message in Data FR frames: status (DX), a page of rooms (ALL), a search by name, connect to a room ID, or disconnect |
-| Reply | The node answers about a second later with a message the radio reassembles and parses: its call sign, its state (refused, busy, not connected, connected), the room's ID and name, the member count; or a page of 20 rooms with names and member counts |
-| Wait | Up to 8 s. No reply is reported as "No answer from the node"; a reply too damaged to read as "Reply damaged"; a whole reply in a form the radio does not know as "Unknown reply format". A status or connect reply is read from its first 60 bytes, so a lost end costs nothing |
-| Confirmed | A connect only by a reply naming the room asked for (or the node's refusal), a disconnect only by "linked to none". Any other reply leaves it "asked": "Not confirmed: 00014 (asked), ROOM-5", with where the node said it is. The radio never transmits again by itself to ask |
+| Request | The radio keys itself and sends one Wires-X message in Data FR frames (the fork's engine, ysf.md 9): status (DX), a page of rooms (ALL), a search by name, connect to a room ID, or disconnect |
+| Reply | The node answers about a second later with a message the radio reassembles and checks: its call sign, its state (unavailable, busy, not connected, connected), the room's ID and name; or a page of 20 rooms with names and member counts |
+| Wait | Up to 6 s after the transmission. No reply is reported as "No answer from the node"; a whole reply the radio cannot use as "Unsupported reply format", with three rows on Link: the reason, its first four bytes, and its sequence, state and length |
+| Confirmed | A connect only by "connected" to the room asked for, a disconnect by any state but connected. Otherwise the radio sends one status request by itself; still not confirmed, it stays "asked": "No answer from the node: 00014 (asked)", or "Not confirmed: 00014 (asked)" when the node answered about another room. A status the node gives later ("ROOM-5") then shows where it is. The radio does not ask again after that |
 
 | Link row | Does |
 |---|---|
 | Status | Asks the node what it is connected to |
-| Directory | The radio's own short list; opening it sends nothing. Search by name, All rooms and Who is there each send a request when chosen; the rooms kept as favorites are listed from memory. OK on a room sends the connect request |
-| Dial a number | A room's 5-digit ID |
+| Directory | The radio's own short list; opening it sends nothing. Search by name and All rooms each send a request when chosen; the rooms kept as favorites are listed from memory. OK on a room sends the connect request |
+| Dial a number | A room's 5-digit ID, starting from the channel's WIRES-X room |
 | Disconnect | Takes the node out of its room |
 
-Favorites are kept on the radio with the names the node supplied (keyed record `0xD0F1`). The room shown on the
+Favorites are kept on the radio with the names the node supplied (keyed records `0xD0F2`, the ids, and `0xD0F1`, the names). The room shown on the
 Quick tile is the room a connect asked for until the node confirms or reports otherwise, then the node's own last
-report. A reply that names another room is taken for the tile at once, while the radio goes on listening for the
-confirmation. Until then the tile marks the room asked `00014?` (a dialed DMR network's entry `4001?`) and the main
+report. A reply about another room does not name it on the radio: the room asked stays marked until a status says
+where the node is. Until then the tile marks the room asked `00014?` (a dialed DMR network's entry `4001?`) and the main
 screen's talk line says "00014 (asked)", then the room the node reports (the 240x320 main screens too). It is
 forgotten on a channel change, with a request still waiting there, and not refreshed by itself. "Asked" means the
 same in every mode: sent, not confirmed; Wires-X is the only mode that can confirm. D-STAR and M17 mark a reflector

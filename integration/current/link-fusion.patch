@@ -35,643 +35,11 @@ index 5479573..d74a2aa 100644
  } settings_t;
  
  // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size
-diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
-index 956a1e3..8dac02d 100644
---- a/core/ui/lang/es.po
-+++ b/core/ui/lang/es.po
-@@ -522,6 +522,11 @@ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
- msgid "VOX: not on this radio yet"
- msgstr "VOX: aún no en esta radio"
- 
-+#: core/ui/ui_app.c core/ui/ui_net.c
-+msgctxt "NET_WHY_NOT_A_NETWORK"
-+msgid "This channel is not on a network"
-+msgstr ""
-+
- #: core/ui/ui_app.c
- msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
- msgid "Bandwidth 25 kHz"
-@@ -5957,11 +5962,6 @@ msgctxt "CPLUG_TITLE_OLD"
- msgid "Old codeplug"
- msgstr "Codeplug anterior"
- 
--#: core/ui/ui_net.c
--msgctxt "NET_WHY_NOT_A_NETWORK"
--msgid "This channel is not on a network"
--msgstr ""
--
- #: core/ui/ui_net.c
- msgctxt "NET_WHY_NUMBER"
- msgid "Not a number of this network"
-@@ -5992,7 +5992,7 @@ msgctxt "NET_TOAST_TALKGROUP_SET"
- msgid "Talkgroup set"
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_ROW_SEARCH"
- msgid "Search by name"
- msgstr ""
-@@ -6017,7 +6017,7 @@ msgctxt "NET_BODY_OK_USES_IT"
- msgid ": OK uses it"
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_TITLE_DIRECTORY"
- msgid "Directory"
- msgstr ""
-@@ -6067,17 +6067,17 @@ msgctxt "NET_BODY_DIRECT"
- msgid "Pick a talkgroup, then PTT."
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_ROW_STATUS"
- msgid "Status"
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_ROW_DIAL"
- msgid "Dial a number"
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_ROW_DISCONNECT"
- msgid "Disconnect"
- msgstr ""
-@@ -6102,7 +6102,7 @@ msgctxt "NET_TOAST_KEEP_OFF"
- msgid "Each repeater's default"
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_TITLE_LINK"
- msgid "Link"
- msgstr ""
-@@ -7197,7 +7197,7 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
- msgid "6.25k"
- msgstr "6.25k"
- 
--#: core/ui/ui_screens.c
-+#: core/ui/ui_screens.c core/ui/ui_wiresx.c
- msgctxt "QUICK_VALUE_NODE"
- msgid "Node"
- msgstr ""
-@@ -7408,43 +7408,38 @@ msgid "not connected"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_STATUS"
--msgid "Status"
--msgstr ""
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_ROOMS"
--msgid "Rooms"
-+msgctxt "WX_WHY_ID_FIVE"
-+msgid "A room ID has 5 digits"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_SEARCH"
--msgid "Search rooms"
-+msgctxt "WX_ROW_ALL_ROOMS"
-+msgid "All rooms"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_CONNECT_ID"
--msgid "Connect by ID"
-+msgctxt "WX_ROW_ROOM"
-+msgid "Room "
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_DISCONNECT"
--msgid "Disconnect"
-+msgctxt "WX_ROW_WHO"
-+msgid "Who is there"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_FAVORITES"
--msgid "Favorites"
-+msgctxt "WX_TOAST_FAVORITE_REMOVED"
-+msgid "Removed from favorites"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_WHY_ID_FIVE"
--msgid "A room ID has 5 digits"
-+msgctxt "WX_BODY_NO_FAVORITES"
-+msgid "No rooms kept yet. Hold OK on a room in a list."
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_WHY_NO_FAVORITES"
--msgid "None yet: hold OK on a room"
-+msgctxt "WX_HINT_DIRECTORY"
-+msgid "OK connect  Hold: remove"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
-@@ -7478,11 +7473,11 @@ msgid "Added to favorites"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_TOAST_FAVORITE_REMOVED"
--msgid "Removed from favorites"
-+msgctxt "WX_ROW_ROOMS"
-+msgid "Rooms"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
- msgctxt "WX_HINT_ROOMS"
--msgid "OK connect  Back"
-+msgid "OK connect  Hold: fav"
- msgstr ""
-diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
-index 59213f1..5ce8296 100644
---- a/core/ui/lang/fr.po
-+++ b/core/ui/lang/fr.po
-@@ -522,6 +522,11 @@ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
- msgid "VOX: not on this radio yet"
- msgstr "VOX : non disponible"
- 
-+#: core/ui/ui_app.c core/ui/ui_net.c
-+msgctxt "NET_WHY_NOT_A_NETWORK"
-+msgid "This channel is not on a network"
-+msgstr ""
-+
- #: core/ui/ui_app.c
- msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
- msgid "Bandwidth 25 kHz"
-@@ -5957,11 +5962,6 @@ msgctxt "CPLUG_TITLE_OLD"
- msgid "Old codeplug"
- msgstr "Ancien codeplug"
- 
--#: core/ui/ui_net.c
--msgctxt "NET_WHY_NOT_A_NETWORK"
--msgid "This channel is not on a network"
--msgstr ""
--
- #: core/ui/ui_net.c
- msgctxt "NET_WHY_NUMBER"
- msgid "Not a number of this network"
-@@ -5992,7 +5992,7 @@ msgctxt "NET_TOAST_TALKGROUP_SET"
- msgid "Talkgroup set"
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_ROW_SEARCH"
- msgid "Search by name"
- msgstr ""
-@@ -6017,7 +6017,7 @@ msgctxt "NET_BODY_OK_USES_IT"
- msgid ": OK uses it"
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_TITLE_DIRECTORY"
- msgid "Directory"
- msgstr ""
-@@ -6067,17 +6067,17 @@ msgctxt "NET_BODY_DIRECT"
- msgid "Pick a talkgroup, then PTT."
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_ROW_STATUS"
- msgid "Status"
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_ROW_DIAL"
- msgid "Dial a number"
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_ROW_DISCONNECT"
- msgid "Disconnect"
- msgstr ""
-@@ -6102,7 +6102,7 @@ msgctxt "NET_TOAST_KEEP_OFF"
- msgid "Each repeater's default"
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_TITLE_LINK"
- msgid "Link"
- msgstr ""
-@@ -7197,7 +7197,7 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
- msgid "6.25k"
- msgstr "6.25k"
- 
--#: core/ui/ui_screens.c
-+#: core/ui/ui_screens.c core/ui/ui_wiresx.c
- msgctxt "QUICK_VALUE_NODE"
- msgid "Node"
- msgstr ""
-@@ -7408,43 +7408,38 @@ msgid "not connected"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_STATUS"
--msgid "Status"
--msgstr ""
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_ROOMS"
--msgid "Rooms"
-+msgctxt "WX_WHY_ID_FIVE"
-+msgid "A room ID has 5 digits"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_SEARCH"
--msgid "Search rooms"
-+msgctxt "WX_ROW_ALL_ROOMS"
-+msgid "All rooms"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_CONNECT_ID"
--msgid "Connect by ID"
-+msgctxt "WX_ROW_ROOM"
-+msgid "Room "
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_DISCONNECT"
--msgid "Disconnect"
-+msgctxt "WX_ROW_WHO"
-+msgid "Who is there"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_FAVORITES"
--msgid "Favorites"
-+msgctxt "WX_TOAST_FAVORITE_REMOVED"
-+msgid "Removed from favorites"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_WHY_ID_FIVE"
--msgid "A room ID has 5 digits"
-+msgctxt "WX_BODY_NO_FAVORITES"
-+msgid "No rooms kept yet. Hold OK on a room in a list."
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_WHY_NO_FAVORITES"
--msgid "None yet: hold OK on a room"
-+msgctxt "WX_HINT_DIRECTORY"
-+msgid "OK connect  Hold: remove"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
-@@ -7478,11 +7473,11 @@ msgid "Added to favorites"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_TOAST_FAVORITE_REMOVED"
--msgid "Removed from favorites"
-+msgctxt "WX_ROW_ROOMS"
-+msgid "Rooms"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
- msgctxt "WX_HINT_ROOMS"
--msgid "OK connect  Back"
-+msgid "OK connect  Hold: fav"
- msgstr ""
-diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
-index 7361bb9..501fef9 100644
---- a/core/ui/lang/it.po
-+++ b/core/ui/lang/it.po
-@@ -522,6 +522,11 @@ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
- msgid "VOX: not on this radio yet"
- msgstr "VOX: non ancora su questa radio"
- 
-+#: core/ui/ui_app.c core/ui/ui_net.c
-+msgctxt "NET_WHY_NOT_A_NETWORK"
-+msgid "This channel is not on a network"
-+msgstr ""
-+
- #: core/ui/ui_app.c
- msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
- msgid "Bandwidth 25 kHz"
-@@ -5957,11 +5962,6 @@ msgctxt "CPLUG_TITLE_OLD"
- msgid "Old codeplug"
- msgstr "Codeplug precedente"
- 
--#: core/ui/ui_net.c
--msgctxt "NET_WHY_NOT_A_NETWORK"
--msgid "This channel is not on a network"
--msgstr ""
--
- #: core/ui/ui_net.c
- msgctxt "NET_WHY_NUMBER"
- msgid "Not a number of this network"
-@@ -5992,7 +5992,7 @@ msgctxt "NET_TOAST_TALKGROUP_SET"
- msgid "Talkgroup set"
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_ROW_SEARCH"
- msgid "Search by name"
- msgstr ""
-@@ -6017,7 +6017,7 @@ msgctxt "NET_BODY_OK_USES_IT"
- msgid ": OK uses it"
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_TITLE_DIRECTORY"
- msgid "Directory"
- msgstr ""
-@@ -6067,17 +6067,17 @@ msgctxt "NET_BODY_DIRECT"
- msgid "Pick a talkgroup, then PTT."
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_ROW_STATUS"
- msgid "Status"
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_ROW_DIAL"
- msgid "Dial a number"
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_ROW_DISCONNECT"
- msgid "Disconnect"
- msgstr ""
-@@ -6102,7 +6102,7 @@ msgctxt "NET_TOAST_KEEP_OFF"
- msgid "Each repeater's default"
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_TITLE_LINK"
- msgid "Link"
- msgstr ""
-@@ -7197,7 +7197,7 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
- msgid "6.25k"
- msgstr "6.25k"
- 
--#: core/ui/ui_screens.c
-+#: core/ui/ui_screens.c core/ui/ui_wiresx.c
- msgctxt "QUICK_VALUE_NODE"
- msgid "Node"
- msgstr ""
-@@ -7408,43 +7408,38 @@ msgid "not connected"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_STATUS"
--msgid "Status"
--msgstr ""
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_ROOMS"
--msgid "Rooms"
-+msgctxt "WX_WHY_ID_FIVE"
-+msgid "A room ID has 5 digits"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_SEARCH"
--msgid "Search rooms"
-+msgctxt "WX_ROW_ALL_ROOMS"
-+msgid "All rooms"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_CONNECT_ID"
--msgid "Connect by ID"
-+msgctxt "WX_ROW_ROOM"
-+msgid "Room "
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_DISCONNECT"
--msgid "Disconnect"
-+msgctxt "WX_ROW_WHO"
-+msgid "Who is there"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_FAVORITES"
--msgid "Favorites"
-+msgctxt "WX_TOAST_FAVORITE_REMOVED"
-+msgid "Removed from favorites"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_WHY_ID_FIVE"
--msgid "A room ID has 5 digits"
-+msgctxt "WX_BODY_NO_FAVORITES"
-+msgid "No rooms kept yet. Hold OK on a room in a list."
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_WHY_NO_FAVORITES"
--msgid "None yet: hold OK on a room"
-+msgctxt "WX_HINT_DIRECTORY"
-+msgid "OK connect  Hold: remove"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
-@@ -7478,11 +7473,11 @@ msgid "Added to favorites"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_TOAST_FAVORITE_REMOVED"
--msgid "Removed from favorites"
-+msgctxt "WX_ROW_ROOMS"
-+msgid "Rooms"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
- msgctxt "WX_HINT_ROOMS"
--msgid "OK connect  Back"
-+msgid "OK connect  Hold: fav"
- msgstr ""
-diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
-index f8cc6a8..df78cda 100644
---- a/core/ui/lang/zh.po
-+++ b/core/ui/lang/zh.po
-@@ -524,6 +524,11 @@ msgctxt "WHY_VOX_NOT_ON_RADIO_YET"
- msgid "VOX: not on this radio yet"
- msgstr "VOX：本机尚未支持"
- 
-+#: core/ui/ui_app.c core/ui/ui_net.c
-+msgctxt "NET_WHY_NOT_A_NETWORK"
-+msgid "This channel is not on a network"
-+msgstr ""
-+
- #: core/ui/ui_app.c
- msgctxt "QUICK_TOAST_BANDWIDTH_25_KHZ"
- msgid "Bandwidth 25 kHz"
-@@ -5959,11 +5964,6 @@ msgctxt "CPLUG_TITLE_OLD"
- msgid "Old codeplug"
- msgstr "旧电台频率"
- 
--#: core/ui/ui_net.c
--msgctxt "NET_WHY_NOT_A_NETWORK"
--msgid "This channel is not on a network"
--msgstr ""
--
- #: core/ui/ui_net.c
- msgctxt "NET_WHY_NUMBER"
- msgid "Not a number of this network"
-@@ -5994,7 +5994,7 @@ msgctxt "NET_TOAST_TALKGROUP_SET"
- msgid "Talkgroup set"
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_ROW_SEARCH"
- msgid "Search by name"
- msgstr ""
-@@ -6019,7 +6019,7 @@ msgctxt "NET_BODY_OK_USES_IT"
- msgid ": OK uses it"
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_TITLE_DIRECTORY"
- msgid "Directory"
- msgstr ""
-@@ -6069,17 +6069,17 @@ msgctxt "NET_BODY_DIRECT"
- msgid "Pick a talkgroup, then PTT."
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_ROW_STATUS"
- msgid "Status"
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_ROW_DIAL"
- msgid "Dial a number"
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_ROW_DISCONNECT"
- msgid "Disconnect"
- msgstr ""
-@@ -6104,7 +6104,7 @@ msgctxt "NET_TOAST_KEEP_OFF"
- msgid "Each repeater's default"
- msgstr ""
- 
--#: core/ui/ui_net.c
-+#: core/ui/ui_net.c core/ui/ui_wiresx.c
- msgctxt "NET_TITLE_LINK"
- msgid "Link"
- msgstr ""
-@@ -7199,7 +7199,7 @@ msgctxt "QUICK_VALUE_FIXED_WIDTH"
- msgid "6.25k"
- msgstr "6.25k"
- 
--#: core/ui/ui_screens.c
-+#: core/ui/ui_screens.c core/ui/ui_wiresx.c
- msgctxt "QUICK_VALUE_NODE"
- msgid "Node"
- msgstr ""
-@@ -7410,43 +7410,38 @@ msgid "not connected"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_STATUS"
--msgid "Status"
--msgstr ""
--
--#: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_ROOMS"
--msgid "Rooms"
-+msgctxt "WX_WHY_ID_FIVE"
-+msgid "A room ID has 5 digits"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_SEARCH"
--msgid "Search rooms"
-+msgctxt "WX_ROW_ALL_ROOMS"
-+msgid "All rooms"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_CONNECT_ID"
--msgid "Connect by ID"
-+msgctxt "WX_ROW_ROOM"
-+msgid "Room "
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_DISCONNECT"
--msgid "Disconnect"
-+msgctxt "WX_ROW_WHO"
-+msgid "Who is there"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_ROW_FAVORITES"
--msgid "Favorites"
-+msgctxt "WX_TOAST_FAVORITE_REMOVED"
-+msgid "Removed from favorites"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_WHY_ID_FIVE"
--msgid "A room ID has 5 digits"
-+msgctxt "WX_BODY_NO_FAVORITES"
-+msgid "No rooms kept yet. Hold OK on a room in a list."
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_WHY_NO_FAVORITES"
--msgid "None yet: hold OK on a room"
-+msgctxt "WX_HINT_DIRECTORY"
-+msgid "OK connect  Hold: remove"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
-@@ -7480,11 +7475,11 @@ msgid "Added to favorites"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
--msgctxt "WX_TOAST_FAVORITE_REMOVED"
--msgid "Removed from favorites"
-+msgctxt "WX_ROW_ROOMS"
-+msgid "Rooms"
- msgstr ""
- 
- #: core/ui/ui_wiresx.c
- msgctxt "WX_HINT_ROOMS"
--msgid "OK connect  Back"
-+msgid "OK connect  Hold: fav"
- msgstr ""
 diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
-index b788286..15b1dfb 100644
+index f48ab6e..71c44bf 100644
 --- a/core/ui/ui_app.c
 +++ b/core/ui/ui_app.c
-@@ -2182,6 +2182,30 @@ static void talkaround_toggle(void)
+@@ -2207,6 +2207,30 @@ static void talkaround_toggle(void)
  }
  #endif
  
@@ -702,7 +70,7 @@ index b788286..15b1dfb 100644
  static void quick_activate(int tile)
  {
  	char label[20], value[12];
-@@ -2377,17 +2401,10 @@ static void quick_activate(int tile)
+@@ -2402,17 +2426,10 @@ static void quick_activate(int tile)
  	case QT_TALK_TO:
  		talk_picker_open();
  		break;
@@ -722,7 +90,7 @@ index b788286..15b1dfb 100644
  #if CONFIG_M17
  	case QT_M17_DEST:
  		ui_m17_open();
-@@ -3360,23 +3377,10 @@ void ui_app_key(const input_event_t *ev)
+@@ -3385,23 +3402,10 @@ void ui_app_key(const input_event_t *ev)
  		case ACT_CALL_BACK:
  			call_back_key();
  			return;
@@ -749,10 +117,10 @@ index b788286..15b1dfb 100644
  			uint8_t ts = view->dmr.ts ? view->dmr.ts : view->ch.timeslot;
  			if (view->ch.mode != RADIO_MODE_DMR)
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index c03f182..687d86c 100644
+index 3cf5198..b0e0930 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
-@@ -116,7 +116,7 @@ extern const ui_scr_def_t ui_dual_screen, ui_dual_pick_screen, ui_dual_zone_scre
+@@ -117,7 +117,7 @@ extern const ui_scr_def_t ui_dual_screen, ui_dual_pick_screen, ui_dual_zone_scre
  extern const ui_scr_def_t ui_m17_screen;	// ui_m17.c
  #endif
  #if CONFIG_YSF_WIRESX
@@ -761,7 +129,7 @@ index c03f182..687d86c 100644
  #endif
  
  static void item_num(ui_item_t *it, uint16_t n)
-@@ -11406,5 +11406,6 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+@@ -11471,5 +11471,6 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
  #endif
  #if CONFIG_YSF_WIRESX
  	[SCR_WIRESX] = &ui_wiresx_screen, [SCR_WIRESX_ROOMS] = &ui_wiresx_rooms_screen,
@@ -793,10 +161,10 @@ index 5dd80e7..5bf1b17 100644
  #endif
  
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index 2f9d7f3..a21969c 100644
+index 6273d45..832b4bb 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
-@@ -2646,6 +2646,11 @@ bool ui_name_is_id(const char *name, uint32_t id, bool private_call)
+@@ -2651,6 +2651,11 @@ bool ui_name_is_id(const char *name, uint32_t id, bool private_call)
  #if CONFIG_DMR_NETWORKS
  // Home's line on a dialed network: what the node was last asked for (ui_net.c). False: not such a channel
  bool ui_net_home_text(const radio_view_t *v, sbuf_t *b);
@@ -808,7 +176,7 @@ index 2f9d7f3..a21969c 100644
  
  // On a repeater on a network, a talkgroup as the network numbers it: the hotspot's prefix taken off
  // (docs/spec/dmr-networks.md 1.4). Any other ID as it is
-@@ -6395,10 +6400,9 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
+@@ -6400,10 +6405,9 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
  			return QT_YSF_DEST;
  		if (v->vfo && pos == 2)
  			return QT_YSF_DT;
@@ -822,7 +190,7 @@ index 2f9d7f3..a21969c 100644
  	}
  #if CONFIG_DSTAR
  	if (v->ch.mode == RADIO_MODE_DSTAR && pos == 8)
-@@ -6406,6 +6410,8 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
+@@ -6411,6 +6415,8 @@ uint8_t ui_quick_kind(int pos, const radio_view_t *v)
  #endif
  	if (v->ch.mode == RADIO_MODE_M17 && pos == 7)
  		return QT_M17_DEST;
@@ -831,7 +199,7 @@ index 2f9d7f3..a21969c 100644
  #if CONFIG_NXDN
  	if (v->vfo && v->ch.mode == RADIO_MODE_NXDN && pos == 8)
  		return QT_NXDN_TRUNK;	// in place of Bright (Settings keeps it)
-@@ -6461,7 +6467,6 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+@@ -6466,7 +6472,6 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
  		[QT_DSTAR_RX] = TRX(QUICK_LABEL_DSTAR_RX, "RX"),
  #endif
  		[QT_M17_DEST] = TRN(QUICK_LABEL_DEST, TEXT_ALT_OPEN "Destination" TEXT_ALT_NEXT "Dest" TEXT_ALT_CLOSE),
@@ -839,7 +207,7 @@ index 2f9d7f3..a21969c 100644
  		[QT_LINK] = TRN(QUICK_LABEL_LINK, "Link"),
  	};
  	uint8_t kind = ui_quick_kind(tile, v);
-@@ -6521,8 +6526,8 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+@@ -6526,8 +6531,8 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
  			return true;
  		}
  #endif
@@ -850,7 +218,7 @@ index 2f9d7f3..a21969c 100644
  		if (editing && s->tone_target != RADIO_TONE_BOTH) {
  			sbuf_t lb;
  			sb_init(&lb, label, label_len);
-@@ -6663,17 +6668,21 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
+@@ -6668,17 +6673,21 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
  #else
  		return false;
  #endif
@@ -896,18 +264,19 @@ index c628d3e..8f39625 100644
  // The tile kind at position 0..8 (keys 1..9) for this channel or the VFO
  bool ui_talkaround_available(const radio_view_t *v);
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index 7c6ccff..9b9f270 100644
+index 66fd959..85636f6 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
-@@ -166,11 +166,16 @@ bool ui_svc_wx_request(uint8_t kind, uint16_t start, const char *text);
- uint8_t ui_svc_wx_state(void);
- bool ui_svc_wx_reply(ysf_wx_reply *out);
- void ui_svc_wx_cancel(void);
+@@ -163,11 +163,16 @@ bool ui_svc_net_keep(void);
+ void ui_svc_net_set_keep(bool keep);
+ #endif
+ #if CONFIG_YSF_WIRESX
 -// The favorite rooms, kept in the settings (settings.h wx_fav): the ids in the order they were added, the count
 +// The favorite rooms, kept in the codeplug's keyed area (key 0xD0F2): the ids in the order they were added, the count
  // returned. toggle: id in when it was not there (*in true), out when it was; false when it is no room id or the
  // list is full. A request of kind RADIO_YSF_WX_FAVS asks the node about them
- uint8_t ui_svc_wx_favs(uint32_t ids[YSF_WX_FAVS]);
+-uint8_t ui_svc_wx_favs(uint32_t ids[SETTINGS_WX_FAVS]);
++uint8_t ui_svc_wx_favs(uint32_t ids[YSF_WX_FAVS]);
  bool ui_svc_wx_fav_toggle(uint32_t id, bool *in);
 +// A favorite's name, as a node gave it (kept in the codeplug's keyed area, key 0xD0F1, beside the ids in the
 +// settings). name: "" when none is kept. set_name keeps a name for a favorite that has none, or whose name changed;
@@ -915,10 +284,10 @@ index 7c6ccff..9b9f270 100644
 +void ui_svc_wx_fav_name(uint32_t id, char *name, size_t len);
 +void ui_svc_wx_fav_set_name(uint32_t id, const char *name);
  #endif
+ bool ui_svc_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz);
  // The VFO's SFR role (CONFIG_SFR, sfr.md 4): a as a channel's SFR byte A; false: not in this build
- bool ui_svc_vfo_sfr(uint8_t a);
 diff --git a/core/ui/ui_svc_radio.c b/core/ui/ui_svc_radio.c
-index f0a72d8..5beeb70 100644
+index c087dbd..de2aa67 100644
 --- a/core/ui/ui_svc_radio.c
 +++ b/core/ui/ui_svc_radio.c
 @@ -17,6 +17,8 @@
@@ -930,10 +299,10 @@ index f0a72d8..5beeb70 100644
  #include "hal_time.h"
  #include <string.h>
  #include "config.h"
-@@ -381,44 +383,74 @@ bool ui_svc_wx_request(uint8_t kind, uint16_t start, const char *text)
- 	return radio_req_ysf_wx(&r);
- }
+@@ -383,44 +385,74 @@ void ui_svc_m17_cmd_cancel(void) { radio_m17_cmd_cancel(); }
+ #endif
  
+ #if CONFIG_YSF_WIRESX
 -// A favorite is its room id + 1 in 17 bits (settings.h): 0 is an empty place
 -static uint32_t fav_get(const settings_t *st, unsigned i)
 +// The favorite rooms' ids: one keyed record in the codeplug area's development range (codeplug_kv.h; never assigned
@@ -986,7 +355,8 @@ index f0a72d8..5beeb70 100644
 +	wx_favs.v.hi = (uint8_t)((wx_favs.v.hi & ~(1u << i)) | (((v >> 16) & 1u) << i));
  }
  
- uint8_t ui_svc_wx_favs(uint32_t ids[YSF_WX_FAVS])
+-uint8_t ui_svc_wx_favs(uint32_t ids[SETTINGS_WX_FAVS])
++uint8_t ui_svc_wx_favs(uint32_t ids[YSF_WX_FAVS])
  {
 -	const settings_t *st = settings_begin();
  	uint8_t n = 0;
@@ -1020,7 +390,7 @@ index f0a72d8..5beeb70 100644
  
  		if (v == id + 1u)
  			at = i;
-@@ -428,16 +460,63 @@ bool ui_svc_wx_fav_toggle(uint32_t id, bool *in)
+@@ -430,16 +462,63 @@ bool ui_svc_wx_fav_toggle(uint32_t id, bool *in)
  	*in = at < 0;
  	if (at >= 0) {
  		// Out: the ones behind it move up, so the list stays in the order it was made
@@ -1086,22 +456,25 @@ index f0a72d8..5beeb70 100644
 +	}
 +}
 +
- uint8_t ui_svc_wx_state(void) { return radio_ysf_wx_state(); }
- bool ui_svc_wx_reply(ysf_wx_reply *out) { return radio_ysf_wx_reply(out); }
- void ui_svc_wx_cancel(void) { radio_ysf_wx_cancel(); }
+ #endif
+ 
+ bool ui_svc_vfo_sfr(uint8_t a)
 diff --git a/core/ui/ui_svc_stub.c b/core/ui/ui_svc_stub.c
-index c4354c2..899a663 100644
+index 1398989..48a05d5 100644
 --- a/core/ui/ui_svc_stub.c
 +++ b/core/ui/ui_svc_stub.c
-@@ -81,6 +81,8 @@ WEAK bool ui_svc_wx_reply(ysf_wx_reply *out) { (void)out; return false; }
- WEAK void ui_svc_wx_cancel(void) { }
- WEAK uint8_t ui_svc_wx_favs(uint32_t ids[YSF_WX_FAVS]) { (void)ids; return 0; }
+@@ -81,8 +81,10 @@ WEAK uint8_t ui_svc_m17_cmd_state(void) { return RADIO_M17_CMD_IDLE; }
+ WEAK void ui_svc_m17_cmd_cancel(void) { }
+ #endif
+ #if CONFIG_YSF_WIRESX
+-WEAK uint8_t ui_svc_wx_favs(uint32_t ids[SETTINGS_WX_FAVS]) { (void)ids; return 0; }
++WEAK uint8_t ui_svc_wx_favs(uint32_t ids[YSF_WX_FAVS]) { (void)ids; return 0; }
  WEAK bool ui_svc_wx_fav_toggle(uint32_t id, bool *in) { (void)id; (void)in; return false; }
 +WEAK void ui_svc_wx_fav_name(uint32_t id, char *name, size_t len) { (void)id; if (len) name[0] = 0; }
 +WEAK void ui_svc_wx_fav_set_name(uint32_t id, const char *name) { (void)id; (void)name; }
  #endif
- WEAK bool ui_svc_vfo_sfr(uint8_t a) { (void)a; return false; }
- WEAK bool ui_svc_mode(uint8_t mode) { (void)mode; return false; }
+ WEAK bool ui_svc_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz)
+ { (void)command; (void)room; (void)rx_hz; return false; }
 diff --git a/core/ui/ui_wiresx.c b/core/ui/ui_wiresx.c
 index 40e84c8..d58f32e 100644
 --- a/core/ui/ui_wiresx.c
@@ -1484,12 +857,12 @@ index 40e84c8..d58f32e 100644
  };
  #endif
 diff --git a/core/ysf/ysf_wiresx.c b/core/ysf/ysf_wiresx.c
-index ab891b3..023c577 100644
+index df001aa..780d8d1 100644
 --- a/core/ysf/ysf_wiresx.c
 +++ b/core/ysf/ysf_wiresx.c
-@@ -362,4 +362,77 @@ bool ysf_wx_rx_reply(ysf_wx_rx *r, ysf_wx_reply *out)
- 	}
- 	return true;
+@@ -273,3 +273,76 @@ lost:
+ 	rx->next = 0;
+ 	return false;
  }
 +
 +// ── The names of the rooms kept ──
@@ -1564,20 +937,21 @@ index ab891b3..023c577 100644
 +	memcpy(e + 3, text, sizeof text);
 +	return true;
 +}
- #endif
 diff --git a/core/ysf/ysf_wiresx.h b/core/ysf/ysf_wiresx.h
-index 77ab142..bfd9833 100644
+index a440f0b..b0d2371 100644
 --- a/core/ysf/ysf_wiresx.h
 +++ b/core/ysf/ysf_wiresx.h
-@@ -136,6 +136,18 @@ bool ysf_wx_rx_frame(ysf_wx_rx *r, const ysf_fich *f, const uint8_t dch[20], con
- // names in place; calling it again gives the same answer.
- bool ysf_wx_rx_reply(ysf_wx_rx *r, ysf_wx_reply *out);
+@@ -55,4 +55,18 @@ bool ysf_wx_directory(uint16_t start, const char *query, uint8_t serial, uint8_t
+ void ysf_wx_get_room(const ysf_wx_rx_t *rx, unsigned index, ysf_wx_room_t *out);
+ bool ysf_wx_rx_frame(ysf_wx_rx_t *rx, const ysf_rx_frame_t *f, ysf_wx_reply_t *reply);
  
-+// ── The names of the rooms a radio keeps (its favorites) ──
++#include <stddef.h>
++
++// ── The names of the rooms a radio keeps (its favorites) ── (this branch's; YSF_WX_FAVS: the most favorites)
 +// One record: byte 0 the layout (1), then YSF_WX_KEPT places of 3 + YSF_WX_NAME_LEN bytes: the room id + 1 in three
 +// bytes, little endian (0: an empty place), and the name padded with zeros. Which rooms are kept is the caller's
 +// list (ids, n of them); a place whose room is not in it is free to take.
-+enum { YSF_WX_KEPT = 7, YSF_WX_NAMES_LEN = 1 + YSF_WX_KEPT * (3 + YSF_WX_NAME_LEN) };
++enum { YSF_WX_NAME_LEN = 16, YSF_WX_ID_LEN = 5, YSF_WX_FAVS = 8, YSF_WX_KEPT = 7, YSF_WX_NAMES_LEN = 1 + YSF_WX_KEPT * (3 + YSF_WX_NAME_LEN) };
 +// A record read from storage, len bytes of it: one that is short or of another layout is emptied
 +void ysf_wx_names_init(uint8_t rec[YSF_WX_NAMES_LEN], int len);
 +// The name kept for room id, "" when none
@@ -1585,8 +959,6 @@ index 77ab142..bfd9833 100644
 +// Keep name for room id, one of the n rooms in ids. True when the record changed and is to be written
 +bool ysf_wx_names_put(uint8_t rec[YSF_WX_NAMES_LEN], uint32_t id, const char *name, const uint32_t *ids, unsigned n);
 +
- #ifdef __cplusplus
- }
  #endif
 diff --git a/docs/feature-matrix.md b/docs/feature-matrix.md
 index d2a5897..da3c406 100644
@@ -1622,83 +994,11 @@ index 0bb6d14..b4da4ca 100644
  | zone scan speed | Page 1: `zone_scan_dwell_25ms`, the last byte reserved after `classic_style` (was `reserved_vfo`), stores `radio_settings_t.zone_scan_dwell_ms` in 25 ms units (1 = 25 ms through 20 = 500 ms). Zero in an older record selects the 25 ms default. Tools > Zone scan speed changes and saves it independently of `rs_scan_dwell_ms`; see [radio-features.md](radio-features.md) 2 |
  | broadcast step | Page 1: `rs_bcast_step`, `radio_settings_t.bcast_step` + 1 (1 = 200 kHz on the odd tenths, 2 = 100 kHz); 0 (never set, or no page 1) = the default, 200 kHz. Settings > Talk & listen > FM broadcast step ([airband-and-broadcast.md](airband-and-broadcast.md) 4.4) |
  | AM airband step | Page 1, appended: `rs_airband_step`, `radio_settings_t.airband_step` + 1 (1 = 25 kHz, 2 = the 8.33 kHz grid); 0 (never set, or an older record) = the default, 25 kHz. Settings > Talk & listen > AM airband step ([airband-and-broadcast.md](airband-and-broadcast.md) 3). Three reserved bytes follow it |
-diff --git a/docs/spec/ysf.md b/docs/spec/ysf.md
-index 5ad9404..3d88c21 100644
---- a/docs/spec/ysf.md
-+++ b/docs/spec/ysf.md
-@@ -348,24 +348,39 @@ choice (`radio_ysf_wx_cancel`); the UI waits 8 s.
- 
- ### 9.4 Screens
- 
--Quick tile 3 on a YSF channel, and a Tools row that is there on a YSF
--channel only, open `wiresx`. Opening it sends nothing; each row sends one
--request.
-+Quick tile 9 (Link) on a YSF channel or in the VFO, the Link key function,
-+and a Tools row that is there on a YSF channel only, open `wiresx`. It is
-+the Link screen of the channel: the rows of a DMR network's
-+([dmr-networks.md](dmr-networks.md)), in the same places. Opening it sends
-+nothing.
- 
--| Row | Request | Then |
-+| Row | Does | Then |
- |---|---|---|
- | 1 Status | DX | the body shows the node and its room |
--| 2 Rooms | ALL from 1 | `wiresx-rooms` |
--| 3 Search rooms | SEARCH, the text typed | `wiresx-rooms` |
--| 4 Connect by ID | CONNECT, the 5 characters typed | the body shows the result |
--| 5 Disconnect | DISCONNECT | the same |
--| 6 Favorites | CATEGORY, the rooms kept | `wiresx-rooms`, without paging |
-+| 2 Directory | nothing sent | `wiresx-directory`; the value is the number of rooms kept |
-+| 3 Dial a number | CONNECT, the 5 digits typed | the body shows the result |
-+| 4 Disconnect | DISCONNECT | the same |
-+
-+`wiresx-directory` is read without a transmission:
-+
-+| Row | Does |
-+|---|---|
-+| Search by name | SEARCH, the text typed, then `wiresx-rooms` |
-+| All rooms | ALL from 1, then `wiresx-rooms` |
-+| A room kept (9.5), by its name | OK: CONNECT, and back to Link. OK held: the room is let go |
-+| Who is there (with a room kept) | CATEGORY, the rooms kept, then `wiresx-rooms` without paging |
- 
- `wiresx-rooms` lists the page: a room's name, id and members. OK on a room
--sends CONNECT and goes back. "Previous page" and "Next page" follow the
--rooms, Next last. Rows 3 and 4 need the text entry screen
-+sends CONNECT and goes back to Link. "Previous page" and "Next page" follow
-+the rooms, Next last. Search and Dial need the text entry screen
- (`CONFIG_CHANNEL_EDIT`).
- 
-+The Link tile shows the room the node last said it is in (a DX or CONNECT
-+answer), else "Node". This is the node's own word, so it carries no mark.
-+It is forgotten when the channel or its frequency changes; it is not
-+refreshed by itself, so a link changed by someone else shows only after
-+Status.
-+
- ### 9.5 Favorites
- 
- A Wires-X category is a list of rooms the radio keeps. The radio names them
-@@ -377,10 +392,12 @@ they are sent as an ALL request's (`01001`), which is a guess.
- 
- | Item | Value |
- |---|---|
--| Rooms kept | 7 (`SETTINGS_WX_FAVS`): what the settings record has room for. One 60-byte request names up to 8 (`YSF_WX_FAVS`) |
--| Stored | `settings_t.wx_fav` ([settings-store.md](settings-store.md) 3), in the order added |
--| Add or remove | OK held on a room in any `wiresx-rooms` page (`ui_svc_wx_fav_toggle`) |
--| Empty list | row 6 sends nothing and says how to add a room |
-+| Rooms kept | 7 (`YSF_WX_KEPT`). One 60-byte request names up to 8 (`YSF_WX_FAVS`) |
-+| Ids stored | Keyed record `0xD0F2` in the codeplug's keyed area (development range), 16 bytes, in the order added: 7 places of 2 bytes (the low 16 bits of the room id + 1, little endian; 0 = no room), one byte with bit 16 of place i in bit i, one byte reserved. Not in `settings_t`: its second page is full |
-+| Names stored | Keyed record `0xD0F1` in the codeplug's keyed area (development range): byte 0 the layout (1), then 7 places of 19 bytes: the room id + 1 in 3 bytes, little endian (0: empty), and 16 bytes of name padded with zeros. Written by the housekeeping task. The ids in the settings say which rooms are kept; a place whose room is no longer kept is free |
-+| A name is taken | When a room is kept from a list, and for a room kept without a name, from any list page that has it (`ui_svc_wx_fav_set_name`). A room without a name shows as "Room" and its id |
-+| Add | OK held on a room in any `wiresx-rooms` page (`ui_svc_wx_fav_toggle`) |
-+| Remove | The same, or OK held on the room in `wiresx-directory` |
- 
- One category, not a Yaesu radio's five.
- 
 diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
-index e554627..f425781 100644
+index d5e73b1..b9062d9 100644
 --- a/docs/user/07-channels-zones-vfo.md
 +++ b/docs/user/07-channels-zones-vfo.md
-@@ -463,22 +463,28 @@ A YSF channel comes from the radio (the VFO: in YSF, open **Channels**, **New ch
+@@ -466,22 +466,28 @@ A YSF channel comes from the radio (the VFO: in YSF, open **Channels**, **New ch
  - **DG-ID** (0-127), **Data type** (V/D-1, Data FR, DN, VW) and **Destination** (up to 10 characters) are in the channel's settings. DG-ID 0 receives every DG-ID. Setting 00 in Quick settings or in the radio's channel editor also sets the transmitted DG-ID to 00. The call signs the radio sends (source, downlink, uplink) are set only from a computer for now (`rfoundry_debug.py radio ysf`).
  - Scan stops on YSF channels and holds on a call you would hear there, at a deviation the radio can receive. Dual watch takes one as A or B.
  
@@ -1753,10 +1053,10 @@ index 04173b0..77a26ba 100644
  
  - Toggle tiles change on one press; cycle tiles (power, timeslot, bandwidth) advance one value per press; value tiles (CC, squelch, tone, brightness, NAC, RAN, DG-ID, talk group) open an inline editor (`NAV_UP`/`NAV_DOWN` or digits, `SELECT` or `QUICK` to close). A digit starts a new value; on the NAC tile Up/Down steps the last digit through A-F. The YSF destination opens the text entry screen.
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index 6878e35..65b6183 100644
+index a2911ab..a3fef03 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -13995,20 +13995,18 @@ static void test_ysf_wiresx(void)
+@@ -14450,20 +14450,18 @@ static void test_ysf_wiresx(void)
  	CHECK(!ui_svc_wx_fav_toggle(100000, &in));
  	CHECK(ui_svc_wx_favs(favs) == 3 && favs[0] == 20021 && favs[1] == 7 && favs[2] == 45678);
  	CHECK(ui_svc_wx_fav_toggle(7, &in) && !in && ui_svc_wx_favs(favs) == 2 && favs[0] == 20021 && favs[1] == 45678);
@@ -1784,10 +1084,10 @@ index 6878e35..65b6183 100644
  	for (uint32_t k = 2; k <= 4; k++)
  		CHECK(ui_svc_wx_fav_toggle(30000 + k, &in) && !in);
 diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
-index 070198d..a2eaf57 100644
+index 5bb1532..30fdddf 100644
 --- a/tests/host/sim/ui_sim.c
 +++ b/tests/host/sim/ui_sim.c
-@@ -2791,6 +2791,42 @@ static unsigned wx_sim_linked;		// the room the node is in, 0: none
+@@ -2861,6 +2861,42 @@ static unsigned wx_sim_linked;		// the room the node is in, 0: none
  static uint32_t wx_sim_favs[YSF_WX_FAVS];	// the favorite rooms' ids, wx_sim_nfav of them
  static uint8_t wx_sim_nfav;
  
@@ -1830,7 +1130,7 @@ index 070198d..a2eaf57 100644
  uint8_t ui_svc_wx_favs(uint32_t ids[YSF_WX_FAVS])
  {
  	memcpy(ids, wx_sim_favs, sizeof wx_sim_favs);
-@@ -2807,7 +2843,7 @@ bool ui_svc_wx_fav_toggle(uint32_t id, bool *in)
+@@ -2877,7 +2913,7 @@ bool ui_svc_wx_fav_toggle(uint32_t id, bool *in)
  			return true;
  		}
  	}
@@ -1839,7 +1139,7 @@ index 070198d..a2eaf57 100644
  		return false;
  	wx_sim_favs[wx_sim_nfav++] = id;
  	*in = true;
-@@ -3506,6 +3542,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
+@@ -3589,6 +3625,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
  	wx_sim_state = RADIO_YSF_WX_IDLE;
  	wx_sim_sent = wx_sim_linked = 0;
  	wx_sim_nfav = 0;
@@ -1848,7 +1148,7 @@ index 070198d..a2eaf57 100644
  	emergency_on = false;
  	sim_foreign = sim_held = false;
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 49883a5..291e54b 100644
+index 32a53af..cbc1d3c 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
 @@ -116,8 +116,10 @@ static const flow_t flows[] = {
@@ -1932,68 +1232,3 @@ index 49883a5..291e54b 100644
  	  "long:ok", "wxfavs=7 toast=Favorites_are_full", 1, false },
  	{ "Wires-X: Tools row on a YSF channel", "dlmode:ysf ok 6", "up ok", "screen=wiresx wxsent=0", 2, false },
  	{ "Wires-X: no Tools row on an FM channel", "", "ok 6", "screen=tools hides=Wires-X", 2, false },
-diff --git a/tests/host/ysfWiresxTest.c b/tests/host/ysfWiresxTest.c
-index b9bba84..74b7971 100644
---- a/tests/host/ysfWiresxTest.c
-+++ b/tests/host/ysfWiresxTest.c
-@@ -278,8 +278,60 @@ static void test_rx(void)
- 	}
- }
- 
-+// The names of the rooms kept: a place per room, reused when its room is let go
-+static void test_names(void)
-+{
-+	uint8_t rec[YSF_WX_NAMES_LEN];
-+	uint32_t ids[YSF_WX_KEPT] = { 21080, 27269, 5 };
-+	char name[YSF_WX_NAME_LEN + 1];
-+
-+	memset(rec, 0xFF, sizeof rec);
-+	ysf_wx_names_init(rec, -1);		// nothing stored
-+	CHECK(rec[0] == 1);
-+	ysf_wx_names_get(rec, 21080, name, sizeof name);
-+	CHECK(name[0] == 0);
-+	CHECK(ysf_wx_names_put(rec, 21080, "AMERICA-LINK", ids, 3));
-+	CHECK(!ysf_wx_names_put(rec, 21080, "AMERICA-LINK", ids, 3));	// the same again: nothing to write
-+	CHECK(ysf_wx_names_put(rec, 5, "A-NAME-OF-16-CHRS-AND-MORE", ids, 3));
-+	CHECK(!ysf_wx_names_put(rec, 40000, "NOT-KEPT", ids, 3));	// not a room kept
-+	CHECK(!ysf_wx_names_put(rec, 27269, "", ids, 3));
-+	ysf_wx_names_get(rec, 21080, name, sizeof name);
-+	CHECK(strcmp(name, "AMERICA-LINK") == 0);
-+	ysf_wx_names_get(rec, 5, name, sizeof name);
-+	CHECK(strcmp(name, "A-NAME-OF-16-CHR") == 0);
-+	ysf_wx_names_get(rec, 5, name, 4);
-+	CHECK(strcmp(name, "A-N") == 0);
-+	ysf_wx_names_get(rec, 27269, name, sizeof name);
-+	CHECK(name[0] == 0);
-+	CHECK(ysf_wx_names_put(rec, 21080, "AMERICA LINK", ids, 3));	// the node renamed it
-+	ysf_wx_names_get(rec, 21080, name, sizeof name);
-+	CHECK(strcmp(name, "AMERICA LINK") == 0);
-+	// Seven rooms kept fill the places; one let go gives its place to the next
-+	for (unsigned i = 0; i < YSF_WX_KEPT; i++) {
-+		ids[i] = 100 + i;
-+		CHECK(ysf_wx_names_put(rec, ids[i], "ROOM", ids, i + 1));
-+	}
-+	ysf_wx_names_get(rec, 21080, name, sizeof name);
-+	CHECK(name[0] == 0);
-+	ids[3] = 99999;
-+	CHECK(ysf_wx_names_put(rec, 99999, "LAST", ids, YSF_WX_KEPT));
-+	ysf_wx_names_get(rec, 99999, name, sizeof name);
-+	CHECK(strcmp(name, "LAST") == 0);
-+	ysf_wx_names_get(rec, 103, name, sizeof name);
-+	CHECK(name[0] == 0);
-+	// Read back as stored; a record of another layout or length is emptied
-+	ysf_wx_names_init(rec, YSF_WX_NAMES_LEN);
-+	ysf_wx_names_get(rec, 99999, name, sizeof name);
-+	CHECK(strcmp(name, "LAST") == 0);
-+	rec[0] = 2;
-+	ysf_wx_names_init(rec, YSF_WX_NAMES_LEN);
-+	ysf_wx_names_get(rec, 99999, name, sizeof name);
-+	CHECK(name[0] == 0 && rec[0] == 1);
-+}
-+
- int main(void)
- {
-+	test_names();
- 	test_requests();
- 	test_category();
- 	test_tx_frames();

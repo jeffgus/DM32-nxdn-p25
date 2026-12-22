@@ -209,7 +209,7 @@ index f624cc0..a63637c 100644
  	return true;
  }
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index 59c0d92..e45751a 100644
+index 7d468c7..0adcbed 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
 @@ -146,6 +146,8 @@ static bool cu_home_dual(const radio_view_t *v, const ui_state_t *s);
@@ -221,7 +221,7 @@ index 59c0d92..e45751a 100644
  #else
  static void cu_compact_palette(void);
  #endif
-@@ -5926,6 +5928,16 @@ static int list_bottom(const ui_state_t *s)
+@@ -5912,6 +5914,16 @@ static int list_bottom(const ui_state_t *s)
  	return s == NULL || s->hints || s->toast ? ui_layout.hint_y : gfx_height();
  }
  
@@ -238,7 +238,7 @@ index 59c0d92..e45751a 100644
  // One line of word-wrapped text: copies into line what fits in max_w pixels (breaking at the last space, or inside a
  // word longer than the line, never shortening), returns where the next line starts
  static const char *wrap_line(const font_t *f, const char *t, int max_w, char *line, size_t cap)
-@@ -5942,7 +5954,7 @@ static const char *wrap_line(const font_t *f, const char *t, int max_w, char *li
+@@ -5928,7 +5940,7 @@ static const char *wrap_line(const font_t *f, const char *t, int max_w, char *li
  		memcpy(line + n, t + n, (size_t)seq);
  		n += seq;
  		line[n] = 0;
@@ -247,7 +247,7 @@ index 59c0d92..e45751a 100644
  			n -= seq;
  			line[n] = 0;
  			break;
-@@ -5971,7 +5983,7 @@ static const char *wrap_line(const font_t *f, const char *t, int max_w, char *li
+@@ -5957,7 +5969,7 @@ static const char *wrap_line(const font_t *f, const char *t, int max_w, char *li
  	while (t[n] && t[n] != '\n' && n < (int)cap - 1) {
  		line[n] = t[n];
  		line[n + 1] = 0;
@@ -256,7 +256,7 @@ index 59c0d92..e45751a 100644
  			break;
  		if (t[n] == ' ')
  			cut = n;
-@@ -6158,6 +6170,11 @@ static int list_body_end(const ui_list_t *l, int y, int y_end)
+@@ -6144,6 +6156,11 @@ static int list_body_end(const ui_list_t *l, int y, int y_end)
  
  bool ui_list_body_fits(const ui_state_t *s, const ui_list_t *l)
  {
@@ -269,7 +269,7 @@ index 59c0d92..e45751a 100644
  	int y = list_top(NULL, NULL, l, false);
  	int y_end = list_body_end(l, y, list_bottom(s));
 diff --git a/docs/spec/ui.md b/docs/spec/ui.md
-index 882c41a..b0c7239 100644
+index 556dc46..cdaed8e 100644
 --- a/docs/spec/ui.md
 +++ b/docs/spec/ui.md
 @@ -22,6 +22,18 @@ talk, chip and activity rows inside rounded cards. Large text uses its existing
@@ -306,10 +306,10 @@ index 6938c85..0585b1d 100644
  ## Regions, top to bottom
  
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index ac10af2..83a0689 100644
+index 951d67e..a374973 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
-@@ -4082,6 +4082,44 @@ static void bubble_checks(void)
+@@ -4111,6 +4111,44 @@ static void bubble_checks(void)
  				}
  			}
  		}

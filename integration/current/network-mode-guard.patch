@@ -1,5 +1,5 @@
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index e5b7fe7..e1245ad 100644
+index 0062e80..5911908 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
 @@ -445,6 +445,7 @@ static void radio_to_settings(const radio_settings_t *s, uint32_t now_ms);
@@ -100,7 +100,7 @@ index 361aad4..1a2dcd4 100644
  | PTT during it | Talks when it is over, if still held |
  | Afterwards | A connect that went out is recorded as asked for; a disconnect as disconnected. A call that was refused changes nothing |
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index b4bc69d..8c2d5f8 100644
+index df59ad3..b09a0a8 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
 @@ -4274,6 +4274,114 @@ static void test_dmr_networks(void)

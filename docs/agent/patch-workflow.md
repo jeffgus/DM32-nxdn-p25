@@ -108,6 +108,16 @@ steps:
    differs between trees.
 7. Full clean `build_current.py`, the full host test list, CI.
 
+On 2026-12-21 (fork 1d8c812, 9 new fork patches incl. its own WIRES-X engine): the trees were made a commit chain
+instead (tag `fork-old`/`fork-new` the fork-only trees, branch `old-chain` one commit per patch, then `git rebase --onto
+fork-new fork-old`), so conflicts resolve as ordinary merges; `.po` conflicts take HEAD and the catalogs are redone at
+the end. Scripts (durable, `pr-work/refit-1d8c812/scripts/`): `catalogs.py` (patches before `i18n-catalogs` keep the
+fork's catalogs; from it on: sync, fill by key and English from the fork's and the old chain's catalogs, sync),
+`regen.py` (each patch as the diff of its tree and the one before; pr1377 section by section), `fixtrees.py` (one
+literal change in every tree from a patch on), `ci_host.sh` (the CI host list). `build_current.py` needs
+`build/current` at the pin: `git checkout -f --detach <pin>` there after working in it. A fork patch applied after our
+series (`voice-mic-agc`) needs a fitted copy.
+
 Conflicts met so far: the fork's M17 ECD original caller against our META re-read (merged in `call_lsf`); the fork's
 Wires-X simulator hook and timers (ours replaces them); spare settings bytes the fork took (`p25_tx_offset_steps`);
 the fork's Factory Classic test (builds with `CONFIG_YSF_WIRESX`, uses our Link screen); test target lists in

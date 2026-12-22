@@ -1,19 +1,21 @@
 diff --git a/boards/dm32/freertos_board.h b/boards/dm32/freertos_board.h
-index 1805681..159ad0a 100644
+index 30ab0d6..a4e6472 100644
 --- a/boards/dm32/freertos_board.h
 +++ b/boards/dm32/freertos_board.h
-@@ -12,6 +12,14 @@
+@@ -12,9 +12,13 @@
  // 1 KB from 34, the talk permit before keying 0.5 KB from 33). The debug link's tasks view reports the least free since
  // start (tasks.heap_min_free)
  #if CONFIG_P25 && CONFIG_NXDN && CONFIG_YSF
+-// Keep the full YSF image's LTO startup path inside the static stack margin.
+-#define START_TASK_STACK        704
+-#define configTOTAL_HEAP_SIZE   (32 * 1024 + 512 + 4 * (START_TASK_STACK - 640))
 +// Every mode with this branch's series, linked with LTO (the DM-32's default, with or without the Kawaii/Bubble UI):
 +// the UI task's deepest path (a menu's crash-report row down to the settings read and the flash driver) needs 84
-+// bytes more than 504 words, the start task is left with 4. 32 more words for the UI, 16 for start, and the heap grows
-+// by as much, so the other tasks keep their headroom
-+#define START_TASK_STACK	656
++// bytes more than 504 words: 32 more words for the UI. The start task takes the fork's 704 words (its YSF budget,
++// dm32-ysf-budget.patch). The heap grows by as much as both, so the other tasks keep their headroom
++#define START_TASK_STACK	704
 +#define UI_TASK_STACK_WORDS	536
-+#define configTOTAL_HEAP_SIZE	(32 * 1024 + 512 + (16 + 32) * 4)
-+#elif CONFIG_P25 && CONFIG_NXDN && CONFIG_YSF
- #define configTOTAL_HEAP_SIZE	(32 * 1024 + 512)
++#define configTOTAL_HEAP_SIZE	(32 * 1024 + 512 + 4 * (START_TASK_STACK - 640) + 32 * 4)
  #else
  // Smaller digital-mode sets can use larger task frames after LTO.
+ // Add space for those stacks while keeping the same heap headroom.
