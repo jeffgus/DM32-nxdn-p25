@@ -1,0 +1,74 @@
+diff --git a/tests/host/netWriteTest.py b/tests/host/netWriteTest.py
+index d3c9712..cd68b26 100644
+--- a/tests/host/netWriteTest.py
++++ b/tests/host/netWriteTest.py
+@@ -542,6 +542,36 @@ def slot_column_check(d):
+             check(why in str(e), f"refused: {e}")
+ 
+ 
++def full_bank_check():
++    """channels(): a full bank's bitmap is all 0xFF, as an erased bank's is; the records tell them apart"""
++    img = bytearray(b"\xff" * 0xB0000)
++
++    class Link:
++        def read_block(self, a):
++            return bytes(img[a:a + nw.PAGE])
++
++    def record(n):
++        bitmap, r = cps_client.channel_addr(n)
++        img[r:r + cps_client.CHANNEL_SIZE] = (b"CH%d" % n).ljust(16, b"\xff") + bytes(cps_client.CHANNEL_SIZE - 16)
++        return bitmap, (n - 1) % 128
++
++    for n in range(1, 257):         # banks 0 and 1 full: their bitmaps stay all 0xFF
++        record(n)
++    # bank 2 (257-384) erased: bitmap and records all 0xFF. Bank 3: channels 385 and 387 only
++    b3, _ = cps_client.channel_addr(385)
++    img[b3:b3 + 16] = bytes(16)
++    for n in (385, 387):
++        bitmap, i = record(n)
++        img[bitmap + i // 8] |= 1 << (i % 8)
++    for bank in range(4, 8):
++        bm, _ = cps_client.channel_addr(bank * 128 + 1)
++        img[bm:bm + 16] = bytes(16)
++    names = nw.channels(Link())
++    check(sorted(names) == list(range(1, 257)) + [385, 387], f"full banks read, the erased one not: {len(names)} channels, "
++          f"{sorted(set(range(1, 388)) - set(names))[:5]} missing")
++    check(names.get(200) == b"CH200" and names.get(387) == b"CH387", f"names from a full bank: {names.get(200)!r}")
++
++
+ def same_line_check(d):
+     """A second line the same as the record before's is the one byte SAME (version 2); the radio reads it back"""
+     recs = []
+@@ -775,6 +805,7 @@ def main():
+         slot_column_check(d)
+         link_check(d)
+         same_line_check(d)
++        full_bank_check()
+     # A list saved with a byte order mark keeps its first entry
+     with tempfile.TemporaryDirectory() as d:
+         bom = os.path.join(d, "bom.txt")
+diff --git a/tools/net_write.py b/tools/net_write.py
+index 7ed7b54..a28413f 100644
+--- a/tools/net_write.py
++++ b/tools/net_write.py
+@@ -851,15 +851,16 @@ def channels(link):
+             n -= k
+         return bytes(b)
+ 
++    # A full bank's bitmap is all 0xFF, as an erased bank's is: what tells them apart is the record, which is all 0xFF
++    # only when erased (the firmware's codeplug.c finds an erased bank by its records too)
+     for bank in range(8):
+         bitmap, first = cps_client.channel_addr(bank * 128 + 1)
+         bits = get(bitmap, 16)
+-        if bits == b"\xff" * 16 and bank:
+-            continue                # an erased bank
+         for i in range(128):
+             if bits[i // 8] & (1 << (i % 8)):
+-                rec = get(first + i * cps_client.CHANNEL_SIZE, 16)
+-                out[bank * 128 + i + 1] = rec.split(b"\xff")[0].split(b"\0")[0]
++                rec = get(first + i * cps_client.CHANNEL_SIZE, cps_client.CHANNEL_SIZE)
++                if rec != b"\xff" * len(rec):
++                    out[bank * 128 + i + 1] = rec[:16].split(b"\xff")[0].split(b"\0")[0]
+     return out
+ 
+ 

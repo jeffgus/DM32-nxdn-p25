@@ -143,6 +143,9 @@ def package(out, source=URL, firmware_dir=ROOT / "dist"):
         # writes it (the reflector lists' modules no longer repeat their server's description)
         git("apply", str(ASSETS / "directories-same-line.patch"))
         subprocess.run(["node", "--test", str(tree / "tests/netdir-same.test.mjs")], check=True)
+        # The fast protocol asks again a request that only reads when no answer came (a byte lost on a serial cable)
+        git("apply", str(ASSETS / "fastlink-retry.patch"))
+        subprocess.run(["node", "--test", str(tree / "tests/fastlink-retry.test.mjs")], check=True)
         # No donation links or outside counters in this branch's editor (the jeffgus site's choice; see its
         # tools/debrand.py): support.js becomes inert, the supporter list and visit counter go
         (tree / "static/js/support.js").write_text("// SPDX-License-Identifier: MIT\n// No donation link after a write.\n"

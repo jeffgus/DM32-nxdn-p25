@@ -645,9 +645,10 @@ def apply_branch_series(tree, dstar=True):
 	run('git', 'apply', '--binary', PATCH_DIR / 'bubble-freq-entry.patch', cwd=tree)
 	# One way to work across the modes (the owner's rule, 2026-12-21): the directory hint, favorites, tile 8 the talk
 	# target, hold 8 talks to what was heard, the Link Status value (common); M17's Link from the common rows with its
-	# list and favorites (m17); one YSF target row, a room saved only when confirmed, the WIRES-X directory order (ysf)
+	# list and favorites (m17); one YSF target row, a room saved only when confirmed, the WIRES-X directory order (ysf);
+	# net_write.py reads a full channel bank (its bitmap all 0xFF, as an erased bank's) (net-write-full-bank)
 	for name in ('ui-consistency-common.patch', 'ui-consistency-m17.patch', 'ui-consistency-ysf.patch',
-	             'ui-consistency-fixes.patch'):
+	             'ui-consistency-fixes.patch', 'net-write-full-bank.patch'):
 		run('git', 'apply', '--binary', PATCH_DIR / name, cwd=tree)
 
 

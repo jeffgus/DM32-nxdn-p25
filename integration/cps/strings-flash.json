@@ -1,0 +1,38 @@
+{
+ "es": {
+  "flash.err.connection_lost": "Se perdió la conexión con la radio. Revisa el cable y que la radio esté encendida, y vuelve a intentarlo.",
+  "flash.err.disconnected": "La radio se desconectó. Revisa el cable y que la radio esté encendida, y vuelve a intentarlo.",
+  "flash.err.gesture": "El navegador muestra la lista de puertos solo justo después de un clic, y este tardó demasiado. Haz clic en el botón otra vez.",
+  "flash.err.no_answer": "La radio no respondió. Verifica que el cable esté bien conectado, que la radio esté encendida y ejecutando RadioFoundry, y que ningún otro programa o pestaña del navegador esté usando la radio. Luego vuelve a intentarlo.",
+  "flash.err.no_device": "No se seleccionó ninguna radio. Vuelve a intentarlo y selecciona la radio en la lista del navegador. Si no aparece, verifica el cable y que la radio esté encendida.",
+  "flash.err.not_allowed": "El navegador no permitió el acceso a la radio. Haz clic de nuevo en el botón.",
+  "flash.err.not_rfoundry": "Algo respondió en este puerto, pero no es RadioFoundry. Es posible que la radio aún ejecute su firmware original u otro firmware, o que se haya elegido el puerto de otro dispositivo.",
+  "flash.err.openfw": "Esta radio ejecuta otro firmware abierto, o una compilación de RadioFoundry sin el enlace de depuración.",
+  "flash.err.port_busy": "El puerto serie de la radio está en uso. Cierra cualquier otro programa que use la radio (el CPS del fabricante, qdmr, otra pestaña de esta página) y vuelve a intentarlo.",
+  "flash.err.port_open": "El puerto de la radio ya está abierto, en otra pestaña u otro programa. Ciérralo y vuelve a intentarlo.",
+  "flash.err.rfoundry_nodebug": "La radio ejecuta la compilación de RadioFoundry recién instalada, pero esa compilación no tiene enlace de depuración. La utilidad de programación de radios necesita el enlace de depuración para comprobar la radio y hacer una copia de seguridad.",
+  "flash.err.security": "El navegador bloqueó el acceso USB. Abre la utilidad de programación de radios mediante HTTPS.",
+  "flash.err.usb_busy": "La conexión USB de la radio está en uso o no está permitida. Cierra cualquier otro programa que use la radio y vuelve a intentarlo. En Windows, el bootloader puede necesitar su controlador; en Linux, el usuario necesita acceso al dispositivo USB.",
+  "flash.err.usb_chip": "El chip USB-serie de este cable aún no funciona en Chrome para Android. Usa un cable con chip FTDI, el puerto USB propio de la radio o una computadora.",
+  "flash.progress.waiting": "Aún esperando la radio ({s} s); un cable o hub USB lento puede tardar un rato.",
+  "flash.stay_on_page": "No cambies a otra aplicación ni dejes que la pantalla se apague mientras haya una transferencia con la radio en curso."
+ },
+ "en": {
+  "flash.err.connection_lost": "The connection to the radio was lost. Check the cable and that the radio is on, then try again.",
+  "flash.err.disconnected": "The radio was disconnected. Check the cable and that the radio is on, then try again.",
+  "flash.err.gesture": "The browser shows the list of ports only right after a click, and this one took too long. Click the button again.",
+  "flash.err.no_answer": "The radio did not respond. Check that the cable is plugged in fully, that the radio is on and running RadioFoundry, and that no other program or browser tab is using the radio. Then try again.",
+  "flash.err.no_device": "No radio was selected. Try again and select the radio in the browser's list. If it is not listed, check the cable and that the radio is on.",
+  "flash.err.not_allowed": "The browser did not allow access to the radio. Click the button again.",
+  "flash.err.not_rfoundry": "Something answered on this port, but not RadioFoundry. The radio may still run its original firmware or another firmware, or another device's port was chosen.",
+  "flash.err.openfw": "This radio runs another open firmware, or a RadioFoundry build without the debug link.",
+  "flash.err.port_busy": "The radio's serial port is in use. Close any other program that uses the radio (the manufacturer's CPS, qdmr, another tab of this page), then try again.",
+  "flash.err.port_open": "The radio's port is already open, in another tab or another program. Close it and try again.",
+  "flash.err.rfoundry_nodebug": "The radio runs the RadioFoundry build just installed, but that build has no debug link. The radio programming utility needs the debug link to check the radio and back it up.",
+  "flash.err.security": "The browser blocked USB access. Open the radio programming utility over HTTPS.",
+  "flash.err.usb_busy": "The radio's USB connection is in use or not permitted. Close any other program that uses the radio, then try again. On Windows the bootloader may need its driver; on Linux your user needs access to the USB device.",
+  "flash.err.usb_chip": "This cable's USB-serial chip doesn't work in Chrome on Android yet. Use a cable with an FTDI chip, the radio's own USB port, or a computer.",
+  "flash.progress.waiting": "Still waiting for the radio ({s} s); a slow cable or USB hub can take a while.",
+  "flash.stay_on_page": "Do not switch to another app or let the screen time out while a radio transfer is active."
+ }
+}
