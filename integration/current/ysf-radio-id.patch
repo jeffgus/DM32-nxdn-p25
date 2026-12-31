@@ -1,0 +1,734 @@
+diff --git a/core/debuglink/debuglink_view_ysf.c b/core/debuglink/debuglink_view_ysf.c
+index a997729..6347f1a 100644
+--- a/core/debuglink/debuglink_view_ysf.c
++++ b/core/debuglink/debuglink_view_ysf.c
+@@ -15,6 +15,8 @@ void debuglink_view_ysf(const radio_view_t *v, dl_text_t *t)
+ 	const radio_ysf_view_t *n = &v->ysf;
+ 	radio_ysf_settings_t s;
+ 	radio_ysf_stats_t c;
++	char rid[RADIO_YSF_RID_LEN + 1];
++	bool weak;
+ 
+ 	// The call heard now, or the last one (on=0: the engine is not running on this channel)
+ 	dl_text(t, "ysf.built=1\nysf.on=%u\nysf.rx=%u\nysf.played=%u\nysf.late=%u\nysf.narrow=%u\n",
+@@ -30,6 +32,9 @@ void debuglink_view_ysf(const radio_view_t *v, dl_text_t *t)
+ 	dl_text(t, "ysf.dt_set=%u\nysf.rx_dgid=%u\nysf.tx_dgid=%u\nysf.dest_set=%s\nysf.src_set=%s\n",
+ 		s.dt, s.rx_dgid, s.tx_dgid, s.dest, s.src);
+ 	dl_text(t, "ysf.down_set=%s\nysf.up_set=%s\n", s.down, s.up);
++	// This radio's radio ID, and whether it is the fallback from the DMR ID and radio name (docs/spec/ysf.md 6)
++	radio_ysf_rid(rid, &weak);
++	dl_text(t, "ysf.rid=%s\nysf.rid_weak=%u\n", rid, weak);
+ 	if (radio_ysf_in_force(&s)) {
+ 		// What the engine runs on: a stored YSF channel's own, else the settings above
+ 		dl_text(t, "ysf.run.dt=%u\nysf.run.rx_dgid=%u\nysf.run.tx_dgid=%u\nysf.run.dest=%s\n",
+diff --git a/core/radio/radio_ysf.c b/core/radio/radio_ysf.c
+index d73f090..d4c7a8c 100644
+--- a/core/radio/radio_ysf.c
++++ b/core/radio/radio_ysf.c
+@@ -16,6 +16,7 @@
+ #include "ysf/ysf_wiresx.h"
+ #include "ysf/ysf_gps.h"
+ #include "ysf/ysf_codeplug.h"
++#include "ysf/ysf_id.h"
+ #include "codeplug/codeplug_modes.h"
+ #include "dmr/ambe/ambeVoice.h"
+ #include "dmr/call/dmr_call.h"
+@@ -81,12 +82,15 @@ static bool rx_audio;
+ static uint32_t rx_calls_base, tx_calls_base, filler_base, rejects_base, frames_base, voice_base;
+ static air_session_stats_t air_base;
+ 
++static void rid_update(void);
++
+ void radio_ysf_init(void)
+ {
+ 	set = defaults;
+ 	quick_mask = 0;
+ 	eng = NULL;
+ 	memset(&wx, 0, sizeof(wx));
++	rid_update();
+ }
+ 
+ void radio_ysf_settings(radio_ysf_settings_t *out)
+@@ -201,24 +205,58 @@ static void params(const channel_t *ch, uint16_t number, ysf_engine_cfg_t *c)
+ 		c->rx_dgid = 0;		// every DG-ID; what is sent stays
+ }
+ 
+-// CSD3 Rem4 identifies the transmitting equipment. Use the board's stable UID
+-// when available. A callsign-derived ID also works on boards without a UID.
+-static void source_radio_id(const char src[10], char id[10])
++// This radio's radio ID (docs/spec/ysf.md 6): made from the chip's factory-unique ID (on the DM-32 the data flash's),
++// else from the DMR ID and radio name, which a copied codeplug shares (weak). Worked out on the radio task only (init,
++// and again at each set-up while it is the fallback, as that follows the codeplug); other tasks copy it under rid_seq
++// (odd while it is written)
++_Static_assert(RADIO_YSF_RID_LEN == YSF_RID_LEN, "one field size");
++static char rid[YSF_RID_LEN + 1];
++static bool rid_weak;
++static volatile uint8_t rid_seq;
++
++static void rid_update(void)
+ {
+-	static const char alphabet[] = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+ 	hal_chip_t chip;
+-	const uint8_t *bytes = (const uint8_t *)src;
+-	unsigned n = 10;
+-	if (board.system && board.system->chip && board.system->chip(&chip) &&
+-	    (chip.uid[0] | chip.uid[1] | chip.uid[2])) {
+-		bytes = (const uint8_t *)chip.uid;
+-		n = sizeof chip.uid;
++	char r[YSF_RID_LEN + 1];
++	bool have = board.system != NULL && board.system->chip != NULL && board.system->chip(&chip) &&
++		    ysf_uid_usable(chip.uid);
++
++	if (have) {
++		ysf_rid_from_uid(chip.uid, r);
++	} else {
++		char name[CODEPLUG_NAME_LEN + 1];
++
++		codeplug_radio_name(name);
++		ysf_rid_fallback(codeplug_dmr_id(), name, r);
+ 	}
+-	uint32_t hash = 2166136261u;
+-	for (unsigned i = 0; i < n; i++)
+-		hash = (hash ^ bytes[i]) * 16777619u;
+-	for (unsigned i = 0; i < 5; i++, hash >>= 5)
+-		id[i] = alphabet[hash & 31u];
++	rid_seq++;
++	memcpy(rid, r, sizeof rid);
++	rid_weak = !have;
++	rid_seq++;
++}
++
++void radio_ysf_rid(char out[RADIO_YSF_RID_LEN + 1], bool *weak)
++{
++	uint8_t seq;
++	bool w;
++
++	do {
++		seq = rid_seq;
++		memcpy(out, rid, RADIO_YSF_RID_LEN + 1);
++		w = rid_weak;
++	} while ((seq & 1u) != 0 || seq != rid_seq);
++	if (weak != NULL)
++		*weak = w;
++}
++
++// A call to everyone (destination ALL, blank or ten asterisks) goes as a Yaesu portable sends it (recorded on the
++// air, docs/spec/ysf.md 4.2): call mode Radio ID, which puts five asterisks and our radio ID (Remarks 4) in the
++// destination on the air (ysf_tx.c). A call to one station keeps its destination and the group call mode
++static void radio_id_call(ysf_engine_cfg_t *c)
++{
++	if (memcmp(c->dest, "ALL       ", YSF_CALLSIGN_LEN) == 0 || memcmp(c->dest, "          ", YSF_CALLSIGN_LEN) == 0 ||
++	    memcmp(c->dest, "**********", YSF_CALLSIGN_LEN) == 0)
++		c->cm = YSF_CM_RADIO_ID;
+ }
+ 
+ static void callsigns_to_cfg(const radio_ysf_settings_t *s, const ysf_identity_t *id, ysf_engine_cfg_t *c)
+@@ -231,7 +269,7 @@ static void callsigns_to_cfg(const radio_ysf_settings_t *s, const ysf_identity_t
+ 	memset(c->rem2, ' ', YSF_CALLSIGN_LEN);
+ 	memset(c->rem3, ' ', YSF_CALLSIGN_LEN);
+ 	memset(c->rem4, ' ', YSF_CALLSIGN_LEN);
+-	source_radio_id(c->src, c->rem4);
++	memcpy(c->rem4, rid, YSF_RID_LEN);	// (Remarks 4 is five characters on the air)
+ }
+ 
+ static void params_quick(ysf_engine_cfg_t *c)
+@@ -249,6 +287,8 @@ static void params_channel(const channel_t *ch, uint16_t number, ysf_engine_cfg_
+ 	ysf_conv_cfg_t cc;
+ 
+ 	memset(c, 0, sizeof(*c));
++	if (rid_weak || rid[0] == '\0')
++		rid_update();		// the fallback follows the codeplug
+ 	c->silence = dmr_ambe_silence;
+ 	c->cm = YSF_CM_GROUP;
+ 	c->mr = YSF_MR_DIRECT;
+@@ -264,6 +304,7 @@ static void params_channel(const channel_t *ch, uint16_t number, ysf_engine_cfg_
+ 		ysf_callsign_pack(cc.conv.dest, (uint8_t *)c->dest);
+ 		callsigns_to_cfg(NULL, &cc.id, c);
+ 		params_quick(c);
++		radio_id_call(c);
+ 		return;
+ 	}
+ 	c->dt = set.dt;
+@@ -275,6 +316,7 @@ static void params_channel(const channel_t *ch, uint16_t number, ysf_engine_cfg_
+ 	ysf_identity_load(&cc.id);
+ 	callsigns_to_cfg(&set, &cc.id, c);
+ 	params_quick(c);
++	radio_id_call(c);
+ }
+ 
+ // ── Voice: the DMR side's voice path (ambeVoice.h), its sink on receive and its source on transmit. The hooks run in
+diff --git a/core/radio/radio_ysf.h b/core/radio/radio_ysf.h
+index 6cf400b..06bb93a 100644
+--- a/core/radio/radio_ysf.h
++++ b/core/radio/radio_ysf.h
+@@ -107,6 +107,10 @@ bool radio_ysf_take(channel_t *ch);
+ // The board's provider receives channel ch at number (0: the VFO) at its deviation (a stored channel's own, else the
+ // settings'): what scan and dual watch visit
+ bool radio_ysf_receives(const channel_t *ch, uint16_t number);
++// This radio's YSF radio ID (docs/spec/ysf.md 6): five characters 0-9, A-Z and a NUL. weak (may be NULL): it is the
++// fallback from the DMR ID and radio name, as a radio without a readable unique ID has. Any task
++#define RADIO_YSF_RID_LEN 5
++void radio_ysf_rid(char out[RADIO_YSF_RID_LEN + 1], bool *weak);
+ void radio_ysf_settings(radio_ysf_settings_t *out);		// any task
+ void radio_ysf_set_settings(const radio_ysf_settings_t *s);	// radio task (RREQ_YSF_SET)
+ 
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index b0b1880..f53cb00 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -4052,6 +4052,11 @@ msgctxt "ABOUT_BODY_DATE"
+ msgid "Date: "
+ msgstr "Fecha: "
+ 
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_YSF_RID"
++msgid "YSF RID: "
++msgstr "RID de YSF: "
++
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_BODY_LICENSE"
+ msgid "License: "
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index 29a60e5..3852ac8 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -4052,6 +4052,11 @@ msgctxt "ABOUT_BODY_DATE"
+ msgid "Date: "
+ msgstr "Date : "
+ 
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_YSF_RID"
++msgid "YSF RID: "
++msgstr "RID YSF : "
++
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_BODY_LICENSE"
+ msgid "License: "
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index ea85e92..5ef124d 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -4052,6 +4052,11 @@ msgctxt "ABOUT_BODY_DATE"
+ msgid "Date: "
+ msgstr "Data: "
+ 
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_YSF_RID"
++msgid "YSF RID: "
++msgstr "RID YSF: "
++
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_BODY_LICENSE"
+ msgid "License: "
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index 801544b..be23137 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -4054,6 +4054,11 @@ msgctxt "ABOUT_BODY_DATE"
+ msgid "Date: "
+ msgstr "日期： "
+ 
++#: core/ui/ui_menus.c
++msgctxt "ABOUT_BODY_YSF_RID"
++msgid "YSF RID: "
++msgstr "YSF RID： "
++
+ #: core/ui/ui_menus.c
+ msgctxt "ABOUT_BODY_LICENSE"
+ msgid "License: "
+diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
+index 2748362..b07d6bf 100644
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -7407,9 +7407,10 @@ static const char *const about_third[][2] = RFOUNDRY_ABOUT_THIRD_PARTY;
+ static uint16_t about_first;	// first line shown
+ static uint16_t about_max;	// the largest first line (from the last draw)
+ 
+-// The text's bytes: the two lists make generated, this build's font lines, and 296 for the rest (the version lines,
+-// the labels, and 35 for a translation's longer ones). A fixed size cut the last lines off where the lists are long
+-#define ABOUT_TEXT_MAX (296u + RFOUNDRY_ABOUT_LIST_BYTES + (CONFIG_FONT_AA ? 32u : 0u) + (CONFIG_LANG_ZH ? 48u : 0u))
++// The text's bytes: the two lists make generated, this build's font lines, 40 for the YSF radio ID line and 296 for
++// the rest (the version lines, the labels, and 35 for a translation's longer ones). A fixed size cut the last lines
++// off where the lists are long
++#define ABOUT_TEXT_MAX (296u + (CONFIG_YSF ? 40u : 0u) + RFOUNDRY_ABOUT_LIST_BYTES + (CONFIG_FONT_AA ? 32u : 0u) + (CONFIG_LANG_ZH ? 48u : 0u))
+ 
+ static const char *about_text(void)
+ {
+@@ -7445,6 +7446,18 @@ static const char *about_text(void)
+ 	sb_str(&b, TR(BODY_RADIO, "Radio: "));
+ 	sb_str(&b, board.name);
+ 	sb_chr(&b, '\n');
++#if CONFIG_YSF
++	{
++		// This radio's YSF radio ID (docs/spec/ysf.md 6), "?" after it when it is the weak fallback
++		char rid[RADIO_YSF_RID_LEN + 1];
++		bool weak;
++
++		ui_svc_ysf_rid(rid, &weak);
++		sb_str(&b, TR(ABOUT_BODY_YSF_RID, "YSF RID: "));
++		sb_str(&b, rid);
++		sb_str(&b, weak ? "?\n" : "\n");
++	}
++#endif
+ 	sb_str(&b, TR(ABOUT_BODY_LICENSE, "License: "));
+ 	sb_str(&b, "MIT, (c) 2026 The RadioFoundry Authors\n");
+ 	// The authors (the copyright line above) are everyone who has contributed: too many to list here, so the page
+diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
+index f46fe42..a4cb540 100644
+--- a/core/ui/ui_svc.h
++++ b/core/ui/ui_svc.h
+@@ -112,6 +112,8 @@ bool ui_svc_nxdn_trunk(uint8_t mode);
+ bool ui_svc_ysf_destination(const char *dest);
+ bool ui_svc_ysf_dt(uint8_t dt);
+ #if CONFIG_YSF
++// This radio's YSF radio ID (radio_ysf_rid); weak: the fallback from the DMR ID and radio name
++void ui_svc_ysf_rid(char out[RADIO_YSF_RID_LEN + 1], bool *weak);
+ void ui_svc_ysf_wx_info(radio_ysf_wx_view_t *out);
+ bool ui_svc_ysf_rooms(uint16_t start, const char *query, uint32_t rx_hz);
+ bool ui_svc_ysf_room(uint8_t sequence, unsigned index, ysf_wx_room_t *out);
+diff --git a/core/ui/ui_svc_radio.c b/core/ui/ui_svc_radio.c
+index 7594b3e..b8bf8d2 100644
+--- a/core/ui/ui_svc_radio.c
++++ b/core/ui/ui_svc_radio.c
+@@ -342,6 +342,13 @@ bool ui_svc_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz)
+ #endif
+ }
+ 
++#if CONFIG_YSF
++void ui_svc_ysf_rid(char out[RADIO_YSF_RID_LEN + 1], bool *weak)
++{
++	radio_ysf_rid(out, weak);
++}
++#endif
++
+ bool ui_svc_ysf_dt(uint8_t dt)
+ {
+ #if CONFIG_YSF
+diff --git a/core/ysf/ysf_id.c b/core/ysf/ysf_id.c
+new file mode 100644
+index 0000000..afab632
+--- /dev/null
++++ b/core/ysf/ysf_id.c
+@@ -0,0 +1,52 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The RadioFoundry Authors
++// The YSF radio ID (ysf_id.h, docs/spec/ysf.md 6). Taken from RadioFoundry main 9fe59ad1; the code is unchanged
++#include "ysf/ysf_id.h"
++
++// One 32-bit word folded into the hash with a full avalanche: every input bit moves about half the output bits, so
++// IDs that differ in one bit (neighboring parts of one wafer) give unrelated RIDs
++static uint32_t mix(uint32_t h, uint32_t w)
++{
++	h ^= w;
++	h *= 0x85EBCA6Bu;
++	h ^= h >> 13;
++	h *= 0xC2B2AE35u;
++	h ^= h >> 16;
++	return h;
++}
++
++static void to_rid(uint32_t h, char out[YSF_RID_LEN + 1])
++{
++	static const char digit[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
++
++	h %= YSF_RID_SPACE;
++	for (int8_t i = YSF_RID_LEN - 1; i >= 0; i--) {
++		out[i] = digit[h % 36u];
++		h /= 36u;
++	}
++	out[YSF_RID_LEN] = '\0';
++}
++
++void ysf_rid_from_uid(const uint32_t uid[3], char out[YSF_RID_LEN + 1])
++{
++	uint32_t h = 0x9E3779B9u;	// a fixed start, so a zero word still moves the hash
++
++	for (uint8_t i = 0; i < 3; i++)
++		h = mix(h, uid[i]);
++	to_rid(mix(h, 3u), out);	// the length last, as a hash of a fixed-size key
++}
++
++bool ysf_uid_usable(const uint32_t uid[3])
++{
++	return !(uid[0] == 0 && uid[1] == 0 && uid[2] == 0) &&
++	       !(uid[0] == 0xFFFFFFFFu && uid[1] == 0xFFFFFFFFu && uid[2] == 0xFFFFFFFFu);
++}
++
++void ysf_rid_fallback(uint32_t dmr_id, const char *callsign, char out[YSF_RID_LEN + 1])
++{
++	uint32_t h = mix(0x7F4A7C15u, dmr_id);
++
++	for (; callsign && *callsign; callsign++)
++		h = mix(h, (uint8_t)*callsign);
++	to_rid(h, out);
++}
+diff --git a/core/ysf/ysf_id.h b/core/ysf/ysf_id.h
+new file mode 100644
+index 0000000..4e1c6ce
+--- /dev/null
++++ b/core/ysf/ysf_id.h
+@@ -0,0 +1,25 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The RadioFoundry Authors
++// The radio ID (RID) of YSF (docs/spec/ysf.md 6): five characters 0-9, A-Z that every transmission
++// carries, by which repeaters, rooms and other radios tell one radio from another. Two radios with the same RID look
++// like one, so it MUST differ from radio to radio. It is made here from the MCU's factory-unique ID and nothing
++// else: never stored in the codeplug (codeplugs are copied between radios) and never set by hand.
++#ifndef RFOUNDRY_YSF_ID_H
++#define RFOUNDRY_YSF_ID_H
++
++#include <stdbool.h>
++#include <stdint.h>
++
++#define YSF_RID_LEN	5
++#define YSF_RID_SPACE	60466176u	// 36^5 different RIDs
++
++// The RID of a radio whose MCU has the 96-bit unique ID uid (hal_chip_t.uid): the same on every start, spread
++// evenly over the 36^5 values, so two radios share one with a chance of 1 in 60 million
++void ysf_rid_from_uid(const uint32_t uid[3], char out[YSF_RID_LEN + 1]);
++// Whether uid is one (not all zero or all ones, as a part without the ID reads)
++bool ysf_uid_usable(const uint32_t uid[3]);
++// The fallback for a radio without a usable unique ID: from its DMR ID and callsign, so it is only as unique as
++// they are. The radio core says so where it shows the RID
++void ysf_rid_fallback(uint32_t dmr_id, const char *callsign, char out[YSF_RID_LEN + 1]);
++
++#endif
+diff --git a/core/ysf/ysf_tx.c b/core/ysf/ysf_tx.c
+index d67390f..7bd4a31 100644
+--- a/core/ysf/ysf_tx.c
++++ b/core/ysf/ysf_tx.c
+@@ -111,6 +111,13 @@ static unsigned voice_off(uint8_t dt, unsigned b)
+ // but is not the wire representation used by Yaesu radios.
+ static void dest_unit(const ysf_tx_config *c, uint8_t out[10])
+ {
++	// A Radio-ID call to everyone (recorded from a Yaesu portable, docs/spec/ysf.md 4.2): five asterisks and the
++	// sender's radio ID, which Remarks 4 carries too
++	if (c->cm == YSF_CM_RADIO_ID) {
++		memset(out, '*', 5);
++		memcpy(out + 5, c->rem4, 5);
++		return;
++	}
+ 	memcpy(out, c->dest, 10);
+ 	if (c->cm == YSF_CM_GROUP &&
+ 	    (!memcmp(out, "ALL       ", 10) || !memcmp(out, "          ", 10)))
+diff --git a/docs/spec/ysf.md b/docs/spec/ysf.md
+index a42d732..7a7b592 100644
+--- a/docs/spec/ysf.md
++++ b/docs/spec/ysf.md
+@@ -368,3 +368,40 @@ Not checked: against a Yaesu radio or a hotspot, in either direction. The
+ host tests encode and decode with this code and with a transcription of
+ YSFGateway's reading (`tests/host/ysfGpsTest.c`), and pass positions both
+ ways through the radio core (`test_ysf_position`).
++
++## 11. The radio ID
++
++Code: `core/ysf/ysf_id.c` (RadioFoundry main 9fe59ad1, MIT, unchanged), `core/radio/radio_ysf.c` (`rid_update`,
++`radio_ysf_rid`, `radio_id_call`), `core/ysf/ysf_tx.c` (`dest_unit`).
++
++**What a Yaesu portable sends.** Recorded on the air from a Yaesu FT2D (three sessions, simplex and through a
++repeater, `docs/ysf-capture.md` in the series repository) in every DN voice call and in its Data FR bursts:
++
++| Field | Content |
++|---|---|
++| FICH CM | 1, Radio ID |
++| FICH CS | 2 |
++| Destination (header and terminator CSD1, DN FN 0) | five asterisks, then the radio's 5-character ID |
++| Remarks 1-3 (DN FN 4, FN 5's first half) | spaces |
++| Remarks 4 (DN FN 5's second half) | the radio ID |
++| DN FN 6 | the status record of 10 (byte 0 counting up by one per transmission) |
++
++The FT2D's ID has upper and lower case letters and digits. Its FN 6 record carries its own model code (`0x28`); this
++firmware keeps the fork's `0x2B` (section 10), the code RadioFoundry sends too.
++
++**What this firmware sends.** A call to everyone (destination `ALL`, blank or ten asterisks) is a Radio-ID call
++laid out as above: `radio_id_call` sets CM 1, and `dest_unit` puts five asterisks and Remarks 4's ID in the
++destination of the header, the terminator and DN FN 0 (V/D mode 1: FN 0's CSD1). Remarks 4 carries the ID in every
++call. A call with another destination keeps it and the group call mode. The destination the user set stays as it
++is in the settings (`radio_ysf_in_force` shows `ALL`). A Wires-X request (a Data FR burst, section 5) stays a group
++call with ten asterisks: real nodes answer it (`docs/ysf-capture.md`).
++
++**How the ID is made.** From the chip's 96-bit unique ID (`hal_chip_t.uid`; on the DM-32 the data flash's factory
++ID, `platform/hrc7000/flash_spi0.c`), hashed with full avalanche into one of 36^5 values, written as five
++characters 0-9, A-Z (`ysf_rid_from_uid`). Two radios share one with a chance of 1 in 60 million. It is never stored
++in the codeplug and can't be set: a copied codeplug would copy it. A radio whose chip gives no usable ID (none, all
++zeros or all ones) makes it from its DMR ID and radio name (`ysf_rid_fallback`), which a copied codeplug shares:
++that one is "weak", and is worked out again at each channel set-up, so it follows the codeplug.
++
++**Where it shows.** Settings > About, "YSF RID: " and the ID, a `?` after a weak one; the debug link's `ysf.rid`
++and `ysf.rid_weak`.
+diff --git a/docs/user/07-channels-zones-vfo.md b/docs/user/07-channels-zones-vfo.md
+index e54cd52..cdcafad 100644
+--- a/docs/user/07-channels-zones-vfo.md
++++ b/docs/user/07-channels-zones-vfo.md
+@@ -479,6 +479,13 @@ Host tested only: it has not been tried on air against a real YSF radio yet.
+ - It hears voice calls on every DG-ID, to every destination. Data calls are dropped for now.
+ - Home shows the source call sign when it has been decoded during a YSF reception, including in Large Text.
+ - By default, PTT sends DN voice to ALL with DG-ID 0 and normal deviation, using the configured source call sign.
++- Every transmission carries the radio's own **radio ID**: five letters and digits that repeaters, nodes and other
++  radios use to tell one radio from another. The radio makes it from its chip's factory serial number, so it is
++  the same on every start and different from every other radio's; it can't be set or copied with a codeplug.
++  **Settings > My radio > About** shows it ("YSF RID"). A call to ALL goes out as a Yaesu radio sends one, with the
++  radio ID as its destination; a call to one station keeps that station as the destination. A radio that can't
++  read a serial number makes the ID from its DMR ID and radio name instead and shows a **?** after it: two radios
++  with the same codeplug then share one.
+ - Home and **Quick → 4 Mode** show a single **YSF** mode. Home also shows what PTT calls and the DG-ID and data type.
+   During a call it shows who calls and where, or why the call isn't played.
+ - **Quick → 3 DT** cycles **V/D-1**, **DN** and **VW**. VW is offered when full-rate voice is built in.
+diff --git a/docs/user/17-settings.md b/docs/user/17-settings.md
+index 27a4bd7..9c22e26 100644
+--- a/docs/user/17-settings.md
++++ b/docs/user/17-settings.md
+@@ -227,7 +227,7 @@ The digital identity rows appear for modes included in the build. IDs and callsi
+ 
+ | Item | What it does |
+ |---|---|
+-| About | One line each: Firmware ("RadioFoundry"), Release (the release name, such as v26.11; not shown for a build between releases), Build (the commit it was built from), Date (the commit's date, or the build's for a build with local changes) and Radio (the radio model). Then RadioFoundry's license (MIT), its maintainers, where its contributors are listed, and the license of each other part: the third-party libraries and the AMBE+2 codec. The codec shows as "stock": it comes from your radio's own firmware and isn't part of RadioFoundry. The page is text in small print, with nothing cut short and no status bar. The status bar comes back during a call. **Up**, **Down** or the knob scroll a page longer than the screen |
++| About | One line each: Firmware ("RadioFoundry"), Release (the release name, such as v26.11; not shown for a build between releases), Build (the commit it was built from), Date (the commit's date, or the build's for a build with local changes), Radio (the radio model) and, on a radio with YSF, YSF RID (its YSF radio ID, with a **?** after it when the radio made it from its DMR ID and radio name: [YSF in the VFO](07-channels-zones-vfo.md#ysf-in-the-vfo)). Then RadioFoundry's license (MIT), its maintainers, where its contributors are listed, and the license of each other part: the third-party libraries and the AMBE+2 codec. The codec shows as "stock": it comes from your radio's own firmware and isn't part of RadioFoundry. The page is text in small print, with nothing cut short and no status bar. The status bar comes back during a call. **Up**, **Down** or the knob scroll a page longer than the screen |
+ | Codeplug | Where the channels come from (built-in or from the CPS), the number of zones and channels |
+ | Diagnostics | The diagnostics page (also **OK**, **6**, **7**) |
+ | Backlight tests | Only in builds with `CONFIG_BACKLIGHT_TEST` ([Build configuration](../build-config.md)): a bench tool for measuring the backlight, in English only. **OK** steps through the pages the radio supports. **Compare value**: the knob steps 1, **Up** / **Down** 50 (1 on a radio whose channel knob has end stops), digits type a value (it applies when it has as many digits as the maximum; **#** applies a shorter one, **Back** deletes a digit), **\*** changes the PWM rate, holding **OK** switches to full and back; it shows the duty and the on and off time each period. **Brightness**: 0 to 100 % in steps of 10, kept as the Brightness setting (10 % for 0). **PWM rate**: the rates the radio has, at that brightness; the standard rate again on leaving. How to use them: [Backlight curve](../testing/backlight-curve.md) |
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 7190474..ed4ad64 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -161,7 +161,7 @@ nxdnEngineTestScramble: nxdnEngineTest.c $(CORE)/nxdn/nxdn_engine.c $(NXDN) $(SC
+ 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_NXDN=1 -DCONFIG_AIR_AES=1 -DCONFIG_NXDN_SCRAMBLER=1 -o $@ nxdnEngineTest.c $(CORE)/nxdn/nxdn_engine.c $(NXDN) $(SCRAMBLE) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC) -lm
+ 
+ # YSF frames, their FEC and voice, and the engine on two made-up providers (core/ysf)
+-YSF     := $(CORE)/ysf/ysf_frame.c $(CORE)/ysf/ysf_voice.c $(CORE)/ysf/ysf_rx.c $(CORE)/ysf/ysf_tx.c $(CORE)/ysf/ysf_wiresx.c $(CORE)/ysf/ysf_gps.c $(CORE)/dmr/ambe/ambeFec.c
++YSF     := $(CORE)/ysf/ysf_frame.c $(CORE)/ysf/ysf_voice.c $(CORE)/ysf/ysf_rx.c $(CORE)/ysf/ysf_tx.c $(CORE)/ysf/ysf_wiresx.c $(CORE)/ysf/ysf_gps.c $(CORE)/ysf/ysf_id.c $(CORE)/dmr/ambe/ambeFec.c
+ TESTS   += ysfTest ysfEngineTest
+ ysfTest: ysfTest.c $(YSF) $(FEC) $(wildcard $(CORE)/ysf/*.h) $(CORE)/dmr/ambe/ambeFec.h
+ 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_YSF=1 -o $@ ysfTest.c $(YSF) $(FEC)
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index d69eadf..0cddc0f 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -672,8 +672,22 @@ static bool far_on_air(void) { return false; }
+ static uint8_t replay_storage[AMBE_REPLAY_BYTES];
+ #endif
+ 
++// The chip's unique ID (hal_system_t.chip): none until a test gives one (test_ysf_radio_id)
++static bool fake_uid_have;
++static uint32_t fake_uid[3];
++static bool fake_chip(hal_chip_t *c)
++{
++	if (!fake_uid_have)
++		return false;
++	memset(c, 0, sizeof *c);
++	memcpy(c->uid, fake_uid, sizeof fake_uid);
++	return true;
++}
++static const hal_system_t fake_system = { .chip = fake_chip };
++
+ const board_t board = {
+ 	.name = "fake",
++	.system = &fake_system,
+ 	.hwopts = fake_hwopts,
+ 	.hwopt_count = 1,
+ 	.caps = CAP_GPS | (CONFIG_AM_RX ? CAP_AM_RX : 0),
+@@ -12255,6 +12269,7 @@ static bool yfar_imbe(uint8_t imbe[FEC_IMBE88_BYTES], void *ctx)
+ 
+ // The far radio's data units: the position message it sends (yfar_gps_tx), and what it hears of ours
+ #include "ysf/ysf_gps.h"
++#include "ysf/ysf_id.h"
+ static uint8_t yfar_gps_tx[YSF_GPS_LEN], yfar_gps_rx[2 * YSF_GPS_LEN];
+ static unsigned yfar_units, yfar_unit_len;
+ static void yfar_data(void *ctx, unsigned index, const uint8_t *data, unsigned len)
+@@ -15682,6 +15697,65 @@ static void test_ysf_position(void)
+ 	position_set_cfg(&pc, now);
+ 	cp_radio_name = "";
+ }
++
++// The radio ID (docs/spec/ysf.md 4.2, 6): from the chip's unique ID, else the weak fallback from the DMR ID and
++// radio name; a call to everyone goes as a Yaesu portable sends one: call mode Radio ID, "*****" and the radio ID as
++// the destination, the radio ID in Remarks 4. A call to one station keeps its destination and the group call mode
++static void ysf_rid_call(const char *dest, char rid[RADIO_YSF_RID_LEN + 1], bool *weak)
++{
++	setup_codeplug();
++	cp_radio_name = "Q0RID";
++	add(3, "YSF rid", 446100000, RADIO_MODE_DMR, false, 2);
++	ysf_conv_t conv = { .dt = YSF_DT_VD_MODE2 };
++	strcpy(conv.dest, dest);
++	CHECK(ysf_conv_save(3, &chans[3], &conv));
++	start();
++	sm.set.talk_permit = false;
++	req(RREQ_ZONE_POS, 2);
++	run(100);
++	CHECK(sm.view.ch.mode == RADIO_MODE_YSF && radio_ysf_running());
++	radio_ysf_rid(rid, weak);
++	yfar_begin(YSF_DT_VD_MODE2);
++	aud.feed = aud.feed_signal = true;
++	req(RREQ_PTT, 1);
++	run(1500);
++	req(RREQ_PTT, 0);
++	run(800);
++	CHECK(yfar.view.rx_calls == 1);
++	yfar_stop();
++	aud.feed = aud.feed_signal = false;
++}
++
++static void test_ysf_radio_id(void)
++{
++	char rid[RADIO_YSF_RID_LEN + 1], want[YSF_RID_LEN + 1], dest[YSF_CALLSIGN_LEN + 1];
++	bool weak;
++
++	// No unique ID: the fallback, marked weak
++	fake_uid_have = false;
++	ysf_rid_call("ALL", rid, &weak);
++	ysf_rid_fallback(codeplug_dmr_id(), "Q0RID", want);
++	CHECK(weak && strcmp(rid, want) == 0);
++	CHECK(yfar.view.rx.fich.cm == YSF_CM_RADIO_ID);
++	// The chip's ID: the same RID on every start, not weak
++	fake_uid_have = true;
++	fake_uid[0] = 0x12345678u, fake_uid[1] = 0x9ABCDEF0u, fake_uid[2] = 0x0F1E2D3Cu;
++	ysf_rid_call("ALL", rid, &weak);
++	ysf_rid_from_uid(fake_uid, want);
++	CHECK(!weak && strcmp(rid, want) == 0 && strlen(rid) == YSF_RID_LEN);
++	strcpy(dest, "*****");
++	strcat(dest, rid);
++	CHECK(yfar.view.rx.fich.cm == YSF_CM_RADIO_ID && strcmp(yfar.view.rx.dest, dest) == 0);
++	CHECK(strcmp(yfar.view.rx.rem4, rid) == 0 && yfar.view.rx.rem3[0] == '\0');
++	ysf_rid_call("", rid, &weak);		// a blank destination is everyone too
++	CHECK(yfar.view.rx.fich.cm == YSF_CM_RADIO_ID && strcmp(yfar.view.rx.dest, dest) == 0);
++	// A call to one station: its destination, the group call mode; the radio ID still in Remarks 4
++	ysf_rid_call("Q0DST", rid, &weak);
++	CHECK(yfar.view.rx.fich.cm == YSF_CM_GROUP && strcmp(yfar.view.rx.dest, "Q0DST") == 0);
++	CHECK(strcmp(yfar.view.rx.rem4, rid) == 0);
++	fake_uid_have = false;
++	cp_radio_name = "";
++}
+ #endif
+ 
+ 
+@@ -18292,6 +18366,7 @@ int main(int argc, char **argv)
+ #endif
+ #if CONFIG_POSITION && CONFIG_DMR_GPS && CONFIG_YSF && CONFIG_P25 && CONFIG_IMBE
+ 	test_ysf_position();
++	test_ysf_radio_id();
+ #endif
+ #if CONFIG_POSITION && CONFIG_DMR_GPS && CONFIG_P25 && CONFIG_IMBE
+ 	test_p25_position();
+diff --git a/tests/host/sim/ui_sim.c b/tests/host/sim/ui_sim.c
+index 70ad8ac..06f08dc 100644
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -3374,6 +3374,16 @@ bool ui_svc_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz)
+ #endif
+ #endif
+ 
++#if CONFIG_YSF
++// A sample radio ID (Q, as sample call signs): the simulator has no chip
++void ui_svc_ysf_rid(char out[RADIO_YSF_RID_LEN + 1], bool *weak)
++{
++	memcpy(out, "Q7R2Z", RADIO_YSF_RID_LEN + 1);
++	if (weak != NULL)
++		*weak = false;
++}
++#endif
++
+ bool ui_svc_ysf_dt(uint8_t dt)
+ {
+ #if CONFIG_YSF
+diff --git a/tests/host/ysfTest.c b/tests/host/ysfTest.c
+index 71989ad..139961f 100644
+--- a/tests/host/ysfTest.c
++++ b/tests/host/ysfTest.c
+@@ -17,6 +17,7 @@
+ #include "air/air_syms.h"
+ #include "ysf/ysf_tx.h"
+ #include "ysf/ysf_voice.h"
++#include "ysf/ysf_id.h"
+ #include "dmr/ambe/ambeFec.h"
+ 
+ static int failures, checks;
+@@ -515,6 +516,27 @@ static void testTxGroupDest(void)
+ 	unsigned len = 0;
+ 	CHECK(ysf_tx_frame_build(&c, 0, frame) && ysf_frame_decode(frame, &f, dch, NULL, &len) &&
+ 	      len == 20 && !memcmp(dch, "ALL       SRC       ", 20), "individual destination unchanged");
++
++	// A Radio-ID call, as a Yaesu portable sends it (docs/spec/ysf.md 4.2): the FICH says Radio ID; the
++	// destination is five asterisks and Remarks 4's radio ID in the header, the terminator and DN's FN 0; FN 5
++	// carries Remarks 3 (spaces) and 4
++	make_tx_cfg(&c, YSF_DT_VD_MODE2);
++	c.data = NULL;
++	c.voice = NULL;
++	c.cm = YSF_CM_RADIO_ID;
++	memcpy(c.dest, "ALL       ", 10);
++	memset(c.rem3, ' ', 10);
++	memcpy(c.rem4, "Q7R2Z     ", 10);
++	unsigned total = ysf_tx_total_frames(&c);
++	for (unsigned fn = 0; fn < total; fn += total - 1) {
++		CHECK(ysf_tx_frame_build(&c, fn, frame) && ysf_frame_decode(frame, &f, dch, NULL, &len) &&
++		      f.cm == YSF_CM_RADIO_ID && len == 20 && !memcmp(dch, "*****Q7R2ZSRC       ", 20),
++		      "radio-ID CSD1 frame %u", fn);
++	}
++	CHECK(ysf_tx_frame_build(&c, 1, frame) && ysf_frame_decode(frame, &f, dch, NULL, &len) && f.fn == 0 &&
++	      len == 10 && !memcmp(dch, "*****Q7R2Z", 10), "radio-ID DN FN 0");
++	CHECK(ysf_tx_frame_build(&c, 6, frame) && ysf_frame_decode(frame, &f, dch, NULL, &len) && f.fn == 5 &&
++	      len == 10 && !memcmp(dch, "     Q7R2Z", 10), "radio-ID DN FN 5");
+ }
+ 
+ // Yaesu Tables 4-3/4-4 and Figure 4-20: voice-only calls rotate through just
+@@ -691,6 +713,53 @@ static void testVoiceDn(void)
+ 	}
+ }
+ 
++// ── The radio ID: the same every start, different between radios, every value as likely (ysf_id.h). From
++// RadioFoundry main 9fe59ad1 (MIT), the fallback's sample call sign changed ──
++static int cmp_rid(const void *a, const void *b)
++{
++	return memcmp(a, b, YSF_RID_LEN);
++}
++
++static void testRid(void)
++{
++	static char ids[100000][YSF_RID_LEN + 1];
++	uint32_t uid[3] = { 0x12345678, 0x9ABCDEF0, 0x0F1E2D3C }, near[3];
++	char a[YSF_RID_LEN + 1], b[YSF_RID_LEN + 1];
++	unsigned same = 0, bad_chars = 0, diff_bits = 0;
++
++	ysf_rid_from_uid(uid, a);
++	ysf_rid_from_uid(uid, b);
++	CHECK(!strcmp(a, b) && strlen(a) == YSF_RID_LEN, "the same ID gives the same RID: %s", a);
++	// One bit apart, anywhere in the 96: never the same RID
++	for (uint8_t bit = 0; bit < 96; bit++) {
++		memcpy(near, uid, sizeof near);
++		near[bit / 32] ^= 1u << (bit % 32);
++		ysf_rid_from_uid(near, b);
++		same += !strcmp(a, b);
++		for (uint8_t i = 0; i < YSF_RID_LEN; i++)
++			diff_bits += a[i] != b[i];
++	}
++	CHECK(same == 0 && diff_bits > 96 * 4, "one bit apart: %u alike, %u of %u characters differ", same, diff_bits, 96 * 5);
++	// 100000 radios: the pairs that share a RID are about n^2 / (2 x 36^5) = 83
++	for (uint32_t i = 0; i < 100000; i++) {
++		uint32_t u[3] = { rng(), rng(), rng() };
++
++		ysf_rid_from_uid(u, ids[i]);
++		for (uint8_t k = 0; k < YSF_RID_LEN; k++)
++			bad_chars += !((ids[i][k] >= '0' && ids[i][k] <= '9') || (ids[i][k] >= 'A' && ids[i][k] <= 'Z'));
++	}
++	qsort(ids, 100000, sizeof ids[0], cmp_rid);
++	same = 0;
++	for (uint32_t i = 1; i < 100000; i++)
++		same += !memcmp(ids[i - 1], ids[i], YSF_RID_LEN);
++	CHECK(bad_chars == 0 && same > 40 && same < 140, "100000 radios: %u shared RIDs (83 expected)", same);
++	uint32_t zero[3] = { 0, 0, 0 }, ones[3] = { ~0u, ~0u, ~0u };
++	CHECK(!ysf_uid_usable(zero) && !ysf_uid_usable(ones) && ysf_uid_usable(uid), "unusable IDs");
++	ysf_rid_fallback(2602100, "Q0ABC", a);
++	ysf_rid_fallback(2602101, "Q0ABC", b);
++	CHECK(strlen(a) == YSF_RID_LEN && strcmp(a, b), "fallback: %s %s", a, b);
++}
++
+ int main(void)
+ {
+ 	testWhitening();
+@@ -705,6 +774,7 @@ int main(void)
+ 	testTxVoiceSequence();
+ 	testStation();
+ 	testVoiceDn();
++	testRid();
+ 	printf("ysfTest: %d checks, %d failed\n", checks, failures);
+ 	return failures ? 1 : 0;
+ }

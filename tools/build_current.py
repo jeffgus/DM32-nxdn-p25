@@ -650,6 +650,10 @@ def apply_branch_series(tree, dstar=True):
 	for name in ('ui-consistency-common.patch', 'ui-consistency-m17.patch', 'ui-consistency-ysf.patch',
 	             'ui-consistency-fixes.patch', 'net-write-full-bank.patch'):
 		run('git', 'apply', '--binary', PATCH_DIR / name, cwd=tree)
+	# The YSF radio ID made as RadioFoundry makes it (its ysf_id.c, MIT) and sent as a Yaesu portable sends it
+	# (recorded on the air): a call to everyone is a Radio-ID call, "*****" and the ID as its destination, the ID in
+	# Remarks 4; Settings > About and the debug link show it
+	run('git', 'apply', '--binary', PATCH_DIR / 'ysf-radio-id.patch', cwd=tree)
 
 
 def main():

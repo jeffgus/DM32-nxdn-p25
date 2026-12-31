@@ -120,7 +120,9 @@ and YSF both enabled, and again on a duplex hat with DMR and YSF:
   so a Yaesu-style call sign plus name can be sent.
 - **Splitting a received packed source** into call sign and name for display. Take the longest call-sign-shaped prefix
   and show the rest as the name. Use the ID database to settle ambiguous splits where there is one.
-- **An optional Yaesu-style radio ID** with Radio-ID calls. This needs a second Yaesu radio, or a recording of two
-  Yaesu radios showing each other's name, to learn what drives the Name display first.
+- **A Yaesu-style radio ID** with Radio-ID calls: done 2026-12-30 (`ysf-radio-id.patch`, the owner's choice). The ID is
+  made as RadioFoundry makes it, from the chip's factory ID, and sent as the FT2D sends one in every recording here:
+  call mode Radio-ID, five asterisks and the ID as the destination, the ID in Remarks 4. The FN 6 status record was
+  already sent (the fork's, model code 0x2B, kept). Whether the FT2D then shows a name is still to be tried on air.
 - **A longer lead-in before a Wires-X request** (for example 0.5 to 1 s of frames before the request), so that a
   multimode hotspot locks on before the request ends.
