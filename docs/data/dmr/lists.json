@@ -1,14 +1,14 @@
 {
  "brandmeister": {
   "file": "brandmeister-talkgroups.txt",
-  "updated": "2026-12-06",
+  "updated": "2027-01-01",
   "source": "Pi-Star's TGList_BM.txt (from api.brandmeister.network)",
-  "count": 1851
+  "count": 1852
  },
  "tgif": {
   "file": "TGList_TGIF.txt",
-  "updated": "2026-12-06",
+  "updated": "2027-01-01",
   "source": "Pi-Star's TGList_TGIF.txt",
-  "count": 3323
+  "count": 3378
  }
 }

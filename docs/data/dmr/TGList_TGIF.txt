@@ -1,5 +1,5 @@
 # TGIF talkgroups: number,name. No hotspot prefix: the prefix belongs to the repeater entry (binding offset 4-5).
-# Source: TGList_TGIF.txt from pistar.uk/downloads, fetched 2026-12-06, 3,323 talkgroups. Names over 24 characters are cut by tools/net_write.py.
+# Source: TGList_TGIF.txt from pistar.uk/downloads, fetched 2027-01-01, 3,378 talkgroups. Names over 24 characters are cut by tools/net_write.py.
 101,Tac-101
 102,Tac-102
 103,Tac 103
@@ -158,7 +158,7 @@
 258,KW4U hangout
 259,AICHI DIDITAL RADIO ASSOCIATION
 260,Poland
-261,PU2RZV QRVP
+261,CORUJAS DA ZONA SUL
 262,GGM Radio
 265,SCARSVOIP
 267,pasola club
@@ -227,7 +227,6 @@
 352,Friendliest Repeater Link
 353,Nixa (NPS)
 354,Big Kahuna's House
-355,General Chat
 356,Digital Learning Net
 357,All Freemasons Worldwide
 358,CSRA TALK
@@ -243,7 +242,6 @@
 370,RESENHA DIGITAL
 373,TGIF 373
 374,Trinidad and Tobago
-377,PARC RADIO
 381,M7TNO
 386,Digital Voice DMR
 390,W4JMD NC 390
@@ -519,7 +517,7 @@
 934,Kawaguchi 934ch
 936,VARG
 938,XLX138 Thailand
-940,W4VO - Northwest Georgia Amateur Radio Club
+940,CHAT ROOM 940
 941,Sarasota and Manatee County Florida
 945,The Parkway
 946,K2FTS
@@ -547,7 +545,7 @@
 1001,Central Texas Crossroads
 1004,Palm Springs / Coachella Valley
 1007,Harley Hangout
-1008,TAC 1007
+1008,TAC 1
 1010,WWARC
 1014,SWFL LEE
 1015,Uk Digital Ham Radio Station
@@ -664,6 +662,7 @@
 1836,Arkansas
 1841,CQ-Michigan
 1842,The Citadel
+1845,Texas Free For All
 1860,Classical Music
 1861,GSOCS
 1863,Carolina Coast to The Coalfields EMCOMM TalkGroup
@@ -938,6 +937,7 @@
 3128,Mississippi
 3129,Missouri
 3130,Montana Statewide
+3131,Buzzards Roost
 3132,Nevada Statewide
 3133,NEDR - New Hampshire Statewide
 3134,New Jersey
@@ -1028,7 +1028,7 @@
 3839,SC3839R
 3843,Three Blind Rats
 3860,Potomac Valley Hams
-3871,Donny Lads
+3871,Club Room
 3907,AB3C 3907 Talkgroup
 3916,Freewheelers
 3923,NCBM DR
@@ -1164,6 +1164,8 @@
 5872,Crook county TG
 5875,Sonde Tracking
 5916,kf7rng
+5945,MCRC Chat
+5959,JH9ASG TG5959
 5963,TG5963
 5967,Cummins Diesel Guys
 5968,VFW Post 5968 OPARK FL
@@ -1178,6 +1180,7 @@
 6114,US MARINE CORPS GROUP
 6127,CENARL DX6CN
 6146,Kanto TGIF Link
+6148,Network
 6161,Nisaba.tech
 6169,NW MO N1JXX DAVE
 6222,Larry's General Chat
@@ -1213,6 +1216,8 @@
 7063,El Salvador Region 3
 7064,El Salvador Eventos
 7065,El Salvador Emergencias
+7097,Gaston Unified Radio Group
+7101,JL3ZRF Himeji VHF
 7104,Dr SDR
 7117,Izumo Ham Radio Chat
 7137,The TARDIS Lounge
@@ -1225,6 +1230,7 @@
 7208,RC Pilots Lounge
 7220,JMS 3 Ragchew
 7222,Regiao dos Lagos RJ
+7223,Sala YSF-ANET
 7224,CONFERENCIA NAUTICA ARGENTINA
 7225,GRUPO RADIOFICIONADOS BARILOCHE
 7226,Miami Latino
@@ -1300,6 +1306,7 @@
 8231,Digital Coffee Club
 8248,GX4MWS Macclesfield Radio Club
 8281,The Farm
+8293,TOHON Friends
 8420,Baked Hams
 8500,Osona
 8510,Oman
@@ -1321,6 +1328,7 @@
 9000,G.E.R SÃO ROQUE E REGIÃO
 9015,Wild Bill Family and Friends
 9050,East Coast Reflector 9050
+9110,First Responders Talkgroup
 9111,VU-ODM
 9113,Frequency of Hope
 9155,The Dive 155
@@ -1353,6 +1361,7 @@
 10001,The MistFit Network ASL 506451 506452
 10002,Hams Tech Talk
 10006,Hakodate Japan
+10007,M7UUK
 10101,KW0Z RADIO SHOP TALK
 10102,POLLY
 10156,MILITARY ACTIVERETIREDand VETERANS
@@ -1374,6 +1383,7 @@
 11159,Wheels N Keels
 11171,HF Dock
 11200,112 EMERGENCIA MAFRA-PT
+11248,Okazaki Miai
 11344,CSRA Radio Group
 11389,Cowboy Shit
 11486,HonokuniToyohashi
@@ -1460,6 +1470,7 @@
 18621,Luzerne County DMR
 18643,Nepa Connection
 19032,Lehigh Valley Hams
+19040,York Portable Radio Group (YPRG)
 19050,Lone Wolf System
 19084,CMC72
 19165,Port Coquitlam BC - E BIKE & HAM RADIO
@@ -1534,7 +1545,7 @@
 20600,Belgian Multiprotocols
 20612,BELGIUM WAASLAND
 20620,BELGIUM RAGCHEW
-20621,Belgium Westhoek
+20621,WRA-BE
 20665,violets bloom　1
 20666,LMP
 20699,FreeDMR Belgium
@@ -1623,7 +1634,7 @@
 22270,TRANI-BAT
 22271,PUGLIA
 22272,CANOSA-BAT
-22273,IT-C4FM_BAT
+22273,C4FM_BAT
 22274,ANDRIA-BAT
 22275,BISCEGLIE-BAT
 22276,Trani Conference
@@ -1633,6 +1644,7 @@
 22280,Talkgroup Caserta
 22281,DMR ITALIA
 22283,Talkgroup Campania
+22285,Procida Island
 22288,TG Avellino
 22291,FreeDMR-22291
 22298,INFO TRAFFICO ITALIA
@@ -1673,6 +1685,7 @@
 22825,Multiprotocoll Swiss Italian
 22888,Our Coffee Shop - 2nd Cup
 23017,JA HAM CAFE TGIF
+23139,Insomnia Group
 23179,Glossop
 23200,Austria-All
 23221,SERN - Emcomm 1
@@ -1728,6 +1741,7 @@
 23590,East Midlands UK
 23591,Nottinghamshire Link
 23595,OZ-DMR Chat/News
+23597,M0PNV Group Net
 23599,Lincolnshire Live
 23669,74ARPSCADM
 23800,Spyder Ryders
@@ -1785,6 +1799,7 @@
 26009,EmCommPoland
 26011,Gryf Szczecin
 26043,Poland Podlasie
+26052,POGADUCHY WWL
 26055,PolStar Network
 26059,Poland Kurpie
 26066,Poland Wroclaw
@@ -1819,6 +1834,7 @@
 26486,Draussenfunker
 26512,Warsaw NXDN Group 26512 Poland (DMR Link)
 26544,The Kyoto Rakutō Neighborhood Chat
+26555,TG 26555 -WWL Wolomin Poland
 26633,Kaizo
 26655,Akuragawa
 26669,SABAE Radio Network
@@ -1856,6 +1872,7 @@
 27715,CQ-Ohio
 27772,W8OAK Oakland County ARPSC
 27800,Kanata Hams
+27840,27840 Funabashi_Amateur_Radio_Club
 27906,Yooper Amateur Radio Club KC8NWS
 27948,The Batcave
 28054,KC0KW - DO NOT USE
@@ -1871,6 +1888,7 @@
 28315,MOCO NC DMR
 28345,DX Amateur Radio Exams
 28377,New York Link
+28424,Pajarito
 28439,CanoeLumberRiver_com Columbus County NC
 28476,Railhams
 28499,Pernik(Bulgaria)
@@ -1898,6 +1916,7 @@
 28659,TEKIRDAG
 28677,YALOVA
 28681,Tasylorsville
+28688,ANTRE - TA4PS
 28690,QRV73
 28691,Disaster Emergency (Afet Acil)
 28698,GW-EA7KNK
@@ -1926,6 +1945,7 @@
 29969,GRC-Net
 30000,Military Pilots Lounge
 30013,Enelaire
+30067,IRLP_0067_Reflector
 30070,IRLP_0070
 30087,IRLP_0087 - Allstar_42121
 30092,IRLP_0092 and Echolink MICH-EXP 593804
@@ -1989,7 +2009,7 @@
 31089,Hytera USA
 31100,Midwest 100
 31101,AMERINET
-31111,Hotspot Helpline
+31111,Coffee Coax Computers
 31113,Somos Latinos USA
 31114,okayamaFREE
 31121,First Coast DMR
@@ -2029,6 +2049,7 @@
 31204,Sunflower State TGIF
 31205,Kansas TGIF
 31207,Sunflower Net
+31211,Western Kentucky SkyWarn
 31213,A13 Group
 31217,Central Illinois Skywarn
 31219,Friends of K2EJ
@@ -2060,7 +2081,9 @@
 31286,premiere communications group
 31287,South Mississippi
 31288,NorthWest Mississippi
+31289,MS Gulf Coast
 31291,Queen City Net
+31292,K0EG DV Nuxus
 31299,NE MS TAC
 31301,Montana
 31309,Montana ARES
@@ -2071,6 +2094,7 @@
 31320,IRN - International Radio Network
 31326,Alpha Radio Club
 31331,Northern NH AllStar Link
+31333,Keyboard Zombies
 31337,Hax0rNet
 31340,CNJHAM
 31344,kb2rhn
@@ -2108,7 +2132,7 @@
 31443,NORTHEAST SKYWARN
 31444,RHODE ISLAND DIGITAL LINK
 31451,SC Chat
-31452,Beaufort SC Wx Alerts
+31452,Beaufort County WX Alerts
 31453,Firefighting Ham
 31454,KQ4SFF Bluffton SC Area Chat
 31455,N1RCW Link System
@@ -2229,7 +2253,7 @@
 32435,KF4ZZ Engineering
 32520,California High Desert
 32592,32592
-32665,The Top Gun Club
+32665,EAST COAST RAGCHEW
 32682,KE5MS Group
 32769,WB2QBP
 32771,Sanford FL DMR
@@ -2245,6 +2269,7 @@
 33041,GRUPO HISPANOS
 33057,SanSebastianDigital
 33058,Western PR
+33077,Ted
 33104,Mobile Truckers
 33182,West Coast Radiosmiths
 33213,WP4SSB TGIF Digital Network
@@ -2264,7 +2289,7 @@
 33567,Johnson Adventures
 33581,Net Chat
 33588,2bLogic
-33611,HOLDEN1
+33611,HOLDEN 2
 33674,GABLIC
 33725,Caguax Radio Club
 33884,FRIENDS
@@ -2364,6 +2389,7 @@
 41432,Model Trains
 41463,TriState
 41539,KC9MLN Talk
+41560,Thornton-Cleveleys
 41601,ArabQrz
 41607,DX-LINK SYSTEM
 41944,MCARG / Monterey County Amateur Group
@@ -2378,7 +2404,8 @@
 42230,Sin City Repeater Group
 42301,Insomniac hams
 42303,NW KY/SW IN
-42319,OLD SCHOOL GROUP
+42319,LOCAL TG
+42420,Henderson Ky
 42424,openRig
 42445,Princeton Ham Radio Club
 42450,MidSouth Multi Network
@@ -2403,7 +2430,7 @@
 43912,JH9ZAK Toyama Gateway for JR9VQ
 43916,ALLJA9-CQ-ROOM-DMR
 43978,JR9WD Group
-44000,Hitachi ASL3 XLX-T DMR-Bridge
+44000,Hitachi AllStarLink XLX TGIF-Bridge
 44001,YBR
 44002,愉快な仲間達
 44011,NIHC
@@ -2411,9 +2438,13 @@
 44044,BABA KARTAL
 44050,Yokohama Bayfront
 44053,Kimagure HimajinCH53
+44059,Niigata Digital Lab
 44060,DMR SFR in Niigata city JAPAN
 44064,OwariAsahi-HamClub DMRSFR
 44072,Overkill's Shack
+44073,KM Harmony Niigata JAPAN
+44077,MK Oasis Niigata Japan
+44095,ARECIBO RADIO CLUB WP4ARC
 44101,Hitachi no kuni
 44111,JL3ZRO DMR Degipeter
 44120,JP-JAPAN
@@ -2423,6 +2454,7 @@
 44200,8075AMC
 44201,Nagakute city DMR SFR
 44247,KW4BET 810 Network
+44256,ARMY Radio operators
 44301,JL3YTN
 44302,JG3QIK
 44329,N0FUQ Net
@@ -2432,6 +2464,7 @@
 44403,HK Manna
 44406,Hiroshima Momiji Club
 44410,Hiroshima_DMR_StudyGroup
+44430,Japan Digital Lab
 44444,Let me in
 44475,Okayama DMR Digipeater
 44501,Shodoshima DCSG
@@ -2477,6 +2510,7 @@
 45662,The South 40 Net Club
 45750,Southeast Ohio DMR Bridge
 45768,1900 Net
+45840,DT Tac
 45999,VU2ZOE
 46000,中国组
 46001,China link TGIF
@@ -2534,6 +2568,7 @@
 47265,Jennings County Amateur Radio Association
 47435,Talk-Tech-Trivia
 47460,Owen County Indiana Chat
+47477,TGIF to ASL-47477
 47500,WARS
 47502,The Good Time Gang
 47503,Dmr fir Dummies
@@ -2641,6 +2676,7 @@
 51519,DZ1PUP - DMR TGIF TALKGROUP 51619
 51520,Philippines District 2
 51521,DX2BSP Padli Amianan Radio Enthusiasts Inc
+51522,Ham Radio Cebu
 51524,COMPASS-DX1CI
 51525,DX2KPH KAPIHAN Ilocos PH
 51526,Freedom Filipino Network
@@ -2678,7 +2714,9 @@
 52039,Sisaket HAM Radio
 52041,Khon Kaen
 52042,Dmr Tgif Roiet Thailand
+52043,TGIF to HS4AM
 52044,E25RZY  ASL V3 591640 E25RZY-L
+52055,POC SPECIAL
 52061,TGIF to ASL-65325 (HS6AU)
 52062,TGIF to ASL Phichit of Thailand
 52069,Test
@@ -2689,11 +2727,12 @@
 52272,POCLink Radio Gateway
 52375,RadioX Network
 52460,Sala ACB
-52520,4G1FTU - RADIOLink Network
+52520,4G1FTU - RADIOLink NETWORK
 52525,DX7SI-SPARE
 52585,M0VVAs group reflector
 52639,Kane County IL OEM (KC9OEM)
 52647,XLX647
+52722,KB BPCC DIGITAL NETWORK
 52748,KARHU (Finland)
 52802,Iowa/Illinois Mississippi river
 52909,E20AE Clubstation
@@ -2721,11 +2760,12 @@
 54670,Bundaberg Network
 54689,Linux
 54853,Polk  County WI
-54877,DEVELOP • TEST • INTEGRATE • INNOVATE
+54877,DEVELOP TEST INTEGRATE INNOVATE
 54999,Adverse Weather UK
 55000,West Coast Mesh
 55059,South 40 Test TalkGroup
 55111,Rokkosan hut
+55193,REMARP
 55448,Brasileiros no Mundo
 55539,2E0EUM RadioX
 55555,HF Portable Operation
@@ -2736,7 +2776,9 @@
 56273,Pacific Digital Link
 56309,Quad Cities IA/IL
 56703,*KC4QLP*
+56789,The Farm
 56894,WNY Amateur Radio
+56996,KG5GAW TG
 57191,The bear's Den
 57512,One World Conf
 57527,Everything Net DMR Hub
@@ -2749,6 +2791,8 @@
 58059,WARS WORKSOP DMR GROUP
 58060,Three Counties Radio Experimenters
 58081,G4SBL
+58347,TRN
+58379,KD4JLY-R
 58409,Family Chat
 58442,Keep Your Powder Dry
 58553,Radio Work
@@ -2758,8 +2802,8 @@
 59087,The 24-7 BBQ
 59649,TEXAS-MRN-59649
 59650,Texas-DFW Linked Systems
-59659,4G1FTU - RADIOLink Network
-59698,4G1FTU - RADIOLink Network
+59659,4G1FTU - RADIOLink NETWORK
+59698,4G1FTU - RADIOLink NETWORK
 59730,JE7ZDC_room
 59795,TEXAS-MRN-59795
 59805,4G8FM - DMR TGIF TG 59805
@@ -2810,7 +2854,8 @@
 64398,Szigetszentmiklos
 64620,The Magnolia Link
 64677,Allstarlink & Dmr Tgif
-64738,Nashville
+64738,Nashville - K3HY
+65050,S21
 65065,Lion City Airwave
 65102,UHDARC
 65222,W0SV
@@ -2829,6 +2874,7 @@
 66699,Milton Keynes
 66944,Storm Chasing & Tracking
 67016,Mobile-Comms
+67118,Chicagoland Ragchew
 67196,Spookys Shack
 67229,TGIF to ASL-67229
 67265,DireHavok's Lounge
@@ -2839,6 +2885,7 @@
 67756,Toronto Harley Roadtrips
 68040,Amiga Boing Ball Net
 68070,Cold Beer Radio
+68450,Ocean County NJ Alerts
 68470,Traveling Connection
 68834,68834
 69240,KD3AAC - DMR Talk Group
@@ -2857,7 +2904,9 @@
 70600,Contacto General
 70777,Who Cares ARG
 70914,Cambodia Japanese ARC
+71018,HimejiND18
 71250,PURA VIDA T GIF
+71266,N1OMJ Multi-Mode
 71352,KC0IMF Late night Ragchew
 71401,UNION PANAMEÑA DE RADIOAFICIONADOS
 71474,NORTH-MICHIGAN
@@ -2865,6 +2914,7 @@
 71601,Western NY
 71622,Tertulia Trujillana
 71633,Reptiles
+71665,KD4K
 72000,7.200
 72022,Itaperuna RJ - GG98BT
 72133,Japan All Tohoku TGIF
@@ -2967,6 +3017,7 @@
 73480,RADIO CLUB VENEZOLANO TEMBLADOR YV8RCV
 73481,ARV SECCIONAL WARAO DEL DELTA (YV8WDD)
 73482,ASOCIACION CIVIL BANDA CIUDADANA YV8QX
+73490,EVENTO ESPECIAL
 73638,Seven3
 73737,Ham Harder
 73801,Northwest Oklahoma
@@ -2996,8 +3047,8 @@
 76177,RADCOMs Alliance
 76226,GB50PUNK
 76239,Guns and Gadgets
-76251,WOEDMR
-77002,HOUSTON TEXAS AREA
+76251,TGIF DMR
+77002,HOUSTON TEXAS
 77086,TeamKimbler
 77245,Bushcraft and survival
 77454,OSS Secret Squirrels NC
@@ -3017,6 +3068,7 @@
 79507,West Central Indiana Amateur Radio
 79602,Big Country Hams
 80008,BlackPantherMotorbike
+80063,link dei due golfi
 80082,NorthEast Overlanding
 80085,NEW HAMLAND
 80091,Deutschland
@@ -3031,6 +3083,7 @@
 81073,BAND73-SkyWarn
 81081,RADIOPARTHENOPE
 81337,Remote Tech Workers
+81490,JAIG Net
 81673,Spikes Round Table
 81808,GROUNDZERO 81808 WORLDWIDE
 82001,Prep Coms Actual
@@ -3049,6 +3102,7 @@
 84030,Texas Radio Group
 84032,AHRN
 84034,AC CFL
+84373,Saltmarsh Net
 84384,Low Country Preparedness Net LCPN
 84465,HectorPersonal
 84849,651CommGroup
@@ -3074,6 +3128,7 @@
 89117,ELECTRONIC TEST EQUIPMENT
 89134,cumbriaCQ UK GB Northwest England
 89435,Texas i35hams
+89501,Tennessee Valley Degenerates
 89898,439700
 90167,TETRA
 90202,Kilowatt ARC
@@ -3181,7 +3236,7 @@
 314386,KO4SJB
 314390,OCTANE NETWORK
 314616,Orange Beach DMR
-314946,Flagler 46
+314946,Flagler 46 - Balck Sheep ARC
 330028,PR-NP4GT
 330050,KP4NET
 330068,BACALAO
